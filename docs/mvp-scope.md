@@ -78,9 +78,10 @@ Until the analysis is implemented, `analyze` and `impact` check their arguments 
 - **Table definitions are not read.** Columns are known only if the code names them, and long and short names of the same table are treated as different tables.
 - **Variable uses are not tracked.** Impact analysis does not follow a value from a column through variables.
 - **Binding is not known.** Sources do not say which modules form a program, so a call to an exported procedure is matched by name across the whole project.
-- **Only UTF-8 files are read.** Sources in other encodings must be converted first.
+- **Only UTF-8 files are read.** Sources in other encodings must be converted first. LF, CRLF and CR line endings are accepted.
+- **Hidden files and links are skipped.** Files and directories whose names start with a dot, and symbolic links, are not analyzed and do not appear in the report. See [Discover files](analysis-pipeline.md#1-discover-files).
 
-Where a limitation affects a project, the report contains diagnostics, and `ImpactResult.complete` is `false` if dependencies may be missing. The exceptions are variable uses, logical files, views and tables with several names: they cannot be detected, so `complete: true` does not cover them.
+Where a limitation affects a project, the report contains diagnostics, and `ImpactResult.complete` is `false` if dependencies may be missing. The exceptions are variable uses, logical files, views, tables with several names, and skipped files that the analyzed code does not refer to: they are not detected, so `complete: true` does not cover them.
 
 ## Planned for v0.2.0
 

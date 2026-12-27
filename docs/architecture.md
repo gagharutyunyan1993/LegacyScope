@@ -49,10 +49,10 @@ Entity names such as `SourceFile` and `Dependency` are defined in the [data mode
 |---|---|
 | **Purpose** | Find the source files of a project and read their text |
 | **Input** | Project root directory |
-| **Output** | Sorted relative paths of all files; hash and decoded text of a file on request |
+| **Output** | Sorted relative paths of all regular files that are not hidden; hash and text of a file on request, without a byte order mark and with LF line endings |
 | **Depends on** | File system |
-| **Error handling** | Missing or unreadable root: fatal. Unreadable file: `UNREADABLE_FILE`. Undecodable file: `INVALID_ENCODING`. In both file cases the file is marked `FAILED` and the scan continues |
-| **Boundaries** | Does not interpret file content. Does not follow symbolic links or leave the project root |
+| **Error handling** | Missing or unreadable root, or a directory that cannot be listed: fatal. Unreadable file: `UNREADABLE_FILE`. Undecodable file: `INVALID_ENCODING`. In both file cases the file is marked `FAILED` and the scan continues |
+| **Boundaries** | Does not interpret file content or know which files are source files. Does not follow symbolic links, leave the project root or write to it |
 
 ### Parser Registry
 

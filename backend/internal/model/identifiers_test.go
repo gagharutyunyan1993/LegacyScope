@@ -228,9 +228,10 @@ func FuzzIdentifiersDoNotCollide(f *testing.F) {
 				add(TableID(&x, y), "table in schema", x, y)
 				add(ColumnID(nil, x, y), "column", x, y)
 				if x == "" {
-					// The file ".rpgle" gives a program without a name. Its members
-					// look like those of a copybook with the same path, but a file
-					// is never both, so they are the same entity here.
+					// Members of a program without a name look like those of a
+					// copybook with the same path, so they are the same entity here.
+					// The scanner skips files such as ".rpgle", so real programs
+					// always have a name.
 					addUnit(ProgramUnitAt(x, y), "copybook", y)
 				} else {
 					addUnit(ProgramUnitAt(x, y), "program at", x, y)

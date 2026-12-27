@@ -439,7 +439,7 @@ Relations: refers to a source file and, if possible, to a place in it. A problem
 | Code | Severity | May hide dependencies | Meaning |
 |---|---|---|---|
 | `UNREADABLE_FILE` | ERROR | yes | The file cannot be opened or read |
-| `INVALID_ENCODING` | ERROR | yes | The file is not valid UTF-8 text |
+| `INVALID_ENCODING` | ERROR | yes | The file is not valid UTF-8 text or contains a NUL byte |
 | `PARSER_FAILURE` | ERROR | yes | The parser failed unexpectedly |
 | `SYNTAX_ERROR` | ERROR | yes | A statement is malformed and was skipped, or a procedure has no `end-proc` |
 | `UNSUPPORTED_LANGUAGE` | INFO | yes | There is no parser for this language |

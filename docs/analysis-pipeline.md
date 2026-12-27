@@ -41,7 +41,25 @@ Stages 2 to 5 handle each file independently, so a failure affects only that fil
 
 ### 1. Discover files
 
-The scanner walks the project root recursively and sorts the files by relative path. Directories whose names start with a dot and symbolic links are skipped.
+The scanner walks the project root recursively and lists the regular files of every type, sorted by relative path. Paths keep their case and use `/` on every platform.
+
+Skipped are:
+
+- files and directories whose names start with a dot, with everything in such a directory
+- symbolic links, and junctions on Windows, wherever they point
+- special files such as devices and pipes
+
+| Path | Result |
+|---|---|
+| `.hidden.rpgle`, `.rpgle` | Skipped |
+| `src/.backup/ORDER.rpgle` | Skipped |
+| `src/ORDER.pgm.rpgle`, `src.v2/ORDER.rpgle` | Listed |
+
+These rules apply only below the project root. The root itself may have a name that starts with a dot or be a symbolic link, because the user chose it.
+
+A skipped file does not exist for the rest of the analysis. An include directive that refers to it gets `UNRESOLVED_INCLUDE`.
+
+If a directory cannot be listed, the run stops with a [fatal error](#fatal-errors), because an incomplete list would hide dependencies without a trace. The same applies to a name that is not valid Unicode: it cannot be written to the report unchanged.
 
 ### 2. Detect language
 
@@ -60,7 +78,17 @@ A file with any of these extensions is a **recognized file** and always appears 
 
 ### 3. Read source
 
-The file is read as bytes, hashed and decoded as UTF-8, with or without a byte order mark. CRLF, LF and CR line endings are accepted.
+The file is processed in this order:
+
+1. Read the raw bytes. If this fails, for example because the file was removed after stage 1, the file gets `UNREADABLE_FILE`.
+2. Compute the SHA-256 hash of the raw bytes.
+3. Check the encoding. Text that is not valid UTF-8 or contains a NUL byte gets `INVALID_ENCODING`. The hash is kept.
+4. Remove one byte order mark from the start.
+5. Replace every CRLF and every remaining CR with LF.
+
+Later stages see only LF, and line numbers are the same as in the file. Two files that differ only in line endings have the same text but different hashes.
+
+The scanner reads only regular files inside the project root and never writes to the project. The path is checked again on every read, so a file that was replaced by a link after stage 1 is not read either.
 
 ### 4. Parse
 
@@ -100,7 +128,7 @@ An argument that contains neither a comma nor `/` nor `.` is a member name. An a
 
 A path without a suffix is also tried with `.rpgle` and `.rpgleinc`. An absolute path is treated as relative to the project root.
 
-Patterns are matched ignoring case against all recognized files, **whether or not they could be parsed**. A pattern that ends in `.*` matches only files in the same language as the including file.
+Patterns are matched ignoring case against all recognized files, **whether or not they could be parsed**. Files [skipped by the scanner](#1-discover-files) are not among them. A pattern that ends in `.*` matches only files in the same language as the including file.
 
 `EXEC SQL INCLUDE member` looks for `MEMBER.*` in the directory of the including file. `SQLCA` and `SQLDA` are built-in structures, not files, so including them creates no reference.
 
@@ -267,7 +295,8 @@ If one statement refers to the same target both exactly and ambiguously, only th
 
 Only these conditions stop a run:
 
-- the project root does not exist or cannot be read
+- the project root does not exist, is not a directory or cannot be read
+- the files of the project [cannot be listed completely](#1-discover-files)
 - the impact target does not exist, except for the [columns described above](#8-analyze-impact), or has an unsupported type
 - the report cannot be written, or the output path is one of the analyzed files
 - an internal error occurs outside the parsing of a single file

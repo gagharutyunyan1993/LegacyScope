@@ -111,6 +111,10 @@ func BenchmarkReferenceParserNested(b *testing.B) {
 	benchmarkParse(b, freeLine+"x = "+strings.Repeat("calculate(\n", depth)+"1"+strings.Repeat(")", depth)+";")
 }
 
+func BenchmarkReferenceParserIncludes(b *testing.B) {
+	benchmarkParse(b, freeLine+strings.Repeat("/copy QRPGLEREF,CUSTPR\n/include copybooks/pricing.rpgleinc // prices\n", 5000))
+}
+
 func BenchmarkReferenceParserDamaged(b *testing.B) {
 	const damage = `
 x = calculateTotal(a : b)

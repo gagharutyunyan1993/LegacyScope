@@ -2,6 +2,7 @@ package rpgle
 
 import (
 	"fmt"
+	"path"
 	"reflect"
 	"strings"
 	"testing"
@@ -17,7 +18,7 @@ func FuzzReferenceExtraction(f *testing.F) {
 	}
 	for _, code := range []string{
 		"a(b(c)) = d(1).e(2);", "x = a()\nb();", "read F\n*in(5) = *on;", "if (a) and (b);", "callp(e) a...\n  b(c);", "ctl-opt main(a)\nb();", "dcl-proc;\na();", "dcl-proc a\nb()\nend-proc c();",
-		"for i = a() to (b) by\nc(1);", "return\nendif", "eval(h)\nx = a()\n/copy b\nc();", "x = a(\n/if defined(b)\n1);\n/endif\n", "*", "a.", "a.b(", "else\n*", "a\n%b(1)", "a\n*in", "select\n;", "on-error\na()",
+		"for i = a() to (b) by\nc(1);", "return\nendif", "eval(h)\nx = a()\n/copy b\nc();", "x = a(\n/if defined(b)\n1);\n/endif\n", "*", "a.", "a.b(", "else\n*", "a\n%b(1)", "a\n*in", "select\n;", "on-error\na()", "/copy", "/copy a,b\n/include 'c d' e", "dcl-ds a;\n/copy b/c\nend-ds;", "x = a()\n/copy b\nc();",
 	} {
 		f.Add(freeLine + code)
 		f.Add("       " + strings.ReplaceAll(code, "\n", "\n       "))
@@ -42,6 +43,34 @@ func FuzzReferenceExtraction(f *testing.F) {
 		want := describeReferences(unit.References) + fmt.Sprintf("\nNEWPROC: CALLS LASTCALL @%d-%d", line, line)
 		if got := describeReferences(more.References); got != strings.TrimPrefix(want, "\n") {
 			t.Fatalf("%q: after adding a call got\n%s\nwant\n%s", text, got, want)
+		}
+	})
+}
+
+// FuzzIncludePatterns checks the patterns of any argument in any directory.
+func FuzzIncludePatterns(f *testing.F) {
+	for _, argument := range []string{
+		"QRPGLESRC,MEMBER", "LIB/SRC,MEMBER comment", "MEMBER", "a/b.rpgleinc", "'a b/c.rpgle' // d", "\"it's\"", "../../../a", "/a/../../b.rpgle", "..", "./a//b/", "a\\b.rpgle", "Ä/ß.rpgle", "'a", "*LIBL/A,B", "a*", "a,b,c", ",", "//", "a/../b/./c",
+	} {
+		f.Add("src/orders", argument)
+	}
+	f.Fuzz(func(t *testing.T, directory, argument string) {
+		directory = path.Clean("/" + directory)[1:]
+		if strings.ContainsAny(directory+argument, "\n\r") || strings.ContainsAny(directory, `*\`) { // valid on Linux, but checkPatterns does not know where they come from
+			return
+		}
+		file := path.Join(directory, "a.rpgle")
+		text := freeLine + "/copy " + argument + "\nrealCall();"
+		unit := Parse(sourceFile(file), text)
+		checkUnit(t, text, unit)
+		if again := Parse(sourceFile(file), text); !reflect.DeepEqual(unit, again) {
+			t.Fatalf("%q: two results are different", text)
+		}
+		if len(unit.References)+len(unit.Diagnostics) != 2 || unit.References[len(unit.References)-1].Name.Text != "REALCALL" {
+			t.Fatalf("%q: the directive must have either a reference or a diagnostic, got\n%s\n%s", text, describeReferences(unit.References), describeDiagnostics(unit.Diagnostics))
+		}
+		if len(unit.References) == 2 && !strings.Contains(argument, unit.References[0].Name.Text) {
+			t.Fatalf("%q: got the name %q", text, unit.References[0].Name.Text)
 		}
 	})
 }

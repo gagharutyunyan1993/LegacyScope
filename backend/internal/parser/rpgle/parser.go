@@ -98,6 +98,7 @@ func (p *parser) add(s statement) {
 	}
 	switch s.Kind {
 	case statementDirective:
+		p.addInclude(s)
 		return
 	case statementRPG, statementInvalid:
 		// A statement without a semicolon contains the one after it.

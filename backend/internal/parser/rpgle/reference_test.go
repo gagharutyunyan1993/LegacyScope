@@ -64,6 +64,9 @@ func checkReferences(t testing.TB, text string, unit model.ParsedUnit) {
 		case model.DependencyCalls:
 			fits = r.TargetKind == model.TargetCallable && r.Name.Kind == model.NameLiteral && r.Name.Qualifier == nil &&
 				r.Name.Text == strings.ToUpper(r.Name.Text) && !strings.ContainsAny(r.Name.Text, " .%*\n") && !unit.CopybookOnly
+		case model.DependencyIncludes:
+			fits = r.TargetKind == model.TargetFile && r.Name.Kind == model.NameLiteral && r.Name.Qualifier == nil
+			checkPatterns(t, text, r.PathPatterns)
 		}
 		if !fits || r.AllColumns != (r.TargetKind == model.TargetTable) || len(r.PathPatterns) > 0 && r.TargetKind != model.TargetFile {
 			t.Fatalf("%q: the fields of %s do not fit: %+v", text, what, r)
@@ -98,23 +101,29 @@ func checkReferencesFree(t *testing.T, tests []referenceCase) {
 
 // The references of the samples, worked out from the sources by hand.
 var sampleReferences = map[string][]string{
-	"01-basic/INVENTORY.rpgle":                   {"CALLS QUANTITIES @38-38", "CALLS QUANTITIES @39-39", "CALLS QUANTITIES @40-40", "CALLS QUANTITIES @43-43"},
-	"02-procedures/ORDERCALC.rpgle":              {"CALLS LINETOTAL @35-35", "CALLS ROUNDAMOUNT @38-38", "CALLS CALCTAX @38-38", "CALLS SENDINVOICEMAIL @40-40", "CALLS LOGTOTAL @41-41"},
-	"02-procedures/TAXLIB.rpgle":                 {"CALCTAX: CALLS ROUNDAMOUNT @13-13"},
-	"03-program-calls/ORDER.rpgle":               {"CALLS RESERVESTOCK @34-34", "CALLS PAYMENT @38-38", "CALLS PAYMENT @39-39", "CALLS PRINTINVOICE @41-41"},
-	"03-program-calls/PAYMENT.rpgle":             {"CALLS RECORDPAYMENT @18-18", "RECORDPAYMENT: CALLS POSTLEDGER @30-30"},
-	"04-copybooks/QRPGLESRC/ORDERS.rpgle":        {"CALLS GETCUSTOMER @24-24", "CALLS GETPRICE @25-25", "CALLS CALCTAX @26-26", "CALLS ROUNDTOTAL @27-27"},
-	"05-embedded-sql/SALESRPT.sqlrpgle":          {"CALLS READLEGACYTOTAL @35-35"},
-	"06-native-files/REGIONLD.rpgle":             {"CALLS LOADRATES @22-22"},
-	"07-dynamic-references/BATCHRUN.sqlrpgle":    {"CALLS RUNNIGHTLYREPORT @31-31", "CALLS RUNREPORT @34-34", "CALLS RUNHANDLER @37-37", "CALLS RUNCOMMAND @41-41"},
-	"08-circular-dependencies/ORDALLOC.rpgle":    {"CALLS CHECKSTOCK @17-17"},
-	"08-circular-dependencies/REORDER.rpgle":     {"CALLS ORDERPARTS @15-15", "CALLS ALLOCATEORDER @16-16", "ORDERPARTS: CALLS ORDERPARTS @28-28"},
-	"08-circular-dependencies/STOCKCHK.rpgle":    {"CALLS REORDERITEM @15-15"},
-	"09-unsupported-syntax/INVCHECK.sqlrpgle":    {"CALLS PRINTINVOICE @42-42"},
-	"09-unsupported-syntax/NOENDPRC.rpgle":       {"CALLS STARTCHECK @5-5", "STARTCHECK: CALLS FINISHCHECK @11-11"},
-	"10-ambiguous-references/BILLING.sqlrpgle":   {"CALLS FORMATDATE @35-35", "CALLS TAKEPAYMENT @36-36"},
-	"10-ambiguous-references/liba/PAYMENT.rpgle": {"CALLS CHARGECARD @10-10"},
-	"11-order-demo/ORDER.sqlrpgle":               {"CALLS NOTIFYCUSTOMER @20-20", "NOTIFYCUSTOMER: CALLS PRINTINVOICE @28-28"},
+	"01-basic/INVENTORY.rpgle":                             {"CALLS QUANTITIES @38-38", "CALLS QUANTITIES @39-39", "CALLS QUANTITIES @40-40", "CALLS QUANTITIES @43-43"},
+	"02-procedures/ORDERCALC.rpgle":                        {"CALLS LINETOTAL @35-35", "CALLS ROUNDAMOUNT @38-38", "CALLS CALCTAX @38-38", "CALLS SENDINVOICEMAIL @40-40", "CALLS LOGTOTAL @41-41"},
+	"02-procedures/TAXLIB.rpgle":                           {"CALCTAX: CALLS ROUNDAMOUNT @13-13"},
+	"03-program-calls/ORDER.rpgle":                         {"CALLS RESERVESTOCK @34-34", "CALLS PAYMENT @38-38", "CALLS PAYMENT @39-39", "CALLS PRINTINVOICE @41-41"},
+	"03-program-calls/PAYMENT.rpgle":                       {"CALLS RECORDPAYMENT @18-18", "RECORDPAYMENT: CALLS POSTLEDGER @30-30"},
+	"04-copybooks/QRPGLESRC/ORDERS.rpgle":                  {"INCLUDES QRPGLEREF,CUSTPR @7-7", "INCLUDES copybooks/pricing.rpgleinc @9-9", "INCLUDES QRPGLEREF,TAXPR @11-11", "INCLUDES QRPGLEREF,SHIPPR @13-13", "INCLUDES legacy/rates.rpg @15-15", "CALLS GETCUSTOMER @24-24", "CALLS GETPRICE @25-25", "CALLS CALCTAX @26-26", "CALLS ROUNDTOTAL @27-27"},
+	"05-embedded-sql/SALESRPT.sqlrpgle":                    {"CALLS READLEGACYTOTAL @35-35"},
+	"06-native-files/REGIONLD.rpgle":                       {"CALLS LOADRATES @22-22"},
+	"07-dynamic-references/BATCHRUN.sqlrpgle":              {"CALLS RUNNIGHTLYREPORT @31-31", "CALLS RUNREPORT @34-34", "CALLS RUNHANDLER @37-37", "CALLS RUNCOMMAND @41-41"},
+	"08-circular-dependencies/ORDALLOC.rpgle":              {"INCLUDES copybooks/customer.rpgleinc @7-7", "CALLS CHECKSTOCK @17-17"},
+	"08-circular-dependencies/REORDER.rpgle":               {"CALLS ORDERPARTS @15-15", "CALLS ALLOCATEORDER @16-16", "ORDERPARTS: CALLS ORDERPARTS @28-28"},
+	"08-circular-dependencies/STOCKCHK.rpgle":              {"CALLS REORDERITEM @15-15"},
+	"09-unsupported-syntax/INVCHECK.sqlrpgle":              {"CALLS PRINTINVOICE @42-42"},
+	"09-unsupported-syntax/NOENDPRC.rpgle":                 {"CALLS STARTCHECK @5-5", "STARTCHECK: CALLS FINISHCHECK @11-11"},
+	"10-ambiguous-references/BILLING.sqlrpgle":             {"INCLUDES QRPGLEREF,COMMON @7-7", "CALLS FORMATDATE @35-35", "CALLS TAKEPAYMENT @36-36"},
+	"10-ambiguous-references/liba/PAYMENT.rpgle":           {"CALLS CHARGECARD @10-10"},
+	"11-order-demo/ORDER.sqlrpgle":                         {"INCLUDES copybooks/invoice.rpgleinc @4-4", "CALLS NOTIFYCUSTOMER @20-20", "NOTIFYCUSTOMER: CALLS PRINTINVOICE @28-28"},
+	"04-copybooks/copybooks/pricing.rpgleinc":              {"INCLUDES currency.rpgleinc @3-3"},
+	"04-copybooks/copybooks/returns.rpgleinc":              {"INCLUDES QRPGLEREF,REASONS @4-4"},
+	"04-copybooks/QRPGLEREF/TAXPR.rpgle":                   {"INCLUDES QRPGLEREF,ROUNDPR @2-2"},
+	"04-copybooks/QRPGLESRC/PAYROLL.rpgle":                 {"INCLUDES QRPGLESRC,PAYUTIL @6-6", "INCLUDES QRPGLESRC,BONUS @7-7"},
+	"08-circular-dependencies/copybooks/address.rpgleinc":  {"INCLUDES copybooks/customer.rpgleinc @6-6"},
+	"08-circular-dependencies/copybooks/customer.rpgleinc": {"INCLUDES copybooks/address.rpgleinc @6-6"},
 }
 
 func TestSampleReferences(t *testing.T) {

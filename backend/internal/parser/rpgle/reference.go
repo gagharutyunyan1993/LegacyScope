@@ -15,6 +15,18 @@ type foundReference struct {
 	offset int
 }
 
+// owner returns the scope of the references at the current place: the enclosing
+// procedure, whatever is open inside it. If known is false, the procedure has
+// no readable name.
+func (p *parser) owner() (scope []string, known bool) {
+	for _, b := range p.blocks {
+		if b.kind == blockProcedure { // always the outermost block
+			return slices.Clone(b.scope), !b.unknown
+		}
+	}
+	return []string{}, true
+}
+
 // refer adds a reference to the given target. Its owner must be known.
 func (p *parser) refer(at lexer.Token, r model.Reference) {
 	r.CandidateTables = []model.NameExpression{}

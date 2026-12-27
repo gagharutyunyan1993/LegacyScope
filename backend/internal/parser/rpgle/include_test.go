@@ -1,0 +1,105 @@
+package rpgle
+
+import (
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"legacyscope/internal/model"
+)
+
+// checkPatterns checks what must be true for the patterns of any directive.
+func checkPatterns(t testing.TB, text string, patterns []string) {
+	t.Helper()
+	for i, pattern := range patterns {
+		name := strings.TrimSuffix(strings.TrimPrefix(pattern, "**/"), ".*")
+		if name == "" || path.IsAbs(name) || path.Clean(name) != name || name == "." || name == ".." || strings.HasPrefix(name, "../") || strings.ContainsAny(name, "*\\") {
+			t.Fatalf("%q: wrong pattern %q", text, pattern)
+		}
+		if strings.HasPrefix(pattern, "**/") != strings.HasSuffix(pattern, ".*") {
+			t.Fatalf("%q: the pattern %q is mixed", text, pattern)
+		}
+		if slices.Contains(patterns[:i], pattern) {
+			t.Fatalf("%q: the pattern %q is repeated", text, pattern)
+		}
+	}
+}
+
+func TestIncludePatterns(t *testing.T) {
+	const file = "src/orders/ORDER.rpgle"
+	tests := []struct {
+		file, directive, name string
+		want                  []string
+	}{
+		{file, "/copy LIB/SRCFILE,MEMBER", "LIB/SRCFILE,MEMBER", []string{"**/LIB/SRCFILE/MEMBER.*", "**/SRCFILE/MEMBER.*"}},
+		{file, "/copy SRCFILE,MEMBER", "SRCFILE,MEMBER", []string{"**/SRCFILE/MEMBER.*"}},
+		{file, "/copy MEMBER", "MEMBER", []string{"**/QRPGLESRC/MEMBER.*"}},
+		{file, "/COPY Lib/QrpgleSrc,Common", "Lib/QrpgleSrc,Common", []string{"**/Lib/QrpgleSrc/Common.*", "**/QrpgleSrc/Common.*"}},
+		{file, "/Include a.rpgle", "a.rpgle", []string{"a.rpgle", "src/orders/a.rpgle"}},
+		{file, "/copy *LIBL/SRCFILE,MEMBER", "*LIBL/SRCFILE,MEMBER", []string{"**/SRCFILE/MEMBER.*"}},
+		{file, "/copy *curlib/SRCFILE,MEMBER", "*curlib/SRCFILE,MEMBER", []string{"**/SRCFILE/MEMBER.*"}},
+		{file, "/copy copybooks/customer.rpgleinc", "copybooks/customer.rpgleinc", []string{"copybooks/customer.rpgleinc", "src/orders/copybooks/customer.rpgleinc"}},
+		{file, "/copy Copy/Customer", "Copy/Customer", []string{"Copy/Customer", "Copy/Customer.rpgle", "Copy/Customer.rpgleinc", "src/orders/Copy/Customer", "src/orders/Copy/Customer.rpgle", "src/orders/Copy/Customer.rpgleinc"}},
+		{file, "/copy v1.2/customer", "v1.2/customer", []string{"v1.2/customer", "v1.2/customer.rpgle", "v1.2/customer.rpgleinc", "src/orders/v1.2/customer", "src/orders/v1.2/customer.rpgle", "src/orders/v1.2/customer.rpgleinc"}},
+		// Relative paths stay inside the project.
+		{file, "/copy ./a.rpgle", "./a.rpgle", []string{"a.rpgle", "src/orders/a.rpgle"}},
+		{file, "/copy ../common/a.rpgle", "../common/a.rpgle", []string{"src/common/a.rpgle"}},
+		{file, "/copy x//y/../a.rpgle", "x//y/../a.rpgle", []string{"x/a.rpgle", "src/orders/x/a.rpgle"}},
+		{file, "/copy ../../a.rpgle", "../../a.rpgle", []string{"a.rpgle"}},
+		{file, "/copy ../../../a.rpgle", "../../../a.rpgle", []string{}},
+		{file, "/copy ../../src/orders/a.rpgle", "../../src/orders/a.rpgle", []string{"src/orders/a.rpgle"}},
+		{"ORDER.rpgle", "/copy ../a.rpgle", "../a.rpgle", []string{}},
+		{"ORDER.rpgle", "/copy copybooks/a.rpgle", "copybooks/a.rpgle", []string{"copybooks/a.rpgle"}},
+		{file, "/copy /project/a.rpgle", "/project/a.rpgle", []string{"project/a.rpgle"}},
+		{file, "/copy /../a.rpgle", "/../a.rpgle", []string{"a.rpgle"}},
+		{file, "/copy common\\a.rpgle", "common\\a.rpgle", []string{"common/a.rpgle", "src/orders/common/a.rpgle"}},
+		// In quotes it is always a path.
+		{file, "/copy 'my files/a.rpgle'", "my files/a.rpgle", []string{"my files/a.rpgle", "src/orders/my files/a.rpgle"}},
+		{file, `/copy "it's a.rpgle" comment`, "it's a.rpgle", []string{"it's a.rpgle", "src/orders/it's a.rpgle"}},
+		{file, "/copy 'a,b.rpgle'", "a,b.rpgle", []string{"a,b.rpgle", "src/orders/a,b.rpgle"}},
+		{"ORDER.rpgle", "/copy 'MEMBER'", "MEMBER", []string{"MEMBER", "MEMBER.rpgle", "MEMBER.rpgleinc"}},
+		// Everything after a blank is a comment.
+		{file, "/copy SRCFILE,MEMBER // prices, a/b", "SRCFILE,MEMBER", []string{"**/SRCFILE/MEMBER.*"}},
+		{file, "/copy \t MEMBER\tprices, a/b", "MEMBER", []string{"**/QRPGLESRC/MEMBER.*"}},
+		{file, "/copy\u00a0MEMBER\u00a0prices", "MEMBER", []string{"**/QRPGLESRC/MEMBER.*"}},
+		{file, "/copy 'a.rpgle' // it's", "a.rpgle", []string{"a.rpgle", "src/orders/a.rpgle"}},
+		{file, "/copy Größe/Maß.rpgle", "Größe/Maß.rpgle", []string{"Größe/Maß.rpgle", "src/orders/Größe/Maß.rpgle"}},
+	}
+	for _, tt := range tests {
+		// Every copybook can include others, whatever its format is.
+		for _, text := range []string{freeLine + tt.directive, "\n      " + tt.directive} {
+			unit := Parse(sourceFile(tt.file), text)
+			checkUnit(t, text, unit)
+			if len(unit.References) != 1 || len(unit.Diagnostics) != 0 {
+				t.Errorf("%q: got\n%s\n%s", text, describeReferences(unit.References), describeDiagnostics(unit.Diagnostics))
+				continue
+			}
+			r := unit.References[0]
+			if r.Type != model.DependencyIncludes || r.Name.Text != tt.name || !slices.Equal(r.PathPatterns, tt.want) || r.Location.StartLine != 2 || len(r.Scope) != 0 {
+				t.Errorf("%q: got %+v, want %q with %q", text, r, tt.name, tt.want)
+			}
+		}
+	}
+}
+
+func TestIncludes(t *testing.T) {
+	const noFile = "The directive does not name a file."
+	checkReferencesFree(t, []referenceCase{
+		{"wherever they are", "/copy A\ndcl-proc p;\n  dcl-ds row;\n  /include B\n    id int(10);\n  end-ds;\nend-proc;\n/copy A",
+			[]string{"INCLUDES A @2-2", "P: INCLUDES B @5-5", "INCLUDES A @9-9"}, nil},
+		{"order", "a();\n/copy B\nc();", []string{"CALLS A @2-2", "INCLUDES B @3-3", "CALLS C @4-4"}, nil},
+		{"inside a statement", "x = a()\n/copy B\nc();", []string{"INCLUDES B @3-3", "CALLS C @4-4"}, []string{"SYNTAX_ERROR@2-2 " + missingSemicolon}},
+		{"no owner is needed", "dcl-proc;\n/copy A\nend-proc;", []string{"INCLUDES A @3-3"}, []string{"SYNTAX_ERROR@2-2 " + missingName}},
+		{"other directives", "/free\n/title copy A\n/end-free", nil, nil},
+		{"in compile-time data", "x = 1;\n**CTDATA A\n/copy B", nil, nil},
+		{"no file", "/copy\n/include // A\n/copy ,A\n/copy A,\n/copy A/,B\n/copy /A,B\n/copy A/B/C,D\n/copy A,B,C\n/copy A,B/C\n/copy ''\n/copy ' '\n/copy 'A\n/copy A/\n/copy .\n/copy ..\n/copy A/..\n/copy /\n/copy A/*.rpgle\n/copy A,*\n/copy *LIBL,A\n/copy ../A,B\n/copy A,..\nreal();",
+			[]string{"CALLS REAL @24-24"}, func() (diagnostics []string) {
+				for line := 2; line <= 23; line++ {
+					diagnostics = append(diagnostics, strings.ReplaceAll("SYNTAX_ERROR@#-# ", "#", strconv.Itoa(line))+noFile)
+				}
+				return diagnostics
+			}()},
+	})
+}

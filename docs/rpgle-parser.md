@@ -6,8 +6,8 @@ The package `internal/parser/rpgle` turns the tokens of the [lexer](lexer.md) in
 |---|---|
 | [Statements](#statements): group tokens, set damaged statements apart | Done |
 | [Declarations](#declarations) and [scopes](#scopes) | Done |
-| [References](#references): calls | Done |
-| References: `/copy`, files, `extname`, SQL | Not implemented |
+| [References](#references): calls, `/copy` and `/include` | Done |
+| References: files, `extname`, SQL | Not implemented |
 
 The parser is not connected to the command line yet.
 
@@ -171,7 +171,7 @@ A reference is a place in the code that may become a [dependency](data-model.md#
 
 - **Scope** is the enclosing procedure, or empty. A data structure never owns a reference.
 - **Location** is the whole statement, on all its lines.
-- Damaged statements create no references. Neither does a procedure whose name cannot be read, because the owner is not known.
+- Damaged statements create no references. Neither does the code of a procedure whose name cannot be read, because the owner is not known.
 
 The parser only reports what a file contains. Looking up names, declarations in copybooks, the values of constants, and `UNKNOWN_SYMBOL` and similar diagnostics are the work of the [resolver](analysis-pipeline.md#6-resolve-references).
 
@@ -196,6 +196,28 @@ These are not candidates:
 - subfields after a dot: `row.items(1)`
 
 In other places such words are ordinary names: `callp open(a);` calls `OPEN`, and `x = date(y);` calls `DATE`.
+
+### Includes
+
+`/copy` and `/include` create a reference of the type `INCLUDES` with the target kind `FILE`, in both source formats and also inside other declarations. The name is the argument as written, without quotes. `pathPatterns` says which files it can mean, in order of preference. For a directive in `src/orders/ORDER.rpgle`:
+
+| Argument | `pathPatterns` |
+|---|---|
+| `LIB/SRCFILE,MEMBER` | `**/LIB/SRCFILE/MEMBER.*`<br>`**/SRCFILE/MEMBER.*` |
+| `SRCFILE,MEMBER` or `*LIBL/SRCFILE,MEMBER` | `**/SRCFILE/MEMBER.*` |
+| `MEMBER` | `**/QRPGLESRC/MEMBER.*` |
+| `copybooks/customer.rpgleinc` | `copybooks/customer.rpgleinc`<br>`src/orders/copybooks/customer.rpgleinc` |
+| `../customer` | `src/customer`<br>`src/customer.rpgle`<br>`src/customer.rpgleinc` |
+| `/project/customer.rpgleinc` | `project/customer.rpgleinc` |
+
+- The [forms of the argument](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/cdcopy.htm) are told apart by a comma, a slash or a dot. An argument in single or double quotes is always a path.
+- The argument ends at a blank, and everything after it is a comment. A path with blanks needs quotes.
+- `**/` at the start and `.*` at the end are the only wildcards. All other characters stand for themselves.
+- The case is kept. Paths use `/`, and `\` is read as `/`. The parts `.` and `..` are resolved without looking at the file system.
+- Patterns that lead out of the project are left out. If none is left, the list is empty and the reference is kept: the resolver reports it like any other missing file.
+- A directive without a usable name, such as `/copy LIB/,MEMBER`, gets `SYNTAX_ERROR`.
+
+A directive with an owner that is not known still creates a reference, because the source of an include is the file.
 
 ## Column-limited sources
 

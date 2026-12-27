@@ -146,6 +146,7 @@ The resolver works in this order:
 2. **Entities.** Programs, procedures and variables get their identifiers. If a name is declared twice in one scope, the first declaration is used and the resolver reports `DUPLICATE_DECLARATION`. A prototype and the procedure it describes are not duplicates, and neither are declarations in different files. A prototype with `extpgm` describes a program, so it cannot share its name with a procedure. What a duplicate contains is [not used](symbol-resolver.md#duplicate-declarations).
 3. **Calls.** Names are looked up as described below.
 4. **Database objects.** Tables and columns are created from SQL references, `extname` and `dcl-f`. The details are in [Symbol Resolver](symbol-resolver.md#tables-and-columns).
+5. **Resolved project.** The results are merged, files get their [final status](symbol-resolver.md#final-status), all lists are sorted, and dependencies and diagnostics are numbered. Later stages keep the order and the numbers, because impact paths refer to them.
 
 **Roles** are found by following include directives:
 
@@ -182,7 +183,7 @@ A name that only another procedure includes is therefore not visible. Directives
 
 The details are in [Symbol Resolver](symbol-resolver.md#calls).
 
-If an external name is a named constant, its literal value is used. If it is a variable, the target is known only at run time: see [dynamic calls](#dynamic-calls) and [native files](#native-files).
+If an external name is a named constant, its literal value is used. If this value is no name, such as an empty text, the call or declaration gets `UNSUPPORTED_SYNTAX`. If the external name is a variable, the target is known only at run time: see [dynamic calls](#dynamic-calls) and [native files](#native-files).
 
 **Tables** are identified by the name written in the code. `SALES.CUSTOMERS` and `SALES/CUSTOMERS` are the same table.
 
@@ -220,7 +221,7 @@ The result shows what **may** be affected. It does not check whether a particula
 
 ### 9. Write JSON report
 
-The lists are sorted, dependencies and diagnostics are numbered, and the report is written in the [canonical JSON format](data-model.md#json-format). Numbering uses the final sort order and happens before stage 8, because impact paths refer to dependency numbers.
+The report is written in the [canonical JSON format](data-model.md#json-format). The order of the lists and the numbers of dependencies and diagnostics come from [stage 6](#6-resolve-references) and are not changed.
 
 ## Special cases
 
@@ -236,6 +237,7 @@ The lists are sorted, dependencies and diagnostics are numbered, and the report 
 | Circular includes | All, as usual | `CIRCULAR_INCLUDE` |
 | Unknown program | To an external program | `UNKNOWN_PROGRAM` |
 | Dynamic call | None | `DYNAMIC_CALL` |
+| Constant that contains no valid name | None | `UNSUPPORTED_SYNTAX` |
 | Ambiguous reference | One for each candidate | `AMBIGUOUS_REFERENCE` |
 
 ### Unsupported syntax

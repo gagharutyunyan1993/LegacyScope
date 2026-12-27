@@ -70,7 +70,7 @@ After escaping, `.`, `:` and `@` can only be separators, except for a `.` inside
 **Guarantees:**
 
 - **Unique.** Escaping separates different names. Programs that share a name all get a path. Within one scope a name belongs to one declaration of any kind; a second one is dropped with `DUPLICATE_DECLARATION`.
-- **Deterministic and independent of scan order.** Entity identifiers use only names and paths, never counters. Dependencies and diagnostics are numbered after sorting.
+- **Deterministic and independent of scan order.** Entity identifiers use only names and paths, never counters. Dependencies and diagnostics are numbered after sorting, by the [Symbol Resolver](symbol-resolver.md#order-and-numbers).
 - **Stable.** Repeated analysis of the same project gives the same identifiers. Changing the project can change them: a second program `ORDER` adds a path to the first one, and dependency and diagnostic numbers are only meaningful within one report.
 
 Identifiers are opaque to consumers. Use entity fields instead of splitting an identifier.
@@ -190,7 +190,7 @@ A file in a recognized language, whether or not it could be parsed.
 | Status | Meaning |
 |---|---|
 | `PARSED` | Every statement was recognized. Names can still be unresolved or dynamic |
-| `PARTIAL` | The file has at least one `SYNTAX_ERROR`, `UNSUPPORTED_SYNTAX`, `UNSUPPORTED_SQL` or `UNSUPPORTED_NATIVE_IO`. No other code changes the status |
+| `PARTIAL` | The file has at least one `SYNTAX_ERROR`, `UNSUPPORTED_SYNTAX`, `UNSUPPORTED_SQL` or `UNSUPPORTED_NATIVE_IO`, whether the parser or the [resolver](symbol-resolver.md#final-status) reports it. No other code changes the status |
 | `FAILED` | The file could not be read or decoded, or the parser failed |
 | `SKIPPED` | The language or source format is not supported |
 

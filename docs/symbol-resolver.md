@@ -2,15 +2,16 @@
 
 The package `internal/resolver` decides what the names in the parsed files of a project refer to. It carries out [stage 6](analysis-pipeline.md#6-resolve-references) of the analysis.
 
-| Part | State |
-|---|---|
-| Includes, roles and status of files: `ResolveIncludes` | Done, described here |
-| Programs, procedures, variables and the symbol table: `BuildEntities` | Done, described [below](#entities) |
-| Calls, external programs and external procedures: `ResolveCalls` | Done, described [below](#calls) |
-| Tables, native files and columns: `ResolveDatabase` | Done, described [below](#tables-and-columns) |
-| Merging and numbering of the results | Not implemented |
+`Resolve` is the entry point for the pipeline. It carries out these steps and [merges their results](#resolved-project):
 
-The package works only on the [intermediate representation](data-model.md#intermediate-representation). It opens no files, calls no parser and does not change its input.
+| Step | Task |
+|---|---|
+| `ResolveIncludes` | Includes and roles of files, described first |
+| `BuildEntities` | [Programs, procedures, variables](#entities) and the symbol table |
+| `ResolveCalls` | [Calls](#calls), external programs and external procedures |
+| `ResolveDatabase` | [Tables, columns and native files](#tables-and-columns) |
+
+The package works only on the [intermediate representation](data-model.md#intermediate-representation). It opens no files, calls no parser, writes no JSON and does not change its input.
 
 ## Contract of ResolveIncludes
 
@@ -30,7 +31,7 @@ func ResolveIncludes(sources []Source) (*Result, error)
 
 | Field | Content |
 |---|---|
-| `Files` | All files, sorted by path, with their final role and status |
+| `Files` | All files, sorted by path, with their final role. The status takes only the diagnostics of the parser into account; `Resolve` [completes it](#final-status) |
 | `Files[i].Unit` | The `ParsedUnit` if its declarations and references count, otherwise `nil`. The next steps only look at files with a unit |
 | `Files[i].Included` | The files that this one includes directly, in the order of the directives and without repetitions. Files of the same directive are sorted by path. Directives in procedures count as well, so this list does not say [which names are visible](#visible-names) |
 | `Includes` | One link for each directive and each file it matches, with resolution, scope, number of the enclosing procedure and location. `UnknownOwner` says that this procedure has no readable name |
@@ -40,7 +41,7 @@ Files refer to each other by their position in `Files`.
 
 The links have no source entity yet, because programs and procedures do not exist at this point. `BuildEntities` [adds it](#owners-of-includes).
 
-An error is returned only if the input contradicts itself: a path is given twice, a unit belongs to another file, or the status does not fit the unit. This is a mistake of the caller, never a problem of the analyzed project.
+An error is returned only if the input contradicts itself: a path is given twice, a unit or a diagnostic belongs to another file, the identifier does not fit the path, or the status does not fit the unit. This is a mistake of the caller, never a problem of the analyzed project.
 
 ## Steps
 
@@ -131,7 +132,7 @@ func BuildEntities(files *Result) (*Entities, error)
 |---|---|
 | `Programs` | One for each file with the role `PROGRAM_SOURCE`, in the order of the files |
 | `Procedures`, `Variables` | One for each declaration that is used, in the order of the files and of the source |
-| `Includes` | The `INCLUDES` dependencies, not numbered yet |
+| `Includes` | The `INCLUDES` dependencies, not numbered yet. Two directives in one line that include the same file are one dependency |
 | `Diagnostics` | One `DUPLICATE_DECLARATION` for each declaration that is not used, not numbered yet. Diagnostics of `ResolveIncludes` are not repeated |
 
 ```mermaid
@@ -144,7 +145,7 @@ flowchart LR
     E --> I[Owners of includes]
 ```
 
-An error is returned only if the result of a parser contradicts itself, for example if the owner of a declaration does not exist. This is a mistake in the program, never a problem of the analyzed project.
+An error is returned only if the result of a parser contradicts itself, for example if the owner of a declaration does not exist, or if a declaration or reference has no place in its file: this place becomes the evidence. This is a mistake in the program, never a problem of the analyzed project.
 
 External programs and procedures do not exist at this point. They are created when [calls](#calls) are resolved.
 
@@ -462,6 +463,60 @@ Within one source, two references of the same type to the same target with the s
 ### Performance of tables and columns
 
 Time and memory grow in proportion to the number of references and of dependencies. All tables with a name are found with one map lookup. A list of candidates that many columns share is read once. Lists with the same tables, as for the aliases in `FROM T A, T B`, count as one, and the same column with the same candidates is worked out once. The result itself can be large: 100 columns with 100 candidates each are 10,000 dependencies. This is checked by `TestTimeOfDatabase` and `BenchmarkDatabase`.
+
+There is one exception. If hundreds of statements stand in the same line, each reads another list of tables, all lists contain the same table without a schema, and hundreds of schemas have a table with this name, the time grows with the square of their number, although the result does not: `... from T, U1; ... from T, U2;` and so on. With 1,000 statements and 1,000 schemas, this takes about half a second. An improvement is [planned](mvp-scope.md#planned-for-v020).
+
+## Resolved project
+
+```go
+func Resolve(sources []Source, config Config) (*ResolvedProject, error)
+```
+
+`ResolvedProject` contains all lists of the [report](data-model.md#analysisresult) except for the impact: files, programs, procedures, variables, tables, columns, dependencies and diagnostics. No list is `nil`, and nothing in it is shared with the sources.
+
+```mermaid
+flowchart TD
+    A[Sources] --> B[ResolveIncludes]
+    B --> C[BuildEntities]
+    C --> D[ResolveCalls]
+    C --> E[ResolveDatabase]
+    B --> F[Merge]
+    C --> F
+    D --> F
+    E --> F
+    F --> G[Final status of files]
+    G --> H[Sort and number]
+    H --> I[ResolvedProject]
+```
+
+If the input contradicts itself, there is an error and no result. The conditions are those of `ResolveIncludes` and `BuildEntities`.
+
+### Merged lists
+
+- Entities inside and outside of the project are in the same lists; `external` tells them apart.
+- `externalName` of a procedure whose name is in a constant is filled in from `Calls.Exports`.
+- The diagnostics of the scanner and the parsers are already in the result of `ResolveIncludes`, so they are not added again. Diagnostics that are equal in all fields are kept once.
+
+### Final status
+
+A parsed file is `PARTIAL` if any step reports one of the [codes that say so](data-model.md#sourcefile) for it. This can be known only after all steps: here, the text of the constant is no name of a file.
+
+```rpgle
+dcl-c NAME '';
+dcl-ds row extname(NAME) end-ds;   // UNSUPPORTED_SYNTAX, so the file is PARTIAL
+```
+
+- The file is the one in `fileId` of the diagnostic. A problem in a copybook does not change the programs that include it. A call that fails because of a constant in a copybook is a problem of the calling file.
+- `FAILED` and `SKIPPED` never change.
+- `mayHideDependencies` has no influence. A file with only a `DYNAMIC_CALL` is `PARSED`.
+
+### Order and numbers
+
+`Resolve` puts all lists in the [order of the report](data-model.md#analysisresult) and numbers dependencies and diagnostics from 1. It does so, and not the report, because paths in the impact analysis refer to the numbers. The report keeps them. The order of the sources has no influence.
+
+### Performance of Resolve
+
+Merging is linear and sorting takes O(n log n). This is checked by `TestTimeOfResolve` and the benchmarks `BenchmarkResolve...`; `BenchmarkMerge` measures only what is added to the steps.
 
 ## Limitations
 

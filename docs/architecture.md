@@ -107,7 +107,7 @@ Its structure is described in [Data model: intermediate representation](data-mod
 |---|---|
 | **Purpose** | Create entities and decide what every name refers to |
 | **Input** | All recognized files with their status, and the `ParsedUnit` of each parsed file |
-| **Output** | Entities, `Dependency` list, final role and status of each file, diagnostics |
+| **Output** | Entities, `Dependency` list, final role and status of each file, diagnostics; all sorted, and dependencies and diagnostics numbered |
 | **Depends on** | Intermediate representation, data model |
 | **Error handling** | Names that cannot be resolved never stop the stage. See [special cases](analysis-pipeline.md#special-cases) |
 | **Boundaries** | The only component that assigns entity identifiers and creates dependencies. Never guesses: if several targets fit, all are reported as `AMBIGUOUS` |
@@ -147,7 +147,7 @@ The algorithm is described in [Analysis pipeline: stage 8](analysis-pipeline.md#
 | **Output** | JSON document in the [canonical format](data-model.md#json-format) |
 | **Depends on** | Data model |
 | **Error handling** | Output cannot be written: fatal. An output path that is one of the analyzed source files is rejected |
-| **Boundaries** | Does no analysis. Contains paths and line numbers but no source text |
+| **Boundaries** | Does no analysis and keeps the order and numbers of the resolver. Contains paths and line numbers but no source text |
 
 ## Error policy
 

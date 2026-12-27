@@ -2,7 +2,7 @@
 
 An open, local-first analyzer for understanding and modernizing legacy enterprise codebases.
 
-> **Status:** early development. The design is complete and the command line exists, but the analysis itself is not implemented yet.
+> **Status:** early development. The command line exists, and RPGLE sources can be parsed and resolved into entities, dependencies and diagnostics. These parts are not connected yet: the dependency graph, the impact analysis and the JSON report are still missing.
 
 ## What it will do
 
@@ -47,7 +47,7 @@ This creates the executable `legacyscope` (`legacyscope.exe` on Windows) in `bac
 - [Lexer](docs/lexer.md): tokens, positions and error recovery
 - [RPGLE parser](docs/rpgle-parser.md): statements, declarations, scopes and recovery after syntax errors
 - [SQL parser](docs/sql-parser.md): tables and columns in embedded SQL statements
-- [Symbol resolver](docs/symbol-resolver.md): included files, roles of files, programs, procedures, variables, the symbol table and calls
+- [Symbol resolver](docs/symbol-resolver.md): included files, roles of files, programs, procedures, variables, the symbol table, calls, tables and the resolved project
 - [MVP scope](docs/mvp-scope.md): what the first version supports
 - [Architecture decisions](docs/adr/): why the project is built the way it is
 - [Reference samples](samples/rpgle/README.md): RPGLE projects with expected analysis results

@@ -1,6 +1,7 @@
 package graph
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -13,8 +14,9 @@ type entity struct {
 	path   string  // only for files
 }
 
-// collectEntities returns all entities, sorted by identifier. In this way, not
-// even the choice between several errors depends on the order of the input.
+// collectEntities returns all entities, sorted by identifier. Not even the
+// choice between several errors may depend on the order of the input, so
+// entities with the same identifier, which is an error, are sorted by kind.
 func collectEntities(in Input) []entity {
 	all := make([]entity, 0, len(in.Files)+len(in.Programs)+len(in.Procedures)+len(in.Variables)+len(in.Tables)+len(in.Columns))
 	for _, f := range in.Files {
@@ -39,7 +41,9 @@ func collectEntities(in Input) []entity {
 	for i := range in.Columns {
 		all = append(all, entity{Node: Node{ID: in.Columns[i].ID, Kind: KindColumn}, parent: &in.Columns[i].TableID})
 	}
-	slices.SortFunc(all, func(a, b entity) int { return strings.Compare(a.ID, b.ID) })
+	slices.SortFunc(all, func(a, b entity) int {
+		return cmp.Or(strings.Compare(a.ID, b.ID), strings.Compare(string(a.Kind), string(b.Kind)))
+	})
 	return all
 }
 

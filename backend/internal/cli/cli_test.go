@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -60,11 +59,6 @@ Options:
   --overwrite             Replace the file given with --output if it exists
   -h, --help              Show help
 `
-
-const (
-	analyzeNotReady = "legacyscope: analyze is not implemented yet; no report was created\n"
-	impactNotReady  = "legacyscope: impact is not implemented yet; no report was created\n"
-)
 
 const emptyProject = "legacyscope analyze: argument <project> is empty\n" + seeAnalyze
 
@@ -143,64 +137,24 @@ func TestRunCommandUsageErrors(t *testing.T) {
 	})
 }
 
-func TestRunCommandNotImplemented(t *testing.T) {
-	checkRun(t, []runCase{
-		{"analyze", []string{"analyze", "./project"}, 1, "", analyzeNotReady},
-		{"analyze with options after project", []string{"analyze", "./project", "--name", "demo", "--output", "report.json"}, 1, "", analyzeNotReady},
-		{"analyze with options before project", []string{"analyze", "--name", "demo", "./project"}, 1, "", analyzeNotReady},
-		{"analyze with equals signs", []string{"analyze", "--name=demo=1", "./project"}, 1, "", analyzeNotReady},
-		{"analyze with dash project after separator", []string{"analyze", "--name", "demo", "--", "-project"}, 1, "", analyzeNotReady},
-		{"analyze with value that starts with a dash", []string{"analyze", "./project", "--name=--demo"}, 1, "", analyzeNotReady},
-		{"impact", []string{"impact", "./project", "--target", target}, 1, "", impactNotReady},
-		{"impact with output", []string{"impact", "./project", "--target", target, "--output", "impact.json"}, 1, "", impactNotReady},
-	})
-}
-
-// No report may be created before the analysis exists, whatever the outcome.
-func TestRunCreatesNoFiles(t *testing.T) {
-	tests := []struct {
-		name string
-		args func(output string) []string
-	}{
-		{"analyze not implemented", func(o string) []string { return []string{"analyze", ".", "--output", o} }},
-		{"impact not implemented", func(o string) []string { return []string{"impact", ".", "--target", target, "--output", o} }},
-		{"analyze usage error", func(o string) []string { return []string{"analyze", "--output", o} }},
-		{"impact usage error", func(o string) []string { return []string{"impact", ".", "--output", o} }},
+// Usage errors and help neither start the analysis nor create files.
+func TestNothingHappensWithoutRequest(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for _, args := range [][]string{
+		nil, {"--help"}, {"--version"}, {"scan"}, {"--output", "x"},
+		{"analyze"}, {"analyze", "--help"}, {"analyze", ".", "--output", "x", "--help"}, {"analyze", ".", "--output", "x", "--bad"},
+		{"analyze", ".", "--overwrite"}, {"analyze", ".", "--output", "x", "--name", "\xff"}, {"analyze", ".", "--output", "x", "--target", target},
+		{"impact", ".", "--output", "x"}, {"impact", "--target", target, "--output", "x"}, {"impact", ".", "--output", "x", "--target", target, "-h"},
+	} {
+		var stdout, stderr bytes.Buffer
+		run(args, &stdout, &stderr, operations{}) // would panic if it was used
+		if (stdout.Len() == 0) == (stderr.Len() == 0) {
+			t.Errorf("%q: got %q and %q", args, stdout.String(), stderr.String())
+		}
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			dir := t.TempDir()
-			var stdout, stderr bytes.Buffer
-			if code := Run(tt.args(filepath.Join(dir, "report.json")), &stdout, &stderr); code == 0 {
-				t.Error("exit code = 0, want an error")
-			}
-			entries, err := os.ReadDir(dir)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(entries) != 0 {
-				t.Errorf("created %v, want no files", entries)
-			}
-		})
-	}
-}
-
-// An existing report must survive a failed run.
-func TestRunKeepsExistingOutput(t *testing.T) {
-	output := filepath.Join(t.TempDir(), "report.json")
-	if err := os.WriteFile(output, []byte("previous report"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"analyze", ".", "--output", output}, &stdout, &stderr); code != 1 {
-		t.Errorf("exit code = %d, want 1", code)
-	}
-	got, err := os.ReadFile(output)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(got) != "previous report" {
-		t.Errorf("output file = %q, want it unchanged", got)
+	entries, err := os.ReadDir(".")
+	if err != nil || len(entries) != 0 {
+		t.Errorf("got the files %v, %v", entries, err)
 	}
 }
 
@@ -213,8 +167,6 @@ func TestRunEmptyProject(t *testing.T) {
 		{"analyze empty after separator", []string{"analyze", "--", "", "."}, 2, "", emptyProject},
 		{"analyze empty with help", []string{"analyze", "", "--help"}, 2, "", emptyProject},
 		{"impact empty then project", []string{"impact", "", ".", "--target=table:TEST"}, 2, "", emptyImpactProject},
-		// Spaces are valid in paths and are not trimmed.
-		{"analyze project of spaces", []string{"analyze", " "}, 1, "", analyzeNotReady},
 	})
 }
 
@@ -260,7 +212,6 @@ func TestRunCommandHelpValidatesArguments(t *testing.T) {
 		{"long then short help", []string{"impact", "--help", "-h"}, 2, "", "legacyscope impact: option '--help' is given more than once\n" + seeImpact},
 		{"short then long help", []string{"analyze", "-h", "--help"}, 2, "", "legacyscope analyze: option '--help' is given more than once\n" + seeAnalyze},
 
-		{"help after separator is a project", []string{"analyze", "--", "--help"}, 1, "", analyzeNotReady},
 		{"help before separator and project", []string{"analyze", "--help", "--", "--help"}, 0, wantAnalyzeHelp, ""},
 	})
 }

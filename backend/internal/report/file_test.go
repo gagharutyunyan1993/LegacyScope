@@ -667,3 +667,40 @@ func TestConcurrentFiles(t *testing.T) {
 		})
 	}
 }
+
+// Exactly one of many reports gets the name, and none of the others replaces it.
+func TestConcurrentCreation(t *testing.T) {
+	newProject(t)
+	want := tree(t)
+	for round := range 5 {
+		output := "report" + string(rune('a'+round)) + ".json"
+		results := make([]*model.AnalysisResult, 32)
+		for i := range results {
+			results[i] = projectResult(strings.Repeat(string(rune('A'+i)), 100_000))
+		}
+		errs := make([]error, len(results))
+		start := make(chan struct{})
+		var group sync.WaitGroup
+		for i := range errs {
+			group.Go(func() {
+				<-start
+				errs[i] = WriteFile(output, "project", results[i], CreateOnly)
+			})
+		}
+		close(start)
+		group.Wait()
+		created := 0
+		for i, err := range errs {
+			if err == nil {
+				created++
+				want[output] = referenceReport(*results[i])
+			} else if !errors.Is(err, fs.ErrExist) {
+				t.Error(err)
+			}
+		}
+		if created != 1 {
+			t.Errorf("%d reports were created, want 1", created)
+		}
+		checkTree(t, want) // complete, and no temporary files
+	}
+}

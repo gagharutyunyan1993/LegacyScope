@@ -1,0 +1,13 @@
+purpose: A subroutine is a part of the program or procedure. EXSR creates no dependency, the calls in the subroutine do.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_73/rzasd/hscope.htm (subroutines belong to the procedure that defines them)
+
+dependencies:
+program:APP | CALLS | procedure:APP.PROCESS | APP.rpgle:4
+program:APP | CALLS | program:WRITELOG | APP.rpgle:8
+program:APP | CALLS | program:WRITELOG | APP.rpgle:12
+procedure:APP.PROCESS | CALLS | program:WRITELOG | APP.rpgle:19
+
+impact: program:WRITELOG | complete
+1 | program:APP
+1 | procedure:APP.PROCESS

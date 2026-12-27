@@ -1,0 +1,12 @@
+purpose: A statement with calls on several lines, with comments between them. The evidence is the whole statement.
+sources: SYNTHETIC
+basis: docs/data-model.md#dependency
+
+dependencies:
+program:APP | CALLS | program:RESERVE | APP.rpgle:8-12
+program:APP | CALLS | procedure:APP.QUANTITYOF | APP.rpgle:8-12
+program:APP | CALLS | procedure:APP.QUANTITYOF | APP.rpgle:14-16
+program:APP | CALLS | program:HASSTOCK | APP.rpgle:17-18
+
+impact: program:RESERVE | complete
+1 | program:APP

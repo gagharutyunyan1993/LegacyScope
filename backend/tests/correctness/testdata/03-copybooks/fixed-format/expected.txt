@@ -1,0 +1,15 @@
+purpose: A copybook with fixed-format D specifications, which are not supported.
+sources: SYNTHETIC
+basis: docs/mvp-scope.md#supported-constructs
+
+dependencies:
+program:APP | INCLUDES | file:QCPYSRC/OLDPROTO.rpgle | APP.rpgle:2
+program:APP | INCLUDES | file:QCPYSRC/NEWPROTO.rpgle | APP.rpgle:3
+program:APP | CALLS | program:NEWPGM | APP.rpgle:5
+
+unsupported:
+UNSUPPORTED_SYNTAX | QCPYSRC/OLDPROTO.rpgle:1-2
+UNKNOWN_SYMBOL | APP.rpgle:4
+
+impact: program:NEWPGM | incomplete
+1 | program:APP

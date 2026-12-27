@@ -1,0 +1,14 @@
+purpose: A copybook that includes others. Its names are visible in the program, and a change of the last one reaches the program.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/cdcopy.htm (the inserted files may contain /COPY)
+
+dependencies:
+program:APP | INCLUDES | file:copybooks/all.rpgleinc | APP.rpgle:2
+program:APP | CALLS | program:POSTORD | APP.rpgle:3
+file:copybooks/all.rpgleinc | INCLUDES | file:copybooks/programs.rpgleinc | copybooks/all.rpgleinc:2
+file:copybooks/programs.rpgleinc | INCLUDES | file:copybooks/names.rpgleinc | copybooks/programs.rpgleinc:2
+
+impact: file:copybooks/names.rpgleinc | complete
+1 | file:copybooks/programs.rpgleinc
+2 | file:copybooks/all.rpgleinc
+3 | program:APP

@@ -1,0 +1,8 @@
+**FREE
+dcl-proc logText;
+  dcl-pi *n;
+    text varchar(100) const;
+  end-pi;
+  dcl-pr writeLog extpgm('WRITELOG') end-pr;
+  writeLog();
+end-proc;

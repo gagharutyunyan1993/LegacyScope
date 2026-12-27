@@ -1,0 +1,18 @@
+purpose: Damaged SQL statements between correct ones.
+sources: INTENTIONALLY_INVALID
+basis: docs/sql-parser.md#diagnostics
+
+dependencies:
+program:APP | READS | table:ORDERS | APP.sqlrpgle:3
+program:APP | READS | column:ORDERS.ID | APP.sqlrpgle:3
+program:APP | REFERENCES | column:ORDERS.ID | APP.sqlrpgle:3
+program:APP | DELETES | table:REQUESTS | APP.sqlrpgle:7
+program:APP | REFERENCES | column:REQUESTS.STATE | APP.sqlrpgle:7
+
+diagnostics:
+SYNTAX_ERROR | APP.sqlrpgle:4
+SYNTAX_ERROR | APP.sqlrpgle:5
+SYNTAX_ERROR | APP.sqlrpgle:6
+
+impact: column:REQUESTS.STATE | incomplete
+1 | program:APP

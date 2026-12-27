@@ -1,0 +1,23 @@
+purpose: Three tables with correlation names, with and without AS.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/db2/rbafzjoinedt.htm
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/db2/rbafzc2cornm.htm
+
+dependencies:
+program:APP | READS | table:ORDERLINES | APP.sqlrpgle:4-10
+program:APP | READS | table:ITEMS | APP.sqlrpgle:4-10
+program:APP | READS | table:CUSTOMERS | APP.sqlrpgle:4-10
+program:APP | READS | column:CUSTOMERS.NAME | APP.sqlrpgle:4-10
+program:APP | READS | column:ORDERLINES.QUANTITY | APP.sqlrpgle:4-10
+program:APP | READS | column:ITEMS.PRICE | APP.sqlrpgle:4-10
+program:APP | REFERENCES | column:ITEMS.CODE | APP.sqlrpgle:4-10
+program:APP | REFERENCES | column:ORDERLINES.ITEM_CODE | APP.sqlrpgle:4-10
+program:APP | REFERENCES | column:CUSTOMERS.ID | APP.sqlrpgle:4-10
+program:APP | REFERENCES | column:ORDERLINES.CUSTOMER_ID | APP.sqlrpgle:4-10
+program:APP | REFERENCES | column:ORDERLINES.ORDER_ID | APP.sqlrpgle:4-10
+
+impact: column:ITEMS.PRICE | complete
+1 | program:APP
+
+impact: column:ORDERLINES.CUSTOMER_ID | complete
+1 | program:APP

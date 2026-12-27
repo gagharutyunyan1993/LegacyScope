@@ -1,0 +1,15 @@
+purpose: Four programs that call each other in a row. A change reaches the first one over three steps.
+sources: SYNTHETIC
+basis: docs/impact-analysis.md#search
+
+dependencies:
+program:ENTRY | CALLS | program:ORDER | ENTRY.rpgle:3
+program:ORDER | CALLS | program:INVOICE | ORDER.rpgle:3
+program:INVOICE | CALLS | program:LEDGER | INVOICE.rpgle:3
+
+impact: program:LEDGER | complete
+1 | program:INVOICE
+2 | program:ORDER
+3 | program:ENTRY
+
+impact: program:ENTRY | complete

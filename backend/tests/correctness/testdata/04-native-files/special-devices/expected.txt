@@ -1,0 +1,19 @@
+purpose: Devices and forms of DCL-F that are not supported: SEQ, SPECIAL, LIKEFILE and TEMPLATE.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/freefiledef.htm
+basis: docs/analysis-pipeline.md#native-files (UNSUPPORTED_SYNTAX)
+
+dependencies:
+program:APP | REFERENCES | table:ORDERS | APP.rpgle:6 | ALL_COLUMNS
+
+diagnostics:
+UNSUPPORTED_NATIVE_IO | APP.rpgle:6
+
+unsupported:
+UNSUPPORTED_SYNTAX | APP.rpgle:2
+UNSUPPORTED_SYNTAX | APP.rpgle:3
+UNSUPPORTED_SYNTAX | APP.rpgle:4
+UNSUPPORTED_SYNTAX | APP.rpgle:5
+
+impact: table:ORDERS | incomplete
+1 | program:APP

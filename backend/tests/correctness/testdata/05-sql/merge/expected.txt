@@ -1,0 +1,15 @@
+purpose: MERGE is not supported. The statements around it are.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-merge
+
+dependencies:
+program:APP | UPDATES | table:ITEMS | APP.sqlrpgle:2
+program:APP | UPDATES | column:ITEMS.STOCK | APP.sqlrpgle:2
+program:APP | REFERENCES | column:ITEMS.CODE | APP.sqlrpgle:2
+program:APP | DELETES | table:REQUESTS | APP.sqlrpgle:9
+
+unsupported:
+UNSUPPORTED_SQL | APP.sqlrpgle:3-8
+
+impact: table:REQUESTS | incomplete
+1 | program:APP

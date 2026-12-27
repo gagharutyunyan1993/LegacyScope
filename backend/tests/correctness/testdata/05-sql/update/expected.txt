@@ -1,0 +1,19 @@
+purpose: UPDATE with constants, host variables and expressions that read other columns.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/db2/rbafzupdt.htm
+
+dependencies:
+program:APP | UPDATES | table:ACCOUNTS | APP.sqlrpgle:3-8
+program:APP | UPDATES | column:ACCOUNTS.BALANCE | APP.sqlrpgle:3-8
+program:APP | UPDATES | column:ACCOUNTS.STATUS | APP.sqlrpgle:3-8
+program:APP | UPDATES | column:ACCOUNTS.CHANGED | APP.sqlrpgle:3-8
+program:APP | READS | column:ACCOUNTS.BALANCE | APP.sqlrpgle:3-8
+program:APP | READS | column:ACCOUNTS.FEE | APP.sqlrpgle:3-8
+program:APP | REFERENCES | column:ACCOUNTS.ID | APP.sqlrpgle:3-8
+program:APP | UPDATES | table:ITEMS | APP.sqlrpgle:9
+program:APP | UPDATES | column:ITEMS.STOCK | APP.sqlrpgle:9
+program:APP | READS | column:ITEMS.STOCK | APP.sqlrpgle:9
+program:APP | REFERENCES | column:ITEMS.CODE | APP.sqlrpgle:9
+
+impact: column:ACCOUNTS.FEE | complete
+1 | program:APP

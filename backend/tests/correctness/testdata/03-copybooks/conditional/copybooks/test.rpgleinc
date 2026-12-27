@@ -1,0 +1,2 @@
+**FREE
+dcl-pr sendTest extpgm('SENDTEST') end-pr;

@@ -1,0 +1,16 @@
+purpose: A procedure without END-PROC. The next procedure and its calls have the right owner.
+sources: INTENTIONALLY_INVALID
+basis: docs/rpgle-parser.md#missing-end-keywords
+
+dependencies:
+program:APP | CALLS | procedure:APP.ONE | APP.rpgle:4
+program:APP | CALLS | procedure:APP.TWO | APP.rpgle:5
+procedure:APP.ONE | CALLS | program:FIRST | APP.rpgle:9
+procedure:APP.TWO | CALLS | program:SECOND | APP.rpgle:12
+
+diagnostics:
+SYNTAX_ERROR | APP.rpgle:8
+
+impact: program:SECOND | incomplete
+1 | program:APP
+1 | procedure:APP.TWO

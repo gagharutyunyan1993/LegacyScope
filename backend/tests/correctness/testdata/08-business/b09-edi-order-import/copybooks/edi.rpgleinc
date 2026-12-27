@@ -1,0 +1,10 @@
+**FREE
+dcl-ds ediHeader_t qualified template;
+  messageId char(20);
+  partner char(10);
+  orderNumber char(20);
+end-ds;
+dcl-pr validate ind;
+  header likeds(ediHeader_t) const;
+  reason varchar(100);
+end-pr;

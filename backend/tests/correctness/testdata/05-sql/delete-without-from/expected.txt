@@ -1,0 +1,12 @@
+purpose: The keyword FROM of DELETE is optional on IBM i.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-delete (the FROM keyword is optional)
+
+dependencies:
+program:APP | DELETES | table:ORDERS | APP.sqlrpgle:2
+program:APP | REFERENCES | column:ORDERS.STATUS | APP.sqlrpgle:2
+program:APP | DELETES | table:ORDERLINES | APP.sqlrpgle:3
+program:APP | REFERENCES | column:ORDERLINES.STATUS | APP.sqlrpgle:3
+
+impact: table:ORDERLINES | complete
+1 | program:APP

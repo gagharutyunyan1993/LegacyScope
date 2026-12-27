@@ -1,0 +1,13 @@
+purpose: ENDIF is missing. The structure of blocks does not matter for the dependencies, so nothing is lost.
+sources: INTENTIONALLY_INVALID
+basis: docs/analysis-pipeline.md#4-parse (statements that cannot create a dependency are only searched for calls)
+
+dependencies:
+program:APP | CALLS | program:FIRST | APP.rpgle:4
+program:APP | CALLS | program:FIRST | APP.rpgle:6
+program:APP | CALLS | procedure:APP.WORK | APP.rpgle:8
+procedure:APP.WORK | CALLS | program:FIRST | APP.rpgle:12
+
+impact: program:FIRST | complete
+1 | program:APP
+1 | procedure:APP.WORK

@@ -1,0 +1,16 @@
+purpose: Two copybooks that include each other.
+sources: INTENTIONALLY_INVALID
+basis: docs/symbol-resolver.md#circular-includes (one diagnostic, at the first directive of the first file)
+
+dependencies:
+program:APP | INCLUDES | file:copybooks/a.rpgleinc | APP.rpgle:2
+program:APP | CALLS | program:START | APP.rpgle:3
+file:copybooks/a.rpgleinc | INCLUDES | file:copybooks/b.rpgleinc | copybooks/a.rpgleinc:2
+file:copybooks/b.rpgleinc | INCLUDES | file:copybooks/a.rpgleinc | copybooks/b.rpgleinc:2
+
+diagnostics:
+CIRCULAR_INCLUDE | copybooks/a.rpgleinc:2
+
+impact: file:copybooks/b.rpgleinc | complete
+1 | file:copybooks/a.rpgleinc
+2 | program:APP

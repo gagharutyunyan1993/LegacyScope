@@ -1,0 +1,53 @@
+purpose: A batch with one main procedure starts all steps of the evening. One step is in COBOL, one is an old RPG program.
+sources: SYNTHETIC
+basis: docs/analysis-pipeline.md#unknown-programs and docs/impact-analysis.md#completeness
+
+dependencies:
+program:EODRUN | INCLUDES | file:copybooks/steps.rpgleinc | EODRUN.sqlrpgle:3
+procedure:EODRUN.RUNENDOFDAY | CALLS | procedure:EODRUN.ISWORKDAY | EODRUN.sqlrpgle:9
+procedure:EODRUN.RUNENDOFDAY | CALLS | program:ORDCLOSE | EODRUN.sqlrpgle:12
+procedure:EODRUN.RUNENDOFDAY | CALLS | program:ORDARCH | EODRUN.sqlrpgle:13
+procedure:EODRUN.RUNENDOFDAY | CALLS | program:INTEREST | EODRUN.sqlrpgle:14
+procedure:EODRUN.RUNENDOFDAY | CALLS | program:STATPRT | EODRUN.sqlrpgle:15
+procedure:EODRUN.RUNENDOFDAY | WRITES | table:BATCHLOG | EODRUN.sqlrpgle:18
+procedure:EODRUN.RUNENDOFDAY | WRITES | column:BATCHLOG.STEP | EODRUN.sqlrpgle:18
+procedure:EODRUN.RUNENDOFDAY | WRITES | column:BATCHLOG.FINISHED | EODRUN.sqlrpgle:18
+procedure:EODRUN.ISWORKDAY | READS | table:HOLIDAYS | EODRUN.sqlrpgle:26
+procedure:EODRUN.ISWORKDAY | REFERENCES | column:HOLIDAYS.HOLIDAY | EODRUN.sqlrpgle:26
+program:ORDCLOSE | UPDATES | table:ORDERS | ORDCLOSE.sqlrpgle:5
+program:ORDCLOSE | UPDATES | column:ORDERS.STATUS | ORDCLOSE.sqlrpgle:5
+program:ORDCLOSE | REFERENCES | column:ORDERS.DELIVERED_ON | ORDCLOSE.sqlrpgle:5
+program:ORDCLOSE | REFERENCES | column:ORDERS.STATUS | ORDCLOSE.sqlrpgle:5
+program:ORDARCH | WRITES | table:ORDERS_ARCHIVE | ORDARCH.sqlrpgle:5 | ALL_COLUMNS
+program:ORDARCH | READS | table:ORDERS | ORDARCH.sqlrpgle:5 | ALL_COLUMNS
+program:ORDARCH | REFERENCES | column:ORDERS.CLOSED_ON | ORDARCH.sqlrpgle:5
+program:ORDARCH | DELETES | table:ORDERS | ORDARCH.sqlrpgle:6
+program:ORDARCH | REFERENCES | column:ORDERS.CLOSED_ON | ORDARCH.sqlrpgle:6
+
+diagnostics:
+UNKNOWN_PROGRAM | EODRUN.sqlrpgle:14
+UNKNOWN_PROGRAM | EODRUN.sqlrpgle:15
+
+unsupported:
+UNSUPPORTED_LANGUAGE | INTEREST.cbl
+UNSUPPORTED_FORMAT | STATPRT.rpgle
+
+impact: column:ORDERS.STATUS | incomplete
+1 | program:ORDARCH
+1 | program:ORDCLOSE
+2 | program:EODRUN
+2 | procedure:EODRUN.RUNENDOFDAY
+
+impact: table:HOLIDAYS | incomplete
+1 | program:EODRUN
+1 | procedure:EODRUN.ISWORKDAY
+2 | procedure:EODRUN.RUNENDOFDAY
+
+impact: program:INTEREST | incomplete
+1 | program:EODRUN
+1 | procedure:EODRUN.RUNENDOFDAY
+
+impact: column:ORDERS_ARCHIVE.TOTAL | incomplete
+1 | program:ORDARCH
+2 | program:EODRUN
+2 | procedure:EODRUN.RUNENDOFDAY

@@ -1,0 +1,18 @@
+purpose: Subqueries in WHERE, in the select list, in FROM and in SET are not supported. The next statement is not affected.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/db2/rbafztabref.htm
+basis: docs/mvp-scope.md#supported-constructs
+
+dependencies:
+program:APP | DELETES | table:WORKTABLE | APP.sqlrpgle:8
+program:APP | REFERENCES | column:WORKTABLE.STATE | APP.sqlrpgle:8
+
+unsupported:
+UNSUPPORTED_SQL | APP.sqlrpgle:3
+UNSUPPORTED_SQL | APP.sqlrpgle:4
+UNSUPPORTED_SQL | APP.sqlrpgle:5
+UNSUPPORTED_SQL | APP.sqlrpgle:6
+UNSUPPORTED_SQL | APP.sqlrpgle:7
+
+impact: table:WORKTABLE | incomplete
+1 | program:APP

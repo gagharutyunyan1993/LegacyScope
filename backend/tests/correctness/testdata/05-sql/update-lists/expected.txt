@@ -1,0 +1,18 @@
+purpose: UPDATE with a list of columns in parentheses, and SET ROW, which changes all columns.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/db2/rbafzupdt.htm (ROW identifies all the columns)
+
+dependencies:
+program:APP | UPDATES | table:CUSTOMERS | APP.sqlrpgle:6
+program:APP | UPDATES | column:CUSTOMERS.CITY | APP.sqlrpgle:6
+program:APP | UPDATES | column:CUSTOMERS.ZIP | APP.sqlrpgle:6
+program:APP | READS | column:CUSTOMERS.OLD_ZIP | APP.sqlrpgle:6
+program:APP | REFERENCES | column:CUSTOMERS.ID | APP.sqlrpgle:6
+program:APP | UPDATES | table:SETTINGS | APP.sqlrpgle:7 | ALL_COLUMNS
+program:APP | REFERENCES | column:SETTINGS.ID | APP.sqlrpgle:7
+
+impact: column:SETTINGS.THEME | complete
+1 | program:APP
+
+impact: column:CUSTOMERS.OLD_ZIP | complete
+1 | program:APP

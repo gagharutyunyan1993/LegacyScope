@@ -1,0 +1,11 @@
+purpose: Paths relative to the directory of the including file. The project root comes first.
+sources: SYNTHETIC
+basis: docs/analysis-pipeline.md#5-build-intermediate-representation
+
+dependencies:
+program:APP | INCLUDES | file:src/shared/types.rpgleinc | src/orders/APP.rpgle:2
+program:APP | INCLUDES | file:src/orders/local.rpgleinc | src/orders/APP.rpgle:3
+program:APP | INCLUDES | file:src/shared/names.rpgleinc | src/orders/APP.rpgle:4
+
+impact: file:src/orders/local.rpgleinc | complete
+1 | program:APP

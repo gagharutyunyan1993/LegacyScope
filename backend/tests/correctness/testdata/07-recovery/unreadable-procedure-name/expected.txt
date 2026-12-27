@@ -1,0 +1,14 @@
+purpose: DCL-PROC without a name. The owner of its code is not known, so the code is left out; the code after it is not.
+sources: INTENTIONALLY_INVALID
+basis: docs/rpgle-parser.md#damaged-declarations
+
+dependencies:
+program:APP | CALLS | procedure:APP.GOOD | APP.rpgle:4
+procedure:APP.GOOD | CALLS | program:SECOND | APP.rpgle:12
+
+diagnostics:
+SYNTAX_ERROR | APP.rpgle:7
+
+impact: program:SECOND | incomplete
+1 | program:APP
+1 | procedure:APP.GOOD

@@ -1,0 +1,13 @@
+purpose: A call through a procedure pointer.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/fkwhandler.htm (procedure pointers with POINTER(*PROC))
+basis: docs/mvp-scope.md#supported-constructs
+
+dependencies:
+program:APP | CALLS | procedure:APP.FINISH | APP.rpgle:7
+
+unsupported:
+DYNAMIC_CALL | APP.rpgle:6
+
+impact: procedure:APP.FINISH | incomplete
+0 | program:APP

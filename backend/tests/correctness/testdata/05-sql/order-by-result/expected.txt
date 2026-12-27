@@ -1,0 +1,12 @@
+purpose: ORDER BY with a number and with the name of a result. Both are no columns of the table.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statement-order-by-clause
+
+dependencies:
+program:APP | READS | table:SALES | APP.sqlrpgle:2-6
+program:APP | READS | column:SALES.REGION | APP.sqlrpgle:2-6
+program:APP | READS | column:SALES.AMOUNT | APP.sqlrpgle:2-6
+program:APP | REFERENCES | column:SALES.REGION | APP.sqlrpgle:2-6
+
+impact: column:SALES.REGION | complete
+1 | program:APP

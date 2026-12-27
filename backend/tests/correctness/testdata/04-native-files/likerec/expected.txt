@@ -1,0 +1,12 @@
+purpose: LIKEREC, LIKEDS and *N use definitions that exist already. Only the file itself is a dependency.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/freedatastructure.htm
+
+dependencies:
+program:APP | REFERENCES | table:ITEMS | APP.rpgle:2 | ALL_COLUMNS
+
+diagnostics:
+UNSUPPORTED_NATIVE_IO | APP.rpgle:2
+
+impact: table:ITEMS | incomplete
+1 | program:APP

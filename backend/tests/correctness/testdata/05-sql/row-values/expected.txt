@@ -1,0 +1,13 @@
+purpose: Comparison of several columns at once.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_75/pdf/rbafzpdf.pdf (basic predicate with row values)
+
+dependencies:
+program:APP | READS | table:PRICES | APP.sqlrpgle:3-5
+program:APP | READS | column:PRICES.ID | APP.sqlrpgle:3-5
+program:APP | REFERENCES | column:PRICES.ITEM_CODE | APP.sqlrpgle:3-5
+program:APP | REFERENCES | column:PRICES.VALID_FROM | APP.sqlrpgle:3-5
+program:APP | REFERENCES | column:PRICES.STATE | APP.sqlrpgle:3-5
+
+impact: column:PRICES.VALID_FROM | complete
+1 | program:APP

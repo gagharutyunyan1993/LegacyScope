@@ -1,0 +1,13 @@
+purpose: An SQL comment without its end. Only this statement is lost.
+sources: INTENTIONALLY_INVALID
+basis: docs/lexer.md#errors (UNTERMINATED_COMMENT: the next semicolon ends the statement)
+
+dependencies:
+program:APP | CALLS | program:FIRST | APP.sqlrpgle:5
+program:APP | DELETES | table:REQUESTS | APP.sqlrpgle:6
+
+diagnostics:
+SYNTAX_ERROR | APP.sqlrpgle:4
+
+impact: program:FIRST | incomplete
+1 | program:APP

@@ -1,0 +1,16 @@
+purpose: Host variables with subfields and indicators and with the names of columns. They are never columns.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=programming-coding-sql-statements-in-ile-rpg-applications
+
+dependencies:
+program:APP | READS | table:CUSTOMERS | APP.sqlrpgle:10-13
+program:APP | READS | column:CUSTOMERS.NAME | APP.sqlrpgle:10-13
+program:APP | READS | column:CUSTOMERS.EMAIL | APP.sqlrpgle:10-13
+program:APP | REFERENCES | column:CUSTOMERS.ID | APP.sqlrpgle:10-13
+program:APP | REFERENCES | column:CUSTOMERS.STATE | APP.sqlrpgle:10-13
+program:APP | UPDATES | table:CUSTOMERS | APP.sqlrpgle:14-16
+program:APP | UPDATES | column:CUSTOMERS.EMAIL | APP.sqlrpgle:14-16
+program:APP | REFERENCES | column:CUSTOMERS.ID | APP.sqlrpgle:14-16
+
+impact: column:CUSTOMERS.STATE | complete
+1 | program:APP

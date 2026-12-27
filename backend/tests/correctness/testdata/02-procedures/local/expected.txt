@@ -1,0 +1,16 @@
+purpose: Procedures of a program. The source of a call is the innermost procedure, and variables with the same names do not matter.
+sources: SYNTHETIC
+basis: docs/data-model.md#dependency
+
+dependencies:
+program:APP | CALLS | procedure:APP.ORDERTOTAL | APP.rpgle:5
+procedure:APP.ORDERTOTAL | CALLS | procedure:APP.LINETOTAL | APP.rpgle:13
+procedure:APP.ORDERTOTAL | CALLS | program:WRITELOG | APP.rpgle:14
+
+impact: procedure:APP.LINETOTAL | complete
+0 | program:APP
+1 | procedure:APP.ORDERTOTAL
+
+impact: program:WRITELOG | complete
+1 | program:APP
+1 | procedure:APP.ORDERTOTAL

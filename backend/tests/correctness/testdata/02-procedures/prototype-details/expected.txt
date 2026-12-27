@@ -1,0 +1,10 @@
+purpose: Prototypes with unnamed parameters, DCL-PARM, options and descriptors. Nothing in them is a call.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.4.0?topic=parameters-prototypes
+
+dependencies:
+program:APP | CALLS | procedure:SEARCHING.FINDROWS | APP.rpgle:13
+
+impact: procedure:SEARCHING.FINDROWS | complete
+0 | program:SEARCHING
+1 | program:APP

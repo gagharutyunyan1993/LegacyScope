@@ -1,0 +1,14 @@
+purpose: The same copybook directly and through another one. Its prototype exists once.
+sources: SYNTHETIC
+basis: docs/analysis-pipeline.md#6-resolve-references (copybooks are not pasted into programs)
+
+dependencies:
+program:APP | INCLUDES | file:copybooks/base.rpgleinc | APP.rpgle:2
+program:APP | INCLUDES | file:copybooks/base.rpgleinc | APP.rpgle:4
+program:APP | INCLUDES | file:copybooks/more.rpgleinc | APP.rpgle:3
+program:APP | CALLS | program:RUN | APP.rpgle:5
+file:copybooks/more.rpgleinc | INCLUDES | file:copybooks/base.rpgleinc | copybooks/more.rpgleinc:2
+
+impact: file:copybooks/base.rpgleinc | complete
+1 | file:copybooks/more.rpgleinc
+1 | program:APP

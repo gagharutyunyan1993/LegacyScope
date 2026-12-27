@@ -1,0 +1,14 @@
+purpose: Two modules export the same name. The sources do not say which one is bound.
+sources: SYNTHETIC
+basis: docs/mvp-scope.md#known-limitations (binding is not known) and docs/analysis-pipeline.md#ambiguous-references
+
+dependencies:
+program:APP | CALLS | procedure:TAXAT.CALCTAX | APP.rpgle:4 | AMBIGUOUS
+program:APP | CALLS | procedure:TAXDE.CALCTAX | APP.rpgle:4 | AMBIGUOUS
+
+diagnostics:
+AMBIGUOUS_REFERENCE | APP.rpgle:4
+
+impact: procedure:TAXAT.CALCTAX | complete
+0 | program:TAXAT
+1 | program:APP

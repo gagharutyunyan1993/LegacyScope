@@ -1,0 +1,10 @@
+purpose: Programs with only the first line, without anything, and with comments only.
+sources: SYNTHETIC
+basis: docs/analysis-pipeline.md#4-parse
+
+dependencies:
+program:APP | CALLS | program:STUB | APP.rpgle:4
+program:APP | CALLS | program:NOTES | APP.rpgle:5
+
+impact: program:STUB | complete
+1 | program:APP

@@ -1,0 +1,18 @@
+purpose: A copybook that takes a structure from a table. A change of the table reaches all programs that include it.
+sources: SYNTHETIC
+basis: docs/data-model.md#dependency (the source is the copybook) and docs/impact-analysis.md#search
+
+dependencies:
+program:ORDERS | INCLUDES | file:copybooks/customer.rpgleinc | ORDERS.rpgle:2
+program:BILLING | INCLUDES | file:copybooks/customer.rpgleinc | BILLING.rpgle:2
+file:copybooks/customer.rpgleinc | REFERENCES | table:CUSTOMERS | copybooks/customer.rpgleinc:2 | ALL_COLUMNS
+
+impact: table:CUSTOMERS | complete
+1 | file:copybooks/customer.rpgleinc
+2 | program:BILLING
+2 | program:ORDERS
+
+impact: column:CUSTOMERS.CREDIT_LIMIT | complete
+1 | file:copybooks/customer.rpgleinc
+2 | program:BILLING
+2 | program:ORDERS

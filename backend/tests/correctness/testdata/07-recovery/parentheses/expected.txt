@@ -1,0 +1,15 @@
+purpose: Unbalanced parentheses in a declaration and in calls. The damaged call is lost, but not without a trace.
+sources: INTENTIONALLY_INVALID
+basis: docs/rpgle-parser.md#damaged-statements
+
+dependencies:
+program:APP | CALLS | program:SECOND | APP.rpgle:10
+program:APP | CALLS | program:FIRST | APP.rpgle:11
+
+diagnostics:
+SYNTAX_ERROR | APP.rpgle:6
+SYNTAX_ERROR | APP.rpgle:8
+SYNTAX_ERROR | APP.rpgle:9
+
+impact: program:FIRST | incomplete
+1 | program:APP

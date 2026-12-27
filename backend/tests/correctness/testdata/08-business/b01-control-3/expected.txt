@@ -1,0 +1,30 @@
+purpose: The control example with two libraries and another file with dynamic SQL.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-prepare
+basis: docs/impact-analysis.md#completeness
+
+dependencies:
+program:APP | INCLUDES | file:post.rpgleinc | APP.sqlrpgle:2
+program:APP | READS | table:ORDERS | APP.sqlrpgle:6-12
+program:APP | READS | table:CUSTOMERS | APP.sqlrpgle:6-12
+program:APP | READS | column:ORDERS.AMOUNT | APP.sqlrpgle:6-12
+program:APP | REFERENCES | column:CUSTOMERS.ID | APP.sqlrpgle:6-12
+program:APP | REFERENCES | column:CUSTOMERS.STATUS | APP.sqlrpgle:6-12
+program:APP | REFERENCES | column:ORDERS.CUSTOMER_ID | APP.sqlrpgle:6-12
+program:APP | CALLS | program:POSTORD@LIBA/POSTORD.rpgle | APP.sqlrpgle:15 | AMBIGUOUS
+program:APP | CALLS | program:POSTORD@LIBB/POSTORD.rpgle | APP.sqlrpgle:15 | AMBIGUOUS
+
+diagnostics:
+AMBIGUOUS_REFERENCE | APP.sqlrpgle:15
+
+unsupported:
+DYNAMIC_SQL | QUERY.sqlrpgle:3
+
+impact: column:CUSTOMERS.STATUS | incomplete
+1 | program:APP
+
+impact: program:POSTORD@LIBA/POSTORD.rpgle | incomplete
+1 | program:APP
+
+impact: table:ORDERS | incomplete
+1 | program:APP

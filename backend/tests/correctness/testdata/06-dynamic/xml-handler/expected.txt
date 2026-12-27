@@ -1,0 +1,17 @@
+purpose: XML-SAX with %HANDLER calls the procedure for every event.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_75/pdf/sc092508.pdf (operation code XML-SAX and built-in function %HANDLER)
+basis: docs/mvp-scope.md#supported-constructs (unsupported constructs always produce a diagnostic)
+
+dependencies:
+program:APP | CALLS | procedure:APP.FINISH | APP.rpgle:11
+
+unsupported:
+UNSUPPORTED_SYNTAX | APP.rpgle:10
+
+impact: procedure:APP.ONEVENT | incomplete
+0 | program:APP
+
+known: ISSUE-064 | %PADDR and %HANDLER pass a procedure on without a diagnostic
+missing diagnostic: UNSUPPORTED_SYNTAX | APP.rpgle:10
+impact of procedure:APP.ONEVENT: complete

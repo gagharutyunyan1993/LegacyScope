@@ -1,0 +1,5 @@
+**FREE
+dcl-ds custRow qualified;
+  id int(10);
+  name varchar(50);
+end-ds;

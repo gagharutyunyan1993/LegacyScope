@@ -1,0 +1,14 @@
+purpose: A name without any declaration. A program with this name exists, but guessing would not be proof.
+sources: INTENTIONALLY_INVALID
+basis: docs/symbol-resolver.md#calls (a name that is not declared is never compared with the names of files)
+
+dependencies:
+program:APP | CALLS | program:INVOICE | APP.rpgle:4
+
+diagnostics:
+UNKNOWN_SYMBOL | APP.rpgle:3
+
+impact: program:PAYMENT | incomplete
+
+impact: program:INVOICE | incomplete
+1 | program:APP

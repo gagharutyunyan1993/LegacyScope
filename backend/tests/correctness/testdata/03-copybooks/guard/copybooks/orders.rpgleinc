@@ -1,0 +1,7 @@
+**FREE
+/if defined(ORDERS_INCLUDED)
+/eof
+/endif
+/define ORDERS_INCLUDED
+
+dcl-pr postOrder extpgm('POSTORD') end-pr;

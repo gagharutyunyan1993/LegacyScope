@@ -1,0 +1,12 @@
+purpose: EXEC SQL INCLUDE of a member next to the program. SQLCA is a built-in structure and no file.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-include
+
+dependencies:
+program:APP | INCLUDES | file:src/CUSTROW.rpgleinc | src/APP.sqlrpgle:3
+program:APP | READS | table:CUSTOMERS | src/APP.sqlrpgle:4-5
+program:APP | READS | column:CUSTOMERS.NAME | src/APP.sqlrpgle:4-5
+program:APP | REFERENCES | column:CUSTOMERS.ID | src/APP.sqlrpgle:4-5
+
+impact: file:src/CUSTROW.rpgleinc | complete
+1 | program:APP

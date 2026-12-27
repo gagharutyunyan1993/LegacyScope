@@ -1,0 +1,14 @@
+purpose: A prototype with OVERLOAD chooses the procedure by the types of the parameters. This is not supported.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_74/rzasd/dkwoverload.htm
+basis: docs/rpgle-parser.md#external-names (UNSUPPORTED_SYNTAX) and docs/symbol-resolver.md#external-names (the prototype is left out)
+
+dependencies:
+program:APP | CALLS | procedure:APP.FORMATTIME | APP.rpgle:12
+
+unsupported:
+UNSUPPORTED_SYNTAX | APP.rpgle:8
+UNKNOWN_SYMBOL | APP.rpgle:11
+
+impact: procedure:APP.FORMATTIME | incomplete
+0 | program:APP

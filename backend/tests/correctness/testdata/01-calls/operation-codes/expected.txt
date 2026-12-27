@@ -1,0 +1,14 @@
+purpose: Operation codes and built-in functions with parentheses are not calls; calls in their operands are.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.4.0?topic=operations-operation-codes
+
+dependencies:
+program:APP | REFERENCES | table:CUSTOMERS | APP.rpgle:3 | ALL_COLUMNS
+program:APP | CALLS | procedure:nextKey | APP.rpgle:15
+
+diagnostics:
+UNSUPPORTED_NATIVE_IO | APP.rpgle:3
+UNKNOWN_PROCEDURE | APP.rpgle:15
+
+impact: procedure:nextKey | incomplete
+1 | program:APP

@@ -1,0 +1,15 @@
+purpose: Constants with the names of files. One of them stands in a copybook, one contains a library.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/dextnam.htm (literals or named constants)
+
+dependencies:
+program:APP | INCLUDES | file:copybooks/files.rpgleinc | APP.rpgle:2
+program:APP | REFERENCES | table:ORDERS | APP.rpgle:4 | ALL_COLUMNS
+program:APP | REFERENCES | table:ARCHIVE.ORDHIST | APP.rpgle:4 | ALL_COLUMNS
+program:APP | REFERENCES | table:CUSTOMERS | APP.rpgle:5 | ALL_COLUMNS
+
+diagnostics:
+UNSUPPORTED_NATIVE_IO | APP.rpgle:4
+
+impact: table:CUSTOMERS | incomplete
+1 | program:APP

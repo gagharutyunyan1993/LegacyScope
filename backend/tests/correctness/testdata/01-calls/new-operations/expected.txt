@@ -1,0 +1,20 @@
+purpose: Calls in FOR-EACH, in SELECT with an operand, WHEN-IS and WHEN-IN, and in %LIST and %RANGE.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=codes-each-each
+basis: https://www.ibm.com/support/pages/rpg-cafe-spring-2023-select-statement-operand
+
+dependencies:
+program:APP | CALLS | procedure:APP.DEFAULTSTATE | APP.rpgle:7
+program:APP | CALLS | procedure:APP.DEFAULTSTATE | APP.rpgle:14
+program:APP | CALLS | procedure:APP.LASTSTATE | APP.rpgle:17
+program:APP | CALLS | procedure:APP.LASTSTATE | APP.rpgle:25
+program:APP | CALLS | program:OPENORD | APP.rpgle:8
+program:APP | CALLS | program:OPENORD | APP.rpgle:16
+program:APP | CALLS | program:OPENORD | APP.rpgle:20
+program:APP | CALLS | program:OPENORD | APP.rpgle:26
+program:APP | CALLS | program:CLOSEORD | APP.rpgle:11
+program:APP | CALLS | program:CLOSEORD | APP.rpgle:18
+program:APP | CALLS | program:CLOSEORD | APP.rpgle:22
+
+impact: program:OPENORD | complete
+1 | program:APP

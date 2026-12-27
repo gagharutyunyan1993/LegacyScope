@@ -1,0 +1,60 @@
+purpose: Orders that another system has written to two tables are checked and taken over. Wrong ones are marked.
+sources: SYNTHETIC
+basis: docs/sql-parser.md#references and docs/impact-analysis.md
+
+dependencies:
+program:EDIIMPORT | INCLUDES | file:copybooks/edi.rpgleinc | EDIIMPORT.sqlrpgle:2
+program:EDIIMPORT | READS | table:EDI_HEADERS | EDIIMPORT.sqlrpgle:6-12
+program:EDIIMPORT | READS | column:EDI_HEADERS.MESSAGE_ID | EDIIMPORT.sqlrpgle:6-12
+program:EDIIMPORT | READS | column:EDI_HEADERS.PARTNER | EDIIMPORT.sqlrpgle:6-12
+program:EDIIMPORT | READS | column:EDI_HEADERS.ORDER_NUMBER | EDIIMPORT.sqlrpgle:6-12
+program:EDIIMPORT | REFERENCES | column:EDI_HEADERS.STATE | EDIIMPORT.sqlrpgle:6-12
+program:EDIIMPORT | REFERENCES | column:EDI_HEADERS.RECEIVED_AT | EDIIMPORT.sqlrpgle:6-12
+program:EDIIMPORT | CALLS | procedure:EDICHECK.VALIDATE | EDIIMPORT.sqlrpgle:17
+program:EDIIMPORT | CALLS | procedure:EDIIMPORT.IMPORTORDER | EDIIMPORT.sqlrpgle:18
+program:EDIIMPORT | UPDATES | table:EDI_HEADERS | EDIIMPORT.sqlrpgle:19
+program:EDIIMPORT | UPDATES | column:EDI_HEADERS.STATE | EDIIMPORT.sqlrpgle:19
+program:EDIIMPORT | UPDATES | table:EDI_HEADERS | EDIIMPORT.sqlrpgle:21
+program:EDIIMPORT | UPDATES | column:EDI_HEADERS.STATE | EDIIMPORT.sqlrpgle:21
+program:EDIIMPORT | UPDATES | column:EDI_HEADERS.REASON | EDIIMPORT.sqlrpgle:21
+procedure:EDIIMPORT.IMPORTORDER | WRITES | table:ORDERS | EDIIMPORT.sqlrpgle:33-35
+procedure:EDIIMPORT.IMPORTORDER | WRITES | column:ORDERS.EXTERNAL_NUMBER | EDIIMPORT.sqlrpgle:33-35
+procedure:EDIIMPORT.IMPORTORDER | WRITES | column:ORDERS.PARTNER | EDIIMPORT.sqlrpgle:33-35
+procedure:EDIIMPORT.IMPORTORDER | WRITES | column:ORDERS.STATUS | EDIIMPORT.sqlrpgle:33-35
+procedure:EDIIMPORT.IMPORTORDER | WRITES | table:ORDERLINES | EDIIMPORT.sqlrpgle:36-41
+procedure:EDIIMPORT.IMPORTORDER | WRITES | column:ORDERLINES.EXTERNAL_NUMBER | EDIIMPORT.sqlrpgle:36-41
+procedure:EDIIMPORT.IMPORTORDER | WRITES | column:ORDERLINES.ITEM_CODE | EDIIMPORT.sqlrpgle:36-41
+procedure:EDIIMPORT.IMPORTORDER | WRITES | column:ORDERLINES.QUANTITY | EDIIMPORT.sqlrpgle:36-41
+procedure:EDIIMPORT.IMPORTORDER | READS | table:EDI_LINES | EDIIMPORT.sqlrpgle:36-41
+procedure:EDIIMPORT.IMPORTORDER | READS | table:PARTNER_ITEMS | EDIIMPORT.sqlrpgle:36-41
+procedure:EDIIMPORT.IMPORTORDER | READS | column:PARTNER_ITEMS.ITEM_CODE | EDIIMPORT.sqlrpgle:36-41
+procedure:EDIIMPORT.IMPORTORDER | READS | column:EDI_LINES.QUANTITY | EDIIMPORT.sqlrpgle:36-41
+procedure:EDIIMPORT.IMPORTORDER | REFERENCES | column:PARTNER_ITEMS.PARTNER_CODE | EDIIMPORT.sqlrpgle:36-41
+procedure:EDIIMPORT.IMPORTORDER | REFERENCES | column:EDI_LINES.ITEM | EDIIMPORT.sqlrpgle:36-41
+procedure:EDIIMPORT.IMPORTORDER | REFERENCES | column:PARTNER_ITEMS.PARTNER | EDIIMPORT.sqlrpgle:36-41
+procedure:EDIIMPORT.IMPORTORDER | REFERENCES | column:EDI_LINES.MESSAGE_ID | EDIIMPORT.sqlrpgle:36-41
+program:EDICHECK | INCLUDES | file:copybooks/edi.rpgleinc | EDICHECK.sqlrpgle:3
+procedure:EDICHECK.VALIDATE | READS | table:PARTNERS | EDICHECK.sqlrpgle:10
+procedure:EDICHECK.VALIDATE | REFERENCES | column:PARTNERS.CODE | EDICHECK.sqlrpgle:10
+procedure:EDICHECK.VALIDATE | REFERENCES | column:PARTNERS.ACTIVE | EDICHECK.sqlrpgle:10
+procedure:EDICHECK.VALIDATE | READS | table:ORDERS | EDICHECK.sqlrpgle:15
+procedure:EDICHECK.VALIDATE | REFERENCES | column:ORDERS.EXTERNAL_NUMBER | EDICHECK.sqlrpgle:15
+
+impact: column:PARTNERS.ACTIVE | complete
+1 | program:EDICHECK
+1 | procedure:EDICHECK.VALIDATE
+2 | program:EDIIMPORT
+
+impact: column:ORDERS.EXTERNAL_NUMBER | complete
+1 | program:EDICHECK
+1 | procedure:EDICHECK.VALIDATE
+1 | program:EDIIMPORT
+1 | procedure:EDIIMPORT.IMPORTORDER
+
+impact: table:EDI_LINES | complete
+1 | program:EDIIMPORT
+1 | procedure:EDIIMPORT.IMPORTORDER
+
+impact: file:copybooks/edi.rpgleinc | complete
+1 | program:EDICHECK
+1 | program:EDIIMPORT

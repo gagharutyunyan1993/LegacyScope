@@ -1,0 +1,10 @@
+purpose: Files on the devices WORKSTN and PRINTER are no tables.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/freefiledef.htm
+basis: docs/analysis-pipeline.md#native-files (neither a dependency nor a diagnostic)
+
+dependencies:
+program:APP | CALLS | program:POSTORD | APP.rpgle:11
+
+impact: program:POSTORD | complete
+1 | program:APP

@@ -1,0 +1,16 @@
+purpose: A schema in both naming styles, the same table name in two schemas, and a column qualified with the table name.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/db2/rbafzch2nam.htm (SQL naming uses a period, system naming a slash)
+
+dependencies:
+program:APP | READS | table:SALES.ORDERS | APP.sqlrpgle:3
+program:APP | READS | column:SALES.ORDERS.ID | APP.sqlrpgle:3
+program:APP | REFERENCES | column:SALES.ORDERS.STATE | APP.sqlrpgle:3
+program:APP | DELETES | table:HISTORY.ORDERS | APP.sqlrpgle:4
+program:APP | REFERENCES | column:HISTORY.ORDERS.ID | APP.sqlrpgle:4
+
+impact: column:HISTORY.ORDERS.ID | complete
+1 | program:APP
+
+impact: column:SALES.ORDERS.STATE | complete
+1 | program:APP

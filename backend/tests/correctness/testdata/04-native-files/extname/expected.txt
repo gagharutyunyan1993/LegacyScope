@@ -1,0 +1,15 @@
+purpose: Data structures that take their subfields from a table, with a format, a kind of fields and a library.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/dextnam.htm
+
+dependencies:
+program:APP | REFERENCES | table:CUSTOMERS | APP.rpgle:2 | ALL_COLUMNS
+program:APP | REFERENCES | table:SALES.ORDERS | APP.rpgle:4 | ALL_COLUMNS
+program:APP | REFERENCES | table:ITEMS | APP.rpgle:7 | ALL_COLUMNS
+program:APP | REFERENCES | table:REGIONS | APP.rpgle:8 | ALL_COLUMNS
+
+impact: column:ITEMS.ITEM_ID | complete
+1 | program:APP
+
+impact: table:SALES.ORDERS | complete
+1 | program:APP

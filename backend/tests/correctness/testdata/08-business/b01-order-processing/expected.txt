@@ -1,0 +1,51 @@
+purpose: Orders are entered for checked customers, get their prices and a total. A menu starts the entry.
+sources: SYNTHETIC
+basis: docs/data-model.md#dependency and docs/impact-analysis.md
+
+dependencies:
+program:MENU | INCLUDES | file:copybooks/orders.rpgleinc | MENU.rpgle:2
+program:MENU | CALLS | program:ORDENTRY | MENU.rpgle:3
+program:ORDENTRY | INCLUDES | file:copybooks/orders.rpgleinc | ORDENTRY.sqlrpgle:2
+program:ORDENTRY | CALLS | program:CUSTCHK | ORDENTRY.sqlrpgle:10
+program:ORDENTRY | CALLS | procedure:ORDENTRY.NEXTORDERID | ORDENTRY.sqlrpgle:15
+program:ORDENTRY | WRITES | table:ORDERS | ORDENTRY.sqlrpgle:16-18
+program:ORDENTRY | WRITES | column:ORDERS.ID | ORDENTRY.sqlrpgle:16-18
+program:ORDENTRY | WRITES | column:ORDERS.CUSTOMER_ID | ORDENTRY.sqlrpgle:16-18
+program:ORDENTRY | WRITES | column:ORDERS.STATUS | ORDENTRY.sqlrpgle:16-18
+program:ORDENTRY | WRITES | column:ORDERS.CREATED_AT | ORDENTRY.sqlrpgle:16-18
+program:ORDENTRY | CALLS | program:ORDPRICE | ORDENTRY.sqlrpgle:19
+procedure:ORDENTRY.NEXTORDERID | READS | table:ORDERS | ORDENTRY.sqlrpgle:25
+procedure:ORDENTRY.NEXTORDERID | READS | column:ORDERS.ID | ORDENTRY.sqlrpgle:25
+program:CUSTCHK | READS | table:CUSTOMERS | CUSTCHK.sqlrpgle:7
+program:CUSTCHK | READS | column:CUSTOMERS.STATUS | CUSTCHK.sqlrpgle:7
+program:CUSTCHK | REFERENCES | column:CUSTOMERS.ID | CUSTCHK.sqlrpgle:7
+program:ORDPRICE | READS | table:ORDERLINES | ORDPRICE.sqlrpgle:6-10
+program:ORDPRICE | READS | table:ITEMS | ORDPRICE.sqlrpgle:6-10
+program:ORDPRICE | READS | column:ORDERLINES.QUANTITY | ORDPRICE.sqlrpgle:6-10
+program:ORDPRICE | READS | column:ITEMS.PRICE | ORDPRICE.sqlrpgle:6-10
+program:ORDPRICE | REFERENCES | column:ITEMS.CODE | ORDPRICE.sqlrpgle:6-10
+program:ORDPRICE | REFERENCES | column:ORDERLINES.ITEM_CODE | ORDPRICE.sqlrpgle:6-10
+program:ORDPRICE | REFERENCES | column:ORDERLINES.ORDER_ID | ORDPRICE.sqlrpgle:6-10
+program:ORDPRICE | UPDATES | table:ORDERS | ORDPRICE.sqlrpgle:11
+program:ORDPRICE | UPDATES | column:ORDERS.TOTAL | ORDPRICE.sqlrpgle:11
+program:ORDPRICE | REFERENCES | column:ORDERS.ID | ORDPRICE.sqlrpgle:11
+
+impact: column:CUSTOMERS.STATUS | complete
+1 | program:CUSTCHK
+2 | program:ORDENTRY
+3 | program:MENU
+
+impact: column:ITEMS.PRICE | complete
+1 | program:ORDPRICE
+2 | program:ORDENTRY
+3 | program:MENU
+
+impact: column:ORDERS.ID | complete
+1 | program:ORDENTRY
+1 | procedure:ORDENTRY.NEXTORDERID
+1 | program:ORDPRICE
+2 | program:MENU
+
+impact: file:copybooks/orders.rpgleinc | complete
+1 | program:MENU
+1 | program:ORDENTRY

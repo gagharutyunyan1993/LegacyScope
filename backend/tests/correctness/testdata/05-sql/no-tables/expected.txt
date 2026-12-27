@@ -1,0 +1,10 @@
+purpose: Statements that name no table are accepted without a diagnostic.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-set-option
+basis: docs/sql-parser.md#statements
+
+dependencies:
+program:APP | DELETES | table:WORKTABLE | APP.sqlrpgle:10
+
+impact: table:WORKTABLE | complete
+1 | program:APP

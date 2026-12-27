@@ -1,0 +1,10 @@
+purpose: The name of a program ends at the first dot of its file name, in upper case.
+sources: SYNTHETIC
+basis: docs/data-model.md#program
+
+dependencies:
+program:APP | CALLS | program:ORDER | app.pgm.rpgle:4
+program:APP | CALLS | program:CUSTOMER | app.pgm.rpgle:5
+
+impact: program:CUSTOMER | complete
+1 | program:APP

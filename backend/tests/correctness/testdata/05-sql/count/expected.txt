@@ -1,0 +1,15 @@
+purpose: COUNT(*) reads the table, but no column. It must not be taken for SELECT *.
+sources: SYNTHETIC
+basis: docs/sql-parser.md#references (COUNT(*) uses no columns)
+
+dependencies:
+program:APP | READS | table:ORDERS | APP.sqlrpgle:3
+program:APP | REFERENCES | column:ORDERS.STATUS | APP.sqlrpgle:3
+program:APP | READS | table:CUSTOMERS | APP.sqlrpgle:4
+program:APP | READS | column:CUSTOMERS.EMAIL | APP.sqlrpgle:4
+
+impact: column:ORDERS.STATUS | complete
+1 | program:APP
+
+impact: table:ORDERS | complete
+1 | program:APP

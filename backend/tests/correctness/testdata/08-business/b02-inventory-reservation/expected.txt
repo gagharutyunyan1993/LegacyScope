@@ -1,0 +1,43 @@
+purpose: A service program knows the available stock. Two programs reserve items through it, one of them directly in the table.
+sources: SYNTHETIC
+basis: docs/symbol-resolver.md#calls and docs/impact-analysis.md#owners
+
+dependencies:
+program:INVLIB | INCLUDES | file:copybooks/inventory.rpgleinc | INVLIB.sqlrpgle:3
+procedure:INVLIB.AVAILABLESTOCK | READS | table:STOCK | INVLIB.sqlrpgle:11
+procedure:INVLIB.AVAILABLESTOCK | READS | column:STOCK.ON_HAND | INVLIB.sqlrpgle:11
+procedure:INVLIB.AVAILABLESTOCK | REFERENCES | column:STOCK.ITEM_CODE | INVLIB.sqlrpgle:11
+procedure:INVLIB.AVAILABLESTOCK | READS | table:RESERVATIONS | INVLIB.sqlrpgle:12-15
+procedure:INVLIB.AVAILABLESTOCK | READS | column:RESERVATIONS.QUANTITY | INVLIB.sqlrpgle:12-15
+procedure:INVLIB.AVAILABLESTOCK | REFERENCES | column:RESERVATIONS.ITEM_CODE | INVLIB.sqlrpgle:12-15
+procedure:INVLIB.AVAILABLESTOCK | REFERENCES | column:RESERVATIONS.RELEASED | INVLIB.sqlrpgle:12-15
+procedure:INVLIB.RESERVESTOCK | CALLS | procedure:INVLIB.AVAILABLESTOCK | INVLIB.sqlrpgle:24
+procedure:INVLIB.RESERVESTOCK | WRITES | table:RESERVATIONS | INVLIB.sqlrpgle:27
+procedure:INVLIB.RESERVESTOCK | WRITES | column:RESERVATIONS.ITEM_CODE | INVLIB.sqlrpgle:27
+procedure:INVLIB.RESERVESTOCK | WRITES | column:RESERVATIONS.QUANTITY | INVLIB.sqlrpgle:27
+program:ORDALLOC | INCLUDES | file:copybooks/inventory.rpgleinc | ORDALLOC.rpgle:2
+program:ORDALLOC | CALLS | procedure:INVLIB.RESERVESTOCK | ORDALLOC.rpgle:3
+program:WEBSTOCK | INCLUDES | file:copybooks/inventory.rpgleinc | WEBSTOCK.rpgle:2
+program:WEBSTOCK | CALLS | procedure:INVLIB.AVAILABLESTOCK | WEBSTOCK.rpgle:7
+program:RELEASE | UPDATES | table:RESERVATIONS | RELEASE.sqlrpgle:2-4
+program:RELEASE | UPDATES | column:RESERVATIONS.RELEASED | RELEASE.sqlrpgle:2-4
+program:RELEASE | REFERENCES | column:RESERVATIONS.CREATED | RELEASE.sqlrpgle:2-4
+
+impact: column:STOCK.ON_HAND | complete
+1 | program:INVLIB
+1 | procedure:INVLIB.AVAILABLESTOCK
+2 | procedure:INVLIB.RESERVESTOCK
+2 | program:WEBSTOCK
+3 | program:ORDALLOC
+
+impact: column:RESERVATIONS.RELEASED | complete
+1 | program:INVLIB
+1 | procedure:INVLIB.AVAILABLESTOCK
+1 | program:RELEASE
+2 | procedure:INVLIB.RESERVESTOCK
+2 | program:WEBSTOCK
+3 | program:ORDALLOC
+
+impact: procedure:INVLIB.RESERVESTOCK | complete
+0 | program:INVLIB
+1 | program:ORDALLOC

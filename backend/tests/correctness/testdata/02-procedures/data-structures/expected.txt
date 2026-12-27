@@ -1,0 +1,9 @@
+purpose: Subfields of an unqualified structure can be used alone and hide nothing else; those of a qualified one only with its name.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=structures-qualifying-data-structure-names
+
+dependencies:
+program:APP | CALLS | procedure:APP.PRICE | APP.rpgle:12
+
+impact: procedure:APP.PRICE | complete
+0 | program:APP

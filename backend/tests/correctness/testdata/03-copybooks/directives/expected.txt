@@ -1,0 +1,14 @@
+purpose: /COPY and /INCLUDE with paths, in quotes, with a comment behind them and with other letter case.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/cdcopy.htm
+
+dependencies:
+program:APP | INCLUDES | file:copybooks/order.rpgleinc | APP.rpgle:2
+program:APP | INCLUDES | file:copybooks/customer.rpgleinc | APP.rpgle:3
+program:APP | INCLUDES | file:copybooks/tax rates.rpgleinc | APP.rpgle:4
+program:APP | INCLUDES | file:copybooks/item.rpgleinc | APP.rpgle:5
+program:APP | CALLS | program:POSTORD | APP.rpgle:7
+program:APP | CALLS | program:LOADCUST | APP.rpgle:8
+
+impact: file:copybooks/order.rpgleinc | complete
+1 | program:APP

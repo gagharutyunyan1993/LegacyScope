@@ -1,0 +1,48 @@
+purpose: The transactions of the bank are compared with those of the ledger. Both tables have the same name in different schemas, and one program does not name the schema.
+sources: SYNTHETIC
+basis: docs/symbol-resolver.md#tables-with-the-same-name
+
+dependencies:
+program:RECONCILE | INCLUDES | file:copybooks/reconcile.rpgleinc | RECONCILE.sqlrpgle:2
+program:RECONCILE | READS | table:LEDGER.TRANSACTIONS | RECONCILE.sqlrpgle:5-11
+program:RECONCILE | READS | table:BANK.TRANSACTIONS | RECONCILE.sqlrpgle:5-11
+program:RECONCILE | READS | column:LEDGER.TRANSACTIONS.ACCOUNT | RECONCILE.sqlrpgle:5-11
+program:RECONCILE | READS | column:LEDGER.TRANSACTIONS.AMOUNT | RECONCILE.sqlrpgle:5-11
+program:RECONCILE | READS | column:BANK.TRANSACTIONS.AMOUNT | RECONCILE.sqlrpgle:5-11
+program:RECONCILE | REFERENCES | column:BANK.TRANSACTIONS.ACCOUNT | RECONCILE.sqlrpgle:5-11
+program:RECONCILE | REFERENCES | column:LEDGER.TRANSACTIONS.ACCOUNT | RECONCILE.sqlrpgle:5-11
+program:RECONCILE | REFERENCES | column:BANK.TRANSACTIONS.REFERENCE | RECONCILE.sqlrpgle:5-11
+program:RECONCILE | REFERENCES | column:LEDGER.TRANSACTIONS.REFERENCE | RECONCILE.sqlrpgle:5-11
+program:RECONCILE | REFERENCES | column:LEDGER.TRANSACTIONS.AMOUNT | RECONCILE.sqlrpgle:5-11
+program:RECONCILE | REFERENCES | column:BANK.TRANSACTIONS.AMOUNT | RECONCILE.sqlrpgle:5-11
+program:RECONCILE | CALLS | program:RECREPORT | RECONCILE.sqlrpgle:15
+program:RECREPORT | WRITES | table:BANK.DIFFERENCES | RECREPORT.sqlrpgle:6
+program:RECREPORT | WRITES | column:BANK.DIFFERENCES.ACCOUNT | RECREPORT.sqlrpgle:6
+program:RECREPORT | WRITES | column:BANK.DIFFERENCES.AMOUNT | RECREPORT.sqlrpgle:6
+program:BANKLOAD | REFERENCES | table:BANKIN.STATEMENT | BANKLOAD.sqlrpgle:2 | ALL_COLUMNS
+program:BANKLOAD | WRITES | table:BANK.TRANSACTIONS | BANKLOAD.sqlrpgle:9
+program:BANKLOAD | WRITES | column:BANK.TRANSACTIONS.ACCOUNT | BANKLOAD.sqlrpgle:9
+program:BANKLOAD | WRITES | column:BANK.TRANSACTIONS.AMOUNT | BANKLOAD.sqlrpgle:9
+program:CLEANUP | DELETES | table:TRANSACTIONS | CLEANUP.sqlrpgle:2 | AMBIGUOUS
+program:CLEANUP | DELETES | table:BANK.TRANSACTIONS | CLEANUP.sqlrpgle:2 | AMBIGUOUS
+program:CLEANUP | DELETES | table:LEDGER.TRANSACTIONS | CLEANUP.sqlrpgle:2 | AMBIGUOUS
+program:CLEANUP | REFERENCES | column:TRANSACTIONS.BOOKED_ON | CLEANUP.sqlrpgle:2 | AMBIGUOUS
+program:CLEANUP | REFERENCES | column:BANK.TRANSACTIONS.BOOKED_ON | CLEANUP.sqlrpgle:2 | AMBIGUOUS
+program:CLEANUP | REFERENCES | column:LEDGER.TRANSACTIONS.BOOKED_ON | CLEANUP.sqlrpgle:2 | AMBIGUOUS
+
+diagnostics:
+AMBIGUOUS_REFERENCE | CLEANUP.sqlrpgle:2
+AMBIGUOUS_REFERENCE | CLEANUP.sqlrpgle:2
+UNSUPPORTED_NATIVE_IO | BANKLOAD.sqlrpgle:2
+
+impact: column:BANK.TRANSACTIONS.AMOUNT | incomplete
+1 | program:BANKLOAD
+1 | program:RECONCILE
+
+impact: table:LEDGER.TRANSACTIONS | incomplete
+1 | program:CLEANUP
+1 | program:RECONCILE
+
+impact: table:BANK.DIFFERENCES | incomplete
+1 | program:RECREPORT
+2 | program:RECONCILE

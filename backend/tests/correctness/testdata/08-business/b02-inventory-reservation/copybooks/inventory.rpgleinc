@@ -1,0 +1,8 @@
+**FREE
+dcl-pr availableStock int(10);
+  itemCode char(10) const;
+end-pr;
+dcl-pr reserveStock ind;
+  itemCode char(10) const;
+  quantity int(10) const;
+end-pr;

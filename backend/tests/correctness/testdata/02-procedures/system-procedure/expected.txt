@@ -1,0 +1,14 @@
+purpose: A procedure of the C library, which is in no source of the project.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/support/pages/converting-c-prototypes-rpg
+
+dependencies:
+program:APP | CALLS | procedure:APP.WAITFOR | APP.rpgle:7
+procedure:APP.WAITFOR | CALLS | procedure:sleep | APP.rpgle:14
+
+diagnostics:
+UNKNOWN_PROCEDURE | APP.rpgle:14
+
+impact: procedure:sleep | incomplete
+1 | program:APP
+1 | procedure:APP.WAITFOR

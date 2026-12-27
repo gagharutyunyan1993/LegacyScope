@@ -1,0 +1,12 @@
+purpose: A copybook in the older format, with sequence numbers in columns 1 to 5 and dates after column 80.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/freestmt.htm (columns 6 and 7 are blank, the code stands in columns 8 to 80)
+
+dependencies:
+program:APP | INCLUDES | file:QCPYSRC/PROTO.rpgle | APP.rpgle:2
+program:APP | CALLS | program:POSTORD | APP.rpgle:3
+file:QCPYSRC/PROTO.rpgle | INCLUDES | file:QCPYSRC/TYPES.rpgle | QCPYSRC/PROTO.rpgle:7
+
+impact: file:QCPYSRC/TYPES.rpgle | complete
+1 | file:QCPYSRC/PROTO.rpgle
+2 | program:APP

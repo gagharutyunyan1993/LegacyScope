@@ -1,0 +1,18 @@
+purpose: A procedure of a service program is called from two programs through prototypes.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.4.0?topic=parameters-prototypes (without EXTPROC, the external name is the name in upper case)
+
+dependencies:
+procedure:CUSTLIB.GETCUSTOMERNAME | CALLS | procedure:CUSTLIB.FORMAT | CUSTLIB.rpgle:8
+program:INVOICE | CALLS | procedure:CUSTLIB.GETCUSTOMERNAME | INVOICE.rpgle:5
+program:SHIPMENT | CALLS | procedure:CUSTLIB.GETCUSTOMERNAME | SHIPMENT.rpgle:6
+
+impact: procedure:CUSTLIB.FORMAT | complete
+0 | program:CUSTLIB
+1 | procedure:CUSTLIB.GETCUSTOMERNAME
+2 | program:INVOICE
+2 | program:SHIPMENT
+
+impact: program:CUSTLIB | complete
+1 | program:INVOICE
+1 | program:SHIPMENT

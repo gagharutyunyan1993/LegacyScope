@@ -1,0 +1,14 @@
+purpose: END-PROC and END-DS without a beginning. The code after them belongs to the program.
+sources: INTENTIONALLY_INVALID
+basis: docs/rpgle-parser.md#missing-end-keywords
+
+dependencies:
+program:APP | CALLS | program:FIRST | APP.rpgle:4
+program:APP | CALLS | program:FIRST | APP.rpgle:6
+
+diagnostics:
+SYNTAX_ERROR | APP.rpgle:3
+SYNTAX_ERROR | APP.rpgle:5
+
+impact: program:FIRST | incomplete
+1 | program:APP

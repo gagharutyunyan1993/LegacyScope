@@ -1,0 +1,12 @@
+**FREE
+dcl-pr enterOrder extpgm('ORDENTRY');
+  customerId int(10) const;
+  channel char(3) const;
+end-pr;
+dcl-pr checkCustomer extpgm('CUSTCHK');
+  customerId int(10) const;
+  isValid ind;
+end-pr;
+dcl-pr priceOrder extpgm('ORDPRICE');
+  orderId int(10) const;
+end-pr;

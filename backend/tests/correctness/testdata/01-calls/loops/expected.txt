@@ -1,0 +1,15 @@
+purpose: Calls as the limits and steps of FOR, together with ITER, LEAVE and the general END.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.4.0?topic=operations-operation-codes
+
+dependencies:
+program:APP | CALLS | procedure:APP.FIRST | APP.rpgle:3
+program:APP | CALLS | procedure:APP.LAST | APP.rpgle:3
+program:APP | CALLS | procedure:APP.STEP | APP.rpgle:3
+program:APP | CALLS | procedure:APP.LAST | APP.rpgle:4
+program:APP | CALLS | procedure:APP.LAST | APP.rpgle:9
+program:APP | CALLS | procedure:APP.FIRST | APP.rpgle:9
+program:APP | CALLS | procedure:APP.STEP | APP.rpgle:11
+
+impact: procedure:APP.STEP | complete
+0 | program:APP

@@ -1,0 +1,12 @@
+purpose: A library in EXTPGM does not change which program is meant, because the sources do not say into which library they are compiled.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_75/pdf/sc092508.pdf (keyword EXTPGM, forms 'LIBRARY/PGM' and 'PGM')
+basis: docs/analysis-pipeline.md#6-resolve-references (a library qualifier is ignored)
+
+dependencies:
+program:APP | CALLS | program:INVOICE | APP.rpgle:7
+program:APP | CALLS | program:PAYMENT | APP.rpgle:8
+program:APP | CALLS | program:TAXCALC | APP.rpgle:9
+
+impact: program:INVOICE | complete
+1 | program:APP

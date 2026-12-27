@@ -1,0 +1,18 @@
+purpose: The called programs exist in CL and COBOL, which are not analyzed.
+sources: SYNTHETIC
+basis: docs/analysis-pipeline.md#unknown-programs
+
+dependencies:
+program:APP | CALLS | program:NIGHTLY | APP.rpgle:4
+program:APP | CALLS | program:PAYROLL | APP.rpgle:5
+
+diagnostics:
+UNKNOWN_PROGRAM | APP.rpgle:4
+UNKNOWN_PROGRAM | APP.rpgle:5
+
+unsupported:
+UNSUPPORTED_LANGUAGE | NIGHTLY.clle
+UNSUPPORTED_LANGUAGE | PAYROLL.cbl
+
+impact: program:PAYROLL | incomplete
+1 | program:APP

@@ -1,0 +1,14 @@
+purpose: A program-described file has no layout, but is still opened.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/freefiledef.htm (a record length instead of *EXT)
+
+dependencies:
+program:APP | REFERENCES | table:IMPORT | APP.rpgle:2 | ALL_COLUMNS
+program:APP | REFERENCES | table:QGPL.EXPDATA | APP.rpgle:3 | ALL_COLUMNS
+
+diagnostics:
+UNSUPPORTED_NATIVE_IO | APP.rpgle:2
+UNSUPPORTED_NATIVE_IO | APP.rpgle:3
+
+impact: table:QGPL.EXPDATA | incomplete
+1 | program:APP

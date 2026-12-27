@@ -1,0 +1,14 @@
+purpose: A global variable among the values of INSERT, where no table can own it, and a correlation name as an argument of RRN.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=functions-rrn
+basis: docs/sql-parser.md#what-is-not-a-column
+
+dependencies:
+program:APP | WRITES | table:LOG | APP.sqlrpgle:3
+program:APP | WRITES | column:LOG.ID | APP.sqlrpgle:3
+program:APP | WRITES | column:LOG.TENANT | APP.sqlrpgle:3
+program:APP | READS | table:ORDERS | APP.sqlrpgle:4
+program:APP | REFERENCES | column:ORDERS.TENANT | APP.sqlrpgle:4
+
+impact: column:LOG.TENANT | complete
+1 | program:APP

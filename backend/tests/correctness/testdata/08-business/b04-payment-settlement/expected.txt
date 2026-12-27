@@ -1,0 +1,51 @@
+purpose: Payments are booked to accounts and sent to the bank through a program that is not in the project. Errors go to a log.
+sources: SYNTHETIC
+basis: docs/analysis-pipeline.md#unknown-programs and docs/impact-analysis.md
+
+dependencies:
+program:PAYRUN | INCLUDES | file:copybooks/payment.rpgleinc | PAYRUN.sqlrpgle:2
+program:PAYRUN | READS | table:PAYMENTS | PAYRUN.sqlrpgle:4
+program:PAYRUN | READS | column:PAYMENTS.ID | PAYRUN.sqlrpgle:4
+program:PAYRUN | REFERENCES | column:PAYMENTS.STATE | PAYRUN.sqlrpgle:4
+program:PAYRUN | REFERENCES | column:PAYMENTS.DUE_DATE | PAYRUN.sqlrpgle:4
+program:PAYRUN | CALLS | program:SETTLE | PAYRUN.sqlrpgle:10
+program:PAYRUN | CALLS | program:ERRLOG | PAYRUN.sqlrpgle:12
+program:SETTLE | INCLUDES | file:copybooks/payment.rpgleinc | SETTLE.sqlrpgle:2
+program:SETTLE | READS | table:PAYMENTS | SETTLE.sqlrpgle:9
+program:SETTLE | READS | column:PAYMENTS.AMOUNT | SETTLE.sqlrpgle:9
+program:SETTLE | READS | column:PAYMENTS.ACCOUNT_ID | SETTLE.sqlrpgle:9
+program:SETTLE | REFERENCES | column:PAYMENTS.ID | SETTLE.sqlrpgle:9
+program:SETTLE | UPDATES | table:ACCOUNTS | SETTLE.sqlrpgle:10
+program:SETTLE | UPDATES | column:ACCOUNTS.BALANCE | SETTLE.sqlrpgle:10
+program:SETTLE | READS | column:ACCOUNTS.BALANCE | SETTLE.sqlrpgle:10
+program:SETTLE | REFERENCES | column:ACCOUNTS.ID | SETTLE.sqlrpgle:10
+program:SETTLE | REFERENCES | column:ACCOUNTS.BLOCKED | SETTLE.sqlrpgle:10
+program:SETTLE | CALLS | program:ERRLOG | SETTLE.sqlrpgle:13
+program:SETTLE | CALLS | program:BNKSEND | SETTLE.sqlrpgle:16
+program:SETTLE | UPDATES | table:PAYMENTS | SETTLE.sqlrpgle:17
+program:SETTLE | UPDATES | column:PAYMENTS.STATE | SETTLE.sqlrpgle:17
+program:SETTLE | UPDATES | column:PAYMENTS.SETTLED_AT | SETTLE.sqlrpgle:17
+program:SETTLE | REFERENCES | column:PAYMENTS.ID | SETTLE.sqlrpgle:17
+file:copybooks/payment.rpgleinc | INCLUDES | file:copybooks/log.rpgleinc | copybooks/payment.rpgleinc:8
+program:ERRLOG | WRITES | table:ERRORS | ERRLOG.sqlrpgle:6 | ALL_COLUMNS
+
+diagnostics:
+UNKNOWN_PROGRAM | SETTLE.sqlrpgle:16
+
+impact: column:ACCOUNTS.BALANCE | incomplete
+1 | program:SETTLE
+2 | program:PAYRUN
+
+impact: table:ERRORS | incomplete
+1 | program:ERRLOG
+2 | program:PAYRUN
+2 | program:SETTLE
+
+impact: file:copybooks/log.rpgleinc | incomplete
+1 | file:copybooks/payment.rpgleinc
+2 | program:PAYRUN
+2 | program:SETTLE
+
+impact: program:BNKSEND | incomplete
+1 | program:SETTLE
+2 | program:PAYRUN

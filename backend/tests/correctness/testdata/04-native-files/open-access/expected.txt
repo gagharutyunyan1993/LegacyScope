@@ -1,0 +1,18 @@
+purpose: A display file with a HANDLER, which is a program that gets every operation. The call is not supported, so it needs a warning.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/fkwhandler.htm (HANDLER('MYLIB/MYPGM'), also for WORKSTN and PRINTER)
+basis: docs/mvp-scope.md#supported-constructs (unsupported constructs always produce a diagnostic)
+
+dependencies:
+program:APP | REFERENCES | table:ORDERS | APP.rpgle:3 | ALL_COLUMNS
+
+diagnostics:
+UNSUPPORTED_NATIVE_IO | APP.rpgle:3
+
+unsupported:
+UNSUPPORTED_SYNTAX | APP.rpgle:2
+
+impact: program:WEBDSP | incomplete
+
+known: ISSUE-065 | The programs in HANDLER of DCL-F and in %PARSER get no diagnostic
+missing diagnostic: UNSUPPORTED_SYNTAX | APP.rpgle:2

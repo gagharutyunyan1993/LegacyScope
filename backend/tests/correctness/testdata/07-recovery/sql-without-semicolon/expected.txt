@@ -1,0 +1,16 @@
+purpose: SQL statements without a semicolon swallow the next line of RPG. The lost call needs a diagnostic.
+sources: INTENTIONALLY_INVALID
+basis: docs/sql-parser.md#statements (anything else in COMMIT is a SYNTAX_ERROR: most likely a semicolon is missing)
+
+dependencies:
+program:APP | CALLS | program:SECOND | APP.sqlrpgle:6
+program:APP | CALLS | program:SECOND | APP.sqlrpgle:9
+
+diagnostics:
+SYNTAX_ERROR | APP.sqlrpgle:4-5
+SYNTAX_ERROR | APP.sqlrpgle:7-8
+
+impact: program:SECOND | incomplete
+1 | program:APP
+
+impact: program:FIRST | incomplete

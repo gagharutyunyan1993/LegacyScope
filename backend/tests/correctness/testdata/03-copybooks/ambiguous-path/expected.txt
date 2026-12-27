@@ -1,0 +1,14 @@
+purpose: A member exists in two libraries, and the directive does not name one.
+sources: SYNTHETIC
+basis: docs/symbol-resolver.md#finding-included-files
+
+dependencies:
+program:APP | INCLUDES | file:LIBA/QCPYSRC/PROTO.rpgle | APP.rpgle:2 | AMBIGUOUS
+program:APP | INCLUDES | file:LIBB/QCPYSRC/PROTO.rpgle | APP.rpgle:2 | AMBIGUOUS
+program:APP | INCLUDES | file:LIBA/QCPYSRC/PROTO.rpgle | APP.rpgle:3
+
+diagnostics:
+AMBIGUOUS_REFERENCE | APP.rpgle:2
+
+impact: file:LIBB/QCPYSRC/PROTO.rpgle | complete
+1 | program:APP

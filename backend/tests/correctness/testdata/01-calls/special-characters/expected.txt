@@ -1,0 +1,13 @@
+purpose: Names with the letters #, $, @ and _ that RPG allows.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_75/pdf/sc092508.pdf (symbolic names)
+basis: docs/data-model.md#identifiers (the character @ is written as %40)
+
+dependencies:
+program:APP | CALLS | program:$PRINT#1 | APP.rpgle:6
+program:APP | CALLS | program:POST_ALL | APP.rpgle:7
+program:APP | CALLS | procedure:APP.%40ROUND | APP.rpgle:8
+program:APP | CALLS | procedure:APP.$RATE | APP.rpgle:8
+
+impact: program:$PRINT#1 | complete
+1 | program:APP

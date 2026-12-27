@@ -1,0 +1,14 @@
+purpose: Forms of EXEC SQL INCLUDE that are not supported: a member in parentheses and a path in quotes.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-include
+basis: docs/sql-parser.md#diagnostics
+
+dependencies:
+program:APP | INCLUDES | file:CUSTROW.rpgleinc | APP.sqlrpgle:4
+
+unsupported:
+UNSUPPORTED_SQL | APP.sqlrpgle:2
+UNSUPPORTED_SQL | APP.sqlrpgle:3
+
+impact: file:CUSTROW.rpgleinc | incomplete
+1 | program:APP

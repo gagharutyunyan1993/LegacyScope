@@ -1,0 +1,8 @@
+**FREE
+dcl-pr printInvoice extpgm('INVPRT');
+  invoiceId int(10) const;
+end-pr;
+dcl-pr calculateTax packed(11:2);
+  amount packed(11:2) const;
+  country char(2) const;
+end-pr;

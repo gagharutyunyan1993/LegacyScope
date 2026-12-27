@@ -1,0 +1,14 @@
+purpose: A data structure and a prototype without their end. The calls after them are kept.
+sources: INTENTIONALLY_INVALID
+basis: docs/rpgle-parser.md#missing-end-keywords
+
+dependencies:
+program:APP | CALLS | program:FIRST | APP.rpgle:7
+program:APP | CALLS | program:FIRST | APP.rpgle:9
+
+diagnostics:
+SYNTAX_ERROR | APP.rpgle:2
+SYNTAX_ERROR | APP.rpgle:5
+
+impact: program:FIRST | incomplete
+1 | program:APP

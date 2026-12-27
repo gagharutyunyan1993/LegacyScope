@@ -1,0 +1,14 @@
+purpose: SQL text that is put together at run time, with a cursor and with EXECUTE. Only PREPARE gets a diagnostic.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-prepare
+basis: docs/analysis-pipeline.md#dynamic-calls (dynamic SQL is reported where its text is supplied)
+
+dependencies:
+program:APP | DELETES | table:WORKTABLE | APP.sqlrpgle:12
+
+unsupported:
+DYNAMIC_SQL | APP.sqlrpgle:5
+DYNAMIC_SQL | APP.sqlrpgle:10
+
+impact: table:WORKTABLE | incomplete
+1 | program:APP

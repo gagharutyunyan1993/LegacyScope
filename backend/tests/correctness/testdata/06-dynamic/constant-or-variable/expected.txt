@@ -1,0 +1,13 @@
+purpose: A constant is known, a variable with the same text is not.
+sources: SYNTHETIC
+basis: docs/symbol-resolver.md#external-names
+
+dependencies:
+program:APP | INCLUDES | file:copybooks/names.rpgleinc | APP.rpgle:2
+program:APP | CALLS | program:ORDER | APP.rpgle:5
+
+unsupported:
+DYNAMIC_CALL | APP.rpgle:6
+
+impact: program:ORDER | incomplete
+1 | program:APP

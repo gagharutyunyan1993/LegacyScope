@@ -1,0 +1,14 @@
+purpose: A source in upper case with several statements on one line, as many tools create it.
+sources: SYNTHETIC
+basis: docs/data-model.md#conventions (names are not case-sensitive)
+
+dependencies:
+program:APP | READS | table:ORDERS | APP.sqlrpgle:4
+program:APP | READS | column:ORDERS.TOTAL | APP.sqlrpgle:4
+program:APP | REFERENCES | column:ORDERS.ID | APP.sqlrpgle:4
+program:APP | CALLS | program:POSTORD | APP.sqlrpgle:5
+program:APP | CALLS | program:POSTORD | APP.sqlrpgle:6
+program:APP | CALLS | procedure:APP.REPORT | APP.sqlrpgle:6
+
+impact: program:POSTORD | complete
+1 | program:APP

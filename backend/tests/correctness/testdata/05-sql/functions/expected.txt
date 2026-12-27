@@ -1,0 +1,19 @@
+purpose: Nested functions with keywords as arguments, CAST, EXTRACT, concatenation and a function of the user.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_75/pdf/rbafzpdf.pdf (built-in functions)
+
+dependencies:
+program:APP | READS | table:CLIENTS | APP.sqlrpgle:3-12
+program:APP | READS | column:CLIENTS.LAST_NAME | APP.sqlrpgle:3-12
+program:APP | READS | column:CLIENTS.FIRST_NAME | APP.sqlrpgle:3-12
+program:APP | READS | column:CLIENTS.NICKNAME | APP.sqlrpgle:3-12
+program:APP | READS | column:CLIENTS.AMOUNT | APP.sqlrpgle:3-12
+program:APP | READS | column:CLIENTS.BIRTHDAY | APP.sqlrpgle:3-12
+program:APP | READS | column:CLIENTS.ENTRY_DATE | APP.sqlrpgle:3-12
+program:APP | READS | column:CLIENTS.SCORE | APP.sqlrpgle:3-12
+program:APP | READS | column:CLIENTS.LIMIT_A | APP.sqlrpgle:3-12
+program:APP | REFERENCES | column:CLIENTS.CITY | APP.sqlrpgle:3-12
+program:APP | REFERENCES | column:CLIENTS.LAST_ORDER | APP.sqlrpgle:3-12
+
+impact: column:CLIENTS.NICKNAME | complete
+1 | program:APP

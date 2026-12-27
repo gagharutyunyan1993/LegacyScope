@@ -1,0 +1,15 @@
+purpose: UPDATE and DELETE of the current row of a cursor. The name of the cursor is no column.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/db2/rbafzupdt.htm (WHERE CURRENT OF)
+
+dependencies:
+program:APP | READS | table:ORDERS | APP.sqlrpgle:3-5
+program:APP | READS | column:ORDERS.ID | APP.sqlrpgle:3-5
+program:APP | REFERENCES | column:ORDERS.STATUS | APP.sqlrpgle:3-5
+program:APP | REFERENCES | column:ORDERS.CHANGED | APP.sqlrpgle:3-5
+program:APP | UPDATES | table:ORDERS | APP.sqlrpgle:8
+program:APP | UPDATES | column:ORDERS.STATUS | APP.sqlrpgle:8
+program:APP | DELETES | table:ORDERS | APP.sqlrpgle:9
+
+impact: column:ORDERS.CHANGED | complete
+1 | program:APP

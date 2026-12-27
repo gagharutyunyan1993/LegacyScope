@@ -1,0 +1,18 @@
+purpose: Simple and searched CASE expressions in the select list, in SET and in ORDER BY.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_74/pdf/rbafzpdf.pdf (CASE expressions)
+
+dependencies:
+program:APP | READS | table:CUSTOMERS | APP.sqlrpgle:3-9
+program:APP | READS | column:CUSTOMERS.REVENUE | APP.sqlrpgle:3-9
+program:APP | READS | column:CUSTOMERS.BLOCKED | APP.sqlrpgle:3-9
+program:APP | READS | column:CUSTOMERS.LIMIT_B | APP.sqlrpgle:3-9
+program:APP | READS | column:CUSTOMERS.DEFAULT_LEVEL | APP.sqlrpgle:3-9
+program:APP | REFERENCES | column:CUSTOMERS.COUNTRY | APP.sqlrpgle:3-9
+program:APP | UPDATES | table:CUSTOMERS | APP.sqlrpgle:10
+program:APP | UPDATES | column:CUSTOMERS.LEVEL | APP.sqlrpgle:10
+program:APP | READS | column:CUSTOMERS.STATE | APP.sqlrpgle:10
+program:APP | READS | column:CUSTOMERS.LEVEL | APP.sqlrpgle:10
+
+impact: column:CUSTOMERS.BLOCKED | complete
+1 | program:APP

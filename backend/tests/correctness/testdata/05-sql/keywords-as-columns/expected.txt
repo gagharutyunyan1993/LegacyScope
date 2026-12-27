@@ -1,0 +1,22 @@
+purpose: Columns whose names have a meaning in other places of SQL, for example as a type or as an argument of a function.
+sources: SYNTHETIC
+basis: docs/sql-parser.md#keywords-as-arguments (everywhere else they are names of columns)
+
+dependencies:
+program:APP | READS | table:ORDERS | APP.sqlrpgle:3-6
+program:APP | READS | column:ORDERS.DATE | APP.sqlrpgle:3-6
+program:APP | READS | column:ORDERS.TYPE | APP.sqlrpgle:3-6
+program:APP | READS | column:ORDERS.TEXT | APP.sqlrpgle:3-6
+program:APP | READS | column:ORDERS.NAME | APP.sqlrpgle:3-6
+program:APP | READS | column:ORDERS.OCTETS | APP.sqlrpgle:3-6
+program:APP | REFERENCES | column:ORDERS.TIME | APP.sqlrpgle:3-6
+program:APP | REFERENCES | column:ORDERS.ISO | APP.sqlrpgle:3-6
+program:APP | REFERENCES | column:ORDERS.STATUS | APP.sqlrpgle:3-6
+program:APP | REFERENCES | column:ORDERS.FIRST | APP.sqlrpgle:3-6
+program:APP | UPDATES | table:ORDERS | APP.sqlrpgle:7
+program:APP | UPDATES | column:ORDERS.DATE | APP.sqlrpgle:7
+program:APP | UPDATES | column:ORDERS.TYPE | APP.sqlrpgle:7
+program:APP | REFERENCES | column:ORDERS.CODE | APP.sqlrpgle:7
+
+impact: column:ORDERS.DATE | complete
+1 | program:APP

@@ -1,0 +1,16 @@
+purpose: A procedure with the name of its program, and one with the name of another program.
+sources: SYNTHETIC
+basis: docs/data-model.md#identifiers
+
+dependencies:
+program:REPORT | CALLS | procedure:REPORT.REPORT | REPORT.rpgle:3
+program:REPORT | CALLS | procedure:REPORT.INVOICE | REPORT.rpgle:4
+program:REPORT | CALLS | program:INVOICE | REPORT.rpgle:5
+procedure:REPORT.INVOICE | CALLS | procedure:REPORT.REPORT | REPORT.rpgle:13
+
+impact: program:INVOICE | complete
+1 | program:REPORT
+
+impact: procedure:REPORT.REPORT | complete
+0 | program:REPORT
+1 | procedure:REPORT.INVOICE

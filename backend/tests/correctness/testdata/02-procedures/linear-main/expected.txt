@@ -1,0 +1,13 @@
+purpose: A program whose main procedure is named in CTL-OPT MAIN. All its code belongs to procedures.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_75/pdf/sc092508.pdf (keyword MAIN: a subprocedure is the program entry procedure)
+
+dependencies:
+procedure:NIGHTRUN.RUN | CALLS | program:ARCHIVE | NIGHTRUN.rpgle:10
+procedure:NIGHTRUN.RUN | CALLS | procedure:NIGHTRUN.CLEANUP | NIGHTRUN.rpgle:12
+program:MENU | CALLS | program:NIGHTRUN | MENU.rpgle:5
+
+impact: program:ARCHIVE | complete
+1 | program:NIGHTRUN
+1 | procedure:NIGHTRUN.RUN
+2 | program:MENU

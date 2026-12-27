@@ -1,0 +1,17 @@
+purpose: DELETE with a condition, with a correlation name and without any condition.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-delete
+
+dependencies:
+program:APP | DELETES | table:ORDERS | APP.sqlrpgle:2
+program:APP | REFERENCES | column:ORDERS.STATUS | APP.sqlrpgle:2
+program:APP | REFERENCES | column:ORDERS.CREATED | APP.sqlrpgle:2
+program:APP | DELETES | table:ORDERLINES | APP.sqlrpgle:3
+program:APP | REFERENCES | column:ORDERLINES.ORDER_ID | APP.sqlrpgle:3
+program:APP | DELETES | table:WORKTABLE | APP.sqlrpgle:4
+
+impact: table:WORKTABLE | complete
+1 | program:APP
+
+impact: column:ORDERS.CREATED | complete
+1 | program:APP

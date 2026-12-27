@@ -1,0 +1,11 @@
+purpose: Arrays among the parameters of DCL-PI, of a procedure and of the program, are not calls.
+sources: SYNTHETIC
+basis: docs/analysis-pipeline.md#6-resolve-references (parameters are array elements, not calls)
+
+dependencies:
+program:APP | CALLS | procedure:APP.TOTAL | APP.rpgle:10
+procedure:APP.TOTAL | CALLS | procedure:APP.WEIGHT | APP.rpgle:21
+
+impact: procedure:APP.WEIGHT | complete
+0 | program:APP
+1 | procedure:APP.TOTAL

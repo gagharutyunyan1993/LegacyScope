@@ -1,0 +1,26 @@
+purpose: Calls in all kinds of blocks, also in the conditions of the blocks.
+sources: SYNTHETIC
+basis: docs/data-model.md#dependency (the evidence is the statement with the call)
+
+dependencies:
+program:APP | CALLS | program:READNEXT | APP.rpgle:11
+program:APP | CALLS | program:READNEXT | APP.rpgle:37
+program:APP | CALLS | program:RETRY | APP.rpgle:13
+program:APP | CALLS | program:RETRY | APP.rpgle:32
+program:APP | CALLS | program:LOGERROR | APP.rpgle:15
+program:APP | CALLS | program:LOGERROR | APP.rpgle:26
+program:APP | CALLS | program:NOTIFY | APP.rpgle:22
+program:APP | CALLS | program:FINISH | APP.rpgle:24
+program:APP | CALLS | program:FINISH | APP.rpgle:34
+program:APP | CALLS | procedure:APP.HASMORE | APP.rpgle:18
+program:APP | CALLS | procedure:APP.HASMORE | APP.rpgle:31
+program:APP | CALLS | procedure:APP.HASMORE | APP.rpgle:36
+program:APP | CALLS | procedure:APP.PAGESIZE | APP.rpgle:19
+program:APP | CALLS | procedure:APP.ISFINAL | APP.rpgle:23
+program:APP | CALLS | procedure:APP.ISFINAL | APP.rpgle:33
+
+impact: program:LOGERROR | complete
+1 | program:APP
+
+impact: procedure:APP.HASMORE | complete
+0 | program:APP

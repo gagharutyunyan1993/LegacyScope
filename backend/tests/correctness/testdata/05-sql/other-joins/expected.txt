@@ -1,0 +1,37 @@
+purpose: RIGHT, FULL, CROSS and EXCEPTION joins and a join in parentheses.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/db2/rbafzjoinedt.htm
+
+dependencies:
+program:APP | READS | table:TA | APP.sqlrpgle:3
+program:APP | READS | table:TB | APP.sqlrpgle:3
+program:APP | READS | column:TA.X | APP.sqlrpgle:3
+program:APP | REFERENCES | column:TA.ID | APP.sqlrpgle:3
+program:APP | REFERENCES | column:TB.ID | APP.sqlrpgle:3
+program:APP | READS | table:TC | APP.sqlrpgle:4
+program:APP | READS | table:TD | APP.sqlrpgle:4
+program:APP | READS | column:TC.X | APP.sqlrpgle:4
+program:APP | REFERENCES | column:TC.ID | APP.sqlrpgle:4
+program:APP | REFERENCES | column:TD.ID | APP.sqlrpgle:4
+program:APP | READS | table:TE | APP.sqlrpgle:5
+program:APP | READS | table:TF | APP.sqlrpgle:5
+program:APP | READS | column:TE.X | APP.sqlrpgle:5
+program:APP | REFERENCES | column:TF.Y | APP.sqlrpgle:5
+program:APP | READS | table:TG | APP.sqlrpgle:6
+program:APP | READS | table:TH | APP.sqlrpgle:6
+program:APP | READS | column:TG.X | APP.sqlrpgle:6
+program:APP | REFERENCES | column:TG.ID | APP.sqlrpgle:6
+program:APP | REFERENCES | column:TH.ID | APP.sqlrpgle:6
+program:APP | READS | table:TI | APP.sqlrpgle:7
+program:APP | READS | table:TJ | APP.sqlrpgle:7
+program:APP | READS | table:TK | APP.sqlrpgle:7
+program:APP | READS | column:TI.X | APP.sqlrpgle:7
+program:APP | REFERENCES | column:TJ.ID | APP.sqlrpgle:7
+program:APP | REFERENCES | column:TK.ID | APP.sqlrpgle:7
+program:APP | REFERENCES | column:TI.ID | APP.sqlrpgle:7
+
+impact: column:TH.ID | complete
+1 | program:APP
+
+impact: column:TK.ID | complete
+1 | program:APP

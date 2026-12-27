@@ -1,0 +1,11 @@
+purpose: Calls in the text and in the message data of SND-MSG.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=codes-snd-msg-send-message-joblog
+
+dependencies:
+program:APP | CALLS | procedure:APP.DESCRIBE | APP.rpgle:4
+program:APP | CALLS | procedure:APP.DESCRIBE | APP.rpgle:5
+program:APP | CALLS | procedure:APP.FINISH | APP.rpgle:6
+
+impact: procedure:APP.DESCRIBE | complete
+0 | program:APP

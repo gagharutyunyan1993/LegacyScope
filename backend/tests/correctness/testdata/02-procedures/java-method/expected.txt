@@ -1,0 +1,13 @@
+purpose: A prototype for a Java method is not supported. The other prototypes are.
+sources: SYNTHETIC
+basis: docs/rpgle-parser.md#external-names
+
+dependencies:
+program:APP | CALLS | program:WRITELOG | APP.rpgle:9
+
+unsupported:
+UNSUPPORTED_SYNTAX | APP.rpgle:2-3
+UNKNOWN_SYMBOL | APP.rpgle:8
+
+impact: program:WRITELOG | incomplete
+1 | program:APP

@@ -1,0 +1,16 @@
+purpose: The name of the called program is in a variable. Its initial value proves nothing. The other call is certain.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_75/pdf/sc092508.pdf (keyword EXTPGM)
+basis: docs/analysis-pipeline.md#dynamic-calls
+
+dependencies:
+program:APP | CALLS | program:ARCHIVE | APP.rpgle:8
+
+unsupported:
+DYNAMIC_CALL | APP.rpgle:5
+DYNAMIC_CALL | APP.rpgle:7
+
+impact: program:RPTDAILY | incomplete
+
+impact: program:ARCHIVE | incomplete
+1 | program:APP

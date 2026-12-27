@@ -1,0 +1,14 @@
+purpose: The usual protection of a copybook against a second inclusion, with /DEFINE and /EOF.
+sources: SYNTHETIC
+basis: docs/analysis-pipeline.md#4-parse (everything after /EOF is analyzed)
+
+dependencies:
+program:APP | INCLUDES | file:copybooks/orders.rpgleinc | APP.rpgle:2
+program:APP | INCLUDES | file:copybooks/orders.rpgleinc | APP.rpgle:3
+program:APP | CALLS | program:POSTORD | APP.rpgle:4
+
+diagnostics:
+CONDITIONAL_COMPILATION | copybooks/orders.rpgleinc:2
+
+impact: program:POSTORD | complete
+1 | program:APP

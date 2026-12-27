@@ -1,0 +1,16 @@
+purpose: A procedure is declared twice. Nobody knows which one is right, so the second one is reported and left out.
+sources: INTENTIONALLY_INVALID
+basis: docs/symbol-resolver.md#duplicate-declarations
+
+dependencies:
+program:APP | CALLS | procedure:APP.WORK | APP.rpgle:4
+procedure:APP.WORK | CALLS | program:FIRST | APP.rpgle:8
+
+diagnostics:
+DUPLICATE_DECLARATION | APP.rpgle:11-13
+
+impact: program:FIRST | incomplete
+1 | program:APP
+1 | procedure:APP.WORK
+
+impact: program:SECOND | incomplete

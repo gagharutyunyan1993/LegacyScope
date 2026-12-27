@@ -1,0 +1,15 @@
+purpose: CALLP with and without extenders, and the same call without the operation code.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/zzcallp.htm (the operation code can be omitted if there are no extenders)
+
+dependencies:
+program:APP | CALLS | program:POSTORD | APP.rpgle:7
+program:APP | CALLS | program:POSTORD | APP.rpgle:10
+program:APP | CALLS | program:POSTORD | APP.rpgle:12
+program:APP | CALLS | program:SENDMAIL | APP.rpgle:8
+
+impact: program:POSTORD | complete
+1 | program:APP
+
+impact: program:SENDMAIL | complete
+1 | program:APP

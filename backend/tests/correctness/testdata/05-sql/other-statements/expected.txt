@@ -1,0 +1,20 @@
+purpose: CALL, TRUNCATE, DDL and a table on another system are not supported.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-call
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-truncate
+
+dependencies:
+program:APP | DELETES | table:REQUESTS | APP.sqlrpgle:11
+
+unsupported:
+UNSUPPORTED_SQL | APP.sqlrpgle:3
+UNSUPPORTED_SQL | APP.sqlrpgle:4
+UNSUPPORTED_SQL | APP.sqlrpgle:5
+UNSUPPORTED_SQL | APP.sqlrpgle:6
+UNSUPPORTED_SQL | APP.sqlrpgle:7
+UNSUPPORTED_SQL | APP.sqlrpgle:8
+UNSUPPORTED_SQL | APP.sqlrpgle:9
+UNSUPPORTED_SQL | APP.sqlrpgle:10
+
+impact: table:REQUESTS | incomplete
+1 | program:APP

@@ -1,0 +1,15 @@
+purpose: A file that a procedure declares for itself. The procedure is the source, not the program.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_75/pdf/sc092508.pdf (files can be defined in subprocedures)
+basis: docs/data-model.md#dependency
+
+dependencies:
+program:APP | CALLS | procedure:APP.LOAD | APP.rpgle:2
+procedure:APP.LOAD | REFERENCES | table:CUSTOMERS | APP.rpgle:6 | ALL_COLUMNS
+
+diagnostics:
+UNSUPPORTED_NATIVE_IO | APP.rpgle:6
+
+impact: table:CUSTOMERS | incomplete
+1 | program:APP
+1 | procedure:APP.LOAD

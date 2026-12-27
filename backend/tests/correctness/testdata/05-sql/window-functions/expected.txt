@@ -1,0 +1,24 @@
+purpose: ROW_NUMBER and SUM with OVER, PARTITION BY and ORDER BY, and LISTAGG with WITHIN GROUP.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=functions-listagg
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-merge (example with ROW_NUMBER)
+basis: docs/data-model.md#dependency (use in the select list is READS)
+
+dependencies:
+program:APP | READS | table:SALES | APP.sqlrpgle:2-7
+program:APP | READS | column:SALES.ID | APP.sqlrpgle:2-7
+program:APP | READS | column:SALES.REGION | APP.sqlrpgle:2-7
+program:APP | READS | column:SALES.AMOUNT | APP.sqlrpgle:2-7
+program:APP | READS | column:SALES.TAX | APP.sqlrpgle:2-7
+program:APP | READS | column:SALES.SOLD_AT | APP.sqlrpgle:2-7
+program:APP | READS | table:EMPLOYEES | APP.sqlrpgle:8-11
+program:APP | READS | column:EMPLOYEES.DEPARTMENT | APP.sqlrpgle:8-11
+program:APP | READS | column:EMPLOYEES.NAME | APP.sqlrpgle:8-11
+program:APP | READS | column:EMPLOYEES.HIRED | APP.sqlrpgle:8-11
+program:APP | REFERENCES | column:EMPLOYEES.DEPARTMENT | APP.sqlrpgle:8-11
+
+impact: column:SALES.SOLD_AT | complete
+1 | program:APP
+
+impact: column:EMPLOYEES.HIRED | complete
+1 | program:APP

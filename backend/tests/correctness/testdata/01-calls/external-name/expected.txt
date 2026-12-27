@@ -1,0 +1,15 @@
+purpose: Names in EXTPGM: a literal, a named constant with and without CONST, and no parameter at all.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_75/pdf/sc092508.pdf (keyword EXTPGM)
+
+dependencies:
+program:APP | CALLS | program:INVPRINT | APP.rpgle:9
+program:APP | CALLS | program:LEDGUPD | APP.rpgle:10
+program:APP | CALLS | program:CLOSEDAY | APP.rpgle:11
+program:APP | CALLS | program:ARCHIVE | APP.rpgle:12
+
+impact: program:INVPRINT | complete
+1 | program:APP
+
+impact: program:CLOSEDAY | complete
+1 | program:APP

@@ -1,0 +1,25 @@
+purpose: The same table through DCL-F and through SQL. A column is used in a statement by name and may be used through the file.
+sources: SYNTHETIC
+basis: docs/impact-analysis.md#all-columns
+
+dependencies:
+program:INQUIRY | REFERENCES | table:CUSTOMERS | INQUIRY.rpgle:2 | ALL_COLUMNS
+program:REPORT | READS | table:CUSTOMERS | REPORT.sqlrpgle:3
+program:REPORT | READS | column:CUSTOMERS.NAME | REPORT.sqlrpgle:3
+program:REPORT | REFERENCES | column:CUSTOMERS.ID | REPORT.sqlrpgle:3
+program:STATS | READS | table:CUSTOMERS | STATS.sqlrpgle:3
+
+diagnostics:
+UNSUPPORTED_NATIVE_IO | INQUIRY.rpgle:2
+
+impact: column:CUSTOMERS.NAME | incomplete
+1 | program:INQUIRY
+1 | program:REPORT
+
+impact: column:CUSTOMERS.PHONE | incomplete
+1 | program:INQUIRY
+
+impact: table:CUSTOMERS | incomplete
+1 | program:INQUIRY
+1 | program:REPORT
+1 | program:STATS

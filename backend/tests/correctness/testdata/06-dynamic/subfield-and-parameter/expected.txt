@@ -1,0 +1,12 @@
+purpose: Names in a subfield of a qualified structure and in a parameter.
+sources: SYNTHETIC
+basis: docs/symbol-resolver.md#external-names
+
+dependencies:
+program:APP | CALLS | procedure:APP.START | APP.rpgle:7
+
+unsupported:
+DYNAMIC_CALL | APP.rpgle:6
+DYNAMIC_CALL | APP.rpgle:15
+
+impact: program:MENU | incomplete

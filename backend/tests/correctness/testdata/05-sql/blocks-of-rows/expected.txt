@@ -1,0 +1,12 @@
+purpose: Reading and writing several rows at once with arrays of structures.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-fetch (FOR n ROWS INTO)
+
+dependencies:
+program:APP | READS | table:ORDERS | APP.sqlrpgle:6
+program:APP | READS | column:ORDERS.ID | APP.sqlrpgle:6
+program:APP | WRITES | table:WORKORDERS | APP.sqlrpgle:10
+program:APP | WRITES | column:WORKORDERS.ID | APP.sqlrpgle:10
+
+impact: column:ORDERS.ID | complete
+1 | program:APP

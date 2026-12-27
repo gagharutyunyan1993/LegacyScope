@@ -1,0 +1,42 @@
+purpose: Orders are shipped. The program of the carrier is found in a table, so its name is known only at run time.
+sources: SYNTHETIC
+basis: docs/analysis-pipeline.md#dynamic-calls and docs/impact-analysis.md#completeness
+
+dependencies:
+program:SHIPORD | CALLS | procedure:SHIPORD.TOTALWEIGHT | SHIPORD.sqlrpgle:14
+program:SHIPORD | READS | table:CARRIERS | SHIPORD.sqlrpgle:15-20
+program:SHIPORD | READS | column:CARRIERS.PROGRAM | SHIPORD.sqlrpgle:15-20
+program:SHIPORD | REFERENCES | column:CARRIERS.WEIGHT_FROM | SHIPORD.sqlrpgle:15-20
+program:SHIPORD | REFERENCES | column:CARRIERS.WEIGHT_TO | SHIPORD.sqlrpgle:15-20
+program:SHIPORD | REFERENCES | column:CARRIERS.PRIORITY | SHIPORD.sqlrpgle:15-20
+program:SHIPORD | CALLS | program:SHPLABEL | SHIPORD.sqlrpgle:22
+program:SHIPORD | WRITES | table:SHIPMENTS | SHIPORD.sqlrpgle:23
+program:SHIPORD | WRITES | column:SHIPMENTS.ORDER_ID | SHIPORD.sqlrpgle:23
+program:SHIPORD | WRITES | column:SHIPMENTS.WEIGHT | SHIPORD.sqlrpgle:23
+program:SHIPORD | WRITES | column:SHIPMENTS.SHIPPED_AT | SHIPORD.sqlrpgle:23
+procedure:SHIPORD.TOTALWEIGHT | READS | table:ORDERLINES | SHIPORD.sqlrpgle:31-34
+procedure:SHIPORD.TOTALWEIGHT | READS | table:ITEMS | SHIPORD.sqlrpgle:31-34
+procedure:SHIPORD.TOTALWEIGHT | READS | column:ITEMS.WEIGHT | SHIPORD.sqlrpgle:31-34
+procedure:SHIPORD.TOTALWEIGHT | READS | column:ORDERLINES.QUANTITY | SHIPORD.sqlrpgle:31-34
+procedure:SHIPORD.TOTALWEIGHT | REFERENCES | column:ORDERLINES.ITEM_CODE | SHIPORD.sqlrpgle:31-34
+procedure:SHIPORD.TOTALWEIGHT | REFERENCES | column:ITEMS.CODE | SHIPORD.sqlrpgle:31-34
+procedure:SHIPORD.TOTALWEIGHT | REFERENCES | column:ORDERLINES.ORDER_ID | SHIPORD.sqlrpgle:31-34
+program:SHPLABEL | REFERENCES | table:ADDRESSES | SHPLABEL.sqlrpgle:5 | ALL_COLUMNS
+program:SHPLABEL | READS | table:ADDRESSES | SHPLABEL.sqlrpgle:6-9 | ALL_COLUMNS
+program:SHPLABEL | READS | table:ORDERS | SHPLABEL.sqlrpgle:6-9
+program:SHPLABEL | REFERENCES | column:ORDERS.SHIP_TO | SHPLABEL.sqlrpgle:6-9
+program:SHPLABEL | REFERENCES | column:ADDRESSES.ID | SHPLABEL.sqlrpgle:6-9
+program:SHPLABEL | REFERENCES | column:ORDERS.ID | SHPLABEL.sqlrpgle:6-9
+
+unsupported:
+DYNAMIC_CALL | SHIPORD.sqlrpgle:21
+
+impact: column:ADDRESSES.STREET | incomplete
+1 | program:SHPLABEL
+2 | program:SHIPORD
+
+impact: column:ITEMS.WEIGHT | incomplete
+1 | program:SHIPORD
+1 | procedure:SHIPORD.TOTALWEIGHT
+
+impact: program:CARDHL | incomplete

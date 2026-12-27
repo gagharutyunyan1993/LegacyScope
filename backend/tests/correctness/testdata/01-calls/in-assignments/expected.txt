@@ -1,0 +1,17 @@
+purpose: Calls in EVAL, EVALR, EVAL-CORR, RETURN, DSPLY and compound assignments, and in the operands of CLEAR and SORTA.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.4.0?topic=operations-operation-codes
+
+dependencies:
+program:APP | CALLS | procedure:APP.AMOUNT | APP.rpgle:11
+program:APP | CALLS | procedure:APP.AMOUNT | APP.rpgle:12
+program:APP | CALLS | procedure:APP.AMOUNT | APP.rpgle:13
+program:APP | CALLS | procedure:APP.AMOUNT | APP.rpgle:15
+program:APP | CALLS | procedure:APP.AMOUNT | APP.rpgle:16
+program:APP | CALLS | procedure:APP.AMOUNT | APP.rpgle:17
+program:APP | CALLS | procedure:APP.LOADORDER | APP.rpgle:14
+procedure:APP.AMOUNT | CALLS | procedure:APP.LOADORDER | APP.rpgle:24
+
+impact: procedure:APP.LOADORDER | complete
+0 | program:APP
+1 | procedure:APP.AMOUNT

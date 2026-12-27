@@ -1,0 +1,5 @@
+**FREE
+dcl-pr logError extpgm('ERRLOG');
+  program char(10) const;
+  text varchar(200) const;
+end-pr;

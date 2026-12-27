@@ -1,0 +1,14 @@
+purpose: A copybook that is not in the project. Its prototype is missing, too.
+sources: SYNTHETIC
+basis: docs/analysis-pipeline.md#included-files-that-cannot-be-parsed
+
+dependencies:
+program:APP | INCLUDES | file:copybooks/present.rpgleinc | APP.rpgle:3
+program:APP | CALLS | program:PRESENT | APP.rpgle:5
+
+diagnostics:
+UNRESOLVED_INCLUDE | APP.rpgle:2
+UNKNOWN_SYMBOL | APP.rpgle:4
+
+impact: program:PRESENT | incomplete
+1 | program:APP

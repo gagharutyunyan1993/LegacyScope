@@ -1,0 +1,18 @@
+purpose: Names in double quotes keep their case and can contain blanks, dots and keywords.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/db2/rbafzsqlidts.htm (delimited identifiers are not converted to upper case)
+
+dependencies:
+program:APP | READS | table:Orders | APP.sqlrpgle:3-5
+program:APP | READS | column:Orders.Total | APP.sqlrpgle:3-5
+program:APP | READS | column:Orders.TOTAL | APP.sqlrpgle:3-5
+program:APP | READS | column:Orders.Net%2EAmount | APP.sqlrpgle:3-5
+program:APP | REFERENCES | column:Orders.ORDER | APP.sqlrpgle:3-5
+program:APP | DELETES | table:sales.Order%2ELines | APP.sqlrpgle:6
+program:APP | REFERENCES | column:sales.Order%2ELines.a"b | APP.sqlrpgle:6
+
+impact: column:Orders.Net%2EAmount | complete
+1 | program:APP
+
+impact: table:sales.Order%2ELines | complete
+1 | program:APP

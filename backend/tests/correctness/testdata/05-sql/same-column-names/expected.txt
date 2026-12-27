@@ -1,0 +1,16 @@
+purpose: Two tables with the same column names. Each qualifier must lead to the right table.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/db2/rbafzc2cornm.htm
+
+dependencies:
+program:APP | READS | table:ORDERS | APP.sqlrpgle:3-8
+program:APP | READS | table:INVOICES | APP.sqlrpgle:3-8
+program:APP | READS | column:ORDERS.STATUS | APP.sqlrpgle:3-8
+program:APP | READS | column:INVOICES.STATUS | APP.sqlrpgle:3-8
+program:APP | REFERENCES | column:ORDERS.ID | APP.sqlrpgle:3-8
+program:APP | REFERENCES | column:INVOICES.ORDER_ID | APP.sqlrpgle:3-8
+program:APP | REFERENCES | column:INVOICES.ID | APP.sqlrpgle:3-8
+program:APP | REFERENCES | column:ORDERS.AMOUNT | APP.sqlrpgle:3-8
+
+impact: column:INVOICES.STATUS | complete
+1 | program:APP

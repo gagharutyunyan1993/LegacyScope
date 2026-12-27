@@ -1,0 +1,21 @@
+purpose: EXTDESC gives the layout. Without EXTFILE, the declared name is the file that is opened.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/fextdesc.htm
+
+dependencies:
+program:APP | REFERENCES | table:CUSTOMERS | APP.rpgle:2 | ALL_COLUMNS
+program:APP | REFERENCES | table:CUST | APP.rpgle:2 | ALL_COLUMNS
+program:APP | REFERENCES | table:SALES.ORDERS | APP.rpgle:3 | ALL_COLUMNS
+program:APP | REFERENCES | table:ITEMS | APP.rpgle:4 | ALL_COLUMNS
+program:APP | REFERENCES | table:ITEMHIST | APP.rpgle:4 | ALL_COLUMNS
+
+diagnostics:
+UNSUPPORTED_NATIVE_IO | APP.rpgle:2
+UNSUPPORTED_NATIVE_IO | APP.rpgle:3
+UNSUPPORTED_NATIVE_IO | APP.rpgle:4
+
+impact: table:SALES.ORDERS | incomplete
+1 | program:APP
+
+impact: table:ITEMS | incomplete
+1 | program:APP

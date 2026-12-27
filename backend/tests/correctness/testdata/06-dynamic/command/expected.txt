@@ -1,0 +1,17 @@
+purpose: QCMDEXC runs a command, which can start any program.
+sources: SYNTHETIC
+basis: docs/analysis-pipeline.md#dynamic-calls (the ordinary dependency, UNKNOWN_PROGRAM and DYNAMIC_CALL)
+
+dependencies:
+program:APP | CALLS | program:QCMDEXC | APP.rpgle:8
+
+diagnostics:
+UNKNOWN_PROGRAM | APP.rpgle:8
+
+unsupported:
+DYNAMIC_CALL | APP.rpgle:8
+
+impact: program:NIGHTRUN | incomplete
+
+impact: program:QCMDEXC | incomplete
+1 | program:APP

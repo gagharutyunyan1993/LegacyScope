@@ -1,0 +1,12 @@
+purpose: A DELETE without a condition and without a semicolon. The next line looks like new names for the table and its columns, and its call is lost.
+sources: INTENTIONALLY_INVALID
+basis: docs/analysis-pipeline.md#unsupported-syntax (a statement is never skipped without a diagnostic) and docs/sql-parser.md#diagnostics (new names for the columns of a table are not supported)
+
+dependencies:
+program:APP | CALLS | program:SECOND | APP.sqlrpgle:6
+
+diagnostics:
+UNSUPPORTED_SQL | APP.sqlrpgle:4-5
+
+impact: program:SECOND | incomplete
+1 | program:APP

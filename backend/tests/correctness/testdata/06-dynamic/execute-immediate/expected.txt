@@ -1,0 +1,14 @@
+purpose: EXECUTE IMMEDIATE with a variable and with an expression.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-execute-immediate
+
+dependencies:
+program:APP | READS | table:ORDERS | APP.sqlrpgle:7
+program:APP | READS | column:ORDERS.ID | APP.sqlrpgle:7
+
+unsupported:
+DYNAMIC_SQL | APP.sqlrpgle:5
+DYNAMIC_SQL | APP.sqlrpgle:6
+
+impact: table:ORDERS | incomplete
+1 | program:APP

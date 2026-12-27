@@ -1,0 +1,17 @@
+purpose: Two libraries contain a program with the called name, so the call cannot be exact.
+sources: SYNTHETIC
+basis: docs/data-model.md#identifiers and docs/analysis-pipeline.md#ambiguous-references
+
+dependencies:
+program:APP | CALLS | program:VALIDATE@liba/VALIDATE.rpgle | APP.rpgle:4 | AMBIGUOUS
+program:APP | CALLS | program:VALIDATE@libb/VALIDATE.rpgle | APP.rpgle:4 | AMBIGUOUS
+program:APP | CALLS | program:REPORT | APP.rpgle:5
+
+diagnostics:
+AMBIGUOUS_REFERENCE | APP.rpgle:4
+
+impact: program:VALIDATE@libb/VALIDATE.rpgle | complete
+1 | program:APP
+
+impact: program:REPORT | complete
+1 | program:APP

@@ -1,0 +1,17 @@
+purpose: Table functions, JSON and a list of values in FROM are not supported.
+sources: SYNTHETIC
+basis: docs/sql-parser.md#diagnostics
+
+dependencies:
+program:APP | READS | table:ITEMS | APP.sqlrpgle:8
+program:APP | READS | column:ITEMS.A | APP.sqlrpgle:8
+
+unsupported:
+UNSUPPORTED_SQL | APP.sqlrpgle:3
+UNSUPPORTED_SQL | APP.sqlrpgle:4
+UNSUPPORTED_SQL | APP.sqlrpgle:5
+UNSUPPORTED_SQL | APP.sqlrpgle:6
+UNSUPPORTED_SQL | APP.sqlrpgle:7
+
+impact: column:ITEMS.A | incomplete
+1 | program:APP

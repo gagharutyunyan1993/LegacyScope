@@ -1,0 +1,18 @@
+purpose: A prototype inside a procedure is visible only there and hides the one of the file.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_73/rzasd/hscope.htm
+
+dependencies:
+program:APP | CALLS | program:PRINTA | APP.rpgle:3
+program:APP | CALLS | procedure:APP.INVOICE | APP.rpgle:4
+program:APP | CALLS | procedure:APP.LETTER | APP.rpgle:5
+procedure:APP.INVOICE | CALLS | program:PRINTB | APP.rpgle:10
+procedure:APP.LETTER | CALLS | program:PRINTA | APP.rpgle:14
+
+impact: program:PRINTB | complete
+1 | program:APP
+1 | procedure:APP.INVOICE
+
+impact: program:PRINTA | complete
+1 | program:APP
+1 | procedure:APP.LETTER

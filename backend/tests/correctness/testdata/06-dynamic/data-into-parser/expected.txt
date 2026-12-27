@@ -1,0 +1,15 @@
+purpose: DATA-INTO gives the document to the program that %PARSER names. This call is not supported, so it needs a warning.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=functions-parser-parser-options (the first operand specifies the program or procedure to do the parsing)
+basis: docs/mvp-scope.md#supported-constructs (unsupported constructs always produce a diagnostic)
+
+dependencies:
+
+unsupported:
+UNSUPPORTED_SYNTAX | APP.rpgle:5
+
+impact: program:JSONPARSE | incomplete
+
+known: ISSUE-065 | The programs in HANDLER of DCL-F and in %PARSER get no diagnostic
+missing diagnostic: UNSUPPORTED_SYNTAX | APP.rpgle:5
+impact of program:JSONPARSE: complete

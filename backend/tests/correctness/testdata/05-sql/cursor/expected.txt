@@ -1,0 +1,13 @@
+purpose: A cursor with its whole life. Only DECLARE names the table.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-declare-cursor
+
+dependencies:
+program:APP | READS | table:ORDERS | APP.sqlrpgle:4-9
+program:APP | READS | column:ORDERS.ID | APP.sqlrpgle:4-9
+program:APP | READS | column:ORDERS.TOTAL | APP.sqlrpgle:4-9
+program:APP | REFERENCES | column:ORDERS.STATUS | APP.sqlrpgle:4-9
+program:APP | REFERENCES | column:ORDERS.CREATED | APP.sqlrpgle:4-9
+
+impact: column:ORDERS.CREATED | complete
+1 | program:APP

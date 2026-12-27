@@ -1,0 +1,12 @@
+purpose: A prototype in a copybook uses a constant that every program defines itself, so each one calls another program.
+sources: SYNTHETIC
+basis: docs/symbol-resolver.md#external-names
+
+dependencies:
+program:NORTH | INCLUDES | file:copybooks/report.rpgleinc | NORTH.rpgle:3
+program:NORTH | CALLS | program:RPTNORTH | NORTH.rpgle:4
+program:SOUTH | INCLUDES | file:copybooks/report.rpgleinc | SOUTH.rpgle:3
+program:SOUTH | CALLS | program:RPTSOUTH | SOUTH.rpgle:4
+
+impact: program:RPTSOUTH | complete
+1 | program:SOUTH

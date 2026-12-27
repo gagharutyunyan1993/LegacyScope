@@ -1,0 +1,10 @@
+purpose: Two programs have a local procedure with the same name. Each one calls its own.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_73/rzasd/hscope.htm
+
+dependencies:
+program:ORDERS | CALLS | procedure:ORDERS.VALIDATE | ORDERS.rpgle:2
+program:INVOICES | CALLS | procedure:INVOICES.VALIDATE | INVOICES.rpgle:2
+
+impact: procedure:ORDERS.VALIDATE | complete
+0 | program:ORDERS

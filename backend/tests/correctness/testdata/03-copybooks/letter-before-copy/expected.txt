@@ -1,0 +1,13 @@
+purpose: Directives of an older copybook with the letter of the specification in column 6, as in D/COPY.
+sources: SYNTHETIC
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/cdcopy.htm (the directive begins in column 7)
+
+dependencies:
+program:APP | INCLUDES | file:QCPYSRC/ALL.rpgle | APP.rpgle:2
+program:APP | CALLS | program:POSTORD | APP.rpgle:3
+file:QCPYSRC/ALL.rpgle | INCLUDES | file:QCPYSRC/PROTO.rpgle | QCPYSRC/ALL.rpgle:1
+file:QCPYSRC/ALL.rpgle | INCLUDES | file:QCPYSRC/TYPES.rpgle | QCPYSRC/ALL.rpgle:2
+
+impact: file:QCPYSRC/PROTO.rpgle | complete
+1 | file:QCPYSRC/ALL.rpgle
+2 | program:APP

@@ -1,0 +1,13 @@
+purpose: A constant for the name of a program that is empty, and one that is a number.
+sources: INTENTIONALLY_INVALID
+basis: docs/symbol-resolver.md#external-names
+
+dependencies:
+program:APP | CALLS | program:THIRD | APP.rpgle:9
+
+diagnostics:
+UNSUPPORTED_SYNTAX | APP.rpgle:7
+DYNAMIC_CALL | APP.rpgle:8
+
+impact: program:THIRD | incomplete
+1 | program:APP

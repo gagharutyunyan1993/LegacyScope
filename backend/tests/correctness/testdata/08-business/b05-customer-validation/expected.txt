@@ -1,0 +1,47 @@
+purpose: Rules for customers in a service program with an old copybook. A maintenance and an import program use them.
+sources: SYNTHETIC
+basis: docs/analysis-pipeline.md#4-parse (column-limited copybooks) and docs/symbol-resolver.md#calls
+
+dependencies:
+procedure:CUSTRULES.ISVALIDCUSTOMER | CALLS | procedure:CUSTRULES.ISACTIVE | CUSTRULES.sqlrpgle:7-8
+procedure:CUSTRULES.ISVALIDCUSTOMER | CALLS | procedure:CUSTRULES.ISBLACKLISTED | CUSTRULES.sqlrpgle:7-8
+procedure:CUSTRULES.ISACTIVE | READS | table:CUSTOMERS | CUSTRULES.sqlrpgle:16
+procedure:CUSTRULES.ISACTIVE | READS | column:CUSTOMERS.STATUS | CUSTRULES.sqlrpgle:16
+procedure:CUSTRULES.ISACTIVE | REFERENCES | column:CUSTOMERS.ID | CUSTRULES.sqlrpgle:16
+procedure:CUSTRULES.ISBLACKLISTED | READS | table:BLACKLIST | CUSTRULES.sqlrpgle:25-28
+procedure:CUSTRULES.ISBLACKLISTED | READS | table:CUSTOMERS | CUSTRULES.sqlrpgle:25-28
+procedure:CUSTRULES.ISBLACKLISTED | REFERENCES | column:BLACKLIST.TAX_NUMBER | CUSTRULES.sqlrpgle:25-28
+procedure:CUSTRULES.ISBLACKLISTED | REFERENCES | column:CUSTOMERS.TAX_NUMBER | CUSTRULES.sqlrpgle:25-28
+procedure:CUSTRULES.ISBLACKLISTED | REFERENCES | column:CUSTOMERS.ID | CUSTRULES.sqlrpgle:25-28
+procedure:CUSTRULES.ISBLACKLISTED | REFERENCES | column:BLACKLIST.VALID_TO | CUSTRULES.sqlrpgle:25-28
+program:CUSTMAINT | INCLUDES | file:QCPYSRC/CUSTPR.rpgle | CUSTMAINT.rpgle:2
+program:CUSTMAINT | CALLS | procedure:CUSTRULES.ISVALIDCUSTOMER | CUSTMAINT.rpgle:7
+program:CUSTIMP | INCLUDES | file:QCPYSRC/CUSTPR.rpgle | CUSTIMP.sqlrpgle:2
+program:CUSTIMP | READS | table:CUSTOMER_IMPORT | CUSTIMP.sqlrpgle:4
+program:CUSTIMP | READS | column:CUSTOMER_IMPORT.CUSTOMER_ID | CUSTIMP.sqlrpgle:4
+program:CUSTIMP | CALLS | procedure:CUSTRULES.ISVALIDCUSTOMER | CUSTIMP.sqlrpgle:6
+program:CUSTIMP | DELETES | table:CUSTOMER_IMPORT | CUSTIMP.sqlrpgle:7
+program:CUSTIMP | REFERENCES | column:CUSTOMER_IMPORT.CUSTOMER_ID | CUSTIMP.sqlrpgle:7
+
+impact: column:BLACKLIST.VALID_TO | complete
+1 | program:CUSTRULES
+1 | procedure:CUSTRULES.ISBLACKLISTED
+2 | procedure:CUSTRULES.ISVALIDCUSTOMER
+3 | program:CUSTIMP
+3 | program:CUSTMAINT
+
+impact: column:CUSTOMERS.STATUS | complete
+1 | program:CUSTRULES
+1 | procedure:CUSTRULES.ISACTIVE
+2 | procedure:CUSTRULES.ISVALIDCUSTOMER
+3 | program:CUSTIMP
+3 | program:CUSTMAINT
+
+impact: procedure:CUSTRULES.ISVALIDCUSTOMER | complete
+0 | program:CUSTRULES
+1 | program:CUSTIMP
+1 | program:CUSTMAINT
+
+impact: file:QCPYSRC/CUSTPR.rpgle | complete
+1 | program:CUSTIMP
+1 | program:CUSTMAINT

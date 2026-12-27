@@ -1,0 +1,21 @@
+purpose: BETWEEN, IN with a list, LIKE with ESCAPE, IS NULL, NOT, DISTINCT and all comparison operators.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_75/pdf/rbafzpdf.pdf (predicates)
+
+dependencies:
+program:APP | READS | table:CUSTOMERS | APP.sqlrpgle:3-11
+program:APP | READS | column:CUSTOMERS.COUNTRY | APP.sqlrpgle:3-11
+program:APP | REFERENCES | column:CUSTOMERS.AGE | APP.sqlrpgle:3-11
+program:APP | REFERENCES | column:CUSTOMERS.LIMIT_AGE | APP.sqlrpgle:3-11
+program:APP | REFERENCES | column:CUSTOMERS.STATE | APP.sqlrpgle:3-11
+program:APP | REFERENCES | column:CUSTOMERS.OLD_STATE | APP.sqlrpgle:3-11
+program:APP | REFERENCES | column:CUSTOMERS.NAME | APP.sqlrpgle:3-11
+program:APP | REFERENCES | column:CUSTOMERS.DELETED | APP.sqlrpgle:3-11
+program:APP | REFERENCES | column:CUSTOMERS.SCORE | APP.sqlrpgle:3-11
+program:APP | REFERENCES | column:CUSTOMERS.RANK_NO | APP.sqlrpgle:3-11
+program:APP | REFERENCES | column:CUSTOMERS.LEVEL_NO | APP.sqlrpgle:3-11
+program:APP | REFERENCES | column:CUSTOMERS.FAX | APP.sqlrpgle:3-11
+program:APP | REFERENCES | column:CUSTOMERS.PHONE | APP.sqlrpgle:3-11
+
+impact: column:CUSTOMERS.PHONE | complete
+1 | program:APP

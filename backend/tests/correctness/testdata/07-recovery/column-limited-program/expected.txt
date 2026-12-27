@@ -1,0 +1,17 @@
+purpose: A program with free declarations, but without the first line **FREE. This format is not supported for programs.
+sources: SYNTHETIC
+basis: docs/mvp-scope.md#supported-constructs
+
+dependencies:
+program:APP | CALLS | program:MIXED | APP.rpgle:3
+
+diagnostics:
+UNKNOWN_PROGRAM | APP.rpgle:3
+
+unsupported:
+UNSUPPORTED_FORMAT | MIXED.rpgle
+
+impact: program:FIRST | incomplete
+
+impact: program:MIXED | incomplete
+1 | program:APP

@@ -1,0 +1,50 @@
+purpose: Invoices are made for delivered orders, with the tax of a service program, and printed.
+sources: SYNTHETIC
+basis: docs/data-model.md#dependency and docs/analysis-pipeline.md#native-files
+
+dependencies:
+program:INVGEN | INCLUDES | file:copybooks/invoice.rpgleinc | INVGEN.sqlrpgle:2
+program:INVGEN | READS | table:ORDERS | INVGEN.sqlrpgle:11-17
+program:INVGEN | READS | table:CUSTOMERS | INVGEN.sqlrpgle:11-17
+program:INVGEN | READS | column:ORDERS.ID | INVGEN.sqlrpgle:11-17
+program:INVGEN | READS | column:ORDERS.CUSTOMER_ID | INVGEN.sqlrpgle:11-17
+program:INVGEN | READS | column:ORDERS.TOTAL | INVGEN.sqlrpgle:11-17
+program:INVGEN | READS | column:CUSTOMERS.COUNTRY | INVGEN.sqlrpgle:11-17
+program:INVGEN | REFERENCES | column:CUSTOMERS.ID | INVGEN.sqlrpgle:11-17
+program:INVGEN | REFERENCES | column:ORDERS.CUSTOMER_ID | INVGEN.sqlrpgle:11-17
+program:INVGEN | REFERENCES | column:ORDERS.STATUS | INVGEN.sqlrpgle:11-17
+program:INVGEN | CALLS | procedure:INVGEN.CREATEINVOICE | INVGEN.sqlrpgle:21
+procedure:INVGEN.CREATEINVOICE | CALLS | procedure:TAXLIB.CALCULATETAX | INVGEN.sqlrpgle:29
+procedure:INVGEN.CREATEINVOICE | UPDATES | table:ORDERS | INVGEN.sqlrpgle:33
+procedure:INVGEN.CREATEINVOICE | UPDATES | column:ORDERS.STATUS | INVGEN.sqlrpgle:33
+procedure:INVGEN.CREATEINVOICE | REFERENCES | column:ORDERS.ID | INVGEN.sqlrpgle:33
+procedure:INVGEN.CREATEINVOICE | CALLS | program:INVPRT | INVGEN.sqlrpgle:34
+procedure:TAXLIB.CALCULATETAX | READS | table:TAXRATES | TAXLIB.sqlrpgle:9
+procedure:TAXLIB.CALCULATETAX | READS | column:TAXRATES.RATE | TAXLIB.sqlrpgle:9
+procedure:TAXLIB.CALCULATETAX | REFERENCES | column:TAXRATES.COUNTRY | TAXLIB.sqlrpgle:9
+program:INVPRT | REFERENCES | table:INVOICES | INVPRT.rpgle:2 | ALL_COLUMNS
+
+diagnostics:
+UNSUPPORTED_NATIVE_IO | INVPRT.rpgle:2
+
+unsupported:
+UNSUPPORTED_SQL | INVGEN.sqlrpgle:30-32
+
+impact: column:TAXRATES.RATE | incomplete
+1 | program:TAXLIB
+1 | procedure:TAXLIB.CALCULATETAX
+2 | program:INVGEN
+2 | procedure:INVGEN.CREATEINVOICE
+
+impact: column:INVOICES.TAX | incomplete
+1 | program:INVPRT
+2 | program:INVGEN
+2 | procedure:INVGEN.CREATEINVOICE
+
+impact: column:ORDERS.STATUS | incomplete
+1 | program:INVGEN
+1 | procedure:INVGEN.CREATEINVOICE
+
+impact: program:INVPRT | incomplete
+1 | program:INVGEN
+1 | procedure:INVGEN.CREATEINVOICE

@@ -1,0 +1,12 @@
+purpose: A procedure without EXPORT cannot be called from another module, although its name fits.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_75/pdf/sc092508.pdf (keyword EXPORT of DCL-PROC)
+
+dependencies:
+program:APP | CALLS | procedure:TRIMALL | APP.rpgle:3
+
+diagnostics:
+UNKNOWN_PROCEDURE | APP.rpgle:3
+
+impact: procedure:HELPERS.TRIMALL | incomplete
+0 | program:HELPERS

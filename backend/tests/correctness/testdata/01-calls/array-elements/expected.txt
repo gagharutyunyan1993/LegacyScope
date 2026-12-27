@@ -1,0 +1,9 @@
+purpose: Elements of arrays look like calls, but are none. The index can contain a call.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=codes-each-each (array elements in the examples)
+
+dependencies:
+program:APP | CALLS | procedure:APP.NEXTINDEX | APP.rpgle:18
+
+impact: procedure:APP.NEXTINDEX | complete
+0 | program:APP

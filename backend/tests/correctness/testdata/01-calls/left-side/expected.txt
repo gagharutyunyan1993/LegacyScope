@@ -1,0 +1,16 @@
+purpose: Statements that begin with a built-in function, an indicator or an array with a special index. Their right side contains calls.
+sources: SYNTHETIC
+basis: docs/rpgle-parser.md#calls
+
+dependencies:
+program:APP | CALLS | procedure:APP.CODE | APP.rpgle:4
+program:APP | CALLS | procedure:APP.CODE | APP.rpgle:7
+program:APP | CALLS | procedure:APP.CODE | APP.rpgle:8
+program:APP | CALLS | procedure:APP.SIZE | APP.rpgle:5
+program:APP | CALLS | procedure:APP.SIZE | APP.rpgle:6
+program:APP | CALLS | procedure:APP.SIZE | APP.rpgle:10
+program:APP | CALLS | procedure:APP.ISGOOD | APP.rpgle:9
+program:APP | CALLS | procedure:APP.ISGOOD | APP.rpgle:11
+
+impact: procedure:APP.SIZE | complete
+0 | program:APP

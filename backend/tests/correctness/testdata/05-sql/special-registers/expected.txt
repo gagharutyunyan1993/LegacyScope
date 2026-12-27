@@ -1,0 +1,18 @@
+purpose: Special registers, durations and sequences are not columns.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_75/db2/rbafzspecreg.htm
+
+dependencies:
+program:APP | WRITES | table:LOG | APP.sqlrpgle:3-5
+program:APP | WRITES | column:LOG.ID | APP.sqlrpgle:3-5
+program:APP | WRITES | column:LOG.USER_NAME | APP.sqlrpgle:3-5
+program:APP | WRITES | column:LOG.CREATED | APP.sqlrpgle:3-5
+program:APP | WRITES | column:LOG.EXPIRES | APP.sqlrpgle:3-5
+program:APP | READS | table:LOG | APP.sqlrpgle:6-9
+program:APP | READS | column:LOG.ID | APP.sqlrpgle:6-9
+program:APP | REFERENCES | column:LOG.CREATED | APP.sqlrpgle:6-9
+program:APP | REFERENCES | column:LOG.OWNER | APP.sqlrpgle:6-9
+program:APP | REFERENCES | column:LOG.SERVER | APP.sqlrpgle:6-9
+
+impact: column:LOG.OWNER | complete
+1 | program:APP

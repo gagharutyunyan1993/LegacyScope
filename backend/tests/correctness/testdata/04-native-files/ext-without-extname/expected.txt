@@ -1,0 +1,21 @@
+purpose: EXT without EXTNAME takes the subfields from the file with the name of the data structure.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/dkwext.htm (if EXTNAME is not specified, the name of the data structure is used to locate the external file)
+
+dependencies:
+program:APP | REFERENCES | table:CUSTINFO | APP.rpgle:2 | ALL_COLUMNS
+program:APP | REFERENCES | table:TAXRATES | APP.rpgle:4 | ALL_COLUMNS
+program:APP | REFERENCES | table:DEFAULTS | APP.rpgle:5 | ALL_COLUMNS
+
+impact: table:CUSTINFO | complete
+1 | program:APP
+
+impact: table:TAXRATES | complete
+1 | program:APP
+
+impact: column:DEFAULTS.CODE | complete
+1 | program:APP
+
+known: ISSUE-062 | EXT without EXTNAME creates no dependency on the file and no diagnostic
+missing dependency: program:APP | REFERENCES | table:CUSTINFO | APP.rpgle:2 | ALL_COLUMNS
+impact of table:CUSTINFO: legacyscope: cannot analyze the impact: the target "table:CUSTINFO" does not exist, and it is not a column of a table

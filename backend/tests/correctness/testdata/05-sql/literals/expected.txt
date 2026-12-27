@@ -1,0 +1,18 @@
+purpose: Literals that contain comments, semicolons, statements and quotes, and literals with a prefix.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_75/pdf/rbafzpdf.pdf (constants)
+
+dependencies:
+program:APP | UPDATES | table:NOTES | APP.sqlrpgle:2
+program:APP | UPDATES | column:NOTES.TEXT | APP.sqlrpgle:2
+program:APP | UPDATES | column:NOTES.CODE | APP.sqlrpgle:2
+program:APP | UPDATES | column:NOTES.TITLE | APP.sqlrpgle:2
+program:APP | REFERENCES | column:NOTES.ID | APP.sqlrpgle:2
+program:APP | WRITES | table:NOTES | APP.sqlrpgle:3
+program:APP | WRITES | column:NOTES.TEXT | APP.sqlrpgle:3
+program:APP | DELETES | table:NOTES | APP.sqlrpgle:4
+program:APP | REFERENCES | column:NOTES.TEXT | APP.sqlrpgle:4
+program:APP | REFERENCES | column:NOTES.TITLE | APP.sqlrpgle:4
+
+impact: column:NOTES.TITLE | complete
+1 | program:APP

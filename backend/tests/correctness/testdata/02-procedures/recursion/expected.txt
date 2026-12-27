@@ -1,0 +1,10 @@
+purpose: A procedure that calls itself.
+sources: SYNTHETIC
+basis: docs/analysis-pipeline.md#cyclic-dependencies
+
+dependencies:
+program:APP | CALLS | procedure:APP.FACTORIAL | APP.rpgle:3
+procedure:APP.FACTORIAL | CALLS | procedure:APP.FACTORIAL | APP.rpgle:13
+
+impact: procedure:APP.FACTORIAL | complete
+0 | program:APP

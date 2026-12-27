@@ -1,0 +1,21 @@
+purpose: A copybook with an SQL statement and one with a procedure that uses SQL.
+sources: SYNTHETIC
+basis: docs/data-model.md#dependency (code in a copybook is located in the copybook)
+
+dependencies:
+program:APP | INCLUDES | file:copybooks/cursor.rpgleinc | APP.sqlrpgle:2
+program:APP | INCLUDES | file:copybooks/audit.rpgleinc | APP.sqlrpgle:3
+program:APP | CALLS | procedure:@copybooks/audit.rpgleinc:AUDIT | APP.sqlrpgle:4
+file:copybooks/cursor.rpgleinc | READS | table:ORDERS | copybooks/cursor.rpgleinc:2
+file:copybooks/cursor.rpgleinc | READS | column:ORDERS.ID | copybooks/cursor.rpgleinc:2
+procedure:@copybooks/audit.rpgleinc:AUDIT | WRITES | table:AUDITLOG | copybooks/audit.rpgleinc:3
+procedure:@copybooks/audit.rpgleinc:AUDIT | WRITES | column:AUDITLOG.CREATED | copybooks/audit.rpgleinc:3
+
+impact: table:AUDITLOG | complete
+1 | file:copybooks/audit.rpgleinc
+1 | procedure:@copybooks/audit.rpgleinc:AUDIT
+2 | program:APP
+
+impact: column:ORDERS.ID | complete
+1 | file:copybooks/cursor.rpgleinc
+2 | program:APP

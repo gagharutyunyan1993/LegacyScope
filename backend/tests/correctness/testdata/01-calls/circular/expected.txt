@@ -1,0 +1,13 @@
+purpose: Two programs that call each other, and a third one that calls both.
+sources: SYNTHETIC
+basis: docs/analysis-pipeline.md#cyclic-dependencies
+
+dependencies:
+program:MENU | CALLS | program:STOCK | MENU.rpgle:4
+program:MENU | CALLS | program:REORDER | MENU.rpgle:5
+program:STOCK | CALLS | program:REORDER | STOCK.rpgle:3
+program:REORDER | CALLS | program:STOCK | REORDER.rpgle:3
+
+impact: program:STOCK | complete
+1 | program:MENU
+1 | program:REORDER

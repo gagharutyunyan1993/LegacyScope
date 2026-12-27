@@ -1,0 +1,4 @@
+**FREE
+dcl-proc audit;
+  exec sql insert into AUDITLOG (CREATED) values(current timestamp);
+end-proc;

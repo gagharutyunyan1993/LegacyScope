@@ -1,0 +1,14 @@
+purpose: An SQL CALL of a program whose name is in a host variable.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-call
+
+dependencies:
+program:APP | UPDATES | table:JOBS | APP.sqlrpgle:4
+program:APP | UPDATES | column:JOBS.STATE | APP.sqlrpgle:4
+program:APP | REFERENCES | column:JOBS.NAME | APP.sqlrpgle:4
+
+unsupported:
+UNSUPPORTED_SQL | APP.sqlrpgle:3
+
+impact: column:JOBS.STATE | incomplete
+1 | program:APP

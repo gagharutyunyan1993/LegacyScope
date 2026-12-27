@@ -1,0 +1,14 @@
+purpose: A copybook declares the file for all programs that include it.
+sources: SYNTHETIC
+basis: docs/data-model.md#dependency (the source is the copybook)
+
+dependencies:
+program:APP | INCLUDES | file:copybooks/orders.rpgleinc | APP.rpgle:2
+file:copybooks/orders.rpgleinc | REFERENCES | table:ORDERS | copybooks/orders.rpgleinc:2 | ALL_COLUMNS
+
+diagnostics:
+UNSUPPORTED_NATIVE_IO | copybooks/orders.rpgleinc:2
+
+impact: table:ORDERS | incomplete
+1 | file:copybooks/orders.rpgleinc
+2 | program:APP

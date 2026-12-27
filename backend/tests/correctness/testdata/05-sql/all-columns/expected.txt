@@ -1,0 +1,23 @@
+purpose: SELECT * uses all columns of all tables, alias.* only those of one table.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-select-into
+basis: docs/sql-parser.md#references
+
+dependencies:
+program:WHOLE | REFERENCES | table:ORDERS | WHOLE.sqlrpgle:2 | ALL_COLUMNS
+program:WHOLE | READS | table:ORDERS | WHOLE.sqlrpgle:3 | ALL_COLUMNS
+program:WHOLE | REFERENCES | column:ORDERS.ID | WHOLE.sqlrpgle:3
+program:PARTLY | READS | table:INVOICES | PARTLY.sqlrpgle:4-6 | ALL_COLUMNS
+program:PARTLY | READS | table:CLIENTS | PARTLY.sqlrpgle:4-6
+program:PARTLY | READS | column:CLIENTS.NAME | PARTLY.sqlrpgle:4-6
+program:PARTLY | REFERENCES | column:CLIENTS.ID | PARTLY.sqlrpgle:4-6
+program:PARTLY | REFERENCES | column:INVOICES.CLIENT_ID | PARTLY.sqlrpgle:4-6
+
+impact: column:ORDERS.TOTAL | complete
+1 | program:WHOLE
+
+impact: column:INVOICES.TOTAL | complete
+1 | program:PARTLY
+
+impact: column:CLIENTS.NAME | complete
+1 | program:PARTLY

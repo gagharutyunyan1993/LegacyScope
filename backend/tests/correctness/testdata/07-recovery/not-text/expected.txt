@@ -1,0 +1,15 @@
+purpose: Files with a NUL byte and with invalid UTF-8. All other files are analyzed.
+sources: INTENTIONALLY_INVALID
+basis: docs/analysis-pipeline.md#damaged-files
+
+dependencies:
+program:APP | CALLS | program:FIRST | APP.rpgle:4
+program:APP | CALLS | program:BROKEN | APP.rpgle:5
+
+diagnostics:
+UNKNOWN_PROGRAM | APP.rpgle:5
+INVALID_ENCODING | BROKEN.rpgle
+INVALID_ENCODING | LATIN.rpgle
+
+impact: program:FIRST | incomplete
+1 | program:APP

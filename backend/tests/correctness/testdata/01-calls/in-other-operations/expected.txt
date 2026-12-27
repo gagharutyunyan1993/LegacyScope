@@ -1,0 +1,11 @@
+purpose: Calls in the operands of XML-INTO, CLEAR and RESET.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.4.0?topic=operations-operation-codes
+
+dependencies:
+program:APP | CALLS | procedure:APP.DOCUMENT | APP.rpgle:5
+program:APP | CALLS | procedure:APP.POSITION | APP.rpgle:6
+program:APP | CALLS | procedure:APP.POSITION | APP.rpgle:7
+
+impact: procedure:APP.DOCUMENT | complete
+0 | program:APP

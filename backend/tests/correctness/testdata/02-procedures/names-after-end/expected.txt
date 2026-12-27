@@ -1,0 +1,14 @@
+purpose: END-PROC, END-PR, END-PI and END-DS with the name that they end.
+sources: SYNTHETIC
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/freedatastructure.htm (END-DS may be followed by the name)
+basis: docs/lexer.md (END-PROC with a name)
+
+dependencies:
+program:APP | CALLS | procedure:APP.WORK | APP.rpgle:8
+procedure:APP.WORK | CALLS | program:WRITELOG | APP.rpgle:15
+procedure:APP.UNUSED | CALLS | program:WRITELOG | APP.rpgle:19
+
+impact: program:WRITELOG | complete
+1 | program:APP
+1 | procedure:APP.UNUSED
+1 | procedure:APP.WORK

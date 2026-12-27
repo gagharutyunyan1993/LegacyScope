@@ -1,0 +1,17 @@
+purpose: The name of the opened file is in a variable. The file of the layout is known, the other one is not.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=keywords-extfilefilename-extdesc
+
+dependencies:
+program:APP | REFERENCES | table:CUSTOMERS | APP.rpgle:3 | ALL_COLUMNS
+
+diagnostics:
+UNSUPPORTED_NATIVE_IO | APP.rpgle:3
+UNSUPPORTED_NATIVE_IO | APP.rpgle:4
+
+unsupported:
+DYNAMIC_FILE | APP.rpgle:3
+DYNAMIC_FILE | APP.rpgle:4
+
+impact: table:CUSTOMERS | incomplete
+1 | program:APP

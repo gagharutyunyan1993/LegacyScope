@@ -1,0 +1,13 @@
+purpose: INSERT without a list of columns means all columns, also with a host structure and with several rows.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-insert (omission of the column list means every column)
+
+dependencies:
+program:APP | WRITES | table:HISTORY | APP.sqlrpgle:6 | ALL_COLUMNS
+program:APP | WRITES | table:ARCHIVE | APP.sqlrpgle:7 | ALL_COLUMNS
+
+impact: column:HISTORY.ANYTHING | complete
+1 | program:APP
+
+impact: table:ARCHIVE | complete
+1 | program:APP

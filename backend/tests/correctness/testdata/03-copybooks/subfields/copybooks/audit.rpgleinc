@@ -1,0 +1,4 @@
+**FREE
+changedBy char(10);
+changedAt timestamp;
+amount packed(11:2);

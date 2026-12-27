@@ -1,0 +1,9 @@
+purpose: Comments, literals and compile-time data that contain calls and SQL.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=entries-continuation-rules
+
+dependencies:
+program:APP | CALLS | program:POSTORD | APP.rpgle:10
+
+impact: program:POSTORD | complete
+1 | program:APP

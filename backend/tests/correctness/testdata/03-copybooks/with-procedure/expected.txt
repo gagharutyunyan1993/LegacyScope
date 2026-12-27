@@ -1,0 +1,13 @@
+purpose: A copybook that contains a complete procedure, which calls a program.
+sources: SYNTHETIC
+basis: docs/data-model.md#procedure (a copybook can own procedures)
+
+dependencies:
+program:APP | CALLS | procedure:@copybooks/log.rpgleinc:LOGTEXT | APP.rpgle:2
+program:APP | INCLUDES | file:copybooks/log.rpgleinc | APP.rpgle:4
+procedure:@copybooks/log.rpgleinc:LOGTEXT | CALLS | program:WRITELOG | copybooks/log.rpgleinc:7
+
+impact: program:WRITELOG | complete
+1 | file:copybooks/log.rpgleinc
+1 | procedure:@copybooks/log.rpgleinc:LOGTEXT
+2 | program:APP

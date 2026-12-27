@@ -1,0 +1,18 @@
+purpose: The options of DECLARE CURSOR, one cursor after the other.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-declare-cursor
+
+dependencies:
+program:APP | READS | table:TA | APP.sqlrpgle:2
+program:APP | READS | column:TA.A | APP.sqlrpgle:2
+program:APP | READS | table:TB | APP.sqlrpgle:3
+program:APP | READS | column:TB.A | APP.sqlrpgle:3
+program:APP | READS | table:TC | APP.sqlrpgle:4
+program:APP | READS | column:TC.A | APP.sqlrpgle:4
+program:APP | READS | table:TD | APP.sqlrpgle:5
+program:APP | READS | column:TD.A | APP.sqlrpgle:5
+program:APP | READS | table:TE | APP.sqlrpgle:6
+program:APP | READS | column:TE.A | APP.sqlrpgle:6
+
+impact: table:TE | complete
+1 | program:APP

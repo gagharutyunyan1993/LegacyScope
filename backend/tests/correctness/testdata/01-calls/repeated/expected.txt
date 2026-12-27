@@ -1,0 +1,10 @@
+purpose: Two calls of the same program on one line have the same evidence and are one dependency; calls on two lines are two.
+sources: SYNTHETIC
+basis: docs/data-model.md#dependency (source, type, target and evidence are unique)
+
+dependencies:
+program:APP | CALLS | program:BEEP | APP.rpgle:3
+program:APP | CALLS | program:BEEP | APP.rpgle:4
+
+impact: program:BEEP | complete
+1 | program:APP

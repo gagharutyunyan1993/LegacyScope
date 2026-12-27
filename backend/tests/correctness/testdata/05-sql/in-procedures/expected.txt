@@ -1,0 +1,21 @@
+purpose: SQL in two procedures. The cursor belongs to the procedure that declares it.
+sources: SYNTHETIC
+basis: docs/data-model.md#dependency
+
+dependencies:
+program:APP | CALLS | procedure:APP.OPENALL | APP.sqlrpgle:2
+program:APP | CALLS | procedure:APP.CLOSEORDER | APP.sqlrpgle:3
+procedure:APP.OPENALL | READS | table:ORDERS | APP.sqlrpgle:7
+procedure:APP.OPENALL | READS | column:ORDERS.ID | APP.sqlrpgle:7
+procedure:APP.CLOSEORDER | UPDATES | table:ORDERS | APP.sqlrpgle:15
+procedure:APP.CLOSEORDER | UPDATES | column:ORDERS.STATUS | APP.sqlrpgle:15
+procedure:APP.CLOSEORDER | REFERENCES | column:ORDERS.ID | APP.sqlrpgle:15
+
+impact: column:ORDERS.STATUS | complete
+1 | program:APP
+1 | procedure:APP.CLOSEORDER
+
+impact: column:ORDERS.ID | complete
+1 | program:APP
+1 | procedure:APP.CLOSEORDER
+1 | procedure:APP.OPENALL

@@ -1,0 +1,63 @@
+purpose: The price depends on the customer, on groups of items that contain each other, and on discounts.
+sources: SYNTHETIC
+basis: docs/symbol-resolver.md#columns and docs/impact-analysis.md#cycles
+
+dependencies:
+procedure:PRICING.GETPRICE | READS | table:ITEMS | PRICING.sqlrpgle:12
+procedure:PRICING.GETPRICE | READS | column:ITEMS.PRICE | PRICING.sqlrpgle:12
+procedure:PRICING.GETPRICE | READS | column:ITEMS.GROUP_ID | PRICING.sqlrpgle:12
+procedure:PRICING.GETPRICE | REFERENCES | column:ITEMS.CODE | PRICING.sqlrpgle:12
+procedure:PRICING.GETPRICE | CALLS | procedure:PRICING.GROUPDISCOUNT | PRICING.sqlrpgle:13
+procedure:PRICING.GETPRICE | CALLS | procedure:PRICING.CUSTOMERDISCOUNT | PRICING.sqlrpgle:14
+procedure:PRICING.GROUPDISCOUNT | READS | table:ITEMGROUPS | PRICING.sqlrpgle:23
+procedure:PRICING.GROUPDISCOUNT | READS | column:ITEMGROUPS.DISCOUNT | PRICING.sqlrpgle:23
+procedure:PRICING.GROUPDISCOUNT | READS | column:ITEMGROUPS.PARENT_ID | PRICING.sqlrpgle:23
+procedure:PRICING.GROUPDISCOUNT | REFERENCES | column:ITEMGROUPS.ID | PRICING.sqlrpgle:23
+procedure:PRICING.GROUPDISCOUNT | CALLS | procedure:PRICING.GROUPDISCOUNT | PRICING.sqlrpgle:25
+procedure:PRICING.GROUPDISCOUNT | CALLS | procedure:PRICING.LIMIT | PRICING.sqlrpgle:27
+procedure:PRICING.CUSTOMERDISCOUNT | READS | table:CUSTOMERS | PRICING.sqlrpgle:36-40
+procedure:PRICING.CUSTOMERDISCOUNT | READS | table:DISCOUNTS | PRICING.sqlrpgle:36-40
+procedure:PRICING.CUSTOMERDISCOUNT | READS | column:CUSTOMERS.PERCENT | PRICING.sqlrpgle:36-40 | AMBIGUOUS
+procedure:PRICING.CUSTOMERDISCOUNT | READS | column:DISCOUNTS.PERCENT | PRICING.sqlrpgle:36-40 | AMBIGUOUS
+procedure:PRICING.CUSTOMERDISCOUNT | REFERENCES | column:DISCOUNTS.CLASS | PRICING.sqlrpgle:36-40
+procedure:PRICING.CUSTOMERDISCOUNT | REFERENCES | column:CUSTOMERS.CLASS | PRICING.sqlrpgle:36-40
+procedure:PRICING.CUSTOMERDISCOUNT | REFERENCES | column:CUSTOMERS.ID | PRICING.sqlrpgle:36-40
+procedure:PRICING.CUSTOMERDISCOUNT | CALLS | procedure:PRICING.LIMIT | PRICING.sqlrpgle:41
+program:QUOTE | INCLUDES | file:copybooks/pricing.rpgleinc | QUOTE.rpgle:2
+program:QUOTE | CALLS | procedure:PRICING.GETPRICE | QUOTE.rpgle:4
+program:PRICELIST | INCLUDES | file:copybooks/pricing.rpgleinc | PRICELIST.sqlrpgle:2
+program:PRICELIST | READS | table:ITEMS | PRICELIST.sqlrpgle:4
+program:PRICELIST | READS | column:ITEMS.CODE | PRICELIST.sqlrpgle:4
+program:PRICELIST | WRITES | table:PRICELIST | PRICELIST.sqlrpgle:6 | ALL_COLUMNS
+program:PRICELIST | CALLS | procedure:PRICING.GETPRICE | PRICELIST.sqlrpgle:7
+
+diagnostics:
+AMBIGUOUS_REFERENCE | PRICING.sqlrpgle:36-40
+
+impact: column:ITEMGROUPS.DISCOUNT | complete
+1 | program:PRICING
+1 | procedure:PRICING.GROUPDISCOUNT
+2 | procedure:PRICING.GETPRICE
+3 | program:PRICELIST
+3 | program:QUOTE
+
+impact: column:DISCOUNTS.PERCENT | complete
+1 | program:PRICING
+1 | procedure:PRICING.CUSTOMERDISCOUNT
+2 | procedure:PRICING.GETPRICE
+3 | program:PRICELIST
+3 | program:QUOTE
+
+impact: procedure:PRICING.LIMIT | complete
+0 | program:PRICING
+1 | procedure:PRICING.CUSTOMERDISCOUNT
+1 | procedure:PRICING.GROUPDISCOUNT
+2 | procedure:PRICING.GETPRICE
+3 | program:PRICELIST
+3 | program:QUOTE
+
+impact: column:ITEMS.CODE | complete
+1 | program:PRICELIST
+1 | program:PRICING
+1 | procedure:PRICING.GETPRICE
+2 | program:QUOTE

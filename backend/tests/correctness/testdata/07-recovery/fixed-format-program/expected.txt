@@ -1,0 +1,16 @@
+purpose: A program in the older format is not analyzed. A call of it is still proven.
+sources: SYNTHETIC
+basis: docs/mvp-scope.md#supported-constructs
+
+dependencies:
+program:APP | CALLS | program:OLDORDER | APP.rpgle:4
+program:APP | CALLS | program:TAX | APP.rpgle:5
+
+diagnostics:
+UNKNOWN_PROGRAM | APP.rpgle:4
+
+unsupported:
+UNSUPPORTED_FORMAT | OLDORDER.rpgle
+
+impact: program:TAX | incomplete
+1 | program:APP

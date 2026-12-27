@@ -1,0 +1,15 @@
+purpose: A prototype that only another procedure includes cannot be used elsewhere.
+sources: INTENTIONALLY_INVALID
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_73/rzasd/hscope.htm (local definitions are known only inside the subprocedure)
+
+dependencies:
+program:APP | CALLS | procedure:APP.FIRST | APP.rpgle:2
+procedure:APP.FIRST | INCLUDES | file:copybooks/hidden.rpgleinc | APP.rpgle:7
+procedure:APP.FIRST | CALLS | program:HIDDEN | APP.rpgle:8
+
+diagnostics:
+UNKNOWN_SYMBOL | APP.rpgle:3
+
+impact: program:HIDDEN | incomplete
+1 | program:APP
+1 | procedure:APP.FIRST

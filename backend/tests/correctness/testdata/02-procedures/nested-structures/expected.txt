@@ -1,0 +1,10 @@
+purpose: Arrays of structures in structures, and a procedure with the name of a nested subfield.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/freedatastructure.htm
+
+dependencies:
+program:APP | CALLS | procedure:APP.PERCENT | APP.rpgle:14
+program:APP | CALLS | procedure:APP.NEXT | APP.rpgle:15
+
+impact: procedure:APP.PERCENT | complete
+0 | program:APP

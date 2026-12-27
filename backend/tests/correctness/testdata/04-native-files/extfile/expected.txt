@@ -1,0 +1,18 @@
+purpose: EXTFILE names the file that is opened. The declared name still gives the layout.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=keywords-extfilefilename-extdesc
+
+dependencies:
+program:APP | REFERENCES | table:CUSTOMERS | APP.rpgle:2 | ALL_COLUMNS
+program:APP | REFERENCES | table:CUSTHIST | APP.rpgle:2 | ALL_COLUMNS
+program:APP | REFERENCES | table:ORDERS | APP.rpgle:3 | ALL_COLUMNS
+program:APP | REFERENCES | table:ARCHIVE.ORDHIST | APP.rpgle:3 | ALL_COLUMNS
+program:APP | REFERENCES | table:ITEMS | APP.rpgle:4 | ALL_COLUMNS
+
+diagnostics:
+UNSUPPORTED_NATIVE_IO | APP.rpgle:2
+UNSUPPORTED_NATIVE_IO | APP.rpgle:3
+UNSUPPORTED_NATIVE_IO | APP.rpgle:4
+
+impact: table:ARCHIVE.ORDHIST | incomplete
+1 | program:APP

@@ -1,0 +1,12 @@
+purpose: One dynamic call in a program makes the results of the whole project incomplete, because it can lead anywhere.
+sources: SYNTHETIC
+basis: docs/impact-analysis.md#completeness
+
+dependencies:
+program:ORDER | CALLS | program:TAX | ORDER.rpgle:3
+
+unsupported:
+DYNAMIC_CALL | MENU.rpgle:6
+
+impact: program:TAX | incomplete
+1 | program:ORDER

@@ -1,0 +1,15 @@
+purpose: One damaged prototype in a copybook. The others stay usable.
+sources: INTENTIONALLY_INVALID
+basis: docs/rpgle-parser.md#damaged-declarations
+
+dependencies:
+program:APP | INCLUDES | file:copybooks/programs.rpgleinc | APP.rpgle:2
+program:APP | CALLS | program:FIRST | APP.rpgle:3
+program:APP | CALLS | program:THIRD | APP.rpgle:5
+
+diagnostics:
+SYNTAX_ERROR | copybooks/programs.rpgleinc:3
+UNKNOWN_SYMBOL | APP.rpgle:4
+
+impact: program:THIRD | incomplete
+1 | program:APP

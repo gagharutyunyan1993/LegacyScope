@@ -1,0 +1,22 @@
+purpose: Two procedures include different copybooks with the same name in them, and the file includes a third one.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_73/rzasd/hscope.htm
+basis: docs/symbol-resolver.md#visible-names
+
+dependencies:
+program:APP | INCLUDES | file:copybooks/default.rpgleinc | APP.rpgle:2
+program:APP | CALLS | program:PRINTEN | APP.rpgle:3
+program:APP | CALLS | procedure:APP.GERMAN | APP.rpgle:4
+program:APP | CALLS | procedure:APP.FRENCH | APP.rpgle:5
+procedure:APP.GERMAN | INCLUDES | file:copybooks/german.rpgleinc | APP.rpgle:9
+procedure:APP.GERMAN | CALLS | program:PRINTDE | APP.rpgle:10
+procedure:APP.FRENCH | INCLUDES | file:copybooks/french.rpgleinc | APP.rpgle:14
+procedure:APP.FRENCH | CALLS | program:PRINTFR | APP.rpgle:15
+
+impact: file:copybooks/german.rpgleinc | complete
+1 | program:APP
+1 | procedure:APP.GERMAN
+
+impact: program:PRINTFR | complete
+1 | program:APP
+1 | procedure:APP.FRENCH

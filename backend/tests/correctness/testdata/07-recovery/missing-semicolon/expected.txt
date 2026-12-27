@@ -1,0 +1,14 @@
+purpose: A statement and a declaration without a semicolon. Only they are lost.
+sources: INTENTIONALLY_INVALID
+basis: docs/rpgle-parser.md#missing-semicolons and docs/rpgle-parser.md#damaged-declarations
+
+dependencies:
+program:APP | CALLS | program:FIRST | APP.rpgle:8
+program:APP | CALLS | program:SECOND | APP.rpgle:9
+
+diagnostics:
+SYNTAX_ERROR | APP.rpgle:4
+SYNTAX_ERROR | APP.rpgle:7
+
+impact: program:FIRST | incomplete
+1 | program:APP

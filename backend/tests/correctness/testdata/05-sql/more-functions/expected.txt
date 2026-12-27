@@ -1,0 +1,22 @@
+purpose: Functions with a special syntax: VALUE, IFNULL, INTERPRET, SUBSTRING with FROM, POSITION with IN, TIMESTAMPDIFF and CAST of NULL.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_75/pdf/rbafzpdf.pdf (built-in functions)
+
+dependencies:
+program:APP | READS | table:CLIENTS | APP.sqlrpgle:3-10
+program:APP | READS | column:CLIENTS.NICKNAME | APP.sqlrpgle:3-10
+program:APP | READS | column:CLIENTS.PHONE | APP.sqlrpgle:3-10
+program:APP | READS | column:CLIENTS.MOBILE | APP.sqlrpgle:3-10
+program:APP | READS | column:CLIENTS.CODE | APP.sqlrpgle:3-10
+program:APP | READS | column:CLIENTS.RAW_DATA | APP.sqlrpgle:3-10
+program:APP | READS | column:CLIENTS.CITY | APP.sqlrpgle:3-10
+program:APP | READS | column:CLIENTS.LEN_CITY | APP.sqlrpgle:3-10
+program:APP | READS | column:CLIENTS.STREET | APP.sqlrpgle:3-10
+program:APP | READS | column:CLIENTS.ENDED | APP.sqlrpgle:3-10
+program:APP | READS | column:CLIENTS.STARTED | APP.sqlrpgle:3-10
+program:APP | READS | column:CLIENTS.CREATED | APP.sqlrpgle:3-10
+program:APP | READS | column:CLIENTS.DEBT | APP.sqlrpgle:3-10
+program:APP | READS | column:CLIENTS.RATE | APP.sqlrpgle:3-10
+
+impact: column:CLIENTS.MOBILE | complete
+1 | program:APP

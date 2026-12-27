@@ -1,0 +1,16 @@
+purpose: Programs without a source in the project. The calls are certain, but nobody knows what the programs do.
+sources: SYNTHETIC
+basis: docs/analysis-pipeline.md#unknown-programs
+
+dependencies:
+program:APP | CALLS | program:QSYRUSRI | APP.rpgle:9
+program:APP | CALLS | program:SHIPORD | APP.rpgle:10
+program:APP | CALLS | program:SHIPORD | APP.rpgle:12
+
+diagnostics:
+UNKNOWN_PROGRAM | APP.rpgle:9
+UNKNOWN_PROGRAM | APP.rpgle:10
+UNKNOWN_PROGRAM | APP.rpgle:12
+
+impact: program:SHIPORD | incomplete
+1 | program:APP

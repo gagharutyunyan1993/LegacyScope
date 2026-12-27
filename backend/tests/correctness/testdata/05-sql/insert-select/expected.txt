@@ -1,0 +1,20 @@
+purpose: INSERT with rows from another table. The columns of the query never belong to the target.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-insert
+
+dependencies:
+program:APP | WRITES | table:ORDERHIST | APP.sqlrpgle:2-4
+program:APP | WRITES | column:ORDERHIST.ID | APP.sqlrpgle:2-4
+program:APP | WRITES | column:ORDERHIST.TOTAL | APP.sqlrpgle:2-4
+program:APP | READS | table:ORDERS | APP.sqlrpgle:2-4
+program:APP | READS | column:ORDERS.ORDER_ID | APP.sqlrpgle:2-4
+program:APP | READS | column:ORDERS.AMOUNT | APP.sqlrpgle:2-4
+program:APP | REFERENCES | column:ORDERS.STATUS | APP.sqlrpgle:2-4
+program:APP | WRITES | table:BACKUP | APP.sqlrpgle:5 | ALL_COLUMNS
+program:APP | READS | table:ITEMS | APP.sqlrpgle:5 | ALL_COLUMNS
+
+impact: column:ORDERS.AMOUNT | complete
+1 | program:APP
+
+impact: column:ITEMS.PRICE | complete
+1 | program:APP

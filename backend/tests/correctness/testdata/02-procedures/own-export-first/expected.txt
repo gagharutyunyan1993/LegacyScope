@@ -1,0 +1,9 @@
+purpose: The calling module exports the procedure itself, so the one of another module cannot be meant.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.4.0?topic=parameters-prototypes (a prototype can describe a procedure of the same module)
+
+dependencies:
+program:TAXDE | CALLS | procedure:TAXDE.CALCTAX | TAXDE.rpgle:4
+
+impact: procedure:TAXAT.CALCTAX | complete
+0 | program:TAXAT

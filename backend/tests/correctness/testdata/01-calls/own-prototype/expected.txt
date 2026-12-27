@@ -1,0 +1,9 @@
+purpose: A program with a prototype for itself, as it is usual in shops that check interfaces. The prototype is no call.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.4.0?topic=parameters-prototypes
+
+dependencies:
+program:APP | CALLS | program:PRICING | APP.rpgle:8
+
+impact: program:PRICING | complete
+1 | program:APP

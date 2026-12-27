@@ -1,0 +1,13 @@
+purpose: An enumeration is not supported. The declarations and calls around it are kept.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/enums.htm
+basis: docs/rpgle-parser.md#external-names (enumerations get UNSUPPORTED_SYNTAX)
+
+dependencies:
+program:APP | CALLS | program:FIRST | APP.rpgle:10
+
+unsupported:
+UNSUPPORTED_SYNTAX | APP.rpgle:3
+
+impact: program:FIRST | incomplete
+1 | program:APP

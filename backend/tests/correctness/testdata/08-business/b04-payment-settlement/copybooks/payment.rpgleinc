@@ -1,0 +1,8 @@
+**FREE
+dcl-pr settle extpgm('SETTLE');
+  paymentId int(10) const;
+end-pr;
+dcl-pr sendToBank extpgm('BANKLIB/BNKSEND');
+  paymentId int(10) const;
+end-pr;
+/copy copybooks/log.rpgleinc

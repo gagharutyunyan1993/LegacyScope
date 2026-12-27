@@ -1,0 +1,10 @@
+purpose: The first line in lower case and after a byte order mark is still fully free.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/ssfree.htm (column 1 of the first line)
+basis: docs/analysis-pipeline.md#3-read-source
+
+dependencies:
+program:APP | CALLS | program:FIRST | APP.rpgle:3
+
+impact: program:FIRST | complete
+1 | program:APP

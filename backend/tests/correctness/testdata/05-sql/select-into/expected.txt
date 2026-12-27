@@ -1,0 +1,16 @@
+purpose: SELECT INTO with a condition on two columns.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.5.0?topic=statements-select-into
+
+dependencies:
+program:APP | READS | table:CUSTOMERS | APP.sqlrpgle:4-8
+program:APP | READS | column:CUSTOMERS.NAME | APP.sqlrpgle:4-8
+program:APP | READS | column:CUSTOMERS.CITY | APP.sqlrpgle:4-8
+program:APP | REFERENCES | column:CUSTOMERS.ID | APP.sqlrpgle:4-8
+program:APP | REFERENCES | column:CUSTOMERS.STATUS | APP.sqlrpgle:4-8
+
+impact: column:CUSTOMERS.STATUS | complete
+1 | program:APP
+
+impact: column:CUSTOMERS.CITY | complete
+1 | program:APP

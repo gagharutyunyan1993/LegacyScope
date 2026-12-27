@@ -1,0 +1,24 @@
+purpose: Columns without a qualifier in a join. Without the definitions of the tables, each table can own them.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/db2/rbafzavoidref.htm
+basis: docs/symbol-resolver.md#columns
+
+dependencies:
+program:APP | READS | table:ORDERS | APP.sqlrpgle:3-7
+program:APP | READS | table:CUSTOMERS | APP.sqlrpgle:3-7
+program:APP | READS | column:ORDERS.NAME | APP.sqlrpgle:3-7 | AMBIGUOUS
+program:APP | READS | column:CUSTOMERS.NAME | APP.sqlrpgle:3-7 | AMBIGUOUS
+program:APP | REFERENCES | column:ORDERS.CUSTOMER_ID | APP.sqlrpgle:3-7
+program:APP | REFERENCES | column:CUSTOMERS.ID | APP.sqlrpgle:3-7
+program:APP | REFERENCES | column:ORDERS.STATUS | APP.sqlrpgle:3-7 | AMBIGUOUS
+program:APP | REFERENCES | column:CUSTOMERS.STATUS | APP.sqlrpgle:3-7 | AMBIGUOUS
+
+diagnostics:
+AMBIGUOUS_REFERENCE | APP.sqlrpgle:3-7
+AMBIGUOUS_REFERENCE | APP.sqlrpgle:3-7
+
+impact: column:CUSTOMERS.STATUS | complete
+1 | program:APP
+
+impact: column:ORDERS.STATUS | complete
+1 | program:APP

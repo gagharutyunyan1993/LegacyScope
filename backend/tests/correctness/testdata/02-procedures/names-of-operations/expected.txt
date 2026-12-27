@@ -1,0 +1,12 @@
+purpose: Procedures with the names of operation codes. They can be called with CALLP or in expressions.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/zzcallp.htm (CALLP is needed if the name is an operation code)
+
+dependencies:
+program:APP | CALLS | procedure:APP.OPEN | APP.rpgle:3
+program:APP | CALLS | procedure:APP.UPDATE | APP.rpgle:4
+program:APP | CALLS | procedure:APP.READ | APP.rpgle:5
+program:APP | CALLS | procedure:APP.TEST | APP.rpgle:5
+
+impact: procedure:APP.TEST | complete
+0 | program:APP

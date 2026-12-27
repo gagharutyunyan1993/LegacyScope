@@ -1,0 +1,16 @@
+purpose: The program status and a file information data structure with reserved words instead of data types.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/freedatastructure.htm (examples with PSDS and INFDS)
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/freesubfield.htm (the reserved word stands in place of the data type)
+
+dependencies:
+program:APP | CALLS | program:WRITELOG | APP.rpgle:15
+
+impact: program:WRITELOG | complete
+1 | program:APP
+
+known: ISSUE-063 | Reserved words such as *STATUS in place of a data type are taken for a syntax error
+extra diagnostic: SYNTAX_ERROR | APP.rpgle:3
+extra diagnostic: SYNTAX_ERROR | APP.rpgle:4
+extra diagnostic: SYNTAX_ERROR | APP.rpgle:9
+impact of program:WRITELOG: incomplete

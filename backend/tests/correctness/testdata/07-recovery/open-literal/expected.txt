@@ -1,0 +1,14 @@
+purpose: A literal without its closing quote. The next line is code again.
+sources: INTENTIONALLY_INVALID
+basis: docs/rpgle-parser.md#damaged-statements
+
+dependencies:
+program:APP | CALLS | program:FIRST | APP.rpgle:6
+program:APP | CALLS | program:SECOND | APP.rpgle:8
+
+diagnostics:
+SYNTAX_ERROR | APP.rpgle:5
+SYNTAX_ERROR | APP.rpgle:7
+
+impact: program:SECOND | incomplete
+1 | program:APP

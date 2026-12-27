@@ -1,0 +1,17 @@
+purpose: One program names the library of the table, the other one does not. The library list decides at run time.
+sources: SYNTHETIC
+basis: docs/symbol-resolver.md#tables-with-the-same-name
+
+dependencies:
+program:LOAD | REFERENCES | table:ORDERS | LOAD.rpgle:2 | AMBIGUOUS | ALL_COLUMNS
+program:LOAD | REFERENCES | table:ARCHIVE.ORDERS | LOAD.rpgle:2 | AMBIGUOUS | ALL_COLUMNS
+program:CLEAN | DELETES | table:ARCHIVE.ORDERS | CLEAN.sqlrpgle:2
+program:CLEAN | REFERENCES | column:ARCHIVE.ORDERS.STATE | CLEAN.sqlrpgle:2
+
+diagnostics:
+AMBIGUOUS_REFERENCE | LOAD.rpgle:2
+UNSUPPORTED_NATIVE_IO | LOAD.rpgle:2
+
+impact: column:ARCHIVE.ORDERS.STATE | incomplete
+1 | program:CLEAN
+1 | program:LOAD

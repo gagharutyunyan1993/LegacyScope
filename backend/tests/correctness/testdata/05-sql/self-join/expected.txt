@@ -1,0 +1,12 @@
+purpose: One table with two correlation names. All columns belong to the same table.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/db2/rbafzc2cornm.htm
+
+dependencies:
+program:APP | READS | table:EMPLOYEES | APP.sqlrpgle:4-8
+program:APP | READS | column:EMPLOYEES.NAME | APP.sqlrpgle:4-8
+program:APP | REFERENCES | column:EMPLOYEES.ID | APP.sqlrpgle:4-8
+program:APP | REFERENCES | column:EMPLOYEES.MANAGER_ID | APP.sqlrpgle:4-8
+
+impact: column:EMPLOYEES.MANAGER_ID | complete
+1 | program:APP

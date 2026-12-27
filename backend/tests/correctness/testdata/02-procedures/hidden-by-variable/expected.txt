@@ -1,0 +1,13 @@
+purpose: A local array has the name of a global procedure. In its procedure the name means the array, elsewhere the procedure.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_73/rzasd/hscope.htm (a local definition is used instead of a global one with the same name)
+
+dependencies:
+program:APP | CALLS | procedure:APP.RATE | APP.rpgle:3
+program:APP | CALLS | procedure:APP.LOCAL | APP.rpgle:4
+program:APP | CALLS | procedure:APP.OTHER | APP.rpgle:5
+procedure:APP.OTHER | CALLS | procedure:APP.RATE | APP.rpgle:28
+
+impact: procedure:APP.RATE | complete
+0 | program:APP
+1 | procedure:APP.OTHER

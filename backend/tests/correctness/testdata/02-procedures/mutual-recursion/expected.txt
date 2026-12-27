@@ -1,0 +1,12 @@
+purpose: Two procedures that call each other.
+sources: SYNTHETIC
+basis: docs/impact-analysis.md#cycles
+
+dependencies:
+program:APP | CALLS | procedure:APP.ISEVEN | APP.rpgle:3
+procedure:APP.ISEVEN | CALLS | procedure:APP.ISODD | APP.rpgle:13
+procedure:APP.ISODD | CALLS | procedure:APP.ISEVEN | APP.rpgle:23
+
+impact: procedure:APP.ISODD | complete
+0 | program:APP
+1 | procedure:APP.ISEVEN

@@ -1,0 +1,5 @@
+**FREE
+dcl-pr report extpgm('RECREPORT');
+  account char(20) const;
+  difference packed(13:2) const;
+end-pr;

@@ -1,0 +1,5 @@
+**FREE
+dcl-pr getPrice packed(11:2) extproc(*dclcase);
+  itemCode char(10) const;
+  customerId int(10) const;
+end-pr;

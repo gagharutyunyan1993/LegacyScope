@@ -1,0 +1,15 @@
+purpose: Calls inside the parameters of other calls and of built-in functions.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/zzcallp.htm (parameters are expressions)
+
+dependencies:
+program:APP | CALLS | program:SENDORD | APP.rpgle:8
+program:APP | CALLS | procedure:APP.CUSTOMERNAME | APP.rpgle:8
+program:APP | CALLS | procedure:APP.ROUNDUP | APP.rpgle:8
+program:APP | CALLS | procedure:APP.NET | APP.rpgle:8
+program:APP | CALLS | procedure:APP.TAX | APP.rpgle:8
+procedure:APP.TAX | CALLS | procedure:APP.ROUNDUP | APP.rpgle:36
+
+impact: procedure:APP.ROUNDUP | complete
+0 | program:APP
+1 | procedure:APP.TAX

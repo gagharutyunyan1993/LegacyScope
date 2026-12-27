@@ -382,6 +382,7 @@ One place in the code where the source entity depends on the target entity.
 Relations and rules:
 
 - The source is the innermost entity that contains the code: the procedure, otherwise the program, otherwise the copybook file. This also applies to `INCLUDES`. If the name of a procedure cannot be read, its includes belong to the program or the copybook file.
+- The evidence is in the file that contains the code of the source: the file of the program, or the copybook. For a procedure, this is the file of its owner.
 - The combination of `source`, `type`, `target` and `evidence` is unique. Two identical calls on one line are one dependency.
 - `allColumns` is `true` for `SELECT *`, for `INSERT` without a column list, for `UPDATE ... SET ROW`, for `extname` and for `dcl-f`. It is always `false` for targets other than tables.
 - A dependency without a known target is not created. It becomes a [diagnostic](#diagnostic) instead.

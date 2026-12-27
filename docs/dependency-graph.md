@@ -99,12 +99,27 @@ If the input contradicts itself or the [data model](data-model.md), `Build` retu
 |---|---|
 | Identifiers | Not empty and unique among all entities. Identifiers of dependencies are unique and consist of `dep:` and a positive decimal number without leading zeros. Numbers can be missing and can have any size |
 | Files | Paths are not empty and unique |
-| Ownership | The owner exists and has a possible kind. Programs of the project have a file. External programs have no file, and external procedures have no owner. No variable contains itself |
-| `source` | Exists and contains code of the project: a program or procedure that is not external, or a copybook |
-| `target` and `type` | The target exists, and its kind is [allowed for the type](data-model.md#dependency) |
+| Ownership | The owner exists and has a possible kind. A program of the project belongs to a file with the role `PROGRAM_SOURCE` that is `PARSED` or `PARTIAL`. External programs have no file, and external procedures have no owner. No variable contains itself |
+| `source` | Exists and contains code of the project: a program or procedure that is not external, or a copybook that is `PARSED` or `PARTIAL`. Only such a copybook can own procedures and variables, too |
+| `target` and `type` | The target exists, and its kind is [allowed for the type](data-model.md#dependency). The target of `INCLUDES` has the role `COPYBOOK`; it can be `FAILED` or `SKIPPED` |
 | `allColumns` | Only for tables |
 | `resolution` | `EXACT` or `AMBIGUOUS` |
-| `evidence` | The path is that of a file in the input, and 1 ≤ `startLine` ≤ `endLine` |
+| `evidence` | The path is that of the [file with the code of the source](#file-of-the-evidence), and 1 ≤ `startLine` ≤ `endLine` |
+
+### File of the evidence
+
+A dependency is proven only by the code of its source, so its evidence must be in the file that contains this code:
+
+| Source | File |
+|---|---|
+| Program | The file in `fileId` |
+| Procedure of a program | The file of this program |
+| Copybook | The copybook itself |
+| Procedure of a copybook | This copybook |
+
+The file is found through the fields of the entities. The graph never reads a meaning into an identifier.
+
+### What is not an error
 
 An empty input is valid and gives an empty graph. That two dependencies have the same source, type, target and evidence is not checked, because the graph works with them as well; the resolver does not create such dependencies.
 
@@ -116,6 +131,6 @@ V is the number of entities, E the number of dependencies and k the size of the 
 |---|---|
 | `Build` | O((V + E) log(V + E)), because of the sorting |
 | `Node`, `Dependency`, `Owner` | O(1) on average |
-| `Outgoing`, `Incoming`, `Procedures`, `Columns` | O(k) |
+| `Outgoing`, `Incoming`, `Procedures`, `Columns` | O(k). If the entity cannot have such members, for example for the columns of a program, the answer is empty at once |
 
 The graph needs O(V + E) memory. Each dependency is stored once; the indexes contain only positions in the list of dependencies. `TestTimeOfBuild` finds time that grows faster than the size, and the benchmarks measure up to 100,000 nodes and 500,000 edges.

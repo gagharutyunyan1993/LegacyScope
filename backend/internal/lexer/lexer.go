@@ -270,8 +270,16 @@ func (l *lexer) startsNamedDeclaration() bool {
 	if isBlankOrComment(l.rest()) && (!l.continueText() || l.startsStatement()) {
 		return false
 	}
-	text := trimLeft(l.rest())
-	switch strings.ToLower(text[:identifierLength(text)]) {
+	l.skipBlanks()
+	name := l.rest()[:identifierLength(l.rest())]
+	l.advance(len(name))
+	// Only the start of a long name matters.
+	for len(name) <= len("downto") && l.continueName() {
+		part := l.rest()[:identifierLength(l.rest())]
+		name += part
+		l.advance(len(part))
+	}
+	switch strings.ToLower(name) {
 	case "", "and", "or", "to", "downto", "by":
 		return false
 	}

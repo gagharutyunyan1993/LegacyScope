@@ -323,3 +323,43 @@ func checkInvariants(t testing.TB, source string, result Result) {
 		offset = e.Start.Offset
 	}
 }
+
+// The words that can follow a subtraction are recognized by the whole name,
+// not by its first part.
+func TestContinuedNamesAfterDeclarationKeywords(t *testing.T) {
+	tests := []struct {
+		first, second string
+		declaration   bool
+	}{
+		{"or", "derId", true}, {"an", "dRate", true}, {"and", "1", false}, // a part cannot start with a digit
+		{"To", "tal", true}, {"downto", "wn", true}, {"BY", "tes", true}, {"and", "roid", true}, {"d", "own", true},
+		{"o", "r", false}, {"An", "d", false}, {"t", "O", false}, {"down", "to", false}, {"DOWNT", "o", false}, {"b", "y", false},
+	}
+	between := []string{"...\n", "... // it's\n\n  // b;\n  "}
+	for _, tt := range tests {
+		for _, between := range between {
+			for _, sameLine := range []string{" ", "\n    "} {
+				for _, indent := range []string{"", "       "} {
+					text := "x =\ndcl-s" + sameLine + tt.first + between + tt.second + " int(10);"
+					if indent == "" {
+						text = freeLine + text
+					} else {
+						text = indent + strings.ReplaceAll(text, "\n", "\n"+indent)
+					}
+					got := false
+					for _, token := range Tokenize(text).Tokens {
+						got = got || token.Kind == TokenKeyword
+					}
+					if got != tt.declaration {
+						t.Errorf("%q: declaration %t, want %t", text, got, tt.declaration)
+					}
+				}
+			}
+		}
+	}
+
+	got := describe(t, Tokenize(freeLine+"x =\ndcl-s\n    o...\n\n    r...\n// c\n    derId int(10);").Tokens)
+	if want := "IDENTIFIER=x EQUAL== KEYWORD=dcl-s IDENTIFIER=o...\n\n    r...\n// c\n    derId IDENTIFIER=int LPAREN=( NUMBER=10 RPAREN=) SEMICOLON=;"; !strings.HasSuffix(got, want) {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}

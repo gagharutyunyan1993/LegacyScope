@@ -37,6 +37,7 @@ type block struct {
 	kind      blockKind
 	start     model.SourceLocation // the statement that starts it
 	scope     []string             // of the declarations inside
+	owner     int                  // of the declarations inside: number of the declaration, 0 for the file
 	unknown   bool                 // the declarations inside have no known owner or are not wanted
 	procedure int                  // procedures: index of the declaration; -1 if it has none
 	name      string               // procedures: name as written
@@ -53,39 +54,41 @@ type block struct {
 const maxNesting = 30
 
 // open starts a block. If name is not empty, it is added to the scope of the
-// declarations inside.
+// declarations inside, and the block belongs to the declaration that was added
+// last.
 func (p *parser) open(b block, name string) {
-	scope, known := p.scope()
+	scope, owner, known := p.scope()
 	if name != "" {
-		scope = append(scope, name)
+		scope, owner = append(scope, name), len(p.declarations)
 	}
-	b.scope = scope
+	b.scope, b.owner = scope, owner
 	b.unknown = b.unknown || !known
 	p.blocks = append(p.blocks, b)
 }
 
-// scope returns the current scope. The result is always a new slice, so
-// nobody can change the scope of a declaration through another one. If known
-// is false, the owner has no readable name.
-func (p *parser) scope() (scope []string, known bool) {
+// scope returns the current scope and the number of the declaration it belongs
+// to. The scope is always a new slice, so nobody can change the scope of a
+// declaration through another one. If known is false, the owner has no
+// readable name.
+func (p *parser) scope() (scope []string, owner int, known bool) {
 	if len(p.blocks) == 0 {
-		return []string{}, true
+		return []string{}, 0, true
 	}
 	b := p.blocks[len(p.blocks)-1]
 	if b.unknown {
-		return nil, false
+		return nil, 0, false
 	}
-	return append([]string{}, b.scope...), true
+	return append([]string{}, b.scope...), b.owner, true
 }
 
 // declare adds a declaration to the current scope and returns its index, or -1
 // if the scope is unknown.
 func (p *parser) declare(d model.Declaration) int {
-	scope, known := p.scope()
+	scope, owner, known := p.scope()
 	if !known {
 		return -1
 	}
-	d.Scope = scope
+	d.Scope, d.Owner = scope, owner
 	p.declarations = append(p.declarations, d)
 	return len(p.declarations) - 1
 }

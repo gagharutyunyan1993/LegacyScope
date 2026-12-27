@@ -141,6 +141,8 @@ Data structures that are [nested too deep](#scopes) get it, too.
 | Subfield of `ITEM` in `CALC` | `[CALC, ITEM]` |
 | Subfield of `dcl-ds *n` in `CALC` | `[CALC]` |
 
+If a name is declared twice, scopes do not say which declaration is meant. `Owner` does: it is the number of the innermost enclosing declaration that adds a name to the scope. References have it, too.
+
 ```mermaid
 stateDiagram-v2
     state "File: empty scope" as File

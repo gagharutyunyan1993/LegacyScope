@@ -60,6 +60,7 @@ type parser struct {
 type scopedStatement struct {
 	statement
 	Scope []string // names of the enclosing declarations
+	Owner int      // number of the enclosing declaration
 }
 
 func parse(file, text string) *parser {
@@ -181,8 +182,8 @@ var limitedKeywords = map[string]bool{
 
 // keep stores a statement that can contain calls.
 func (p *parser) keep(s statement) {
-	if scope, known := p.scope(); known {
-		p.code = append(p.code, scopedStatement{statement: s, Scope: scope})
+	if scope, owner, known := p.scope(); known {
+		p.code = append(p.code, scopedStatement{statement: s, Scope: scope, Owner: owner})
 	}
 }
 

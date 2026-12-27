@@ -2,6 +2,7 @@ package rpgle
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -124,6 +125,62 @@ func TestEndsWithoutStart(t *testing.T) {
 		[]string{"SYNTAX_ERROR@3-3 " + missingSemicolon, "SYNTAX_ERROR@5-5 " + missingOpening, "SYNTAX_ERROR@7-7 " + missingSemicolon, "SYNTAX_ERROR@10-10 " + malformedDeclaration, "SYNTAX_ERROR@15-15 " + missingSemicolon, "SYNTAX_ERROR@17-17 " + missingOpening},
 		[]string{": RPG@8-8 realCall ( ) ;", ": RPG@16-16 return ;"},
 	}})
+}
+
+// Names alone do not tell who owns what if they are declared twice.
+func TestOwners(t *testing.T) {
+	const text = freeLine + `dcl-ds row qualified;
+  dcl-ds part;
+    a ind;
+  end-ds;
+  dcl-ds part;
+    b ind;
+  end-ds;
+end-ds;
+dcl-ds row;
+  c ind;
+end-ds;
+dcl-ds *n;
+  d ind;
+end-ds;
+dcl-proc p; first(); end-proc; dcl-proc p;
+  dcl-ds *n;
+    e ind;
+/copy B
+  end-ds;
+  dcl-pi *n;
+    f ind;
+  end-pi;
+  dcl-f T;
+  dcl-ds g extname('U') end-ds;
+  second();
+  exec sql delete from V;
+  exec sql include W;
+  dcl-s h ind;
+/copy C
+dcl-proc 5;
+  dcl-s lost ind;
+/copy D
+  exec sql include X;
+end-proc;
+dcl-s i ind;
+third();`
+	unit := Parse(sourceFile("a.rpgle"), text)
+	checkUnit(t, text, unit)
+	var got []string
+	for i, d := range unit.Declarations {
+		got = append(got, fmt.Sprintf("%d %s %d", i+1, d.Name, d.Owner))
+	}
+	if want := []string{"1 ROW 0", "2 PART 1", "3 A 2", "4 PART 1", "5 B 4", "6 ROW 0", "7 C 6", "8 D 0", "9 P 0", "10 P 0", "11 E 10", "12 F 10", "13 G 10", "14 H 10", "15 I 0"}; !slices.Equal(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+	got = nil
+	for _, r := range unit.References {
+		got = append(got, fmt.Sprintf("%s %d", r.Name.Text, r.Owner))
+	}
+	if want := []string{"FIRST 9", "B 10", "T 10", "U 10", "SECOND 10", "V 10", "W 10", "C 10", "D 0", "X 0", "THIRD 0"}; !slices.Equal(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
 }
 
 // A changed or extended scope must not change that of another declaration.

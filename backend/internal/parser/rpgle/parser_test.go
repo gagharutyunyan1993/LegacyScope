@@ -3,6 +3,7 @@ package rpgle
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -118,9 +119,12 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 	// Names of everything that can own a declaration.
 	owners := map[string]bool{"": true}
 	line := 0
-	for _, d := range unit.Declarations {
+	for i, d := range unit.Declarations {
 		what := describeDeclaration(d)
 		checkLocation(what, d.Location)
+		if d.Owner < 0 || d.Owner > i || !slices.Equal(d.Scope, scopeInside(unit, d.Owner)) {
+			t.Fatalf("%q: %s has the owner %d", text, what, d.Owner)
+		}
 		if d.Location.StartLine < line {
 			t.Fatalf("%q: %s is not in the order of the source", text, what)
 		}
@@ -168,6 +172,16 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 		}
 		line = d.Location.StartLine
 	}
+}
+
+// scopeInside returns the scope of what the declaration with the given number
+// contains.
+func scopeInside(unit model.ParsedUnit, number int) []string {
+	if number == 0 {
+		return []string{}
+	}
+	d := unit.Declarations[number-1]
+	return append(slices.Clone(d.Scope), d.Name)
 }
 
 func TestParse(t *testing.T) {

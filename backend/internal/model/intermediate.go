@@ -36,6 +36,7 @@ type Declaration struct {
 	Kind         DeclarationKind
 	Name         string   // normalized
 	Scope        []string // names of the enclosing declarations; empty at file level
+	Owner        int      // number of the innermost enclosing declaration, from 1; 0 at file level
 	Location     SourceLocation
 	VariableKind *VariableKind   // variables only
 	DataType     *string         // variables only
@@ -58,6 +59,7 @@ const (
 type Reference struct {
 	Type            DependencyType
 	Scope           []string       // names of the enclosing declarations; empty at file level
+	Owner           int            // number of the enclosing procedure in the declarations, from 1; 0 at file level
 	Location        SourceLocation // the whole statement; becomes the evidence
 	Name            NameExpression
 	TargetKind      TargetKind

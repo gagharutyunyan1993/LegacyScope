@@ -746,6 +746,7 @@ Parsers produce these types and only the Symbol Resolver reads them. They are in
 | `kind` | enum | `PROCEDURE`, `PROTOTYPE`, `VARIABLE` |
 | `name` | string | Normalized name |
 | `scope` | string[] | Names of the enclosing declarations; empty at file level |
+| `owner` | integer | Number of the innermost enclosing declaration in `declarations`, counted from 1; 0 at file level. It tells declarations with the same name apart |
 | `location` | SourceLocation | Declaration |
 | `variableKind`, `dataType` | enum, string | Variables only |
 | `value` | NameExpression or null | Constants only: the literal value, if it can be used as a name |
@@ -758,6 +759,7 @@ Parsers produce these types and only the Symbol Resolver reads them. They are in
 |---|---|---|
 | `type` | DependencyType | Type of the dependency to create |
 | `scope` | string[] | Names of the enclosing declarations |
+| `owner` | integer | Number of the enclosing procedure in `declarations`, counted from 1; 0 at file level |
 | `location` | SourceLocation | Whole statement; becomes the evidence |
 | `name` | NameExpression | Referenced name |
 | `targetKind` | enum | `CALLABLE`, `TABLE`, `COLUMN`, `FILE` |

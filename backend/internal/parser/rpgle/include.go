@@ -32,12 +32,11 @@ func (p *parser) addInclude(s statement) {
 		p.report(model.DiagnosticSyntaxError, s.Location, missingFile)
 		return
 	}
-	scope, known := p.owner()
-	if !known {
-		scope = []string{} // the next owner that is known: the program or the copybook
-	}
+	// In a procedure without a readable name, the program or the copybook is the
+	// next owner that is known.
+	scope, owner, _ := p.owner()
 	p.refer(s.Tokens[0], model.Reference{
-		Type: model.DependencyIncludes, TargetKind: model.TargetFile, Scope: scope, Location: s.Location,
+		Type: model.DependencyIncludes, TargetKind: model.TargetFile, Scope: scope, Owner: owner, Location: s.Location,
 		Name: model.NameExpression{Kind: model.NameLiteral, Text: strings.Clone(name)}, PathPatterns: patterns,
 	})
 }

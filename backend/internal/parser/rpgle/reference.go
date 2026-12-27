@@ -17,16 +17,16 @@ type foundReference struct {
 	offset int
 }
 
-// owner returns the scope of the references at the current place: the enclosing
-// procedure, whatever is open inside it. If known is false, the procedure has
-// no readable name.
-func (p *parser) owner() (scope []string, known bool) {
+// owner returns the scope of the references at the current place and the number
+// of its declaration: the enclosing procedure, whatever is open inside it. If
+// known is false, the procedure has no readable name, and the file is returned.
+func (p *parser) owner() (scope []string, number int, known bool) {
 	for _, b := range p.blocks {
 		if b.kind == blockProcedure { // always the outermost block
-			return slices.Clone(b.scope), !b.unknown
+			return append([]string{}, b.scope...), b.owner, !b.unknown
 		}
 	}
-	return []string{}, true
+	return []string{}, 0, true
 }
 
 // refer adds a reference to the given target. Its owner must be known.
@@ -46,12 +46,12 @@ func (p *parser) referToTables(at lexer.Token, location model.SourceLocation, na
 		p.report(model.DiagnosticUnsupportedSyntax, location, unsupportedExternalName)
 	}
 	for i, name := range names {
-		scope, known := p.owner()
+		scope, owner, known := p.owner()
 		if name == nil || !known || slices.ContainsFunc(names[:i], func(other *model.NameExpression) bool { return reflect.DeepEqual(name, other) }) {
 			continue
 		}
 		p.refer(at, model.Reference{
-			Type: model.DependencyReferences, TargetKind: model.TargetTable, Scope: scope, Location: location, Name: *name, AllColumns: true,
+			Type: model.DependencyReferences, TargetKind: model.TargetTable, Scope: scope, Owner: owner, Location: location, Name: *name, AllColumns: true,
 		})
 	}
 }

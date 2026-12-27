@@ -245,16 +245,18 @@ func TestPlacesInSamples(t *testing.T) {
 	}
 }
 
+// source parses a text in fully free form.
+func source(name, text string) Source {
+	file := model.SourceFile{ID: model.FileID(name), Path: name, Language: languageOf(name), Status: model.SourceStatusParsed}
+	unit := rpgle.Parse(file, "**FREE\n"+text)
+	return Source{File: file, Unit: &unit}
+}
+
 // The parser and the resolver must understand patterns in the same way.
 func TestDirectivesOfTheParser(t *testing.T) {
-	source := func(name, text string) Source {
-		file := model.SourceFile{ID: model.FileID(name), Path: name, Language: languageOf(name), Status: model.SourceStatusParsed}
-		unit := rpgle.Parse(file, text)
-		return Source{File: file, Unit: &unit}
-	}
 	result := resolve(t, []Source{
-		source("src/ORDER.sqlrpgle", "**FREE\n/copy LIB/QCPY,A\n/copy qcpy,a\n/copy b\n/copy inc/c\n/copy ../d.rpgleinc\n/copy 'my dir/e 1.rpgle'\nexec sql include f;\ndcl-proc p;\n  /include B\n  exec sql include F;\nend-proc;\n/copy ../../x.rpgle\n/copy none\n"),
-		source("lib/qcpy/A.rpgleinc", ""), source("other/QCPY/a.rpgle", ""), source("QRPGLESRC/B.pgm.rpgle", ""), source("src/inc/c.rpgleinc", ""), source("d.rpgleinc", ""), source("My Dir/E 1.rpgle", ""), source("src/f.rpgle", "      /copy src/order.sqlrpgle\n"),
+		source("src/ORDER.sqlrpgle", "/copy LIB/QCPY,A\n/copy qcpy,a\n/copy b\n/copy inc/c\n/copy ../d.rpgleinc\n/copy 'my dir/e 1.rpgle'\nexec sql include f;\ndcl-proc p;\n  /include B\n  exec sql include F;\nend-proc;\n/copy ../../x.rpgle\n/copy none\n"),
+		source("lib/qcpy/A.rpgleinc", ""), source("other/QCPY/a.rpgle", ""), source("QRPGLESRC/B.pgm.rpgle", ""), source("src/inc/c.rpgleinc", ""), source("d.rpgleinc", ""), source("My Dir/E 1.rpgle", ""), source("src/f.rpgle", "/copy src/order.sqlrpgle\n"),
 	})
 	want := `src/ORDER.sqlrpgle:2 -> lib/qcpy/A.rpgleinc EXACT
 src/ORDER.sqlrpgle:3 -> lib/qcpy/A.rpgleinc AMBIGUOUS
@@ -266,7 +268,7 @@ src/ORDER.sqlrpgle:7 -> My Dir/E 1.rpgle EXACT
 src/ORDER.sqlrpgle:8 -> src/f.rpgle EXACT
 src/ORDER.sqlrpgle:10 -> QRPGLESRC/B.pgm.rpgle EXACT
 src/ORDER.sqlrpgle:11 -> src/f.rpgle EXACT
-src/f.rpgle:1 -> src/ORDER.sqlrpgle EXACT
+src/f.rpgle:2 -> src/ORDER.sqlrpgle EXACT
 src/ORDER.sqlrpgle:3 AMBIGUOUS_REFERENCE
 src/ORDER.sqlrpgle:13 UNRESOLVED_INCLUDE
 src/ORDER.sqlrpgle:14 UNRESOLVED_INCLUDE

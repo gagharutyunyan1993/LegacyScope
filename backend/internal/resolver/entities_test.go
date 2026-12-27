@@ -1,0 +1,270 @@
+package resolver
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"legacyscope/internal/model"
+)
+
+// build checks what must be true for any project: the input stays as it is,
+// the order of the files has no influence, identifiers are unique, and every
+// entity has an owner that exists.
+func build(t testing.TB, sources ...Source) *Entities {
+	t.Helper()
+	files, err := ResolveIncludes(sources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := toJSON(t, files)
+	entities, err := BuildEntities(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if toJSON(t, files) != before {
+		t.Fatal("the input was changed")
+	}
+	shuffled := slices.Clone(sources)
+	rand.Shuffle(len(shuffled), func(i, j int) { shuffled[i], shuffled[j] = shuffled[j], shuffled[i] })
+	otherFiles, _ := ResolveIncludes(shuffled)
+	if other, err := BuildEntities(otherFiles); err != nil || describeEntities(other) != describeEntities(entities) || toJSON(t, other) != toJSON(t, entities) {
+		t.Fatalf("the order of the files changes the result:\n%s\n%s", describeEntities(entities), describeEntities(other))
+	}
+
+	owners := map[string]string{} // kind of every entity
+	add := func(id, kind string) {
+		if owners[id] != "" {
+			t.Fatalf("the identifier %s is used twice:\n%s", id, describeEntities(entities))
+		}
+		owners[id] = kind
+	}
+	for _, file := range files.Files {
+		if file.Role != nil && *file.Role == model.SourceRoleCopybook {
+			add(file.ID, "unit")
+		}
+	}
+	for _, p := range entities.Programs {
+		add(p.ID, "unit")
+		if p.External || p.FileID == nil {
+			t.Fatalf("wrong program %+v", p)
+		}
+	}
+	for _, p := range entities.Procedures {
+		add(p.ID, "procedure")
+		if p.External || p.Location == nil || p.OwnerID == nil || owners[*p.OwnerID] != "unit" {
+			t.Fatalf("wrong procedure %+v", p)
+		}
+	}
+	for _, v := range entities.Variables {
+		kind := "variable"
+		if v.Kind == model.VariableKindDataStructure {
+			kind = "structure"
+		}
+		add(v.ID, kind)
+		// The subfields of a structure without a name belong to what contains it.
+		if owner := owners[v.OwnerID]; owner == "" || owner == "variable" {
+			t.Fatalf("wrong variable %+v", v)
+		}
+	}
+	return entities
+}
+
+func describeEntities(e *Entities) string {
+	var lines []string
+	for _, p := range e.Programs {
+		lines = append(lines, fmt.Sprintf("%s %s %s", p.ID, p.Name, *p.FileID))
+	}
+	for _, p := range e.Procedures {
+		name := "-"
+		if p.ExternalName != nil {
+			name = *p.ExternalName
+		}
+		lines = append(lines, fmt.Sprintf("%s %s %s %s @%d-%d", p.ID, p.Name, *p.OwnerID, name, p.Location.StartLine, p.Location.EndLine))
+	}
+	for _, v := range e.Variables {
+		dataType := "-"
+		if v.DataType != nil {
+			dataType = *v.DataType
+		}
+		lines = append(lines, fmt.Sprintf("%s %s %s %s %s @%d", v.ID, v.Name, v.OwnerID, v.Kind, dataType, v.Location.StartLine))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func checkEntities(t *testing.T, want string, sources ...Source) *Entities {
+	t.Helper()
+	entities := build(t, sources...)
+	if got := describeEntities(entities); got != strings.TrimSpace(want) {
+		t.Errorf("got\n%s\nwant\n%s", got, strings.TrimSpace(want))
+	}
+	return entities
+}
+
+func TestNoEntities(t *testing.T) {
+	checkEntities(t, "")
+	checkEntities(t, "", skipped("a.cbl"), failed("b.rpgle"), failed("c.rpgleinc"), limited("d.rpgle"))
+}
+
+func TestPrograms(t *testing.T) {
+	checkEntities(t, `
+program:ORDER ORDER file:ORDER.rpgle
+program:TAXLIB TAXLIB file:liba/TaxLib.rpgle
+program:PAYMENT PAYMENT file:src.v2/payment.rpgle
+program:ORDER%40HOME ORDER@HOME file:src/Order%40home.x.y.rpgle
+program:ЗАКАЗ ЗАКАЗ file:заказ.rpgle`,
+		source("ORDER.rpgle", ""), source("src/Order@home.x.y.rpgle", ""), source("src.v2/payment.rpgle", ""), source("liba/TaxLib.rpgle", "ctl-opt nomain;"), source("заказ.rpgle", ""))
+}
+
+// Only programs of the project count for the uniqueness of a name.
+func TestProgramsWithTheSameName(t *testing.T) {
+	entities := checkEntities(t, `
+program:A A file:A.rpgle
+program:PAYMENT@liba/PAYMENT.rpgle PAYMENT file:liba/PAYMENT.rpgle
+program:PAYMENT@libb/payment.pgm.sqlrpgle PAYMENT file:libb/payment.pgm.sqlrpgle
+procedure:PAYMENT@liba/PAYMENT.rpgle:P P program:PAYMENT@liba/PAYMENT.rpgle - @3-5
+variable:PAYMENT@liba/PAYMENT.rpgle:X X program:PAYMENT@liba/PAYMENT.rpgle VARIABLE ind @2
+variable:PAYMENT@liba/PAYMENT.rpgle:P.X X procedure:PAYMENT@liba/PAYMENT.rpgle:P VARIABLE ind @4
+variable:PAYMENT@libb/payment.pgm.sqlrpgle:X X program:PAYMENT@libb/payment.pgm.sqlrpgle VARIABLE ind @2`,
+		source("liba/PAYMENT.rpgle", "dcl-s x ind;\ndcl-proc p;\ndcl-s x ind;\nend-proc;"), source("libb/payment.pgm.sqlrpgle", "dcl-s x ind;"),
+		source("A.rpgle", "/copy libc/a.rpgle"), source("libc/a.rpgle", ""), failed("libd/a.rpgle"), skipped("libe/a.cbl"), limited("libf/a.rpgle"), source("a.rpgleinc", ""))
+	if entities.Programs[0].Name != "A" {
+		t.Errorf("got %+v", entities.Programs[0])
+	}
+}
+
+func TestProcedures(t *testing.T) {
+	checkEntities(t, `
+program:TAXLIB TAXLIB file:TAXLIB.rpgle
+procedure:TAXLIB.CALCULATETAX CALCULATETAX program:TAXLIB CALCULATETAX @2-7
+procedure:TAXLIB.LOCAL LOCAL program:TAXLIB - @8-8
+procedure:TAXLIB.SENDMAIL SENDMAIL program:TAXLIB sendMail @9-10
+procedure:TAXLIB.ROUND ROUND program:TAXLIB round it @11-12
+procedure:TAXLIB.SYMBOLIC SYMBOLIC program:TAXLIB - @13-14
+procedure:@copy/x.rpgleinc:HELP HELP file:copy/x.rpgleinc HELP @2-2
+variable:TAXLIB.CALCULATETAX.AMOUNT AMOUNT procedure:TAXLIB.CALCULATETAX PARAMETER packed(11:2) @4`,
+		source("TAXLIB.rpgle", `dcl-proc calculateTax export;
+    dcl-pi *n packed(11:2);
+        amount packed(11:2) const;
+    end-pi;
+    return amount * 0.2;
+end-proc;
+dcl-proc local; end-proc;
+dcl-proc sendMail export;
+dcl-pi *n extproc(*dclcase) end-pi; end-proc;
+dcl-proc round export;
+dcl-pi *n extproc('round it') end-pi; end-proc;
+dcl-proc symbolic export;
+dcl-pi *n extproc(theName) end-pi; end-proc;`),
+		source("copy/x.rpgleinc", "dcl-proc help export; end-proc;"))
+}
+
+func TestVariables(t *testing.T) {
+	checkEntities(t, `
+program:ORDER ORDER file:ORDER.rpgle
+procedure:ORDER.CALCULATE CALCULATE program:ORDER - @25-34
+variable:ORDER.CUSTOMER CUSTOMER program:ORDER DATA_STRUCTURE - @2
+variable:ORDER.CUSTOMER.CUSTOMERID CUSTOMERID variable:ORDER.CUSTOMER SUBFIELD int(10) @3
+variable:ORDER.CUSTOMER.ADDRESS ADDRESS variable:ORDER.CUSTOMER DATA_STRUCTURE - @4
+variable:ORDER.CUSTOMER.ADDRESS.CITY CITY variable:ORDER.CUSTOMER.ADDRESS SUBFIELD varchar(50) @5
+variable:ORDER.CUSTOMER.CITY CITY variable:ORDER.CUSTOMER SUBFIELD - @7
+variable:ORDER.CITY CITY program:ORDER SUBFIELD char(5) @10
+variable:ORDER.TOTAL TOTAL program:ORDER VARIABLE packed(11:2) @12
+variable:ORDER.RATE RATE program:ORDER CONSTANT - @13
+variable:ORDER.COPY COPY program:ORDER DATA_STRUCTURE - @14
+variable:ORDER.ID ID program:ORDER PARAMETER int(10) @16
+variable:ORDER.CALCULATE.TOTAL TOTAL procedure:ORDER.CALCULATE VARIABLE packed(15:2) @26
+variable:ORDER.CALCULATE.ROW ROW procedure:ORDER.CALCULATE DATA_STRUCTURE - @27
+variable:ORDER.CALCULATE.ROW.TOTAL TOTAL variable:ORDER.CALCULATE.ROW SUBFIELD ind @28
+variable:ORDER.CALCULATE.FREE FREE procedure:ORDER.CALCULATE SUBFIELD ind @31
+variable:@a.rpgleinc:TOTAL TOTAL file:a.rpgleinc VARIABLE ind @2`,
+		source("ORDER.rpgle", `dcl-ds customer qualified;
+    customerId int(10);
+    dcl-ds address qualified;
+        city varchar(50);
+    end-ds;
+    city like(name);
+end-ds;
+dcl-ds *n;
+    city char(5);
+end-ds;
+dcl-s total packed(11:2);
+dcl-c rate 5;
+dcl-ds copy likeds(customer);
+dcl-pi ORDER;
+    id int(10);
+end-pi;
+dcl-pr other extpgm;
+    parameter int(10);
+end-pr;
+dcl-pr calculate;
+    parameter int(10);
+end-pr;
+
+dcl-proc calculate;
+    dcl-s total packed(15:2);
+    dcl-ds row qualified;
+        total ind;
+    end-ds;
+    dcl-ds *n;
+        free ind;
+    end-ds;
+    total = 1;
+end-proc;`),
+		source("a.rpgleinc", "dcl-s total ind;"))
+}
+
+// The values must be those of the declaration, and nothing may be shared with
+// it that somebody could change.
+func TestFieldsOfEntities(t *testing.T) {
+	order := source("src/ORDER.rpgle", "dcl-proc p export;\ndcl-s x\n  char(5);\nend-proc;")
+	e := build(t, order)
+	want := &Entities{
+		Programs:   []model.Program{{ID: "program:ORDER", Name: "ORDER", FileID: new("file:src/ORDER.rpgle")}},
+		Procedures: []model.Procedure{{ID: "procedure:ORDER.P", Name: "P", OwnerID: new("program:ORDER"), ExternalName: new("P"), Location: &model.SourceLocation{File: "src/ORDER.rpgle", StartLine: 2, EndLine: 5}}},
+		Variables: []model.Variable{{ID: "variable:ORDER.P.X", Name: "X", Kind: model.VariableKindVariable, DataType: new("char(5)"), OwnerID: "procedure:ORDER.P",
+			Location: model.SourceLocation{File: "src/ORDER.rpgle", StartLine: 3, EndLine: 4}}},
+	}
+	if !reflect.DeepEqual(e.Programs, want.Programs) || !reflect.DeepEqual(e.Procedures, want.Procedures) || !reflect.DeepEqual(e.Variables, want.Variables) {
+		t.Errorf("got\n%s\nwant\n%s", toJSON(t, e), toJSON(t, want))
+	}
+	before := toJSON(t, order)
+	*e.Programs[0].FileID, *e.Procedures[0].OwnerID, *e.Procedures[0].ExternalName, e.Procedures[0].Location.StartLine, *e.Variables[0].DataType = "", "", "", 0, ""
+	if toJSON(t, order) != before {
+		t.Error("changing an entity changes the input")
+	}
+}
+
+func TestInvalidUnits(t *testing.T) {
+	for name, change := range map[string]func(unit *model.ParsedUnit){
+		"negative owner":              func(u *model.ParsedUnit) { u.Declarations[1].Owner = -1 },
+		"owner is the same":           func(u *model.ParsedUnit) { u.Declarations[1].Owner = 2 },
+		"owner is a variable":         func(u *model.ParsedUnit) { u.Declarations[2].Owner = 2; u.Declarations[2].Scope = []string{"P", "X"} },
+		"owner is a prototype":        func(u *model.ParsedUnit) { u.Declarations[4].Owner = 4; u.Declarations[4].Scope = []string{"Q"} },
+		"other scope":                 func(u *model.ParsedUnit) { u.Declarations[1].Scope = []string{"Q"} },
+		"scope without an owner":      func(u *model.ParsedUnit) { u.Declarations[1].Owner = 0 },
+		"owner without a scope":       func(u *model.ParsedUnit) { u.Declarations[1].Scope = nil },
+		"procedure in a procedure":    func(u *model.ParsedUnit) { u.Declarations[1].Kind = model.DeclarationProcedure },
+		"variable without a kind":     func(u *model.ParsedUnit) { u.Declarations[1].VariableKind = nil },
+		"unknown kind":                func(u *model.ParsedUnit) { u.Declarations[1].Kind = "" },
+		"prototype without a linkage": func(u *model.ParsedUnit) { u.Declarations[3].Linkage = nil },
+		"prototype without a name":    func(u *model.ParsedUnit) { u.Declarations[3].LinkageName = nil },
+		"negative owner of a call":    func(u *model.ParsedUnit) { u.References[0].Owner = -1 },
+		"unknown owner of a call":     func(u *model.ParsedUnit) { u.References[0].Owner = 6 },
+		"call in a structure":         func(u *model.ParsedUnit) { u.References[0].Owner = 5; u.References[0].Scope = []string{"S"} },
+		"other scope of a call":       func(u *model.ParsedUnit) { u.References[0].Scope = []string{"Q"} },
+	} {
+		order := source("ORDER.rpgle", "dcl-proc p; dcl-s x ind; dcl-s y ind; a(); end-proc; dcl-pr q end-pr; dcl-ds s; end-ds;")
+		change(order.Unit)
+		files, err := ResolveIncludes([]Source{order})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if entities, err := BuildEntities(files); err == nil || entities != nil || !strings.Contains(err.Error(), "ORDER.rpgle") {
+			t.Errorf("%s: got %v and error %v", name, entities, err)
+		}
+	}
+}

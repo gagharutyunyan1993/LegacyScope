@@ -15,7 +15,7 @@ func FuzzStatementSplitter(f *testing.F) {
 		f.Add(text)
 	}
 	for _, code := range []string{
-		"", ";", "x = (1;", "x = 1);", "x = ?? ( ;\ny = 10;", "x = 'a\ny;", "f('a\n: b);", "f('a :\nb);\ng();", "if a = 'b\nand c;", "dcl-pi *n\nend-pi;", "dcl-s a\ndcl-s b;", "x =\ndcl-s // a\n\nb ind;", "x =\ndcl-s\n/copy a\nb;", "x =\ndcl-s\ndcl-c\na 1;",
+		"", ";", "x = (1;", "x = 1);", "x = ?? ( ;\ny = 10;", "x = 'a\ny;", "f('a\n: b);", "f('a :\nb);\ng();", "if a = 'b\nand c;", "dcl-pi *n\nend-pi;", "dcl-proc end-proc;", "dcl-ds\nend-ds;", "end-ds\nend-proc;", "dcl-s a(b end-proc;", "dcl-s a\ndcl-s b;", "x =\ndcl-s // a\n\nb ind;", "x =\ndcl-s\n/copy a\nb;", "x =\ndcl-s\ndcl-c\na 1;",
 		"exec sql select 'broken; realCall();", "x = 1 exec sql commit;", "x = a\n/if b\n+ c\n/endif\n;", "x\n**CTDATA\ny", "a...\n// b\n c;", "exec sql /* a\nexec sql b;",
 	} {
 		f.Add(freeLine + code)

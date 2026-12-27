@@ -307,6 +307,10 @@ func (l *lexer) expectsKeyword(text string) bool {
 	if !ok {
 		return true
 	}
+	// Only a name can follow, and never an expression.
+	if isDeclarationStart(previous.Lexeme) || strings.EqualFold(previous.Lexeme, "ctl-opt") {
+		return true
+	}
 	if l.damagedBefore() || previous.End.Line < l.pos.Line && l.startsNamedDeclaration() {
 		return true
 	}

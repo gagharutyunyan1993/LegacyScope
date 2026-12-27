@@ -116,6 +116,42 @@ func TestKeywords(t *testing.T) {
 	})
 }
 
+// ISSUE-035: only a name can follow a word that starts or ends a declaration,
+// so a word with a hyphen is never a subtraction there.
+func TestKeywordsAfterDeclarationKeywords(t *testing.T) {
+	headers := []string{"ctl-opt", "dcl-s", "dcl-c", "dcl-ds", "dcl-pr", "dcl-pi", "dcl-f", "dcl-proc", "dcl-subf", "dcl-parm", "dcl-enum", "end-ds", "end-pr", "end-pi", "end-proc", "end-enum"}
+	for _, header := range headers {
+		for word := range keywords {
+			for between, directive := range map[string]string{" ": "", "\n": "", "\n\n": "", " // a\n // b\n": "", " ? ": " INVALID=?", "\n/copy A\n": " DIRECTIVE=/copy A"} {
+				for _, spelled := range []string{word, strings.ToUpper(word), strings.ToUpper(word[:1]) + word[1:]} {
+					header := header
+					if spelled != word {
+						header = strings.ToUpper(header)
+					}
+					want := "KEYWORD=" + header + directive + " KEYWORD=" + spelled + " SEMICOLON=;"
+					text := "x = 1;\n" + header + between + spelled + ";"
+					for _, source := range []string{freeLine + text, "       " + strings.ReplaceAll(text, "\n", "\n       ")} {
+						result := Tokenize(source)
+						checkInvariants(t, source, result)
+						if got := describe(t, result.Tokens); !strings.HasSuffix(got, "SEMICOLON=; "+want) {
+							t.Errorf("%q\ngot  %s\nwant %s", source, got, want)
+						}
+					}
+				}
+			}
+		}
+	}
+	checkFree(t, []lexCase{
+		{"names that are a part of a keyword", "dcl-proc end;\nend-proc end;\ndcl-proc dcl;\nend-proc;\ndcl-ds\n  end\n  qualified;\ndcl-s on ind;",
+			"KEYWORD=dcl-proc IDENTIFIER=end SEMICOLON=; KEYWORD=end-proc IDENTIFIER=end SEMICOLON=; KEYWORD=dcl-proc IDENTIFIER=dcl SEMICOLON=; KEYWORD=end-proc SEMICOLON=; KEYWORD=dcl-ds IDENTIFIER=end IDENTIFIER=qualified SEMICOLON=; KEYWORD=dcl-s IDENTIFIER=on IDENTIFIER=ind SEMICOLON=;", ""},
+		{"negative constant", "dcl-c end -5;\ndcl-c dcl -s;", "KEYWORD=dcl-c IDENTIFIER=end MINUS=- NUMBER=5 SEMICOLON=; KEYWORD=dcl-c IDENTIFIER=dcl MINUS=- IDENTIFIER=s SEMICOLON=;", ""},
+		{"longer names", "dcl-s end-dsx;\ndcl-s end-ds_;", "KEYWORD=dcl-s IDENTIFIER=end MINUS=- IDENTIFIER=dsx SEMICOLON=; KEYWORD=dcl-s IDENTIFIER=end MINUS=- IDENTIFIER=ds_ SEMICOLON=;", ""},
+		{"subtractions", "x = end-proc;\nx = end-ds;\nx = dcl-s;", "IDENTIFIER=x EQUAL== IDENTIFIER=end MINUS=- IDENTIFIER=proc SEMICOLON=; IDENTIFIER=x EQUAL== IDENTIFIER=end MINUS=- IDENTIFIER=ds SEMICOLON=; IDENTIFIER=x EQUAL== IDENTIFIER=dcl MINUS=- IDENTIFIER=s SEMICOLON=;", ""},
+		{"subtraction in a parameter", "dcl-proc p extproc(end-proc);", "KEYWORD=dcl-proc IDENTIFIER=p IDENTIFIER=extproc LPAREN=( IDENTIFIER=end MINUS=- IDENTIFIER=proc RPAREN=) SEMICOLON=;", ""},
+		{"operation codes with a hyphen have operands", "on-error end-ds;\ndata-into dcl-s;\nsnd-msg\nend-pr;", "KEYWORD=on-error IDENTIFIER=end MINUS=- IDENTIFIER=ds SEMICOLON=; KEYWORD=data-into IDENTIFIER=dcl MINUS=- IDENTIFIER=s SEMICOLON=; KEYWORD=snd-msg IDENTIFIER=end MINUS=- IDENTIFIER=pr SEMICOLON=;", ""},
+	})
+}
+
 func TestIdentifiers(t *testing.T) {
 	checkFree(t, []lexCase{
 		{"special characters", "#tot@l$ = _x1;", "IDENTIFIER=#tot@l$ EQUAL== IDENTIFIER=_x1 SEMICOLON=;", ""},

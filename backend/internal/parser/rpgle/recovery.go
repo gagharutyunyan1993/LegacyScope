@@ -83,11 +83,15 @@ func (s *splitter) startsStatement(first, previous, i, depth int) bool {
 	case lexer.TokenEOF, lexer.TokenSQLBlock, lexer.TokenFixedLine:
 		return true
 	}
-	if token.Start.Line == s.tokens[previous].End.Line {
-		return false
-	}
+	isNewLine := token.Start.Line > s.tokens[previous].End.Line
 	if token.Kind == lexer.TokenKeyword {
-		return !endsDeclaration(s.tokens[first], token)
+		// On the same line, two keywords in a row are clear, and so is end-proc: it
+		// is never a part of another statement, and nothing else ends a procedure.
+		isClear := isNewLine || s.tokens[previous].Kind == lexer.TokenKeyword || strings.EqualFold(token.Lexeme, "end-proc")
+		return isClear && !endsDeclaration(s.tokens[first], token)
+	}
+	if !isNewLine {
+		return false
 	}
 	// Nobody knows what the lost end of a literal contained, so the next line is
 	// taken as a new statement unless it clearly continues the damaged one.

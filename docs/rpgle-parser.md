@@ -336,6 +336,17 @@ A declaration also gets `SYNTAX_ERROR` if it has no name, contains anything but 
 
 **A damaged declaration is left out, with two exceptions.** Procedures, and data structures with subfields, are kept if their name can be read, because they own other declarations. If the name of a procedure or data structure cannot be read, everything inside is left out: its owner is not known.
 
+**The next keyword is never the name.** If the name is missing, `end-proc`, `dcl-pi` and other [words with a hyphen](lexer.md#keywords) keep their meaning, on the same line or a later one. The end keyword ends the block as usual, and the code after it belongs to the program or copybook again. The declaration gets one `SYNTAX_ERROR`, and the end keyword gets none.
+
+| Source | Result |
+|---|---|
+| `dcl-proc`<br>`end-proc;`<br>`total();` | `SYNTAX_ERROR` for line 1; no procedure; the call belongs to the program |
+| `dcl-ds`<br>`end-ds;` | `SYNTAX_ERROR` for lines 1–2; no data structure |
+| `dcl-proc`<br>`dcl-pi *n end-pi;`<br>`end-proc;` | `SYNTAX_ERROR` for line 1; everything inside is left out |
+| `dcl-proc total end-proc;` | `SYNTAX_ERROR` for the missing semicolon; `TOTAL` is kept and ends here |
+
+On one line, a declaration or damaged text ends before `end-proc`, and before a keyword that directly follows its own. Any other keyword on the same line, as in `dcl-pr total end-ds;`, makes the declaration malformed.
+
 ### Missing semicolons
 
 All other statements are only checked for a missing semicolon. Such a statement ends before the first line that clearly starts another one. It gets `SYNTAX_ERROR` and is left out, and the statement after it is kept.
@@ -384,7 +395,7 @@ The first operand can always stand on the next line. An assignment to an indicat
   - lines after `return`, unless they start with an operation code
   - calls with arguments after a list of operands: `read ORDERS` and `process(id);`
   - the operation code `in` after an expression
-  - statements on the same line
+  - statements on the same line, except as described under [damaged declarations](#damaged-declarations)
 - **Calls without parentheses.** [Free-form calls need them](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/zzcallp.htm), so `callp process;` is not found.
 - **Procedures that are passed on.** `%paddr(process)` and `%handler(process : area)` are not calls, so they create no reference. The same applies to `handler` and `pgmname` of `dcl-f`.
 - **Conditional branches with their own blocks.** If two branches both contain a `dcl-proc` or `dcl-pr` that is closed after `/endif`, the first one gets a `SYNTAX_ERROR` although the code is valid.

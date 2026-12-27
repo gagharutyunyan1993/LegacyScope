@@ -45,6 +45,8 @@ func (p *parser) define(s statement, first int, rule nameRule) (d definition, re
 			d.name = name.Lexeme
 		case name.Kind == lexer.TokenSpecialValue:
 			unnamed = bool(rule) && strings.EqualFold(name.Lexeme, "*n")
+		case name.Kind == lexer.TokenKeyword:
+			d.complete = true // only the end of this declaration can stand here
 		}
 		d.attributes = tokens[first+1:]
 	}

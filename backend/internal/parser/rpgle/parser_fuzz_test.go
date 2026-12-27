@@ -69,7 +69,8 @@ func FuzzScopeTracking(f *testing.F) {
 		"?m# int(10);", "5 int(10);", "m#. int(10);",
 	}
 	const damagedProcedure = "dcl-proc p# export);"
-	statements = append(statements, damagedProcedure)
+	statements = append(statements, damagedProcedure,
+		"dcl-proc\nend-proc;", "dcl-proc p# end-proc;", "dcl-proc\ndcl-pi *n end-pi;", "dcl-ds\nend-ds;", "dcl-pr end-pr;", "end-ds\nend-proc;", "dcl-s x# ind end-proc;", "end-proc\ndcl-ds *n;", "end-proc end#;", "? end-proc;")
 	f.Add([]byte{0, 2, 1, 2, 3})
 	f.Add([]byte{0, 3, 0, 3, 1, 3})
 	f.Add([]byte{0, 6, 10, 0, 4, 10, 2, 1, 2})
@@ -78,6 +79,8 @@ func FuzzScopeTracking(f *testing.F) {
 	f.Add([]byte{4, 26, 10, 27, 10, 28, 10, 5, 3})
 	f.Add(slices.Repeat([]byte{4}, 40))
 	f.Add([]byte{8, 10, 11, 1, 18, 10, 2, 9, 19})
+	f.Add([]byte{30, 3, 2, 31, 3, 32, 2, 3, 1, 3, 33, 34, 3})
+	f.Add([]byte{0, 4, 10, 35, 3, 0, 36, 3, 0, 37, 10, 5, 3, 0, 38, 2, 0, 39, 3})
 	f.Fuzz(func(t *testing.T, program []byte) {
 		if len(program) > 200 {
 			return
@@ -85,11 +88,12 @@ func FuzzScopeTracking(f *testing.F) {
 		var text strings.Builder
 		text.WriteString("**FREE")
 		var variables, calls, procedures []string
+		const unknownOwner = "?" // nothing in a procedure without a name is kept
 		owner := ""
 		inBlock, members := false, map[string]bool{} // subfields and parameters that must not be taken as code
 		line, procedureStart, lastLine := 1, 0, 0
 		endProcedure := func() {
-			if owner != "" {
+			if owner != "" && owner != unknownOwner {
 				procedures = append(procedures, fmt.Sprintf("%s@%d-%d", strings.ToUpper(owner), procedureStart, lastLine))
 			}
 			owner = ""
@@ -111,14 +115,27 @@ func FuzzScopeTracking(f *testing.F) {
 			switch {
 			case strings.HasPrefix(statement, "dcl-proc"):
 				endProcedure()
-				owner, procedureStart = fmt.Sprintf("p%d", i), line
+				if strings.HasPrefix(statement, "dcl-proc p#") {
+					owner, procedureStart = fmt.Sprintf("p%d", i), line
+				} else {
+					owner = unknownOwner
+				}
+				if strings.HasSuffix(statement, "end-proc;") {
+					lastLine = line
+					endProcedure()
+				}
 			case strings.HasPrefix(statement, "end-proc"):
 				lastLine = line
 				endProcedure()
+				inBlock = strings.HasSuffix(statement, "dcl-ds *n;")
+			case strings.HasSuffix(statement, "end-proc;"):
+				lastLine = line + strings.Count(numbered, "\n")
+				endProcedure()
+			case owner == unknownOwner:
 			case strings.HasPrefix(statement, "dcl-s v"):
 				variables = append(variables, strings.ToUpper(fmt.Sprintf("%s/v%d", owner, i)))
 			}
-			if strings.Contains(statement, "#()") {
+			if strings.Contains(statement, "#()") && owner != unknownOwner {
 				calls = append(calls, strings.ToUpper(owner)+":"+numbered[strings.LastIndex(numbered, "\n")+1:])
 			}
 			line += strings.Count(numbered, "\n")

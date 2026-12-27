@@ -146,3 +146,23 @@ func TestRolesAndCyclesOfUnreadableProcedures(t *testing.T) {
 		}
 	}
 }
+
+// ISSUE-035: the end of a procedure without a name does not become a procedure
+// END, which would hide the real one and take the calls of the program.
+func TestProcedureEndAfterDamagedHeader(t *testing.T) {
+	sources := appWith(alphaPrototype+"dcl-proc\nend-proc;\ndoWork();\n/copy api.rpgleinc\ndcl-s x int(10);\ndcl-proc end;\n  doWork();\nend-proc;", "api.rpgleinc", "")
+	want := "APP.sqlrpgle:5 program:APP -> program:ALPHA EXACT\nAPP.sqlrpgle:9 procedure:APP.END -> program:ALPHA EXACT"
+	if got := describeCalls(call(t, sources...)); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	files, entities := builtEntities(t, sources)
+	if got, want := describeDiagnostics(files), "APP.sqlrpgle:3 SYNTAX_ERROR"; got != want || len(entities.Diagnostics) > 0 {
+		t.Errorf("got %s and %s", got, toJSON(t, entities.Diagnostics))
+	}
+	if got, want := describeDependencies(entities.Includes), "APP.sqlrpgle:6 program:APP -> file:api.rpgleinc EXACT"; got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	if len(entities.Procedures) != 1 || entities.Procedures[0].Location.StartLine != 8 || len(entities.Variables) != 1 || entities.Variables[0].ID != "variable:APP.X" {
+		t.Errorf("got\n%s", describeEntities(entities))
+	}
+}

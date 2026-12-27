@@ -6,7 +6,8 @@ The package `internal/parser/rpgle` turns the tokens of the [lexer](lexer.md) in
 |---|---|
 | [Statements](#statements): group tokens, set damaged statements apart | Done |
 | [Declarations](#declarations) and [scopes](#scopes) | Done |
-| References: calls, SQL, files, `/copy` | Not implemented |
+| [References](#references): calls | Done |
+| References: `/copy`, files, `extname`, SQL | Not implemented |
 
 The parser is not connected to the command line yet.
 
@@ -19,7 +20,7 @@ func Parse(file model.SourceFile, text string) model.ParsedUnit
 - `Parse` reads one file. The text must be [normalized](analysis-pipeline.md#3-read-source). Any text is accepted.
 - It opens no files, resolves no names and assigns no identifiers. The same input always gives the same result.
 - `Declarations` have the order of the source. Declarations with the same name are all kept; the resolver reports duplicates.
-- `References` is empty until the next step is implemented.
+- `References` have the order of the source, and repeated ones are all kept. The resolver finds out what they refer to.
 - `Diagnostics` are sorted by their first line and not numbered.
 - `CopybookOnly` is `true` for column-limited sources.
 
@@ -164,6 +165,38 @@ After its members, a declaration returns to the scope that contains it.
 - Up to 30 data structures can be nested in each other. The file and the procedure do not count. The first structure that is too deep gets one `UNSUPPORTED_SYNTAX` and is skipped with everything inside it, up to its `end-ds`. After that, the structure around it continues. No declaration gets a wrong owner. If the `end-ds` is missing, the [usual rules](#missing-end-keywords) apply.
 - Members with the name of an operation code need `dcl-subf` or `dcl-parm`. This is how a statement such as `return;` shows that an end keyword is missing.
 
+## References
+
+A reference is a place in the code that may become a [dependency](data-model.md#dependency).
+
+- **Scope** is the enclosing procedure, or empty. A data structure never owns a reference.
+- **Location** is the whole statement, on all its lines.
+- Damaged statements create no references. Neither does a procedure whose name cannot be read, because the owner is not known.
+
+The parser only reports what a file contains. Looking up names, declarations in copybooks, the values of constants, and `UNKNOWN_SYMBOL` and similar diagnostics are the work of the [resolver](analysis-pipeline.md#6-resolve-references).
+
+### Calls
+
+Every name before an opening parenthesis in an executable statement is a candidate for a call. Candidates have the type `CALLS`, the target kind `CALLABLE` and the name in upper case.
+
+| Source | Candidates |
+|---|---|
+| `callp(e) sendMail();` | `SENDMAIL` |
+| `total = roundAmount(price(a) + tax(b));` | `ROUNDAMOUNT`, `PRICE`, `TAX` |
+| `message = %trim(getName(id));` | `GETNAME` |
+| `quantities(1) = 10;` | `QUANTITIES` |
+
+The last line can be a call or an array element. The parser does not decide this, even if the array is declared in the same file, so that names are resolved by one set of rules.
+
+These are not candidates:
+
+- built-in functions, and everything in declarations, `ctl-opt`, literals, comments and SQL
+- the operation code at the start of a statement: `chain (id) CUSTOMERS;`
+- `and`, `or` and `not`; `in` after an operand; `to`, `downto` and `by` after an operand in a `for` statement
+- subfields after a dot: `row.items(1)`
+
+In other places such words are ordinary names: `callp open(a);` calls `OPEN`, and `x = date(y);` calls `DATE`.
+
 ## Column-limited sources
 
 Only `dcl-s`, `dcl-c`, `dcl-ds` and `dcl-pr` with their members, and directives, are [supported](analysis-pipeline.md#4-parse). All other statements, damaged or not, and fixed-format lines get one `UNSUPPORTED_SYNTAX` for each block of consecutive lines. Such lines also end an open declaration.
@@ -212,6 +245,27 @@ A declaration also gets `SYNTAX_ERROR` if it has no name, contains anything but 
 
 **A damaged declaration is left out, with two exceptions.** Procedures, and data structures with subfields, are kept if their name can be read, because they own other declarations. If the name of a procedure or data structure cannot be read, everything inside is left out: its owner is not known.
 
+### Missing semicolons
+
+All other statements are only checked for a missing semicolon. Such a statement ends before the first line that clearly starts another one. It gets `SYNTAX_ERROR` and is left out, and the statement after it is kept.
+
+What is clear depends on the first word:
+
+| Statement | Ends before a line that starts with |
+|---|---|
+| Assignment, call, `if`, `return` and other statements with an expression | A name or built-in function after a complete operand, except `and`, `or`, `in` and, in a `for` statement, `to`, `downto` and `by` |
+| Statements with a list of operands, such as `chain`, `read`, `dsply` and `on-error` | An operation code, the target of an assignment, or a call without arguments |
+| `else`, `endif`, `monitor` and others without operands | Anything |
+| `ctl-opt` | Anything but a [keyword](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/cskw.htm) of this statement |
+
+The first operand can always stand on the next line. An assignment to an indicator, such as `*inlr = *on;`, ends every statement.
+
+| Source | Result |
+|---|---|
+| `x = total()`<br>`printInvoice();` | `SYNTAX_ERROR` for line 1; the call in line 2 is kept |
+| `if isValid(id)`<br>`  and hasAccess(user);` | One statement, two calls |
+| `return`<br>`total();` | One statement: line 2 can be the returned value |
+
 ### Missing end keywords
 
 | Open block | Ends before |
@@ -234,7 +288,14 @@ A declaration also gets `SYNTAX_ERROR` if it has no name, contains anything but 
 
 ## Limitations
 
-- **A missing semicolon is not always noticed.** `x = 1` followed by the line `y = 2;` becomes one statement without a diagnostic, because names can follow each other in valid statements, such as `dsply text reply;`. For the [declarations above](#damaged-declarations) it is noticed. The next step has to report it for all other statements, including `dcl-f` and `ctl-opt`.
+- **A missing semicolon is not always noticed.** The [rules](#missing-semicolons) only separate statements if there is no doubt. Otherwise two statements become one, without a diagnostic. No call is lost, but its location contains both. This concerns:
+  - lines after an operator or after a word that needs an operand: `x =` and `y = 2;`
+  - lines after `return`, unless they start with an operation code
+  - calls with arguments after a list of operands: `read ORDERS` and `process(id);`
+  - the operation code `in` after an expression
+  - statements on the same line
+- **Calls without parentheses.** [Free-form calls need them](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/zzcallp.htm), so `callp process;` is not found.
+- **Procedures that are passed on.** `%paddr(process)` and `%handler(process : area)` are not calls, so they create no reference.
 - **Conditional branches with their own blocks.** If two branches both contain a `dcl-proc` or `dcl-pr` that is closed after `/endif`, the first one gets a `SYNTAX_ERROR` although the code is valid.
 - **Missing `end-ds` of a qualified structure.** A `dcl-ds` after it is taken as nested, so its scope contains the name of the open structure, up to the next statement that ends both.
 - **Keywords are not checked further.** Combinations that a compiler rejects, and invalid parameters, are accepted.

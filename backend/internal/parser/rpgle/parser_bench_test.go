@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 )
 
 func BenchmarkDeclarationParserSmall(b *testing.B) {
@@ -86,6 +87,50 @@ func TestMemoryOfLongMembers(t *testing.T) {
 		if got := result.AllocedBytesPerOp(); got > 1<<20 {
 			t.Errorf("%s: parsing %d bytes allocates %d bytes", letter, len(text), got)
 		}
+	}
+}
+
+func BenchmarkReferenceParserSmall(b *testing.B) {
+	benchmarkParse(b, readSamples(b)["11-order-demo/ORDER.sqlrpgle"])
+}
+
+func BenchmarkReferenceParserLarge(b *testing.B) {
+	const calls = `
+if isValid(customerId) and not isBlocked(customerId);
+  total = roundAmount(calculatePrice(quantity : price) + calculateTax(netAmount));
+  callp printInvoice(customerId : %trim(getCustomerName(customerId)));
+endif;
+`
+	benchmarkParse(b, freeLine+strings.Repeat(calls, 1<<20/len(calls)))
+}
+
+// BenchmarkReferenceParserNested has one expression with 1 MB of calls inside
+// each other.
+func BenchmarkReferenceParserNested(b *testing.B) {
+	const depth = 1 << 20 / len("calculate(\n)")
+	benchmarkParse(b, freeLine+"x = "+strings.Repeat("calculate(\n", depth)+"1"+strings.Repeat(")", depth)+";")
+}
+
+func BenchmarkReferenceParserDamaged(b *testing.B) {
+	const damage = `
+x = calculateTotal(a : b)
+printInvoice(c)
+if isValid(d;
+y = 'text;
+read ORDERS
+process();
+z = a ? b(1);
+`
+	benchmarkParse(b, freeLine+strings.Repeat(damage, 1<<20/len(damage)))
+}
+
+// TestTimeOfLongNames has a name with many parts, each on its own line, in a
+// structure. A quadratic parser would need minutes.
+func TestTimeOfLongNames(t *testing.T) {
+	start := time.Now()
+	unit := Parse(sourceFile("a.rpgle"), freeLine+"dcl-ds z;\n"+strings.Repeat("a.\n", 200_000)+"a;\nend-ds;")
+	if took := time.Since(start); took > 10*time.Second || len(unit.Diagnostics) != 1 {
+		t.Errorf("%d diagnostics after %v", len(unit.Diagnostics), took)
 	}
 }
 

@@ -74,7 +74,7 @@ func (p *parser) define(s statement, first int, rule nameRule) (d definition, re
 		problem = missingName
 	case len(rest) > 0:
 		problem = missingSemicolon
-	case !isConstant && !areKeywords(d.attributes), isConstant && !isValue(d.attributes):
+	case !isConstant && !areKeywords(d.attributes, keywordsAfter(s.Tokens[0])), isConstant && !isValue(d.attributes):
 		problem = malformedDeclaration
 	}
 	if problem != "" {
@@ -88,6 +88,7 @@ func (p *parser) define(s statement, first int, rule nameRule) (d definition, re
 // the declaration whose name is token name. Usually that is the end of the
 // statement. If a semicolon is missing, the rest belongs to other statements.
 func declarationEnd(tokens []lexer.Token, name int, isConstant bool) int {
+	keywords := keywordsAfter(tokens[0])
 	depth := 0
 	for i := name + 1; i < len(tokens); i++ {
 		switch tokens[i].Kind {
@@ -97,14 +98,14 @@ func declarationEnd(tokens []lexer.Token, name int, isConstant bool) int {
 			depth--
 		case lexer.TokenMultiply:
 			// After an operand the lexer reads "*inlr = *on;" as a multiplication.
-			if depth == 0 && startsLine(tokens, i) && tokens[i+1].Kind == lexer.TokenIdentifier && isAssignment(tokens[i+2]) {
+			if depth == 0 && startsLine(tokens, i) && startsAssignment(tokens, i) {
 				return i
 			}
 		case lexer.TokenIdentifier, lexer.TokenSpecialValue, lexer.TokenBuiltin:
-			if depth > 0 || !startsLine(tokens, i) {
+			if depth > 0 || !startsLine(tokens, i) || tokens[i-1].Kind == lexer.TokenDot {
 				continue
 			}
-			if isConstant && startsAfterConstant(tokens, name, i) || !isConstant && startsAfterKeywords(tokens, i) {
+			if isConstant && startsAfterConstant(tokens, name, i) || !isConstant && startsAfterKeywords(tokens, i, keywords) {
 				return i
 			}
 		}
@@ -114,9 +115,9 @@ func declarationEnd(tokens []lexer.Token, name int, isConstant bool) int {
 
 // startsAfterKeywords reports whether token i, the first one of its line,
 // starts another statement and is not a keyword of the declaration before it.
-func startsAfterKeywords(tokens []lexer.Token, i int) bool {
+func startsAfterKeywords(tokens []lexer.Token, i int, keywords map[string]bool) bool {
 	next := tokens[i+1] // at least the semicolon
-	return !isDeclarationKeyword(tokens[i]) ||
+	return !keywords[strings.ToLower(tokens[i].Lexeme)] ||
 		isAssignment(next) || isDataType(next) // a name that is also a keyword
 }
 
@@ -163,10 +164,10 @@ func isOperand(token lexer.Token) bool {
 	return false
 }
 
-// areKeywords reports whether the tokens are keywords of declarations with or
-// without parameters. Parameters are not checked. A data type can only be the
+// areKeywords reports whether the tokens are the given keywords with or without
+// parameters. Parameters are not checked. A data type can only be the
 // first keyword.
-func areKeywords(tokens []lexer.Token) bool {
+func areKeywords(tokens []lexer.Token, keywords map[string]bool) bool {
 	depth := 0
 	for i, token := range tokens {
 		switch {
@@ -178,7 +179,7 @@ func areKeywords(tokens []lexer.Token) bool {
 		case token.Kind == lexer.TokenRParen:
 			depth--
 		case depth > 0:
-		case token.Kind != lexer.TokenIdentifier || !isDeclarationKeyword(token) || i > 0 && isDataType(token):
+		case token.Kind != lexer.TokenIdentifier || !keywords[strings.ToLower(token.Lexeme)] || i > 0 && isDataType(token):
 			return false
 		}
 	}
@@ -232,14 +233,26 @@ func closingParenthesis(tokens []lexer.Token, i int) int {
 	return len(tokens)
 }
 
-func isDeclarationKeyword(token lexer.Token) bool {
-	return declarationKeywords[strings.ToLower(token.Lexeme)] || isDataType(token)
+// keywordsAfter returns the keywords that are allowed in the declaration that
+// starts with the given token.
+func keywordsAfter(first lexer.Token) map[string]bool {
+	if first.Kind == lexer.TokenKeyword && strings.EqualFold(first.Lexeme, "ctl-opt") {
+		return controlKeywords
+	}
+	return declarationKeywords
 }
 
-// declarationKeywords are the keywords of definitions and procedures, without
-// the data types.
+// controlKeywords are the keywords of ctl-opt.
+var controlKeywords = wordSet(`
+	actgrp alloc altseq alwnull alwupd assert aut bnddir ccsid ccsidcvt charcount charcounttypes copynest copyright cursym
+	cvtopt datedit dateyy datfmt dclopt debug decedit decprec dftactgrp dftname enbpfrcol expropts extbinint fixnbr fltdiv
+	formsalign ftrans genlvl indent intprec langid main nomain openopt optimize option pgminfo prfdta reqprexp srtseq
+	stgmdl text thread timfmt truncnbr usrprf validate`)
+
+// declarationKeywords are the keywords of definitions and procedures,
+// including the data types.
 var declarationKeywords = wordSet(`
 	alias align alt altseq ascend based ccsid class const ctdata datfmt descend dft dim dtaara export ext extfld extfmt
 	extname extpgm extproc fromfile import inz len like likeds likefile likerec noopt nullind occurs opdesc options overlay
 	overload packeven perrcd pgminfo pos prefix procptr psds qualified reqproto rtnparm samepos serialize static template
-	timfmt tofile value varying`)
+	timfmt tofile value varying` + dataTypeNames)

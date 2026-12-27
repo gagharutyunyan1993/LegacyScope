@@ -9,8 +9,10 @@ import (
 // dataTypes are the keywords that name a data type. LIKE and LIKEDS are not
 // among them, because they name another declaration. SQLTYPE belongs to the
 // SQL precompiler.
-var dataTypes = wordSet(`
-	bindec char date float graph ind int object packed pointer sqltype time timestamp ucs2 uns varchar vargraph varucs2 zoned`)
+const dataTypeNames = `
+	bindec char date float graph ind int object packed pointer sqltype time timestamp ucs2 uns varchar vargraph varucs2 zoned`
+
+var dataTypes = wordSet(dataTypeNames)
 
 func isDataType(token lexer.Token) bool {
 	return dataTypes[strings.ToLower(token.Lexeme)]

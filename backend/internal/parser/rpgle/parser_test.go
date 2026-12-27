@@ -111,9 +111,6 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 	if unit.Declarations == nil || unit.References == nil || unit.Diagnostics == nil {
 		t.Fatalf("%q: a list is nil", text)
 	}
-	if len(unit.References) != 0 {
-		t.Fatalf("%q: got references", text)
-	}
 	if unit.CopybookOnly != (lexer.DetectFormat(text) == lexer.FormatColumnLimited) {
 		t.Fatalf("%q: CopybookOnly is %t", text, unit.CopybookOnly)
 	}
@@ -154,6 +151,16 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 			owners[strings.Join(append(append([]string{}, d.Scope...), d.Name), "/")] = true
 		}
 	}
+
+	line = 0
+	for _, r := range unit.References {
+		checkLocation(describeReference(r), r.Location)
+		if r.Location.StartLine < line {
+			t.Fatalf("%q: %s is not in the order of the source", text, describeReference(r))
+		}
+		line = r.Location.StartLine
+	}
+	checkReferences(t, text, unit)
 
 	line = 0
 	for _, d := range unit.Diagnostics {

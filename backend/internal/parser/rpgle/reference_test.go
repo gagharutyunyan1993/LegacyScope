@@ -1,0 +1,154 @@
+package rpgle
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"legacyscope/internal/model"
+)
+
+// describeReference writes a reference as
+//
+//	SCOPE: TYPE LIBRARY/NAME @line-line
+//
+// where SCOPE is left out at file level and a symbol is written as
+// SYMBOL(NAME). The other fields follow from the type; see checkReferences.
+func describeReference(r model.Reference) string {
+	text := string(r.Type) + " "
+	if len(r.Scope) > 0 {
+		text = strings.Join(r.Scope, "/") + ": " + text
+	}
+	switch {
+	case r.Name.Kind == model.NameSymbol:
+		text += "SYMBOL(" + r.Name.Text + ")"
+	case r.Name.Qualifier != nil:
+		text += *r.Name.Qualifier + "/" + r.Name.Text
+	default:
+		text += r.Name.Text
+	}
+	return fmt.Sprintf("%s @%d-%d", text, r.Location.StartLine, r.Location.EndLine)
+}
+
+func describeReferences(references []model.Reference) string {
+	var lines []string
+	for _, r := range references {
+		lines = append(lines, describeReference(r))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// checkReferences checks what must be true for the references of any text.
+func checkReferences(t testing.TB, text string, unit model.ParsedUnit) {
+	t.Helper()
+	procedures := map[string]bool{}
+	for _, d := range unit.Declarations {
+		if d.Kind == model.DeclarationProcedure {
+			procedures[d.Name] = true
+		}
+	}
+	for _, r := range unit.References {
+		what := describeReference(r)
+		if r.Name.Text == "" || r.Name.Qualifier != nil && (r.Name.Kind != model.NameLiteral || *r.Name.Qualifier == "") {
+			t.Fatalf("%q: %s has a wrong name", text, what)
+		}
+		if r.Scope == nil || len(r.Scope) > 1 || len(r.Scope) == 1 && !procedures[r.Scope[0]] {
+			t.Fatalf("%q: the owner of %s is not a procedure", text, what)
+		}
+		if r.CandidateTables == nil || len(r.CandidateTables) > 0 || r.PathPatterns == nil {
+			t.Fatalf("%q: the lists of %s are wrong", text, what)
+		}
+		fits := false
+		switch r.Type {
+		case model.DependencyCalls:
+			fits = r.TargetKind == model.TargetCallable && r.Name.Kind == model.NameLiteral && r.Name.Qualifier == nil &&
+				r.Name.Text == strings.ToUpper(r.Name.Text) && !strings.ContainsAny(r.Name.Text, " .%*\n") && !unit.CopybookOnly
+		}
+		if !fits || r.AllColumns != (r.TargetKind == model.TargetTable) || len(r.PathPatterns) > 0 && r.TargetKind != model.TargetFile {
+			t.Fatalf("%q: the fields of %s do not fit: %+v", text, what, r)
+		}
+	}
+}
+
+type referenceCase struct {
+	name, source string
+	want         []string
+	diagnostics  []string
+}
+
+// checkReferencesFree parses fully free code. The line **FREE is added, so the
+// code starts on line 2.
+func checkReferencesFree(t *testing.T, tests []referenceCase) {
+	t.Helper()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			text := freeLine + tt.source
+			unit := Parse(sourceFile("src/orders/ORDER.rpgle"), text)
+			checkUnit(t, text, unit)
+			if got, want := describeReferences(unit.References), strings.Join(tt.want, "\n"); got != want {
+				t.Errorf("source\n%s\ngot\n%s\nwant\n%s", text, got, want)
+			}
+			if got, want := describeDiagnostics(unit.Diagnostics), strings.Join(tt.diagnostics, "\n"); got != want {
+				t.Errorf("source\n%s\ngot diagnostics\n%s\nwant\n%s", text, got, want)
+			}
+		})
+	}
+}
+
+// The references of the samples, worked out from the sources by hand.
+var sampleReferences = map[string][]string{
+	"01-basic/INVENTORY.rpgle":                   {"CALLS QUANTITIES @38-38", "CALLS QUANTITIES @39-39", "CALLS QUANTITIES @40-40", "CALLS QUANTITIES @43-43"},
+	"02-procedures/ORDERCALC.rpgle":              {"CALLS LINETOTAL @35-35", "CALLS ROUNDAMOUNT @38-38", "CALLS CALCTAX @38-38", "CALLS SENDINVOICEMAIL @40-40", "CALLS LOGTOTAL @41-41"},
+	"02-procedures/TAXLIB.rpgle":                 {"CALCTAX: CALLS ROUNDAMOUNT @13-13"},
+	"03-program-calls/ORDER.rpgle":               {"CALLS RESERVESTOCK @34-34", "CALLS PAYMENT @38-38", "CALLS PAYMENT @39-39", "CALLS PRINTINVOICE @41-41"},
+	"03-program-calls/PAYMENT.rpgle":             {"CALLS RECORDPAYMENT @18-18", "RECORDPAYMENT: CALLS POSTLEDGER @30-30"},
+	"04-copybooks/QRPGLESRC/ORDERS.rpgle":        {"CALLS GETCUSTOMER @24-24", "CALLS GETPRICE @25-25", "CALLS CALCTAX @26-26", "CALLS ROUNDTOTAL @27-27"},
+	"05-embedded-sql/SALESRPT.sqlrpgle":          {"CALLS READLEGACYTOTAL @35-35"},
+	"06-native-files/REGIONLD.rpgle":             {"CALLS LOADRATES @22-22"},
+	"07-dynamic-references/BATCHRUN.sqlrpgle":    {"CALLS RUNNIGHTLYREPORT @31-31", "CALLS RUNREPORT @34-34", "CALLS RUNHANDLER @37-37", "CALLS RUNCOMMAND @41-41"},
+	"08-circular-dependencies/ORDALLOC.rpgle":    {"CALLS CHECKSTOCK @17-17"},
+	"08-circular-dependencies/REORDER.rpgle":     {"CALLS ORDERPARTS @15-15", "CALLS ALLOCATEORDER @16-16", "ORDERPARTS: CALLS ORDERPARTS @28-28"},
+	"08-circular-dependencies/STOCKCHK.rpgle":    {"CALLS REORDERITEM @15-15"},
+	"09-unsupported-syntax/INVCHECK.sqlrpgle":    {"CALLS PRINTINVOICE @42-42"},
+	"09-unsupported-syntax/NOENDPRC.rpgle":       {"CALLS STARTCHECK @5-5", "STARTCHECK: CALLS FINISHCHECK @11-11"},
+	"10-ambiguous-references/BILLING.sqlrpgle":   {"CALLS FORMATDATE @35-35", "CALLS TAKEPAYMENT @36-36"},
+	"10-ambiguous-references/liba/PAYMENT.rpgle": {"CALLS CHARGECARD @10-10"},
+	"11-order-demo/ORDER.sqlrpgle":               {"CALLS NOTIFYCUSTOMER @20-20", "NOTIFYCUSTOMER: CALLS PRINTINVOICE @28-28"},
+}
+
+func TestSampleReferences(t *testing.T) {
+	samples := readSamples(t)
+	for name, text := range samples {
+		unit := Parse(sourceFile(name), text)
+		checkUnit(t, text, unit)
+		want, known := sampleReferences[name]
+		if got := describeReferences(unit.References); known && got != strings.Join(want, "\n") {
+			t.Errorf("%s: got\n%s\nwant\n%s", name, got, strings.Join(want, "\n"))
+		} else if !known && got != "" {
+			t.Errorf("%s: unexpected references\n%s", name, got)
+		}
+	}
+	for name := range sampleReferences {
+		if _, ok := samples[name]; !ok {
+			t.Errorf("%s does not exist", name)
+		}
+	}
+}
+
+func TestReferenceOrder(t *testing.T) {
+	unit := Parse(sourceFile("a.rpgle"), freeLine+"b(); a(c());\nb();")
+	names := []string{}
+	for _, r := range unit.References {
+		names = append(names, r.Name.Text)
+	}
+	if want := []string{"B", "A", "C", "B"}; !slices.Equal(names, want) {
+		t.Errorf("got %v, want %v", names, want)
+	}
+	// Nobody can change the scope of a reference through another one.
+	unit = Parse(sourceFile("a.rpgle"), freeLine+"dcl-proc p; a(b()); end-proc;")
+	unit.References[0].Scope[0] = "changed"
+	if got := unit.References[1].Scope[0]; got != "P" {
+		t.Errorf("got the scope %s", got)
+	}
+}

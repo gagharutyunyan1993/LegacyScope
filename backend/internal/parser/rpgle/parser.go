@@ -21,16 +21,16 @@ const (
 	unsupportedExternalName = "The external name has a form that is not supported."
 )
 
-// Parse reads the declarations of one RPGLE source. The text must use "\n" as
-// line break, as the source scanner returns it. Parse accepts any text and
-// reads no other files. The result contains no references yet, and its
-// diagnostics are not numbered.
+// Parse reads the declarations and references of one RPGLE source. The text
+// must use "\n" as line break, as the source scanner returns it. Parse accepts
+// any text, reads no other files and resolves no names. The diagnostics of the
+// result are not numbered.
 func Parse(file model.SourceFile, text string) model.ParsedUnit {
 	p := parse(file.Path, text)
 	return model.ParsedUnit{
 		Path:         file.Path,
 		Declarations: p.declarations,
-		References:   []model.Reference{},
+		References:   p.sortedReferences(),
 		Diagnostics:  p.diagnostics,
 		CopybookOnly: p.limited,
 	}
@@ -50,6 +50,7 @@ type parser struct {
 	diagnostics  []model.Diagnostic
 	unsupported  int // index after the diagnostic of the last block of unsupported lines; 0 if there is none
 	code         []scopedStatement
+	references   []foundReference
 }
 
 // scopedStatement is an undamaged statement that is not a declaration, or a
@@ -79,6 +80,9 @@ func parse(file, text string) *parser {
 	}
 	for len(p.blocks) > 0 {
 		p.closeUnfinished()
+	}
+	for _, s := range p.code {
+		p.addCalls(s)
 	}
 	slices.SortStableFunc(p.diagnostics, func(a, b model.Diagnostic) int {
 		return cmp.Compare(a.Location.StartLine, b.Location.StartLine)
@@ -162,10 +166,7 @@ func (p *parser) addRPG(s statement, problem []model.Diagnostic) (rest []lexer.T
 	if isMember {
 		return p.addMember(s, inside)
 	}
-	if s.Kind != statementInvalid {
-		p.keep(s)
-	}
-	return nil
+	return p.addCode(s)
 }
 
 // limitedKeywords start the statements that are supported in column-limited

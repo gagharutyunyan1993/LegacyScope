@@ -1,0 +1,169 @@
+package rpgle
+
+import (
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+
+	"legacyscope/internal/lexer"
+)
+
+// FuzzReferenceExtraction checks the references of any text, and that code
+// after a complete statement is always searched, whatever is before it.
+func FuzzReferenceExtraction(f *testing.F) {
+	for _, text := range readSamples(f) {
+		f.Add(text)
+	}
+	for _, code := range []string{
+		"a(b(c)) = d(1).e(2);", "x = a()\nb();", "read F\n*in(5) = *on;", "if (a) and (b);", "callp(e) a...\n  b(c);", "ctl-opt main(a)\nb();", "dcl-proc;\na();", "dcl-proc a\nb()\nend-proc c();",
+		"for i = a() to (b) by\nc(1);", "return\nendif", "eval(h)\nx = a()\n/copy b\nc();", "x = a(\n/if defined(b)\n1);\n/endif\n", "*", "a.", "a.b(", "else\n*", "a\n%b(1)", "a\n*in", "select\n;", "on-error\na()",
+	} {
+		f.Add(freeLine + code)
+		f.Add("       " + strings.ReplaceAll(code, "\n", "\n       "))
+	}
+	f.Fuzz(func(t *testing.T, text string) {
+		unit := Parse(sourceFile("src/a.rpgle"), text)
+		checkUnit(t, text, unit)
+		if again := Parse(sourceFile("src/a.rpgle"), text); !reflect.DeepEqual(unit, again) {
+			t.Fatalf("%q: two results are different", text)
+		}
+
+		statements, _ := split("a.rpgle", lexer.Tokenize(text))
+		last := len(statements) - 1
+		for last >= 0 && statements[last].Kind == statementDirective {
+			last--
+		}
+		if unit.CopybookOnly || strings.LastIndex(text, "**") > 0 || last >= 0 && statements[last].Kind == statementInvalid {
+			return // the new text could belong to compile-time data or to a damaged statement
+		}
+		more := Parse(sourceFile("src/a.rpgle"), text+"\ndcl-proc newProc;\nlastCall();\nend-proc;")
+		line := strings.Count(text, "\n") + 3
+		want := describeReferences(unit.References) + fmt.Sprintf("\nNEWPROC: CALLS LASTCALL @%d-%d", line, line)
+		if got := describeReferences(more.References); got != strings.TrimPrefix(want, "\n") {
+			t.Fatalf("%q: after adding a call got\n%s\nwant\n%s", text, got, want)
+		}
+	})
+}
+
+// FuzzCallExtraction builds statements from parts whose calls are known. Every
+// name that starts with "fake" is not a call.
+func FuzzCallExtraction(f *testing.F) {
+	f.Add([]byte{0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9})
+	f.Add([]byte{1, 0, 0, 0, 0, 0, 0, 0, 0})
+	f.Add([]byte{2, 1, 0, 3, 1, 0, 3, 255, 4, 5, 1, 6, 255, 5, 0, 2, 255, 6, 2, 2})
+	f.Add([]byte{0, 8, 3, 5, 255})
+	f.Add([]byte{7, 255, 8, 255, 9, 255, 10, 0, 255, 11, 0, 3, 5})
+	f.Fuzz(func(t *testing.T, program []byte) {
+		if len(program) > 2000 {
+			return
+		}
+		var text strings.Builder
+		text.WriteString("**FREE")
+		var want []string
+		call := func() string {
+			name := fmt.Sprintf("F%d", len(want))
+			want = append(want, name)
+			return strings.ToLower(name) + "("
+		}
+		for len(program) > 0 {
+			start := program[0]
+			program = program[1:]
+			switch start % 12 {
+			case 0, 1:
+				text.WriteString("\nx = ")
+			case 2:
+				text.WriteString("\nif ")
+			case 3:
+				text.WriteString("\nreturn ")
+			case 4:
+				text.WriteString("\ncallp(e) " + call() + "1) + ")
+			case 5:
+				text.WriteString("\n" + call() + "1) = ")
+			case 6:
+				text.WriteString("\nfor i = 1 to (2) by ")
+			case 7:
+				text.WriteString("\neval-corr x = ")
+			case 8:
+				text.WriteString("\nexec sql select fakeSQL(1) into :a from fakeTable(2);")
+				continue
+			case 9:
+				text.WriteString("\nx = fakeDamaged(1;")
+				continue
+			case 10:
+				text.WriteString("\nx = fakeMissing(1)\nchain (1) ")
+			case 11:
+				text.WriteString("\ny = 1 ? fakeInvalid(2);\ndow ")
+			}
+			depth, needsOperand := 0, true
+			for len(program) > 0 && program[0] != 255 {
+				part := program[0]
+				program = program[1:]
+				if needsOperand {
+					switch part % 9 {
+					case 0, 1:
+						text.WriteString(call())
+						depth++
+					case 2:
+						text.WriteString("%trim(")
+						depth++
+					case 3:
+						text.WriteString("(")
+						depth++
+					case 4:
+						text.WriteString("'fakeText(1)'")
+						needsOperand = false
+					case 5:
+						text.WriteString("a.fakeField(2)")
+						needsOperand = false
+					case 6:
+						text.WriteString("%fakeBuiltin(3)")
+						needsOperand = false
+					case 7:
+						text.WriteString("// fakeComment(4)\n")
+					case 8:
+						text.WriteString(call() + ")")
+						needsOperand = false
+					}
+					continue
+				}
+				switch part % 6 {
+				case 0, 1:
+					if depth > 0 {
+						text.WriteString(")")
+						depth--
+					}
+				case 2:
+					text.WriteString(" + ")
+					needsOperand = true
+				case 3:
+					text.WriteString("\n  and ")
+					needsOperand = true
+				case 4:
+					if depth > 0 {
+						text.WriteString(" : ")
+						needsOperand = true
+					}
+				case 5:
+					text.WriteString(" // fakeComment(5);\n")
+				}
+			}
+			if len(program) > 0 {
+				program = program[1:]
+			}
+			if needsOperand {
+				text.WriteString("1")
+			}
+			text.WriteString(strings.Repeat(")", depth) + ";")
+		}
+		unit := Parse(sourceFile("a.rpgle"), text.String())
+		checkUnit(t, text.String(), unit)
+		var got []string
+		for _, r := range unit.References {
+			got = append(got, r.Name.Text)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s\ngot  %v\nwant %v", text.String(), got, want)
+		}
+	})
+}

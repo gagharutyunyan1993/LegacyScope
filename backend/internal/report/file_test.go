@@ -384,6 +384,7 @@ func TestFailureOfLink(t *testing.T) {
 // is complete.
 func TestFailureOfCleanupAfterCreation(t *testing.T) {
 	newProject(t)
+	want := tree(t)
 	files := &faultyFiles{operation: "Remove"}
 	err := writeFile(files, "outside/report.json", "project", projectResult("demo"), CreateOnly)
 	if !errors.Is(err, ErrTemporaryFileLeft) || !errors.Is(err, errDiskFull) || !strings.Contains(err.Error(), "report is complete") {
@@ -393,13 +394,13 @@ func TestFailureOfCleanupAfterCreation(t *testing.T) {
 	if len(left) != 1 {
 		t.Fatalf("got the temporary files %q, want one", left)
 	}
-	// Both names belong to the same file until one of them is replaced.
 	report := referenceReport(*projectResult("demo"))
+	want[left[0]], want[filepath.Join("outside", "report.json")] = report, report
+	checkTree(t, want)
+	// Both names belong to the same file until one of them is replaced.
 	noError(t, WriteFile("outside/report.json", "project", projectResult("other"), Overwrite))
-	after := tree(t)
-	if after[left[0]] != report || after[filepath.Join("outside", "report.json")] != referenceReport(*projectResult("other")) {
-		t.Error("the next report changed the wrong file")
-	}
+	want[filepath.Join("outside", "report.json")] = referenceReport(*projectResult("other"))
+	checkTree(t, want)
 }
 
 // A program can open the report as soon as it has its name. If Windows then

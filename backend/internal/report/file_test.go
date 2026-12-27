@@ -95,6 +95,14 @@ func TestWriteFile(t *testing.T) {
 	}
 }
 
+func TestReasonOfWriteFile(t *testing.T) {
+	newProject(t)
+	err := WriteFile("missing/report.json", "project", projectResult("demo"))
+	if !errors.Is(err, fs.ErrNotExist) || !strings.HasPrefix(err.Error(), `cannot write the report to "missing/report.json": `) {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestWriteFileKeepsOldReport(t *testing.T) {
 	invalidAtStart := projectResult("demo")
 	invalidAtStart.SchemaVersion = "\xff"

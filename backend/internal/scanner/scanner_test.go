@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -328,8 +327,8 @@ func TestSamples(t *testing.T) {
 					t.Errorf("%s: got hash %s, want %s", path, data.SHA256, hash)
 				}
 			}
-			if after := snapshot(t, root); !reflect.DeepEqual(after, before) {
-				t.Errorf("the project was changed\nbefore %v\nafter  %v", before, after)
+			for _, change := range snapshotChanges(before, snapshot(t, root)) {
+				t.Errorf("the project was changed: %s", change)
 			}
 		})
 	}
@@ -381,33 +380,6 @@ func readJSON(t *testing.T, name string, target any) {
 	if err := json.Unmarshal(content, target); err != nil {
 		t.Fatal(err)
 	}
-}
-
-// snapshot describes everything below root, including modification times.
-func snapshot(t *testing.T, root string) map[string]string {
-	t.Helper()
-	result := map[string]string{}
-	err := filepath.WalkDir(root, func(name string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		info, err := entry.Info()
-		if err != nil {
-			return err
-		}
-		var content []byte
-		if !entry.IsDir() {
-			if content, err = os.ReadFile(name); err != nil {
-				return err
-			}
-		}
-		result[name] = fmt.Sprintf("%v %v %x", info.Mode(), info.ModTime().UnixNano(), content)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return result
 }
 
 func BenchmarkDiscover(b *testing.B) {

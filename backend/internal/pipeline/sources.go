@@ -81,7 +81,9 @@ func process(files project, file model.SourceFile, parse parser.Func) (resolver.
 		return resolver.Source{}, err
 	}
 	file.Status = model.SourceStatusParsed
-	unit := parseSafely(parse, file, data.Text)
+	forParser := file
+	forParser.SHA256 = new(data.SHA256) // the parser could change it, even later
+	unit := parseSafely(parse, forParser, data.Text)
 	if unit == nil {
 		return withoutUnit(file, model.SourceStatusFailed, model.DiagnosticParserFailure)
 	}

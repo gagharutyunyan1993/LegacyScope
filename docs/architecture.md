@@ -88,6 +88,8 @@ Every parser is a function with the same contract:
 type Func func(file model.SourceFile, text string) model.ParsedUnit
 ```
 
+The file is a copy for the parser. Whatever the parser does with it, even if it panics or keeps the pointer to the hash, the report contains the values of the scanner.
+
 | | |
 |---|---|
 | **Purpose** | Turn the text of one file into the intermediate representation |

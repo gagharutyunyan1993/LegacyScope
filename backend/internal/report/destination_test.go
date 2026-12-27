@@ -96,6 +96,7 @@ const (
 	isLink    = "is a link or a special file"
 	isDir     = "is a directory"
 	notAName  = "is not a valid file name"
+	exists    = "file already exists"
 	anyReason = "cannot"
 )
 
@@ -194,7 +195,7 @@ func TestDestinations(t *testing.T) {
 			if tt.prepare != nil {
 				tt.prepare(t)
 			}
-			d := destination{files: osFiles{}, path: tt.output, root: "project", sources: sourceFiles}
+			d := destination{mode: Overwrite, files: osFiles{}, path: tt.output, root: "project", sources: sourceFiles}
 			info, err := d.check()
 			if tt.want == anyReason && err != nil {
 				return
@@ -209,7 +210,7 @@ func TestDestinations(t *testing.T) {
 
 func TestDeviceAsDestination(t *testing.T) {
 	newProject(t)
-	d := destination{files: osFiles{}, path: os.DevNull, root: "project", sources: sourceFiles}
+	d := destination{mode: Overwrite, files: osFiles{}, path: os.DevNull, root: "project", sources: sourceFiles}
 	if _, err := d.check(); err == nil {
 		t.Errorf("%s was accepted", os.DevNull)
 	}
@@ -226,7 +227,7 @@ func TestProjectRoots(t *testing.T) {
 	sources := append([]model.SourceFile{{Path: "src/GONE.rpgle"}}, sourceFiles...)
 	for _, root := range roots {
 		for output, want := range outputs {
-			d := destination{files: osFiles{}, path: output, root: root, sources: sources}
+			d := destination{mode: Overwrite, files: osFiles{}, path: output, root: root, sources: sources}
 			_, err := d.check()
 			checkReason(t, err, want)
 		}
@@ -238,14 +239,14 @@ func TestProjectRoots(t *testing.T) {
 			roots = append(roots, filepath.VolumeName(base))
 		}
 		for _, root := range roots {
-			d := destination{files: osFiles{}, path: "src/ORDER.sqlrpgle", root: root, sources: sourceFiles}
+			d := destination{mode: Overwrite, files: osFiles{}, path: "src/ORDER.sqlrpgle", root: root, sources: sourceFiles}
 			_, err := d.check()
 			checkReason(t, err, isSource)
 		}
 	})
 	// Without the project, nothing is known about the sources.
 	for _, root := range []string{"", "missing", "project/src/ORDER.sqlrpgle"} {
-		d := destination{files: osFiles{}, path: "outside/report.json", root: root, sources: sourceFiles}
+		d := destination{mode: Overwrite, files: osFiles{}, path: "outside/report.json", root: root, sources: sourceFiles}
 		if _, err := d.check(); err == nil || !strings.Contains(err.Error(), "project directory") {
 			t.Errorf("root %q: got %v", root, err)
 		}
@@ -298,13 +299,13 @@ func TestUnknownFilesAreNotAccepted(t *testing.T) {
 			if unknown && tt.broken == "project/" {
 				continue // it is not compared with anything
 			}
-			d := destination{files: brokenFiles{text: tt.broken, unknown: unknown}, path: tt.output, root: "project/", sources: sourceFiles}
+			d := destination{mode: Overwrite, files: brokenFiles{text: tt.broken, unknown: unknown}, path: tt.output, root: "project/", sources: sourceFiles}
 			if _, err := d.check(); err == nil || !unknown && !errors.Is(err, errNoAccess) {
 				t.Errorf("%+v, unknown %t: got %v", tt, unknown, err)
 			}
 		}
 	}
-	d := destination{files: osFiles{}, path: "project/reports/analysis.json", root: "project", sources: sourceFiles}
+	d := destination{mode: Overwrite, files: osFiles{}, path: "project/reports/analysis.json", root: "project", sources: sourceFiles}
 	if _, err := d.check(); err != nil {
 		t.Errorf("without a problem: %v", err)
 	}

@@ -45,6 +45,7 @@ func (osFiles) Remove(path string) error                         { return os.Rem
 // "link/.." is not always the directory that contains the link.
 type destination struct {
 	files   fileSystem
+	mode    WriteMode
 	path    string
 	root    string             // of the analyzed project
 	sources []model.SourceFile // must not be overwritten
@@ -101,6 +102,9 @@ func (d destination) check() (fs.FileInfo, error) {
 	}
 	if err := d.protectSources(directory, name, existing); err != nil {
 		return nil, err
+	}
+	if existing != nil && d.mode == CreateOnly {
+		return nil, fs.ErrExist // after the reasons that apply to both modes
 	}
 	return existing, nil
 }

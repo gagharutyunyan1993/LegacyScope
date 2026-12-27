@@ -11,23 +11,37 @@ import (
 // tempPattern gives names that the scanner ignores.
 const tempPattern = ".legacyscope-report-*.tmp"
 
-// WriteFile writes the report to a file. An existing report is replaced only
-// after the new one is complete, so it survives every earlier error.
+// WriteMode says what happens if the report file already exists.
+type WriteMode uint8
+
+const (
+	// CreateOnly never replaces a file. The error is fs.ErrExist.
+	CreateOnly WriteMode = iota
+	// Overwrite replaces an existing file, whatever it contains.
+	Overwrite
+)
+
+// WriteFile writes the report to a file. An existing file is replaced only in
+// the mode Overwrite and only after the new report is complete, so it survives
+// every earlier error.
 //
 // The files of the result are source files of the project in projectRoot. They
 // are never overwritten, whatever path leads to them.
-func WriteFile(outputPath, projectRoot string, result *model.AnalysisResult) error {
-	if err := writeFile(osFiles{}, outputPath, projectRoot, result); err != nil {
+func WriteFile(outputPath, projectRoot string, result *model.AnalysisResult, mode WriteMode) error {
+	if err := writeFile(osFiles{}, outputPath, projectRoot, result, mode); err != nil {
 		return fmt.Errorf("cannot write the report to %q: %w", outputPath, err)
 	}
 	return nil
 }
 
-func writeFile(files fileSystem, outputPath, projectRoot string, result *model.AnalysisResult) error {
+func writeFile(files fileSystem, outputPath, projectRoot string, result *model.AnalysisResult, mode WriteMode) error {
 	if result == nil {
 		return errors.New("there is no result")
 	}
-	d := destination{files: files, path: outputPath, root: projectRoot, sources: result.Files}
+	if mode > Overwrite {
+		return fmt.Errorf("unknown write mode %d", mode)
+	}
+	d := destination{files: files, mode: mode, path: outputPath, root: projectRoot, sources: result.Files}
 	if err := d.checkEncoding(); err != nil {
 		return err
 	}

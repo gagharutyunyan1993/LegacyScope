@@ -67,6 +67,11 @@ func invalidAtEnd() *model.AnalysisResult {
 }
 
 func TestWriteFile(t *testing.T) {
+	t.Run("create only", func(t *testing.T) { testWriteFile(t, CreateOnly) })
+	t.Run("overwrite", func(t *testing.T) { testWriteFile(t, Overwrite) })
+}
+
+func testWriteFile(t *testing.T, mode WriteMode) {
 	result := projectResult("demo")
 	for i, tt := range destinationTests(newProject(t)) {
 		t.Run(tt.name, func(t *testing.T) {
@@ -74,8 +79,11 @@ func TestWriteFile(t *testing.T) {
 			if tt.prepare != nil {
 				tt.prepare(t)
 			}
+			if _, err := os.Lstat(tt.output); err == nil && tt.want == accepted && mode == CreateOnly {
+				tt.want = exists
+			}
 			want := tree(t)
-			err := WriteFile(tt.output, "project", result)
+			err := WriteFile(tt.output, "project", result, mode)
 			if tt.want == anyReason && err != nil {
 				checkTree(t, want)
 				return
@@ -116,7 +124,7 @@ func TestInvalidPaths(t *testing.T) {
 	want := tree(t)
 	check := func(output, root string, result *model.AnalysisResult) {
 		t.Helper()
-		err := WriteFile(output, root, result)
+		err := WriteFile(output, root, result, Overwrite)
 		checkReason(t, err, invalid)
 		if err == nil {
 			checkTree(t, want)
@@ -136,9 +144,9 @@ func TestInvalidPaths(t *testing.T) {
 	// file system.
 	result := projectResult("demo")
 	result.Files = []model.SourceFile{{Path: "\xff"}}
-	checkReason(t, writeFile(nil, "\xff", "project", projectResult("demo")), invalid)
-	checkReason(t, writeFile(nil, "report.json", "\xff", projectResult("demo")), invalid)
-	checkReason(t, writeFile(nil, "report.json", "project", result), invalid)
+	checkReason(t, writeFile(nil, "\xff", "project", projectResult("demo"), Overwrite), invalid)
+	checkReason(t, writeFile(nil, "report.json", "\xff", projectResult("demo"), Overwrite), invalid)
+	checkReason(t, writeFile(nil, "report.json", "project", result, Overwrite), invalid)
 }
 
 // U+FFFD itself is a character like any other.
@@ -149,16 +157,41 @@ func TestReplacementCharacterInPaths(t *testing.T) {
 	result.Files = append([]model.SourceFile{{Path: "src/\uFFFD.rpgle"}}, result.Files...)
 	noError(t, os.WriteFile("project-\uFFFD/src/\uFFFD.rpgle", []byte("source"), 0o666))
 	want := tree(t)
-	checkReason(t, WriteFile("project-\uFFFD/src/\uFFFD.rpgle", "project-\uFFFD", result), isSource)
+	checkReason(t, WriteFile("project-\uFFFD/src/\uFFFD.rpgle", "project-\uFFFD", result, Overwrite), isSource)
 	checkTree(t, want)
-	noError(t, WriteFile("outside/out-\uFFFD.json", "project-\uFFFD", result))
+	noError(t, WriteFile("outside/out-\uFFFD.json", "project-\uFFFD", result, Overwrite))
 	want[filepath.Join("outside", "out-\uFFFD.json")] = referenceReport(*result)
 	checkTree(t, want)
 }
 
+// The default never replaces a file, whatever it contains.
+func TestModes(t *testing.T) {
+	result := projectResult("demo")
+	for _, content := range []string{previous, referenceReport(*result), "{", "", "# README"} {
+		newProject(t)
+		noError(t, os.WriteFile("file", []byte(content), 0o666))
+		want := tree(t)
+		var standard WriteMode
+		if err := WriteFile("file", "project", result, standard); !errors.Is(err, fs.ErrExist) {
+			t.Errorf("got %v", err)
+		}
+		checkTree(t, want)
+		noError(t, WriteFile("file", "project", result, Overwrite))
+		want["file"] = referenceReport(*result)
+		checkTree(t, want)
+	}
+	for _, mode := range []WriteMode{Overwrite + 1, 255} {
+		for _, output := range []string{"file", "new"} {
+			want := tree(t)
+			checkReason(t, WriteFile(output, "project", result, mode), "unknown write mode")
+			checkTree(t, want)
+		}
+	}
+}
+
 func TestReasonOfWriteFile(t *testing.T) {
 	newProject(t)
-	err := WriteFile("missing/report.json", "project", projectResult("demo"))
+	err := WriteFile("missing/report.json", "project", projectResult("demo"), Overwrite)
 	if !errors.Is(err, fs.ErrNotExist) || !strings.HasPrefix(err.Error(), `cannot write the report to "missing/report.json": `) {
 		t.Errorf("got %v", err)
 	}
@@ -171,7 +204,7 @@ func TestWriteFileKeepsOldReport(t *testing.T) {
 		for _, output := range []string{"project/reports/analysis.json", "project/new.json"} {
 			newProject(t)
 			want := tree(t)
-			if err := WriteFile(output, "project", result); err == nil {
+			if err := WriteFile(output, "project", result, Overwrite); err == nil {
 				t.Errorf("%s: no error", name)
 			}
 			checkTree(t, want)
@@ -280,7 +313,7 @@ func TestFailuresOfFiles(t *testing.T) {
 			newProject(t)
 			want := tree(t)
 			files := &faultyFiles{operation: operation}
-			err := writeFile(files, output, "project", projectResult("demo"))
+			err := writeFile(files, output, "project", projectResult("demo"), Overwrite)
 			var cause *fs.PathError
 			if !errors.Is(err, errDiskFull) || !errors.As(err, &cause) || cause.Op != operation {
 				t.Errorf("%s: got %v", operation, err)
@@ -296,9 +329,9 @@ func TestFailuresOfFiles(t *testing.T) {
 func TestOrderOfOperations(t *testing.T) {
 	newProject(t)
 	files := &faultyFiles{}
-	noError(t, writeFile(files, "report.json", "project", projectResult("demo")))
+	noError(t, writeFile(files, "report.json", "project", projectResult("demo"), Overwrite))
 	noError(t, os.Chmod("report.json", 0o644))
-	noError(t, writeFile(files, "report.json", "project", projectResult("demo")))
+	noError(t, writeFile(files, "report.json", "project", projectResult("demo"), Overwrite))
 	if got := strings.Join(files.calls, " "); got != "CreateTemp Write Sync Close Rename CreateTemp Write Stat Chmod Sync Close Rename" || files.open != 0 {
 		t.Errorf("got %s, %d open files", got, files.open)
 	}
@@ -307,7 +340,7 @@ func TestOrderOfOperations(t *testing.T) {
 func TestFailureOfCleanup(t *testing.T) {
 	newProject(t)
 	files := &faultyFiles{operation: "Rename and Remove"}
-	err := writeFile(files, "project/reports/analysis.json", "project", projectResult("demo"))
+	err := writeFile(files, "project/reports/analysis.json", "project", projectResult("demo"), Overwrite)
 	if err == nil || !strings.Contains(err.Error(), "Rename x") || !strings.Contains(err.Error(), "Remove x") {
 		t.Errorf("got %v", err)
 	}
@@ -320,7 +353,7 @@ func TestFailureOfCleanup(t *testing.T) {
 	}
 	// The scanner does not take it for a part of the project, and the next
 	// report does not remove it, because it may belong to another process.
-	noError(t, WriteFile("project/reports/analysis.json", "project", projectResult("demo")))
+	noError(t, WriteFile("project/reports/analysis.json", "project", projectResult("demo"), Overwrite))
 	project, err := scanner.New("project")
 	noError(t, err)
 	defer project.Close()
@@ -349,7 +382,7 @@ func TestDestinationIsCheckedAgain(t *testing.T) {
 		newProject(t)
 		var want map[string]string
 		files := &faultyFiles{onClose: func() { tt.change(t); want = tree(t) }}
-		err := writeFile(files, "report.json", "project", projectResult("demo"))
+		err := writeFile(files, "report.json", "project", projectResult("demo"), Overwrite)
 		checkReason(t, err, tt.want)
 		if err == nil {
 			want["report.json"] = referenceReport(*projectResult("demo"))
@@ -371,13 +404,13 @@ func TestPermissions(t *testing.T) {
 		t.Skip("Windows has no permission bits")
 	}
 	newProject(t)
-	noError(t, WriteFile("new.json", "project", projectResult("demo")))
+	noError(t, WriteFile("new.json", "project", projectResult("demo"), Overwrite))
 	want := map[string]fs.FileMode{"new.json": 0o600, "a": 0o600, "b": 0o640, "c": 0o644, "d": 0o666, "e": 0o755}
 	for path, mode := range want {
 		if path != "new.json" {
 			noError(t, os.WriteFile(path, nil, 0o600))
 			noError(t, os.Chmod(path, mode))
-			noError(t, WriteFile(path, "project", projectResult("demo")))
+			noError(t, WriteFile(path, "project", projectResult("demo"), Overwrite))
 		}
 		info, err := os.Stat(path)
 		noError(t, err)
@@ -402,7 +435,7 @@ func TestFilesOfOrderDemo(t *testing.T) {
 			t.Errorf("%s: the writer got something else", name)
 		}
 		for _, path := range []string{name, filepath.Join("other", "Отчёт "+name)} {
-			noError(t, WriteFile(path, root, &result))
+			noError(t, WriteFile(path, root, &result, Overwrite))
 			want[path] = text
 		}
 	}
@@ -414,7 +447,7 @@ func TestManyReplacements(t *testing.T) {
 	want := tree(t)
 	for i := range 100 {
 		result := projectResult(strings.Repeat("x", (i*37%100)*1000)) // shorter and longer than the one before
-		noError(t, WriteFile("project/reports/analysis.json", "project", result))
+		noError(t, WriteFile("project/reports/analysis.json", "project", result, Overwrite))
 		want[filepath.Join("project", "reports", "analysis.json")] = referenceReport(*result)
 		if i%10 == 9 {
 			checkTree(t, want)
@@ -429,7 +462,7 @@ func TestReplacementOfOpenReport(t *testing.T) {
 	file, err := os.Open("project/reports/analysis.json")
 	noError(t, err)
 	defer file.Close()
-	if err := WriteFile("project/reports/analysis.json", "project", projectResult("demo")); err == nil {
+	if err := WriteFile("project/reports/analysis.json", "project", projectResult("demo"), Overwrite); err == nil {
 		want[filepath.Join("project", "reports", "analysis.json")] = referenceReport(*projectResult("demo"))
 	} else if !onWindows {
 		t.Error(err)
@@ -467,7 +500,7 @@ func TestConcurrentFiles(t *testing.T) {
 			errs := make([]error, 20)
 			var group sync.WaitGroup
 			for i := range errs {
-				group.Go(func() { errs[i] = WriteFile(tt.output(i), "project", tt.results[i%len(tt.results)]) })
+				group.Go(func() { errs[i] = WriteFile(tt.output(i), "project", tt.results[i%len(tt.results)], Overwrite) })
 			}
 			group.Wait()
 			written := map[string]bool{}

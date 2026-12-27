@@ -113,34 +113,34 @@ func BenchmarkReportUnicode(b *testing.B) {
 func BenchmarkReportEscaping(b *testing.B)   { benchmarkReport(b, text("\"\\\n\t\x00\x1b", 1<<20)) }
 func BenchmarkReportDeepImpact(b *testing.B) { benchmarkReport(b, deepImpact(2000)) }
 
-func benchmarkFile(b *testing.B, result model.AnalysisResult, overwrite bool) {
+func benchmarkFile(b *testing.B, result model.AnalysisResult, mode WriteMode) {
 	newProject(b)
 	var size counter
 	noError(b, Write(&size, &result))
-	noError(b, WriteFile("report.json", "project", &result))
+	noError(b, WriteFile("report.json", "project", &result, CreateOnly))
 	b.SetBytes(int64(size))
 	b.ReportAllocs()
 	for b.Loop() {
-		if !overwrite {
+		if mode == CreateOnly {
 			noError(b, os.Remove("report.json"))
 		}
-		noError(b, WriteFile("report.json", "project", &result))
+		noError(b, WriteFile("report.json", "project", &result, mode))
 	}
 }
 
 func BenchmarkWriteFileSmall(b *testing.B) {
-	benchmarkFile(b, read(b, golden(b, "impact.json")), false)
+	benchmarkFile(b, read(b, golden(b, "impact.json")), CreateOnly)
 }
 func BenchmarkWriteFileOverwrite(b *testing.B) {
-	benchmarkFile(b, read(b, golden(b, "impact.json")), true)
+	benchmarkFile(b, read(b, golden(b, "impact.json")), Overwrite)
 }
 func BenchmarkWriteFileUnicode(b *testing.B) {
-	benchmarkFile(b, text("Привет Հայաստան 日本語 😀 \u2028", 1<<20), false)
+	benchmarkFile(b, text("Привет Հայաստան 日本語 😀 \u2028", 1<<20), CreateOnly)
 }
 
 // The files of the large report are not on the disk, so this measures the
 // writing.
-func BenchmarkWriteFileLarge(b *testing.B) { benchmarkFile(b, large(20_000), false) }
+func BenchmarkWriteFileLarge(b *testing.B) { benchmarkFile(b, large(20_000), CreateOnly) }
 
 func BenchmarkWriteFileManySources(b *testing.B) {
 	for _, count := range []int{100, 1000, 10_000} {
@@ -154,9 +154,12 @@ func BenchmarkWriteFileManySources(b *testing.B) {
 			result.Files = append(result.Files, model.SourceFile{ID: model.FileID(path), Path: path, Language: model.LanguageRPGLE, Status: model.SourceStatusParsed})
 		}
 		for _, output := range []string{"new.json", "project/reports/analysis.json"} {
-			name := map[bool]string{true: "new", false: "overwrite"}[output == "new.json"]
+			name, mode := "new", CreateOnly
+			if output != "new.json" {
+				name, mode = "overwrite", Overwrite
+			}
 			b.Run(fmt.Sprintf("files=%d/%s/check", count, name), func(b *testing.B) {
-				d := destination{files: osFiles{}, path: output, root: "project", sources: result.Files}
+				d := destination{mode: mode, files: osFiles{}, path: output, root: "project", sources: result.Files}
 				for b.Loop() {
 					_, err := d.check()
 					noError(b, err)
@@ -164,7 +167,7 @@ func BenchmarkWriteFileManySources(b *testing.B) {
 			})
 			b.Run(fmt.Sprintf("files=%d/%s/file", count, name), func(b *testing.B) {
 				for b.Loop() {
-					noError(b, WriteFile(output, "project", &result))
+					noError(b, WriteFile(output, "project", &result, mode))
 					if output == "new.json" {
 						noError(b, os.Remove(output))
 					}

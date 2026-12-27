@@ -87,5 +87,7 @@ Where a limitation affects a project, the report contains diagnostics, and `Impa
 
 - **SQL DDL parser.** Reading `CREATE TABLE` from `.sql` files will make the columns of a table known, which removes ambiguity in joins and gives exact results for `SELECT *`. Until then, tables and columns are derived from their use in the code. The design [already allows for it](architecture.md#adding-a-language).
 - **Faster search in shared include trees (ISSUE-034, low priority).** If thousands of programs or procedures each include a different copybook, and all of these lead to the same tree of thousands of files, [resolving calls](symbol-resolver.md#performance-of-calls) takes quadratic time. The results are correct.
+- **End of a data structure after an open parenthesis (ISSUE-038, low priority).** In `x char(` and `end-ds;` on the next line, `end-ds` is read as a subtraction. The structure is closed by the next statement that cannot belong to it, and gets a second `SYNTAX_ERROR`.
+- **Values in parentheses after the name of a constant.** If the name stands on the next line, as in `dcl-c` and `K (1);`, it is [taken for a call](rpgle-parser.md#damaged-declarations); on one line it is a constant. Whether a compiler accepts `dcl-c K (1);` must be checked on IBM i. [Its documentation](https://www.ibm.com/docs/en/i/7.5.0?topic=statement-free-form-named-constant-definition) does not say so.
 
 Full analysis of record operations and support for fixed-format RPG are left for later versions.

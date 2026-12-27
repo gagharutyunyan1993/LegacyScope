@@ -121,7 +121,7 @@ func (r *includeResolver) resolveFile(file int) {
 			r.report(file, model.DiagnosticAmbiguousReference, &reference.Location, fmt.Sprintf("The include directive for \"%s\" matches %d files. All of them are taken as included.", reference.Name.Text, len(targets)))
 		}
 		for _, target := range targets {
-			r.includes[file] = append(r.includes[file], Include{File: file, Target: target, Resolution: resolution, Scope: reference.Scope, Owner: reference.Owner, Location: reference.Location})
+			r.includes[file] = append(r.includes[file], Include{File: file, Target: target, Resolution: resolution, Scope: reference.Scope, Owner: reference.Owner, UnknownOwner: reference.UnknownOwner, Location: reference.Location})
 			if !seen[target] {
 				seen[target] = true
 				r.included[file] = append(r.included[file], target)

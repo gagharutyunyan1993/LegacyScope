@@ -86,5 +86,6 @@ Where a limitation affects a project, the report contains diagnostics, and `Impa
 ## Planned for v0.2.0
 
 - **SQL DDL parser.** Reading `CREATE TABLE` from `.sql` files will make the columns of a table known, which removes ambiguity in joins and gives exact results for `SELECT *`. Until then, tables and columns are derived from their use in the code. The design [already allows for it](architecture.md#adding-a-language).
+- **Faster search in shared include trees (ISSUE-034, low priority).** If thousands of programs or procedures each include a different copybook, and all of these lead to the same tree of thousands of files, [resolving calls](symbol-resolver.md#performance-of-calls) takes quadratic time. The results are correct.
 
 Full analysis of record operations and support for fixed-format RPG are left for later versions.

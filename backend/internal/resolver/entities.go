@@ -132,12 +132,13 @@ func (e *Entities) addIncludes(files *Result) {
 	for _, include := range files.Includes {
 		scopes := e.symbols.scopes[include.File]
 		source := scopes[include.Owner]
-		if source != nil {
-			source.included = append(source.included, include.Target)
-		} else {
-			// The directive is in a procedure that was left out. The file still
-			// depends on the included one, but nobody can use the names in it.
+		if source == nil || include.UnknownOwner {
+			// The directive is in a procedure that was left out or has no readable
+			// name. The file still depends on the included one, but nobody can use
+			// the names in it.
 			source = scopes[0]
+		} else {
+			source.included = append(source.included, include.Target)
 		}
 		e.Includes = append(e.Includes, model.Dependency{
 			Source: source.owner.ID(), Target: files.Files[include.Target].ID, Type: model.DependencyIncludes, Resolution: include.Resolution, Evidence: include.Location,
@@ -179,7 +180,8 @@ func checkUnit(unit *model.ParsedUnit) error {
 	}
 	for i, r := range unit.References {
 		if r.Owner < 0 || r.Owner > len(unit.Declarations) || !hasScope(unit, r.Owner, r.Scope) ||
-			r.Owner > 0 && unit.Declarations[r.Owner-1].Kind != model.DeclarationProcedure {
+			r.Owner > 0 && unit.Declarations[r.Owner-1].Kind != model.DeclarationProcedure ||
+			r.UnknownOwner && (r.Owner > 0 || r.Type != model.DependencyIncludes) {
 			return fmt.Errorf("file %q: reference %d (%s %q) is not valid", unit.Path, i+1, r.Type, r.Name.Text)
 		}
 	}

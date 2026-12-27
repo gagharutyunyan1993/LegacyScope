@@ -261,6 +261,12 @@ func TestInvalidUnits(t *testing.T) {
 		"unknown owner of a call":     func(u *model.ParsedUnit) { u.References[0].Owner = 7 },
 		"call in a structure":         func(u *model.ParsedUnit) { u.References[0].Owner = 5; u.References[0].Scope = []string{"S"} },
 		"other scope of a call":       func(u *model.ParsedUnit) { u.References[0].Scope = []string{"Q"} },
+		"no known owner of a call": func(u *model.ParsedUnit) {
+			u.References[0].Owner, u.References[0].Scope, u.References[0].UnknownOwner = 0, nil, true
+		},
+		"known and unknown owner": func(u *model.ParsedUnit) {
+			u.References[0].Type, u.References[0].UnknownOwner = model.DependencyIncludes, true
+		},
 	} {
 		order := source("ORDER.rpgle", "dcl-proc p; dcl-s x ind; dcl-s y ind; a(); end-proc; dcl-pr q end-pr; dcl-ds s qualified; dcl-ds n; end-ds; end-ds;")
 		change(order.Unit)

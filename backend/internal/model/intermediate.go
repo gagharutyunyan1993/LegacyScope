@@ -60,7 +60,8 @@ const (
 type Reference struct {
 	Type            DependencyType
 	Scope           []string       // names of the enclosing declarations; empty at file level
-	Owner           int            // number of the enclosing procedure in the declarations, from 1; 0 at file level
+	Owner           int            // number of the enclosing procedure in the declarations, from 1; 0 if there is none or if it is unknown
+	UnknownOwner    bool           // includes only: the enclosing procedure has no readable name
 	Location        SourceLocation // the whole statement; becomes the evidence
 	Name            NameExpression
 	TargetKind      TargetKind

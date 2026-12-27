@@ -174,7 +174,7 @@ A reference is a place in the code that may become a [dependency](data-model.md#
 
 - **Scope** is the enclosing procedure, or empty. A data structure never owns a reference.
 - **Location** is the whole statement, on all its lines.
-- Damaged statements create no references. Neither does the code of a procedure whose name cannot be read, because the owner is not known.
+- Damaged statements create no references. Neither does the code of a procedure whose name cannot be read, because the owner is not known. Only [includes](#includes) are kept.
 
 The parser only reports what a file contains. Looking up names, declarations in copybooks, the values of constants, and `UNKNOWN_SYMBOL` and similar diagnostics are the work of the [resolver](analysis-pipeline.md#6-resolve-references).
 
@@ -249,6 +249,8 @@ The source of an include follows the [common rule](data-model.md#dependency): it
 | In a copybook, outside of procedures | Source file | Empty |
 | In a procedure whose name cannot be read | Program or source file | Empty |
 
+In the last case the reference has the mark `unknownOwner`. The resolver needs it, because the names of such a copybook [are not visible](symbol-resolver.md#visible-names) in the rest of the file.
+
 Other references in a procedure with an unreadable name are left out, because they would get a wrong source.
 
 ### Tables
@@ -282,7 +284,7 @@ Every `DISK` declaration gets one `UNSUPPORTED_NATIVE_IO`. Files on `WORKSTN` an
 Every undamaged `SQL_BLOCK` is passed to the [SQL parser](sql-parser.md) together with its location and scope. The RPGLE parser adds the position of the block to the offsets of the references, so that they are sorted together with all others.
 
 - SQL functions are never calls.
-- `EXEC SQL INCLUDE` has the same [source](#includes) as `/copy`.
+- `EXEC SQL INCLUDE` has the same [source](#includes) as `/copy`, and the same mark `unknownOwner`.
 - In a procedure whose name cannot be read, other references are left out, but diagnostics such as `DYNAMIC_SQL` are kept.
 - A block with a lexical error only gets the `SYNTAX_ERROR` of that error.
 

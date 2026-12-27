@@ -32,7 +32,7 @@ func FuzzLookup(f *testing.F) {
 			sources[i] = parsed(fmt.Sprintf("%d.rpgleinc", i))
 		}
 		for len(program) > 0 {
-			file, what, value := take(count), take(7), 0
+			file, what, value := take(count), take(8), 0
 			unit := sources[file].Unit
 			switch what {
 			case 0, 1, 2:
@@ -43,6 +43,9 @@ func FuzzLookup(f *testing.F) {
 				}
 				included[file][r.Owner] = append(included[file][r.Owner], value)
 				unit.References = append(unit.References, r)
+			case 7: // in a procedure without a readable name
+				value = take(count)
+				unit.References = append(unit.References, model.Reference{Type: model.DependencyIncludes, UnknownOwner: true, PathPatterns: []string{sources[value].File.Path}})
 			default:
 				if declared[file][what-3] == "" {
 					declared[file][what-3] = string(rune('A' + take(4)))

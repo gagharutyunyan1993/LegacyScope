@@ -20,7 +20,7 @@ func TestSQLReferences(t *testing.T) {
 		{"functions are not calls", "exec sql select max(A), myFunction(B) into :c from D;", []string{"READS D.A @2-2", "READS D.B @2-2", "READS D @2-2"}, nil},
 		{"in a procedure", "dcl-proc p;\n  exec sql update A set B = 1;\nend-proc;\nexec sql delete from C;", []string{"P: UPDATES A @3-3", "P: UPDATES A.B @3-3", "DELETES C @5-5"}, nil},
 		{"after an open structure in a procedure", "dcl-proc p;\n  dcl-ds a;\n    b ind;\n  exec sql delete from C;\nend-proc;", []string{"P: DELETES C @5-5"}, []string{"SYNTAX_ERROR@3-3 " + noEndDS}},
-		{"in a procedure without a name", "dcl-proc na?me;\n  exec sql delete from A;\n  exec sql include B;\n  exec sql prepare s from :c;\n  d();\nend-proc;\nexec sql delete from E;", []string{"INCLUDES B @4-4", "DELETES E @8-8"},
+		{"in a procedure without a name", "dcl-proc na?me;\n  exec sql delete from A;\n  exec sql include B;\n  exec sql prepare s from :c;\n  d();\nend-proc;\nexec sql delete from E;\nexec sql include F;", []string{"?: INCLUDES B @4-4", "DELETES E @8-8", "INCLUDES F @9-9"},
 			[]string{"SYNTAX_ERROR@2-2 The statement contains characters that are not allowed here.", "DYNAMIC_SQL@5-5 " + dynamicSQL}},
 		{"include", "exec sql include sqlca;\nexec sql include myCopy;\n/copy myCopy", []string{"INCLUDES MYCOPY @3-3", "INCLUDES myCopy @4-4"}, nil},
 		{"with file declarations", "dcl-f A disk;\ndcl-ds b extname('C') end-ds;\nexec sql select * from A;", []string{"REFERENCES A @2-2", "REFERENCES C @3-3", "READS A * @4-4"}, []string{nativeIO}},

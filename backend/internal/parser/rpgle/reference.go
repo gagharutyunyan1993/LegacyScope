@@ -29,7 +29,8 @@ func (p *parser) owner() (scope []string, number int, known bool) {
 	return []string{}, 0, true
 }
 
-// refer adds a reference to the given target. Its owner must be known.
+// refer adds a reference to the given target. Its owner must be known, except
+// for an include.
 func (p *parser) refer(at lexer.Token, r model.Reference) {
 	r.CandidateTables = []model.NameExpression{}
 	if r.PathPatterns == nil {

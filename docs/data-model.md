@@ -760,7 +760,8 @@ Parsers produce these types and only the Symbol Resolver reads them. They are in
 |---|---|---|
 | `type` | DependencyType | Type of the dependency to create |
 | `scope` | string[] | Names of the enclosing declarations |
-| `owner` | integer | Number of the enclosing procedure in `declarations`, counted from 1; 0 at file level |
+| `owner` | integer | Number of the enclosing procedure in `declarations`, counted from 1; 0 at file level or if `unknownOwner` is `true` |
+| `unknownOwner` | boolean | Includes only: `true` if the directive is in a procedure whose name cannot be read. This tells it apart from a directive at file level |
 | `location` | SourceLocation | Whole statement; becomes the evidence |
 | `name` | NameExpression | Referenced name |
 | `targetKind` | enum | `CALLABLE`, `TABLE`, `COLUMN`, `FILE` |

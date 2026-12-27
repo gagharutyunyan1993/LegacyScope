@@ -32,7 +32,7 @@ func ResolveIncludes(sources []Source) (*Result, error)
 | `Files` | All files, sorted by path, with their final role and status |
 | `Files[i].Unit` | The `ParsedUnit` if its declarations and references count, otherwise `nil`. The next steps only look at files with a unit |
 | `Files[i].Included` | The files that this one includes directly, in the order of the directives and without repetitions. Files of the same directive are sorted by path. Directives in procedures count as well, so this list does not say [which names are visible](#visible-names) |
-| `Includes` | One link for each directive and each file it matches, with resolution, scope, number of the enclosing procedure and location |
+| `Includes` | One link for each directive and each file it matches, with resolution, scope, number of the enclosing procedure and location. `UnknownOwner` says that this procedure has no readable name |
 | `Diagnostics` | All diagnostics that count, in the order of the files. They are not numbered yet |
 
 Files refer to each other by their position in `Files`.
@@ -269,6 +269,7 @@ The place of a directive decides where the names of a copybook can be used:
 | Outside of procedures | In the whole file, and wherever this file is included |
 | In a procedure | Only in this procedure |
 | In a procedure that is a [duplicate](#duplicate-declarations) | Nowhere |
+| In a procedure whose name cannot be read | Nowhere |
 
 A name is looked up in this order, and the first declaration decides:
 
@@ -298,6 +299,7 @@ If `global`, `alpha` and `beta` all declare `doWork`, `FOO` calls that of `alpha
 
 - The rule is the same for all names: procedures, prototypes, variables, parameters, constants, and subfields that can be used without the name of their structure. An array in `alpha` hides a prototype of the file in `FOO`, so `doWork(1)` is no call there.
 - The order of the statements does not matter: a directive also counts for a call in front of it.
+- If the names are visible nowhere, the directive still creates `INCLUDES` and counts for roles and cycles. A damaged `dcl-proc` therefore never adds names to the rest of the file.
 - Steps 2 and 4 look at each file once, so cycles do not matter.
 - A copybook does not see the names of the program that includes it. The only exception is described under [external names](#external-names).
 - If a scope has a procedure and its prototype, the procedure decides.
@@ -367,7 +369,7 @@ Names are compared with their case. The name of a procedure without `extproc` is
 - The same applies to the outcome of a prototype. An outcome is never used for a procedure that sees other files.
 - If few files declare a name, their places in the search order are compared. The included files are not looked through one by one. The same applies to procedures with the same external name.
 - The search order is found once for each file, and only as far as necessary. Procedures that include the same files share theirs if they follow one another.
-- A search that finds nothing has to go through all visible files. If many programs or procedures each include a different copybook, and all of these lead to the same large tree, the time grows with their number multiplied by the size of the tree.
+- A search goes through all visible files if a name is declared in the project, but not in these files. It also goes through all files in front of the declaration. If many programs or procedures each include a different copybook, and all of these lead to the same large tree, the time therefore grows with their number multiplied by the size of the tree, whether the name is missing in the tree or declared at its end. With 8,000 procedures and 8,000 files, this takes about a second. An improvement is [planned](mvp-scope.md#planned-for-v020).
 - No step uses recursion.
 
 This is checked by `TestTimeOfCalls` and `BenchmarkCalls`.
@@ -378,7 +380,7 @@ This is checked by `TestTimeOfCalls` and `BenchmarkCalls`.
 - `**/` can match directories that are no libraries. The resolver does not know the library list of a job, so several matches stay ambiguous.
 - For the same reason, a name that is declared in two branches of a condition is reported as a duplicate, and only the first branch is used.
 - A conflict between a variable and a subfield that can be used without the name of its structure is not reported. The variable is used.
-- A procedure whose name cannot be read has no scope. What it includes is visible in the whole file.
+- A procedure whose name cannot be read has no scope. Its calls are not analyzed, and what it includes is visible nowhere. The `SYNTAX_ERROR` for its name says that dependencies may be missing.
 - A directive inside a data structure adds no subfields to it. The names of the copybook are visible in the procedure or file around the structure.
 - Values of variables are never followed, so a call is dynamic even if the program sets the name only once.
 - A program that includes itself, or that another file includes, becomes a copybook and defines no program.

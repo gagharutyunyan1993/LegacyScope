@@ -23,6 +23,9 @@ func describeReference(r model.Reference) string {
 	if len(r.Scope) > 0 {
 		text = strings.Join(r.Scope, "/") + ": " + text
 	}
+	if r.UnknownOwner {
+		text = "?: " + text
+	}
 	for i, table := range r.CandidateTables {
 		if table.Qualifier != nil {
 			text += *table.Qualifier + "/"
@@ -67,6 +70,9 @@ func checkReferences(t testing.TB, text string, unit model.ParsedUnit) {
 		}
 		if r.Owner < 0 || r.Owner > len(unit.Declarations) || !slices.Equal(r.Scope, scopeInside(unit, r.Owner)) {
 			t.Fatalf("%q: %s has the owner %d", text, what, r.Owner)
+		}
+		if r.UnknownOwner && (r.Owner != 0 || r.Type != model.DependencyIncludes) {
+			t.Fatalf("%q: %s cannot have an unknown owner", text, what)
 		}
 		if r.Scope == nil || len(r.Scope) > 1 || len(r.Scope) == 1 && !procedures[r.Scope[0]] {
 			t.Fatalf("%q: the owner of %s is not a procedure", text, what)

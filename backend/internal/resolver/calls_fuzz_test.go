@@ -130,10 +130,14 @@ func FuzzCalls(f *testing.F) {
 			from, to := take(count), take(count)
 			r := model.Reference{Type: model.DependencyIncludes, PathPatterns: []string{files[to].path}}
 			owner, name := 0, ""
-			if take(2) == 0 {
+			switch take(5) {
+			case 0, 1:
 				owner, name = procedure(from)
+			case 2:
+				r.UnknownOwner = true
 			}
 			switch {
+			case r.UnknownOwner: // visible nowhere
 			case owner == 0:
 				files[from].includes = append(files[from].includes, to)
 			case !slices.Contains(files[from].unused, owner):
@@ -374,6 +378,7 @@ func (s simpleResolver) call(file int, inside, name string) []string {
 func FuzzCallSources(f *testing.F) {
 	f.Add("dcl-pr p extpgm(target) end-pr;\n/copy b.rpgleinc\np(); q(1); r(2);\ndcl-proc q; p(); end-proc;", "dcl-c target 'LIB/A';\ndcl-ds row; r ind dim(5); end-ds;\ndcl-pr s extproc(t.u) end-pr;\ns();")
 	f.Add("dcl-proc p export; dcl-pi *n extproc(n) end-pi; p(); end-proc;\ndcl-c n 'x';", "dcl-pr y extproc('x') end-pr;\ny();\n/copy a.rpgle\ndcl-pr run extpgm('QCMDEXC') end-pr;\nrun();")
+	f.Add("dcl-proc;\n/copy b.rpgleinc\nend-proc;\np();\ndcl-proc na?me\nexec sql include b;\nq();\nend-proc;\ndcl-proc r; p(); end-proc;", "dcl-pr p extpgm('X') end-pr;\ndcl-proc 5;\n/include a.rpgle\nend-proc;")
 	f.Fuzz(func(t *testing.T, first, second string) {
 		if len(first)+len(second) < 2000 {
 			call(t, source("a.rpgle", first), source("b.rpgleinc", second), source("c/a.rpgle", second))

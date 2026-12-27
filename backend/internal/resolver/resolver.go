@@ -33,7 +33,11 @@ type Include struct {
 	Resolution model.Resolution
 	Scope      []string // name of the procedure around the directive; empty if there is none
 	Owner      int      // number of its declaration, from 1; 0 if there is none
-	Location   model.SourceLocation
+
+	// UnknownOwner says that there is a procedure around the directive, but its
+	// name cannot be read. Scope and Owner are empty then.
+	UnknownOwner bool
+	Location     model.SourceLocation
 }
 
 // Result is the result of ResolveIncludes. It shares data with the sources, so

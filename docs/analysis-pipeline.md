@@ -168,7 +168,7 @@ Copybooks are not pasted into programs. Each is parsed once, and its declaration
 
 A copybook also brings what it includes outside of its own procedures, directly or through others. Copybooks are searched in the order of the directives, each one followed by its own includes; if a directive matches several files, they are taken in path order.
 
-A name that only another procedure includes is therefore not visible. Directives in a procedure that is a duplicate make no names visible, but they still create `INCLUDES`.
+A name that only another procedure includes is therefore not visible. Directives in a procedure that is a duplicate or whose name cannot be read make no names visible, but they still create `INCLUDES`.
 
 **Calls** depend on what the name stands for:
 

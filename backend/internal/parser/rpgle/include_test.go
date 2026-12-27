@@ -92,13 +92,21 @@ func TestIncludePatterns(t *testing.T) {
 }
 
 func TestIncludes(t *testing.T) {
-	const noFile = "The directive does not name a file."
+	const (
+		noFile            = "The directive does not name a file."
+		invalidCharacters = "The statement contains characters that are not allowed here."
+	)
 	checkReferencesFree(t, []referenceCase{
 		{"wherever they are", "/copy A\ndcl-proc p;\n  dcl-ds row;\n  /include B\n    id int(10);\n  end-ds;\nend-proc;\n/copy A",
 			[]string{"INCLUDES A @2-2", "P: INCLUDES B @5-5", "INCLUDES A @9-9"}, nil},
 		{"order", "a();\n/copy B\nc();", []string{"CALLS A @2-2", "INCLUDES B @3-3", "CALLS C @4-4"}, nil},
 		{"inside a statement", "x = a()\n/copy B\nc();", []string{"INCLUDES B @3-3", "CALLS C @4-4"}, []string{"SYNTAX_ERROR@2-2 " + missingSemicolon}},
-		{"no owner is needed", "dcl-proc;\n/copy A\nend-proc;", []string{"INCLUDES A @3-3"}, []string{"SYNTAX_ERROR@2-2 " + missingName}},
+		{"procedure without a name", "dcl-proc;\n/copy A\nend-proc;\n/copy B\ndcl-proc p;\n/copy C\nend-proc;", []string{"?: INCLUDES A @3-3", "INCLUDES B @5-5", "P: INCLUDES C @7-7"}, []string{"SYNTAX_ERROR@2-2 " + missingName}},
+		{"procedure without a name and without an end", "dcl-proc;\n/copy A\ndcl-proc p;\n/include B\nend-proc;\n/copy C", []string{"?: INCLUDES A @3-3", "P: INCLUDES B @5-5", "INCLUDES C @7-7"}, []string{"SYNTAX_ERROR@2-2 " + missingName}},
+		{"procedure without a readable name", "dcl-proc na?me;\n/include A\nend-proc;\n/include B", []string{"?: INCLUDES A @3-3", "INCLUDES B @5-5"}, []string{"SYNTAX_ERROR@2-2 " + invalidCharacters}},
+		{"in the statement with the unreadable name", "dcl-proc na?me\n/copy A\nexport;\nend-proc;\n/copy B", []string{"?: INCLUDES A @3-3", "INCLUDES B @6-6"}, []string{"SYNTAX_ERROR@2-4 " + invalidCharacters}},
+		{"structures in a procedure without a name", "dcl-proc;\ndcl-ds a;\n/copy A\nend-ds;\ndcl-ds;\n/copy B\nend-ds;\n/copy C\nend-proc;", []string{"?: INCLUDES A @4-4", "?: INCLUDES B @7-7", "?: INCLUDES C @9-9"}, []string{"SYNTAX_ERROR@2-2 " + missingName, "SYNTAX_ERROR@6-6 " + missingName}},
+		{"structure without a name", "dcl-ds;\n/copy A\nend-ds;\ndcl-proc p;\ndcl-ds;\n/copy B\nend-ds;\nend-proc;", []string{"INCLUDES A @3-3", "P: INCLUDES B @7-7"}, []string{"SYNTAX_ERROR@2-2 " + missingName, "SYNTAX_ERROR@6-6 " + missingName}},
 		{"other directives", "/free\n/title copy A\n/end-free", nil, nil},
 		{"in compile-time data", "x = 1;\n**CTDATA A\n/copy B", nil, nil},
 		{"no file", "/copy\n/include // A\n/copy ,A\n/copy A,\n/copy A/,B\n/copy /A,B\n/copy A/B/C,D\n/copy A,B,C\n/copy A,B/C\n/copy ''\n/copy ' '\n/copy 'A\n/copy A/\n/copy .\n/copy ..\n/copy A/..\n/copy /\n/copy A/*.rpgle\n/copy A,*\n/copy *LIBL,A\n/copy ../A,B\n/copy A,..\n/copy 'a.rpgle'.old\n/copy \"a.rpgle\"other\n/copy 'it''s.rpgle'\n/copy 'a.rpgle'// b\n/copy \"a.rpgle'\n/copy 'A/ '\nreal();",

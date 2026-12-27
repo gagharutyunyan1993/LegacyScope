@@ -54,7 +54,9 @@ func FuzzScopes(f *testing.F) {
 			}
 		}
 		if project == 1 {
-			includes = append(includes, inside[0][0].id)
+			// The second one is in a procedure without a readable name.
+			includes = append(includes, inside[0][0].id, inside[0][0].id)
+			sources[0].Unit.References = append(sources[0].Unit.References, model.Reference{Type: model.DependencyIncludes, UnknownOwner: true, Location: model.SourceLocation{File: paths[0], StartLine: 2, EndLine: 2}, PathPatterns: []string{paths[1]}})
 		}
 
 		const maxDepth = 5

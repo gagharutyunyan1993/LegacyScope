@@ -47,6 +47,13 @@ func FuzzReferenceExtraction(f *testing.F) {
 		if got := describeReferences(more.References); got != strings.TrimPrefix(want, "\n") {
 			t.Fatalf("%q: after adding a call got\n%s\nwant\n%s", text, got, want)
 		}
+
+		// The owner of a directive is only unknown inside of such a procedure.
+		more = Parse(sourceFile("src/a.rpgle"), text+"\ndcl-proc ?;\n/copy a\nexec sql include b;\nend-proc;\n/copy c\nexec sql include d;")
+		want = describeReferences(unit.References) + fmt.Sprintf("\n?: INCLUDES a @%d-%[1]d\n?: INCLUDES B @%d-%[2]d\nINCLUDES c @%d-%[3]d\nINCLUDES D @%d-%[4]d", line, line+1, line+3, line+4)
+		if got := describeReferences(more.References); got != strings.TrimPrefix(want, "\n") {
+			t.Fatalf("%q: after adding directives got\n%s\nwant\n%s", text, got, want)
+		}
 	})
 }
 

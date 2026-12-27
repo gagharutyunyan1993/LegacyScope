@@ -146,7 +146,7 @@ The contract and the algorithm are described in [Impact Analysis](impact-analysi
 | **Input** | `AnalysisResult` |
 | **Output** | JSON document in the [canonical format](data-model.md#json-format) |
 | **Depends on** | Data model |
-| **Error handling** | Output cannot be written, or a text is not valid UTF-8: fatal. An output path that is one of the files in the report is rejected, whatever way leads to it. The previous report survives every error before the replacement |
+| **Error handling** | Output cannot be written, or a text is not valid UTF-8: fatal. An output path that is one of the files in the report is rejected, whatever way leads to it. An existing file is replaced only in the mode `Overwrite`. The previous report survives every error before the replacement |
 | **Boundaries** | Does no analysis and keeps the order and numbers of the resolver. Contains paths and line numbers but no source text. Creates no directories |
 
 The contract is described in [JSON Report](json-report.md).

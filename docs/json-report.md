@@ -4,7 +4,7 @@ This document defines the contract of the package `backend/internal/report`. It 
 
 ```go
 func Write(w io.Writer, result *model.AnalysisResult) error
-func WriteFile(outputPath, projectRoot string, result *model.AnalysisResult) error
+func WriteFile(outputPath, projectRoot string, result *model.AnalysisResult, mode WriteMode) error
 ```
 
 Both write the same bytes. They differ in what is left after an error:
@@ -13,6 +13,7 @@ Both write the same bytes. They differ in what is left after an error:
 |---|---|---|
 | Destination | Any `io.Writer`, such as standard output | A file |
 | After an error | The writer may have received the beginning of a report | A previous report is unchanged; there is never a partial one |
+| Existing file | Not known to the writer | Replaced only in the mode `Overwrite` |
 | Source files | Unknown to the writer | [Protected](#protected-source-files) |
 
 ```mermaid
@@ -106,24 +107,42 @@ After the first failure, the writer is not called again. It is never closed.
 
 ## Report files
 
-`WriteFile` never writes into an existing file. It creates a complete new one and then puts it in the place of the old one:
+`WriteFile` never writes into an existing file. It creates a complete new one under a temporary name and then gives it the final name. The write mode decides what happens if a file already has this name:
+
+| Mode | Existing file | Last step |
+|---|---|---|
+| `CreateOnly`, the zero value | Error `fs.ErrExist`; the file is not changed | Hard link, then the temporary name is removed |
+| `Overwrite` | Replaced | Rename |
+
+An unknown mode is an error.
 
 ```mermaid
 flowchart TD
-    CHECK[Check the path and protect source files] --> TEMP[Create a temporary file in the same directory]
+    CHECK[Check the paths and protect source files] --> TEMP[Create a temporary file in the same directory]
     TEMP --> WRITE[Write the report]
     WRITE --> SYNC[Copy permissions, sync, close]
-    SYNC --> AGAIN[Check the path again]
-    AGAIN --> RENAME[Rename the temporary file]
+    SYNC --> AGAIN[Check the destination again]
+    AGAIN -->|Overwrite| RENAME[Rename the temporary file]
+    AGAIN -->|CreateOnly| LINK[Create a hard link with the final name]
     RENAME --> DONE[Done]
+    LINK --> UNLINK[Remove the temporary name]
+    UNLINK --> DONE
 
     WRITE -->|Error| CLEAN[Remove the temporary file]
     SYNC -->|Error| CLEAN
     AGAIN -->|Error| CLEAN
     RENAME -->|Error| CLEAN
+    LINK -->|Error| CLEAN
 ```
 
-If any step fails, the old report still has all its bytes. If the new file cannot replace the old one, that is an error; the old one is never removed to make place.
+If any step before "Done" fails in the mode `Overwrite`, the old report still has all its bytes. If the new file cannot replace the old one, that is an error; the old one is never removed to make place.
+
+### Creating without replacing
+
+A check followed by a rename is not enough for `CreateOnly`: a file that appears between the two would be lost. A hard link cannot be created if the name exists, whether it belongs to a file, a directory or a link, so the operating system decides in one step. If many processes create the same report, exactly one succeeds.
+
+- **File systems without hard links**, such as FAT, do not support `CreateOnly`. This is an error, and no report is created. `WriteFile` never falls back to a rename. `Overwrite` works there.
+- **If the temporary name cannot be removed after the link**, the report stays, because it is complete. The error is then `ErrTemporaryFileLeft` and contains the reason, so a caller can tell this case from a missing report. The temporary name can be deleted by hand; the report is not affected.
 
 ### Output path
 
@@ -132,30 +151,33 @@ A relative path begins at the current directory, not at the project. The report 
 | Path | Result |
 |---|---|
 | New file in an existing directory | Created |
-| Existing regular file that is no source file | Replaced |
+| Existing regular file that is no source file | `CreateOnly`: error. `Overwrite`: replaced |
 | Report in a directory that is reached through a link | Written there |
+| Path that is not valid UTF-8 | Error on every platform |
 | Empty path, directory, or path that ends with a separator | Error |
 | Directory that does not exist | Error; it is not created |
 | Link, also a broken one, or special file such as a device or pipe | Error |
 | Read-only file | Error on every platform |
 | On Windows: a stream (`report.json:x`), a device name (`NUL`), or a name that ends with a dot or space | Error |
 
-**An existing file is replaced whatever it contains**, unless it is one of the source files below. `WriteFile` does not check whether it is a report.
+**`Overwrite` replaces an existing file whatever it contains**, unless it is one of the source files below. `WriteFile` does not try to recognize an old report, because it could be damaged, and another file could look like one.
+
+**The output path, the project directory and the paths of the source files must be valid UTF-8.** This is checked before anything is done with a file. Windows would replace the invalid bytes with U+FFFD, and so use another file than the given one. The character U+FFFD itself is allowed.
 
 ### Protected source files
 
-All files in the `files` list of the result are protected, whatever their status: also those that could not be read or have no parser. A path is rejected if one of these is true:
+All files in the `files` list of the result are protected in both modes, whatever their status: also those that could not be read or have no parser. A path is rejected if one of these is true:
 
 - **It leads to the same file.** The operating system compares the files, not their names. This covers absolute paths, `..`, linked directories, a project root that is a link, hard links, and names in another case if the file system ignores it.
 - **It is the place of a source file**, that is, the same name in the same directory, even if the source file has disappeared since the analysis. On Windows and macOS, the case of the name does not matter here.
 
 If a file cannot be compared, for example because the project directory has disappeared, the report is not written: it would not be known whether a source file is lost.
 
-Files that the analysis does not list, such as text files, [hidden files and links](analysis-pipeline.md#1-discover-files), are not protected.
+Files that the analysis does not list, such as text files, [hidden files and links](analysis-pipeline.md#1-discover-files), are protected only by the mode `CreateOnly`.
 
 ### Temporary files
 
-They are called `.legacyscope-report-*.tmp` with a random part. The scanner ignores them because of the dot. After an error, the file is removed; if this fails, too, the error contains both reasons. If the process is killed, its temporary file stays. It can be deleted by hand; LegacyScope never deletes it, because it could belong to another process.
+They are called `.legacyscope-report-*.tmp` with a random part. The scanner ignores them because of the dot. After an error, the file is removed; if this fails, too, the error contains both reasons. If the process is killed, its temporary file stays; in the mode `CreateOnly`, it can be a second name of the finished report. It can be deleted by hand; LegacyScope never deletes it, because it could belong to another process.
 
 ### Permissions
 
@@ -164,10 +186,10 @@ On Unix, a new report can be read and written only by its owner (`0600`), becaus
 ### Limits
 
 - **Replacement.** On Unix, a rename within one directory is atomic on a local file system: other programs see the old or the new report. On Windows, Go does not guarantee this, and the system can refuse to replace a file that another program has open. This is an error, and the old report stays.
-- **Several processes.** Reports that are written to one path at the same time do not mix. Any of them can be the last one. On Windows, some of them can fail with "Access is denied".
-- **Changes by other programs.** The path is checked again directly before the rename, but another program can still replace a directory or file in the short time between. This is protection against mistakes, not against an attacker who can write to the same directory.
+- **Several processes.** Reports that are written to one path at the same time do not mix. In the mode `Overwrite`, any of them can be the last one. On Windows, some of them can fail with "Access is denied".
+- **Changes by other programs.** The path is checked again directly before the last step, but another program can still replace a directory in the short time between, or in the mode `Overwrite` also create a file, which is then replaced. This is protection against mistakes, not against an attacker who can write to the same directory.
 - **File systems.** The protection needs a file system with stable file identities. Some network file systems do not have them.
-- **Power failure.** The report is synced before the rename, but the directory is not, so there is no promise which report exists after a power failure.
+- **Power failure.** The report is synced before it gets its name, but the directory is not, so there is no promise which report exists after a power failure.
 
 ## Performance
 

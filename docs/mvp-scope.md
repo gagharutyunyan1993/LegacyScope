@@ -48,20 +48,37 @@ Unsupported constructs always produce a diagnostic. They are never ignored silen
 ## CLI
 
 ```text
-legacyscope analyze <project> [--name <name>] [--output <file>]
-legacyscope impact  <project> --target <entity id> [--name <name>] [--output <file>]
+legacyscope analyze <project> [--name <name>] [--output <file> [--overwrite]]
+legacyscope impact  <project> --target <entity id> [--name <name>] [--output <file> [--overwrite]]
 legacyscope --help
 legacyscope --version
 ```
 
-`analyze` and `impact` write the same report. `impact` also fills the `impact` field. `--name` sets the project name in the report; without it the name is `null`. Without `--output` the report goes to standard output; messages always go to standard error. With `--output`, an existing file is replaced only after the new report is complete, and the analyzed files are [protected](json-report.md#protected-source-files).
-
+`analyze` and `impact` write the same report. `impact` also fills the `impact` field. `--name` sets the project name in the report; without it the name is `null`. Without `--output` the report goes to standard output; messages always go to standard error.
 - Options can be given before or after the project. A value follows its option as the next argument or after `=`. A value that starts with `--` needs the form with `=`.
 - After `--`, the next argument is the project even if it starts with a dash.
 - Unknown options, repeated options, empty values and an empty project are errors. Paths are used exactly as given; spaces are not trimmed.
 - `-h` is short for `--help`, and `-v` for `--version`. Both write to standard output. `legacyscope` without arguments shows the general help.
 - At the top level, `--help` and `--version` stand alone: any further argument is an error.
 - `legacyscope analyze --help` and `legacyscope impact --help` describe one command. The project and `--target` are then not required, but all arguments that are given must be valid. Repeating `--help` is an error, also in its short form.
+
+### Output file
+
+`--output` creates a new file. If the file exists, the command fails with exit code 1 and the file is not changed. `--overwrite` allows replacing it, but only after the new report is complete:
+
+| Destination | `--output` | `--output` with `--overwrite` |
+|---|---|---|
+| New file | Created | Created |
+| Earlier report, also a damaged one | Error | Replaced |
+| Any other file, such as `README.md` | Error | Replaced |
+| Analyzed file, also through a hard link | Error | Error |
+| Link, read-only file or directory | Error | Error |
+
+`--overwrite` has no value. Without `--output` it is an invalid argument with exit code 2, because nothing could be replaced. LegacyScope does not look into an existing file to find out whether it is a report. All rules are in [Report files](json-report.md#report-files).
+
+`--overwrite` is not implemented yet; until then, it is an unknown option.
+
+### Exit codes
 
 | Exit code | Meaning |
 |---|---|

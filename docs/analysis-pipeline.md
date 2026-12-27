@@ -225,7 +225,7 @@ The result shows what **may** be affected. It does not check whether a particula
 
 The report is [written](json-report.md) in the [canonical JSON format](data-model.md#json-format). The order of the lists and the numbers of dependencies and diagnostics come from [stage 6](#6-resolve-references) and are not changed.
 
-A report file is first written under a temporary name and then replaces the old one, so an error never leaves a damaged report. The output path must not be one of the files in the report, whatever way leads to it. The rules are in [Report files](json-report.md#report-files).
+A report file is first written under a temporary name and gets its final name when it is complete, so an error never leaves a damaged report. An existing file is replaced only if this was [requested](mvp-scope.md#output-file). The output path must not be one of the files in the report, whatever way leads to it. The rules are in [Report files](json-report.md#report-files).
 
 ## Special cases
 
@@ -325,7 +325,7 @@ Only these conditions stop a run:
 - the project root does not exist, is not a directory or cannot be read
 - the files of the project [cannot be listed completely](#1-discover-files)
 - the impact target does not exist, except for the [columns described above](#8-analyze-impact), or has an unsupported type
-- the report cannot be written, or the output path is one of the analyzed files
+- the report cannot be written, the output file exists and may not be replaced, or the output path is one of the analyzed files
 - an internal error occurs outside the parsing of a single file
 
 A project without supported files is not an error. Its report still lists every recognized file. For a project that contains only `PAYMENT.cbl`:

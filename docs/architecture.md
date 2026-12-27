@@ -234,6 +234,7 @@ The core is written in Go; [ADR-001](adr/001-go-implementation.md) explains why.
 | `internal/report/` | JSON Report; see [JSON Report](json-report.md) |
 | `internal/measure/` | Measures memory and time in tests; no other code imports it. See [Testing](testing.md) |
 | `internal/tempdir/` | Temporary directories for tests; no other code imports it |
+| `tests/integration/` | Tests with generated projects; see [Integration Testing](integration-testing.md) |
 | `tests/fixtures/expected/` | Expected results of the [reference samples](../samples/rpgle/README.md) |
 
 Import rules:

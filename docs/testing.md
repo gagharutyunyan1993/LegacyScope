@@ -9,6 +9,7 @@ This document describes the checks of the analysis core, how to run them, and th
 | Functional | Results, diagnostics, positions, owners, order, damaged sources, safety of files | `Test...` | Always |
 | Memory | Allocated memory, its growth with the input, texts that are kept too long | `TestMemory...`, `TestAllocations...`, `TestTextsAreNotKept` | Always |
 | Performance | Time, and its growth with the input | `TestPerformance...` in `performance_test.go` | Only with the build tag `performance` |
+| Integration | Complete reports of generated projects with up to 1,002 files, made by the compiled program | `tests/integration/` | Small projects always, large ones only with the build tag `integration` |
 | Benchmarks | Exact figures for comparisons; they never fail | `Benchmark...` | Only with `-bench` |
 | Fuzzing | Rules that hold for any input | `Fuzz...` | The seeds always, new inputs only with `-fuzz` |
 
@@ -59,10 +60,10 @@ go test -tags=performance -p 1 -count=1 -run '^TestPerformance' ./...
 
 ### How the time is measured
 
-- A first run of both inputs fills the caches. It is not counted.
+- A first run of both inputs fills the caches. Its times are not part of the medians. There is one exception: if the large input takes more than five seconds in this run and more than twice the limit, the check fails at once, because a quadratic function would otherwise take several minutes.
 - The small and the large input take turns, so that a change of the speed of the computer concerns both. The garbage collector runs before each measurement.
 - A function that takes less than 5 ms is called several times, because the clock of Windows moves in steps of about half a millisecond.
-- The median of three runs counts. If it is above the limit, there are up to nine runs, and the median of all must be above the limit. The check ends earlier if even the shortest time is more than twice the limit.
+- The median of three runs counts. If it is above the limit, there are up to nine runs, and the median of all must be above the limit. After three runs, the check also ends if even the shortest time is more than twice the limit.
 
 ### Limits
 
@@ -77,6 +78,14 @@ The checks find a wrong order of growth. They do not find:
 ### After a failure
 
 Run the test again alone, with `-v`. If it fails only sometimes, look for other work on the computer. If it always fails, the code has become slower. **Never raise a limit only to make a test pass**: find the cause, for example with `-cpuprofile`.
+
+## Integration
+
+```bash
+go test -tags=integration -count=1 ./tests/integration
+```
+
+This builds the program and analyzes generated projects with it, which takes about one minute. The default suite contains the same tests with small projects. The projects and their control numbers are described in [Integration Testing](integration-testing.md).
 
 ## Benchmarks
 
@@ -141,5 +150,5 @@ In PowerShell, set the variable first: `$env:GOARCH = '386'`. This works on 64-b
 3. Put a check of the time into `performance_test.go` of the package, with `//go:build performance`, and call it `TestPerformance...`. Use `internal/measure` instead of an own measurement.
 4. A performance check contains nothing that is not also checked without the tag. Add a test with a small input for the result of the same code.
 5. If a defect needs too much memory, add a check of the memory: it is exact and always runs.
-6. Use `tempdir.New(t)` instead of `t.TempDir()`. On Windows, a virus scanner or the search index can hold a new file for some milliseconds. The directory then counts as not empty, and `t.TempDir` reports an error at once. `tempdir.New` waits up to five seconds, so a file that the code really leaves open is still an error.
+6. Use `tempdir.New(t)` instead of `t.TempDir()`. On Windows, a directory sometimes still counts as not empty for some milliseconds after its files were deleted. Probably another program, such as a virus scanner, holds one of them, but this is not proven. `t.TempDir` then reports an error at once. `tempdir.New` waits up to five seconds, so a file that the code really leaves open is still an error.
 7. Bring the old defect back in a copy and make sure that the new check finds it.

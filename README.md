@@ -58,6 +58,12 @@ The performance checks run separately:
 go test -tags=performance -p 1 -count=1 -run '^TestPerformance' ./...
 ```
 
+So do the tests of large projects with the compiled program:
+
+```bash
+go test -tags=integration -count=1 ./tests/integration
+```
+
 [Testing](docs/testing.md) describes all kinds of checks.
 
 ## Documentation
@@ -74,6 +80,7 @@ go test -tags=performance -p 1 -count=1 -run '^TestPerformance' ./...
 - [Impact analysis](docs/impact-analysis.md): targets, reverse search, choice of the path and completeness
 - [JSON report](docs/json-report.md): canonical format, errors, and safe replacement of report files
 - [Testing](docs/testing.md): functional, memory and performance checks, fuzzing, race detector and rules for new tests
+- [Integration testing](docs/integration-testing.md): generated large projects, their control numbers and changes between runs
 - [MVP scope](docs/mvp-scope.md): what the first version supports
 - [Architecture decisions](docs/adr/): why the project is built the way it is
 - [Reference samples](samples/rpgle/README.md): RPGLE projects with expected analysis results
@@ -84,7 +91,7 @@ go test -tags=performance -p 1 -count=1 -run '^TestPerformance' ./...
 |---|---|
 | `backend/cmd/` | Entry point of the command-line tool |
 | `backend/internal/` | Analysis core |
-| `backend/tests/` | Expected analysis results |
+| `backend/tests/` | Expected analysis results and integration tests |
 | `frontend/` | Web interface |
 | `samples/` | Sample RPGLE, COBOL and SQL sources |
 | `docs/` | Project documentation |

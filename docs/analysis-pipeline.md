@@ -92,6 +92,8 @@ The scanner reads only regular files inside the project root and never writes to
 
 ### 4. Parse
 
+The [lexer](lexer.md) splits the text into tokens with exact positions, and the parser works with these tokens.
+
 The RPGLE parser first checks the source format. A source is fully free-form only if `**FREE` starts in column 1 of the first line and the rest of that line is blank. Any other source is column-limited. The check applies to every file separately, because [in RPGLE](https://www.ibm.com/docs/en/i/7.5?topic=statements-fully-free-form) `**FREE` does not carry over to included files.
 
 **Fully free-form files.** The parser splits the text into statements and recognizes the constructs listed in [MVP scope](mvp-scope.md#supported-constructs). A statement ends at its semicolon. Statements that cannot create a dependency are only searched for calls and checked for unbalanced parentheses and unterminated literals.
@@ -106,6 +108,8 @@ The RPGLE parser first checks the source format. A source is fully free-form onl
 | `dcl-pr`, `dcl-s`, `dcl-c`, `dcl-ds` in columns 8–80, with [columns 6 and 7 blank](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/freestmt.htm) | Recognized, including parameters and subfields up to `end-pr` or `end-ds` |
 | Blank lines | Ignored |
 | Anything else | `UNSUPPORTED_SYNTAX`, one for each unbroken block of such lines |
+
+In both formats, compile-time data at the end of the source (`**CTDATA`, `**FTRANS`, `**ALTSEQ`, or `**` and a blank, in column 1) is not code and is ignored.
 
 In both formats, conditional directives (`/if`, `/elseif`, `/else`, `/endif`, `/define`, `/undefine`, `/eof`) are not evaluated. All branches, and everything after `/eof`, are analyzed, and the file gets one `CONDITIONAL_COMPILATION` diagnostic.
 

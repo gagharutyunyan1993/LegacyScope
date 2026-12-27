@@ -1,0 +1,105 @@
+package lexer
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestDirectives(t *testing.T) {
+	var tests []lexCase
+	for _, directive := range []string{
+		"/copy QRPGLEREF,CUSTPR", "/include copybooks/pricing.rpgleinc", "/if defined(CUSTOMER_TYPES)", "/elseif not defined(A)", "/else", "/endif",
+		"/define CUSTOMER_TYPES", "/undefine X", "/eof", "/COPY A,B", "/Include 'my dir/a.rpgleinc'", "/free", "/end-free",
+		"/title Customer's list", "/eject", "/space 3", "/set ccsid(*char : *utf8)", "/restore ccsid(*char)", "/overload detail", "/charcount natural",
+		"/copy dir//file.rpgleinc", "/copy 'a // b'",
+	} {
+		tests = append(tests, lexCase{directive, "  " + directive + "  \nx;", "DIRECTIVE=" + directive + " IDENTIFIER=x SEMICOLON=;", ""})
+	}
+	tests = append(tests,
+		lexCase{"comment", "/copy A,B // don't", "DIRECTIVE=/copy A,B", ""},
+		lexCase{"inside a declaration", "dcl-ds a;\n/copy B\nend-ds;", "KEYWORD=dcl-ds IDENTIFIER=a SEMICOLON=; DIRECTIVE=/copy B KEYWORD=end-ds SEMICOLON=;", ""},
+		lexCase{"inside a statement", "x = a *\n/if defined(B)\n*day;", "IDENTIFIER=x EQUAL== IDENTIFIER=a MULTIPLY=* DIRECTIVE=/if defined(B) SPECIAL_VALUE=*day SEMICOLON=;", ""},
+		lexCase{"not at the start of a line", "x /copy", "IDENTIFIER=x DIVIDE=/ IDENTIFIER=copy", ""},
+		lexCase{"division at the start of a line", "x = a\n/ b\n/count\n/copyright;", "IDENTIFIER=x EQUAL== IDENTIFIER=a DIVIDE=/ IDENTIFIER=b DIVIDE=/ IDENTIFIER=count DIVIDE=/ IDENTIFIER=copyright SEMICOLON=;", ""},
+	)
+	checkFree(t, tests)
+}
+
+func TestCompileTimeData(t *testing.T) {
+	for _, marker := range []string{"**", "** ", "**CTDATA", "**ctdata NAMES", "**CTDATA(NAMES)", "**FTRANS", "**ALTSEQ"} {
+		checkFree(t, []lexCase{
+			{marker, "return;\n" + marker + "\nDon't; exec sql\n**CTDATA B\n'", "IDENTIFIER=return SEMICOLON=; DIRECTIVE=" + trimBlanks(marker), ""},
+		})
+	}
+	checkFree(t, []lexCase{
+		{"not in column 1", "x = a\n **b;", "IDENTIFIER=x EQUAL== IDENTIFIER=a POWER=** IDENTIFIER=b SEMICOLON=;", ""},
+		{"power in column 1", "x = a\n**b;", "IDENTIFIER=x EQUAL== IDENTIFIER=a POWER=** IDENTIFIER=b SEMICOLON=;", ""},
+	})
+}
+
+func TestSQLBlocks(t *testing.T) {
+	var tests []lexCase
+	for name, sql := range map[string]string{
+		"one line":                         "exec sql commit;",
+		"example of the task":              "exec sql\n  select NAME, CREDIT_LIMIT\n    into :customerName, :creditLimit\n    from CUSTOMERS\n    where CUSTOMER_ID = :customerId;",
+		"case and spaces":                  "EXEC  \t Sql\n\n  commit ;",
+		"semicolon in a literal":           "exec sql SELECT 'A;B' FROM CUSTOMERS;",
+		"semicolon in a delimited name":    `exec sql SELECT "NET;TOTAL" FROM "SALES.ORDERS";`,
+		"doubled quotes":                   `exec sql SELECT 'it''s; ' , "a"";b" FROM T;`,
+		"quotes in quotes":                 `exec sql SELECT '"' , "'" , '--;' , '/*;' FROM T;`,
+		"line comment":                     "exec sql select A -- don't; \"\n  from T;",
+		"line comment without a space":     "exec sql select A--;\n  from T;",
+		"RPG comment":                      "exec sql select A // don't; stop\n  // second;\n  from T;",
+		"block comment":                    "exec sql select /* don't; */ A from T;",
+		"block comment over several lines": "exec sql select /* one;\n ' two; \" -- \n exec sql\n three */ A from T;",
+		"minus and division":               "exec sql set :a = :b - 1 / 2;",
+		"continued literal":                "exec sql select 'a; +\n   b;' from T;",
+		"lines that look like code":        "exec sql select A\n/ B,\n/copy ,\n dcl , end from T;",
+		"Unicode":                          "exec sql select 'é;' as Größe from 注文;",
+		"no statement":                     "exec sql;",
+	} {
+		tests = append(tests, lexCase{name, sql + "\nx = 1;", "SQL_BLOCK=" + sql + " IDENTIFIER=x EQUAL== NUMBER=1 SEMICOLON=;", ""})
+	}
+	tests = append(tests,
+		lexCase{"more code on the line", "exec sql commit; return;", "SQL_BLOCK=exec sql commit; IDENTIFIER=return SEMICOLON=;", ""},
+		lexCase{"after a missing semicolon", "x = 1\nexec sql commit;", "IDENTIFIER=x EQUAL== NUMBER=1 SQL_BLOCK=exec sql commit;", ""},
+		lexCase{"other names", "exec sqlx; execsql; exec\nsql;", "IDENTIFIER=exec IDENTIFIER=sqlx SEMICOLON=; IDENTIFIER=execsql SEMICOLON=; IDENTIFIER=exec IDENTIFIER=sql SEMICOLON=;", ""},
+		lexCase{"keyword after a block", "exec sql commit;\nend-proc;", "SQL_BLOCK=exec sql commit; KEYWORD=end-proc SEMICOLON=;", ""},
+	)
+	checkFree(t, tests)
+}
+
+func TestDamagedSQL(t *testing.T) {
+	checkFree(t, []lexCase{
+		{"end of the text", "exec sql select A\n  from T  // no end\n", "SQL_BLOCK=exec sql select A\n  from T", "UNTERMINATED_SQL@2:1-3:9"},
+		{"only the keywords", "exec sql", "SQL_BLOCK=exec sql", "UNTERMINATED_SQL@2:1-2:9"},
+		{"next SQL statement", "exec sql commit\nexec sql delete from T;", "SQL_BLOCK=exec sql commit SQL_BLOCK=exec sql delete from T;", "UNTERMINATED_SQL@2:1-2:16"},
+		{"next declaration", "exec sql commit\n\n  dcl-s a ind;", "SQL_BLOCK=exec sql commit KEYWORD=dcl-s IDENTIFIER=a IDENTIFIER=ind SEMICOLON=;", "UNTERMINATED_SQL@2:1-2:16"},
+		{"end of the procedure", "exec sql commit\nend-proc;", "SQL_BLOCK=exec sql commit KEYWORD=end-proc SEMICOLON=;", "UNTERMINATED_SQL@2:1-2:16"},
+		{"compile-time data", "exec sql commit\n**CTDATA X\n;", "SQL_BLOCK=exec sql commit DIRECTIVE=**CTDATA X", "UNTERMINATED_SQL@2:1-2:16"},
+		{"literal", "exec sql delete from T where A = 'x;\nexec sql delete from U where A = 'y';",
+			"SQL_BLOCK=exec sql delete from T where A = 'x; SQL_BLOCK=exec sql delete from U where A = 'y';", "UNTERMINATED_STRING@2:34-2:37"},
+		{"literal, statement continues", "exec sql select 'x, B\n  from T;\ny;", "SQL_BLOCK=exec sql select 'x, B\n  from T; IDENTIFIER=y SEMICOLON=;", "UNTERMINATED_STRING@2:17-2:22"},
+		{"literal continued with a hyphen", "exec sql select 'x -\ny' from T;", "SQL_BLOCK=exec sql select 'x -\ny' from T;", "UNTERMINATED_STRING@2:17-2:21 UNTERMINATED_STRING@3:2-3:11"},
+		{"delimited name", "exec sql select \"x +\n\" from T;", "SQL_BLOCK=exec sql select \"x +\n\" from T;", "UNTERMINATED_STRING@2:17-2:21 UNTERMINATED_STRING@3:1-3:10"},
+		{"block comment", "exec sql select /* A from T;\nexec sql /* B;\nx;", "SQL_BLOCK=exec sql select /* A from T; SQL_BLOCK=exec sql /* B; IDENTIFIER=x SEMICOLON=;", "UNTERMINATED_COMMENT@2:17-2:19 UNTERMINATED_COMMENT@3:10-3:12"},
+		{"block comment and no semicolon", "exec sql select /* A", "SQL_BLOCK=exec sql select /* A", "UNTERMINATED_SQL@2:1-2:21 UNTERMINATED_COMMENT@2:17-2:19"},
+	})
+}
+
+// Every unfinished comment must not search the rest of the text again. The
+// limit is far above the normal time of a few milliseconds.
+func TestManyDamagedCommentsAreFast(t *testing.T) {
+	for _, code := range []string{"exec sql /* ; ", "exec sql /*;\n"} {
+		source := freeLine + strings.Repeat(code, (1<<19)/len(code))
+		start := time.Now()
+		result := Tokenize(source)
+		if took := time.Since(start); took > 2*time.Second {
+			t.Errorf("%q: 512 KB took %v", code, took)
+		}
+		if len(result.Errors) != (1<<19)/len(code) {
+			t.Errorf("%q: got %d errors, want %d", code, len(result.Errors), (1<<19)/len(code))
+		}
+	}
+}

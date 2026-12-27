@@ -1,0 +1,150 @@
+# Lexer
+
+The package `internal/lexer` splits RPGLE source text into tokens with exact positions. It recognizes only the form of the text. What a name, declaration or call means is decided by the [parser](architecture.md#parsers).
+
+## Contract
+
+```go
+func Tokenize(source string) Result
+func DetectFormat(source string) Format
+```
+
+| Field of `Result` | Description |
+|---|---|
+| `Format` | `FULLY_FREE` or `COLUMN_LIMITED` |
+| `Tokens` | In source order; the last one is `EOF` and there is no other |
+| `Errors` | Damaged places, sorted by position |
+
+The input is the text that the [source scanner](analysis-pipeline.md#3-read-source) returns: UTF-8 without a byte order mark, with LF line endings. `Tokenize` never fails. It accepts any text and reports what it cannot recognize.
+
+For every token, `source[Start.Offset:End.Offset] == Lexeme`. Tokens do not overlap, and only `EOF` is empty. In fully free sources, everything outside the tokens is blank space, a comment or [compile-time data](#directives).
+
+### Positions
+
+| Field | Meaning |
+|---|---|
+| `Offset` | Byte offset in the text, starting at 0 |
+| `Line` | Physical line, starting at 1 |
+| `Column` | Unicode character in the line, starting at 1 |
+
+`Start` is the first character of a token and `End` is the position after its last character. A tab counts as one character, also when columns decide how a line is read.
+
+There are no tokens for line breaks. `Start.Line` and `End.Line` show where a line ends.
+
+## Tokens
+
+| Kind | Examples | Notes |
+|---|---|---|
+| `IDENTIFIER` | `total`, `packed`, `if` | Also operation codes, types and keywords without a hyphen, because RPGLE does not reserve them |
+| `KEYWORD` | `dcl-s`, `end-proc`, `on-error` | Words with a hyphen, see [below](#keywords) |
+| `NUMBER` | `11`, `0.20`, `.5`, `1,5`, `1.2E-3` | Without a sign. Never converted |
+| `STRING` | `'a;b'`, `D'2025-01-31'` | With its quotes and prefix (`X`, `G`, `U`, `D`, `T`, `Z`) |
+| `BUILTIN` | `%char` | Built-in function with its percent sign |
+| `SPECIAL_VALUE` | `*on`, `*inlr`, `*ymd&` | See [below](#special-values) |
+| `DIRECTIVE` | `**FREE`, `/copy A,B` | The whole directive with its arguments |
+| `SQL_BLOCK` | `exec sql commit;` | The whole statement, see [below](#embedded-sql) |
+| `FIXED_LINE` | `D rate   5P 3` | Unsupported line of a column-limited source |
+| `INVALID` | `'no end`, `?` | Damaged text; there is an error with the same position |
+| `EOF` | | End of the text |
+
+| Punctuation and operators | Kinds |
+|---|---|
+| `(` `)` `,` `:` `;` `.` | `LPAREN`, `RPAREN`, `COMMA`, `COLON`, `SEMICOLON`, `DOT` |
+| `+` `-` `*` `/` `**` | `PLUS`, `MINUS`, `MULTIPLY`, `DIVIDE`, `POWER` |
+| `=` `<>` `<` `>` `<=` `>=` | `EQUAL`, `NOT_EQUAL`, `LESS`, `GREATER`, `LESS_EQUAL`, `GREATER_EQUAL` |
+| `+=` `-=` `*=` `/=` `**=` | `PLUS_ASSIGN`, `MINUS_ASSIGN`, `MULTIPLY_ASSIGN`, `DIVIDE_ASSIGN`, `POWER_ASSIGN` |
+
+Comments (`//`) produce no tokens.
+
+Lexemes keep their original spelling. Upper case, removing quotes and joining continued text are up to the parser.
+
+### Keywords
+
+Only words with a hyphen are keywords, because without a rule they would look like subtractions:
+
+| Group | Words |
+|---|---|
+| Declarations | `ctl-opt`, `dcl-s`, `dcl-c`, `dcl-ds`, `dcl-pr`, `dcl-pi`, `dcl-f`, `dcl-proc`, `dcl-subf`, `dcl-parm`, `dcl-enum`, `end-ds`, `end-pr`, `end-pi`, `end-proc`, `end-enum` |
+| Operation codes | `on-error`, `on-excp`, `on-exit`, `eval-corr`, `for-each`, `data-into`, `data-gen`, `xml-into`, `xml-sax`, `snd-msg` |
+
+They are recognized where a statement starts, at the start of a line if the statement before has no semicolon, and, for `end-*`, at the end of a declaration such as `dcl-pi *n end-pi;`. Everywhere else, as in `x = end-ds;`, the result is a subtraction.
+
+### Special values
+
+An asterisk that is followed directly by a name is a special value if an operand is expected, and a multiplication otherwise:
+
+| Code | Result |
+|---|---|
+| `x = price *rate;`, `x = price*rate;` | Multiplication, because `price` is an operand |
+| `*inlr = *on;`, `usage(*input)` | Special values |
+| `return *on;`, `setll *start ORDERS;` | Special value: a statement never starts with a multiplication, so the first word is an operation code |
+| `a and *in01`, `for i = 1 to *month;` | Special value after `and`, `or`, `not`, and in a `for` statement after `to`, `downto`, `by` |
+| `test(de) *iso value;` | Special value after an operation extender |
+
+### Continued text
+
+A literal continues on the next line after `+` or `-` at the end of a line, and a name after `...`. This follows the [continuation rules](https://www.ibm.com/docs/en/ssw_ibm_i_73/rzasd/cont.htm) of RPGLE. The result is one token whose lexeme contains the line break. After `+`, leading blanks of the next line are not part of the value.
+
+## Source formats
+
+A source is fully free-form if its first line is `**FREE`, in any case, starting in column 1 and followed only by blanks. Any other source is column-limited, also an empty one.
+
+**Fully free-form.** Every column contains code.
+
+**Column-limited.** Only as much is supported as [copybooks need](analysis-pipeline.md#4-parse). Each line is classified by the first rule that applies:
+
+| Line | Result |
+|---|---|
+| Starts with `**` as described under [directives](#directives) | End of the code |
+| Blank in columns 6–80 | Skipped |
+| `*` in column 7, or `//` as the first text from column 6 on | Comment, skipped |
+| A known directive as the first text from column 7 on | `DIRECTIVE` |
+| Blank in columns 6 and 7 | Columns 8–80 are tokenized as free-form code |
+| Anything else | One `FIXED_LINE` from the first text in column 6 or later up to column 80 |
+
+Columns 1–5 and everything after column 80 are ignored. A statement, continued literal or SQL statement can span several lines; the lexeme of a token that does so also contains the ignored columns between its parts.
+
+The parser reports `UNSUPPORTED_SYNTAX` for the fixed-format lines. Lines with consecutive numbers form one block.
+
+### Directives
+
+A directive takes a whole line and needs no semicolon. A line is a directive if its first word is one of these: `/copy`, `/include`, `/if`, `/elseif`, `/else`, `/endif`, `/define`, `/undefine`, `/eof`, `/free`, `/end-free`, `/set`, `/restore`, `/overload`, `/charcount`, `/title`, `/eject`, `/space`. The word ends at a blank or at the end of the line. Other lines that start with `/` continue a division.
+
+A comment after a directive is not part of the token if there is a blank before `//`. Conditional directives are not evaluated.
+
+**Compile-time data.** A line that starts in column 1 with `**CTDATA`, `**FTRANS`, `**ALTSEQ` or `**` and a blank ends the code. It becomes the last `DIRECTIVE`. The text after it is data and produces no tokens.
+
+## Embedded SQL
+
+`EXEC SQL`, both words on one line, starts an `SQL_BLOCK`. It ends at the first semicolon that is not part of:
+
+| Element | Rule |
+|---|---|
+| Literal in `'` | A doubled quote stands for the quote itself. Continues on the next line only after `+` |
+| Delimited name in `"` | The same, but it never continues on the next line |
+| Comment `--` or `//` | Up to the end of the line |
+| Comment `/* */` | Can span lines |
+
+These are the IBM rules for [continuation](https://www.ibm.com/docs/en/ssw_ibm_i_73/rzajp/rzajpcontinuationirpg.htm) and [comments](https://www.ibm.com/docs/en/ssw_ibm_i_73/rzajp/rzajpcommentsirpg.htm) in embedded SQL. The content of the block, including comments and host variables, is left to the SQL parser.
+
+## Errors
+
+| Code | Position | Recovery |
+|---|---|---|
+| `UNEXPECTED_CHARACTER` | Group of neighboring characters that cannot start a token | `INVALID` token, then the next character |
+| `UNTERMINATED_STRING` | From the start of the literal to the end of the line, in RPGLE code without a semicolon at the very end | In RPGLE code, this text becomes an `INVALID` token. In SQL, the quote is ignored, so the next semicolon ends the block |
+| `UNTERMINATED_COMMENT` | `/*` | The characters are ignored, so the next semicolon ends the block |
+| `UNTERMINATED_SQL` | The whole block | The block ends at the end of the text, or before a line that starts with `EXEC SQL`, `dcl-*` or `end-*`, a fixed-format line, a directive in a column-limited source, or compile-time data |
+
+Errors are not diagnostics yet: the parser turns them into `SYNTAX_ERROR`, one for each damaged statement. If an `INVALID` literal is not followed by a semicolon on its line, the statement ends there, and the parser continues with the next line.
+
+Unbalanced parentheses and missing `end-proc` are not lexical errors. The parser checks them.
+
+## Limitations
+
+- After an operand, an asterisk is read as a multiplication, except in the cases listed above. In rare statements such as `dsply text *ext reply;` this is wrong. It does not affect dependencies.
+- `if(a) *rate` is read as an operation extender followed by a special value. With a blank after `if`, it is a multiplication.
+- Block comments in SQL are not nested. We could not confirm whether Db2 for i allows it.
+- An SQL statement without a semicolon is noticed only at one of the places listed above. Otherwise it extends to the next semicolon, together with the statement in between.
+- Names are accepted more generously than by the compiler, because sources converted from national code pages contain other characters in place of `$`, `#` and `@`.
+- In column-limited sources, columns are counted in characters. Shift characters of double-byte text, which take up a column on IBM i, are not in the converted file.

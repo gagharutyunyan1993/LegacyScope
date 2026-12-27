@@ -44,6 +44,7 @@ This creates the executable `legacyscope` (`legacyscope.exe` on Windows) in `bac
 - [Architecture](docs/architecture.md): principles, components and their contracts
 - [Data model](docs/data-model.md): entities, identifiers and JSON report format
 - [Analysis pipeline](docs/analysis-pipeline.md): stages of an analysis run and special cases
+- [Lexer](docs/lexer.md): tokens, positions and error recovery
 - [MVP scope](docs/mvp-scope.md): what the first version supports
 - [Architecture decisions](docs/adr/): why the project is built the way it is
 - [Reference samples](samples/rpgle/README.md): RPGLE projects with expected analysis results

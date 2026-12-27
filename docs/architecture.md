@@ -167,7 +167,7 @@ The core is written in Go; [ADR-001](adr/001-go-implementation.md) explains why.
 | `internal/version/` | Application and schema versions |
 | `internal/model/` | Entities and intermediate representation |
 | `internal/scanner/` | Source Scanner |
-| `internal/lexer/` | Splits source text into tokens for the parsers |
+| `internal/lexer/` | Splits source text into tokens for the parsers; see [Lexer](lexer.md) |
 | `internal/parser/` | Parser contract and Parser Registry |
 | `internal/parser/rpgle/` | RPGLE Parser |
 | `internal/parser/sql/` | Embedded SQL, shared by all languages that contain it |

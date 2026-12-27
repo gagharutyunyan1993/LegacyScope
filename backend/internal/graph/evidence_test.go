@@ -1,6 +1,7 @@
 package graph
 
 import (
+	"maps"
 	"strings"
 	"testing"
 
@@ -105,9 +106,86 @@ func TestIdentifiersAreOpaque(t *testing.T) {
 	}
 }
 
+// resolved parses three files, of which the second one is a copybook, and
+// resolves them together with two files that were not parsed.
+func resolved(t *testing.T, texts [3]string) Input {
+	t.Helper()
+	var sources []resolver.Source
+	for i, name := range []string{"a.rpgle", "b.rpgleinc", "c.rpgle"} {
+		file := model.SourceFile{ID: model.FileID(name), Path: name, Language: model.LanguageRPGLE, Status: model.SourceStatusParsed}
+		unit := rpgle.Parse(file, texts[i])
+		sources = append(sources, resolver.Source{File: file, Unit: &unit})
+	}
+	for name, problem := range map[string]model.DiagnosticCode{"d.cbl": model.DiagnosticUnsupportedLanguage, "e.rpgleinc": model.DiagnosticUnreadableFile} {
+		file := model.SourceFile{ID: model.FileID(name), Path: name, Language: model.LanguageRPGLE, Status: model.SourceStatusFailed}
+		d, _ := model.NewDiagnostic(problem, file.ID, nil, "Test.")
+		sources = append(sources, resolver.Source{File: file, Diagnostics: []model.Diagnostic{d}})
+	}
+	p, err := resolver.Resolve(sources, resolver.DefaultConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Input{Files: p.Files, Programs: p.Programs, Procedures: p.Procedures, Variables: p.Variables, Tables: p.Tables, Columns: p.Columns, Dependencies: p.Dependencies}
+}
+
+// freeSeeds are valid sources. Without them, the fuzz test starts only with
+// projects that have no dependencies.
+var freeSeeds = []struct {
+	texts [3]string
+	want  map[model.DependencyType]int
+}{
+	{[3]string{`**free
+/copy b.rpgleinc
+dcl-pr nextProgram extpgm('C') end-pr;
+dcl-pr help extproc('HELP') end-pr;
+nextProgram();
+help();
+work();
+dcl-proc work;
+  exec sql select NAME into :name from CUSTOMERS;
+  work();
+end-proc;`, `**free
+dcl-ds row extname('CUSTOMERS') end-ds;
+dcl-proc shared;
+  exec sql delete from ORDERS;
+end-proc;`, `**free
+dcl-f ITEMS;
+exec sql insert into ORDERS (ID) values (:id);
+exec sql update ORDERS set ID = 1 where NUMBER = 2;`},
+		map[model.DependencyType]int{"CALLS": 4, "INCLUDES": 1, "READS": 2, "WRITES": 2, "UPDATES": 2, "DELETES": 1, "REFERENCES": 3}},
+	{[3]string{`**free
+/copy b.rpgleinc
+/copy e.rpgleinc
+exec sql select * from S.T, T;`, `**free
+/copy b.rpgleinc`, `**free
+/copy d.cbl
+dcl-proc p;
+  dcl-pr c extpgm end-pr;
+  c();
+end-proc;`},
+		map[model.DependencyType]int{"CALLS": 1, "INCLUDES": 4, "READS": 2}},
+}
+
+func TestFreeSeeds(t *testing.T) {
+	for i, seed := range freeSeeds {
+		in := resolved(t, seed.texts)
+		got := map[model.DependencyType]int{}
+		for _, d := range in.Dependencies {
+			got[d.Type]++
+		}
+		if !maps.Equal(got, seed.want) {
+			t.Errorf("seed %d: got %v, want %v", i, got, seed.want)
+		}
+		checkGraph(t, build(t, in), in)
+	}
+}
+
 // FuzzResolvedProject checks that the graph accepts every project that the
 // resolver returns: its errors must never be a problem of the analyzed code.
 func FuzzResolvedProject(f *testing.F) {
+	for _, seed := range freeSeeds {
+		f.Add(seed.texts[0], seed.texts[1], seed.texts[2])
+	}
 	f.Add("/copy b.rpgleinc\ndcl-pr q end-pr;\nq();\n/copy a.rpgle", "/copy a.rpgle\ndcl-proc q export;\nexec sql delete from T;\nend-proc;", "/copy d.cbl\n/copy c.rpgle")
 	f.Add("dcl-ds r extname('T') qualified; f char(1); end-ds;\ndcl-proc p; /copy b.rpgleinc\nend-proc;", "dcl-s = ;\n/include c.rpgle\nexec sql select * from T;", "dcl-f F;\ndcl-proc;\n/copy b.rpgleinc\nend-proc;")
 	f.Add("exec sql include d;", "**free\ndcl-s x char(1);\nx();", "     D x  S  1\n      /copy b.rpgleinc")
@@ -115,22 +193,7 @@ func FuzzResolvedProject(f *testing.F) {
 		if len(first)+len(second)+len(third) > 2000 {
 			return
 		}
-		var sources []resolver.Source
-		for _, s := range [][2]string{{"a.rpgle", first}, {"b.rpgleinc", second}, {"c.rpgle", third}} {
-			file := model.SourceFile{ID: model.FileID(s[0]), Path: s[0], Language: model.LanguageRPGLE, Status: model.SourceStatusParsed}
-			unit := rpgle.Parse(file, s[1])
-			sources = append(sources, resolver.Source{File: file, Unit: &unit})
-		}
-		for name, problem := range map[string]model.DiagnosticCode{"d.cbl": model.DiagnosticUnsupportedLanguage, "e.rpgleinc": model.DiagnosticUnreadableFile} {
-			file := model.SourceFile{ID: model.FileID(name), Path: name, Language: model.LanguageRPGLE, Status: model.SourceStatusFailed}
-			d, _ := model.NewDiagnostic(problem, file.ID, nil, "Test.")
-			sources = append(sources, resolver.Source{File: file, Diagnostics: []model.Diagnostic{d}})
-		}
-		p, err := resolver.Resolve(sources, resolver.DefaultConfig())
-		if err != nil {
-			t.Fatal(err)
-		}
-		in := Input{Files: p.Files, Programs: p.Programs, Procedures: p.Procedures, Variables: p.Variables, Tables: p.Tables, Columns: p.Columns, Dependencies: p.Dependencies}
+		in := resolved(t, [3]string{first, second, third})
 		g, err := Build(in)
 		if err != nil {
 			t.Fatalf("%v\n%+v", err, in)

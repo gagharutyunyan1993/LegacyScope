@@ -1,0 +1,291 @@
+{
+  "scenario": "10-ambiguous-references",
+  "expected": {
+    "files": 8,
+    "programs": 6,
+    "procedures": 3,
+    "variables": 11,
+    "tables": 4,
+    "columns": 6,
+    "fileStates": [
+      {
+        "path": "BILLING.sqlrpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      },
+      {
+        "path": "DATELIB.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      },
+      {
+        "path": "DATEUTIL.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      },
+      {
+        "path": "PURGE.sqlrpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      },
+      {
+        "path": "liba/PAYMENT.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      },
+      {
+        "path": "liba/QRPGLEREF/COMMON.rpgleinc",
+        "role": "COPYBOOK",
+        "status": "PARSED"
+      },
+      {
+        "path": "libb/PAYMENT.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      },
+      {
+        "path": "libb/QRPGLEREF/COMMON.rpgleinc",
+        "role": "COPYBOOK",
+        "status": "PARSED"
+      }
+    ],
+    "entities": [
+      {
+        "id": "procedure:PAYMENT@liba/PAYMENT.rpgle:CHARGECARD",
+        "name": "CHARGECARD",
+        "ownerId": "program:PAYMENT@liba/PAYMENT.rpgle"
+      },
+      {
+        "id": "program:PAYMENT@liba/PAYMENT.rpgle",
+        "name": "PAYMENT",
+        "external": false,
+        "fileId": "file:liba/PAYMENT.rpgle"
+      }
+    ],
+    "dependencies": [
+      {
+        "source": "program:BILLING",
+        "target": "procedure:DATELIB.FORMATDATE",
+        "type": "CALLS",
+        "resolution": "AMBIGUOUS",
+        "allColumns": false,
+        "evidence": {
+          "file": "BILLING.sqlrpgle",
+          "startLine": 35,
+          "endLine": 35
+        }
+      },
+      {
+        "source": "program:BILLING",
+        "target": "procedure:DATEUTIL.FORMATDATE",
+        "type": "CALLS",
+        "resolution": "AMBIGUOUS",
+        "allColumns": false,
+        "evidence": {
+          "file": "BILLING.sqlrpgle",
+          "startLine": 35,
+          "endLine": 35
+        }
+      },
+      {
+        "source": "program:BILLING",
+        "target": "program:PAYMENT@liba/PAYMENT.rpgle",
+        "type": "CALLS",
+        "resolution": "AMBIGUOUS",
+        "allColumns": false,
+        "evidence": {
+          "file": "BILLING.sqlrpgle",
+          "startLine": 36,
+          "endLine": 36
+        }
+      },
+      {
+        "source": "program:BILLING",
+        "target": "program:PAYMENT@libb/PAYMENT.rpgle",
+        "type": "CALLS",
+        "resolution": "AMBIGUOUS",
+        "allColumns": false,
+        "evidence": {
+          "file": "BILLING.sqlrpgle",
+          "startLine": 36,
+          "endLine": 36
+        }
+      },
+      {
+        "source": "program:BILLING",
+        "target": "file:liba/QRPGLEREF/COMMON.rpgleinc",
+        "type": "INCLUDES",
+        "resolution": "AMBIGUOUS",
+        "allColumns": false,
+        "evidence": {
+          "file": "BILLING.sqlrpgle",
+          "startLine": 7,
+          "endLine": 7
+        }
+      },
+      {
+        "source": "program:BILLING",
+        "target": "file:libb/QRPGLEREF/COMMON.rpgleinc",
+        "type": "INCLUDES",
+        "resolution": "AMBIGUOUS",
+        "allColumns": false,
+        "evidence": {
+          "file": "BILLING.sqlrpgle",
+          "startLine": 7,
+          "endLine": 7
+        }
+      },
+      {
+        "source": "program:BILLING",
+        "target": "column:CUSTOMERS.NAME",
+        "type": "READS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "BILLING.sqlrpgle",
+          "startLine": 28,
+          "endLine": 33
+        }
+      },
+      {
+        "source": "program:BILLING",
+        "target": "column:CUSTOMERS.STATUS",
+        "type": "READS",
+        "resolution": "AMBIGUOUS",
+        "allColumns": false,
+        "evidence": {
+          "file": "BILLING.sqlrpgle",
+          "startLine": 28,
+          "endLine": 33
+        }
+      },
+      {
+        "source": "program:BILLING",
+        "target": "column:INVOICES.STATUS",
+        "type": "READS",
+        "resolution": "AMBIGUOUS",
+        "allColumns": false,
+        "evidence": {
+          "file": "BILLING.sqlrpgle",
+          "startLine": 28,
+          "endLine": 33
+        }
+      },
+      {
+        "source": "program:BILLING",
+        "target": "table:CUSTOMERS",
+        "type": "READS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "BILLING.sqlrpgle",
+          "startLine": 28,
+          "endLine": 33
+        }
+      },
+      {
+        "source": "program:BILLING",
+        "target": "table:INVOICES",
+        "type": "READS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "BILLING.sqlrpgle",
+          "startLine": 28,
+          "endLine": 33
+        }
+      },
+      {
+        "source": "program:BILLING",
+        "target": "column:CUSTOMERS.CUSTOMER_ID",
+        "type": "REFERENCES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "BILLING.sqlrpgle",
+          "startLine": 28,
+          "endLine": 33
+        }
+      },
+      {
+        "source": "program:BILLING",
+        "target": "column:INVOICES.CUSTOMER_ID",
+        "type": "REFERENCES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "BILLING.sqlrpgle",
+          "startLine": 28,
+          "endLine": 33
+        }
+      },
+      {
+        "source": "program:BILLING",
+        "target": "column:INVOICES.INVOICE_ID",
+        "type": "REFERENCES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "BILLING.sqlrpgle",
+          "startLine": 28,
+          "endLine": 33
+        }
+      },
+      {
+        "source": "program:PAYMENT@liba/PAYMENT.rpgle",
+        "target": "procedure:PAYMENT@liba/PAYMENT.rpgle:CHARGECARD",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "liba/PAYMENT.rpgle",
+          "startLine": 10,
+          "endLine": 10
+        }
+      },
+      {
+        "source": "program:PURGE",
+        "target": "table:ARCHIVE.AUDIT_LOG",
+        "type": "DELETES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "PURGE.sqlrpgle",
+          "startLine": 6,
+          "endLine": 7
+        }
+      },
+      {
+        "source": "program:PURGE",
+        "target": "table:ARCHIVE.AUDIT_LOG",
+        "type": "DELETES",
+        "resolution": "AMBIGUOUS",
+        "allColumns": false,
+        "evidence": {
+          "file": "PURGE.sqlrpgle",
+          "startLine": 10,
+          "endLine": 11
+        }
+      },
+      {
+        "source": "program:PURGE",
+        "target": "table:AUDIT_LOG",
+        "type": "DELETES",
+        "resolution": "AMBIGUOUS",
+        "allColumns": false,
+        "evidence": {
+          "file": "PURGE.sqlrpgle",
+          "startLine": 10,
+          "endLine": 11
+        }
+      }
+    ],
+    "diagnosticCodes": [
+      "AMBIGUOUS_REFERENCE",
+      "AMBIGUOUS_REFERENCE",
+      "AMBIGUOUS_REFERENCE",
+      "AMBIGUOUS_REFERENCE",
+      "AMBIGUOUS_REFERENCE"
+    ]
+  }
+}

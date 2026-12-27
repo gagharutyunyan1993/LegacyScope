@@ -1,0 +1,240 @@
+{
+  "scenario": "04-copybooks",
+  "expected": {
+    "files": 13,
+    "programs": 6,
+    "procedures": 0,
+    "variables": 11,
+    "tables": 0,
+    "columns": 0,
+    "fileStates": [
+      {
+        "path": "QRPGLEREF/CUSTPR.rpgleinc",
+        "role": "COPYBOOK",
+        "status": "PARSED"
+      },
+      {
+        "path": "QRPGLEREF/REASONS.rpgle",
+        "role": "COPYBOOK",
+        "status": "PARSED"
+      },
+      {
+        "path": "QRPGLEREF/ROUNDPR.rpgle",
+        "role": "COPYBOOK",
+        "status": "PARSED"
+      },
+      {
+        "path": "QRPGLEREF/TAXPR.rpgle",
+        "role": "COPYBOOK",
+        "status": "PARTIAL"
+      },
+      {
+        "path": "QRPGLESRC/BONUS.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      },
+      {
+        "path": "QRPGLESRC/CUSTINQ.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      },
+      {
+        "path": "QRPGLESRC/ORDERS.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      },
+      {
+        "path": "QRPGLESRC/PAYROLL.rpgle",
+        "role": null,
+        "status": "SKIPPED"
+      },
+      {
+        "path": "QRPGLESRC/PAYUTIL.rpgle",
+        "role": null,
+        "status": "SKIPPED"
+      },
+      {
+        "path": "copybooks/currency.rpgleinc",
+        "role": "COPYBOOK",
+        "status": "PARSED"
+      },
+      {
+        "path": "copybooks/pricing.rpgleinc",
+        "role": "COPYBOOK",
+        "status": "PARSED"
+      },
+      {
+        "path": "copybooks/returns.rpgleinc",
+        "role": "COPYBOOK",
+        "status": "PARSED"
+      },
+      {
+        "path": "legacy/rates.rpg",
+        "role": "COPYBOOK",
+        "status": "SKIPPED"
+      }
+    ],
+    "entities": [
+      {
+        "id": "variable:@QRPGLEREF/TAXPR.rpgle:STANDARD_RATE",
+        "kind": "CONSTANT",
+        "ownerId": "file:QRPGLEREF/TAXPR.rpgle"
+      },
+      {
+        "id": "variable:@copybooks/currency.rpgleinc:DEFAULT_CURRENCY",
+        "kind": "CONSTANT",
+        "ownerId": "file:copybooks/currency.rpgleinc"
+      },
+      {
+        "id": "variable:@copybooks/pricing.rpgleinc:PRICEREQUEST.ITEMCODE",
+        "kind": "SUBFIELD",
+        "dataType": "char(10)",
+        "ownerId": "variable:@copybooks/pricing.rpgleinc:PRICEREQUEST"
+      }
+    ],
+    "dependencies": [
+      {
+        "source": "file:QRPGLEREF/TAXPR.rpgle",
+        "target": "file:QRPGLEREF/ROUNDPR.rpgle",
+        "type": "INCLUDES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "QRPGLEREF/TAXPR.rpgle",
+          "startLine": 2,
+          "endLine": 2
+        }
+      },
+      {
+        "source": "file:copybooks/pricing.rpgleinc",
+        "target": "file:copybooks/currency.rpgleinc",
+        "type": "INCLUDES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "copybooks/pricing.rpgleinc",
+          "startLine": 3,
+          "endLine": 3
+        }
+      },
+      {
+        "source": "file:copybooks/returns.rpgleinc",
+        "target": "file:QRPGLEREF/REASONS.rpgle",
+        "type": "INCLUDES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "copybooks/returns.rpgleinc",
+          "startLine": 4,
+          "endLine": 4
+        }
+      },
+      {
+        "source": "program:ORDERS",
+        "target": "program:CUSTINQ",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "QRPGLESRC/ORDERS.rpgle",
+          "startLine": 24,
+          "endLine": 24
+        }
+      },
+      {
+        "source": "program:ORDERS",
+        "target": "program:PRICING",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "QRPGLESRC/ORDERS.rpgle",
+          "startLine": 25,
+          "endLine": 25
+        }
+      },
+      {
+        "source": "program:ORDERS",
+        "target": "program:ROUNDTOT",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "QRPGLESRC/ORDERS.rpgle",
+          "startLine": 27,
+          "endLine": 27
+        }
+      },
+      {
+        "source": "program:ORDERS",
+        "target": "program:TAXCALC",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "QRPGLESRC/ORDERS.rpgle",
+          "startLine": 26,
+          "endLine": 26
+        }
+      },
+      {
+        "source": "program:ORDERS",
+        "target": "file:QRPGLEREF/CUSTPR.rpgleinc",
+        "type": "INCLUDES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "QRPGLESRC/ORDERS.rpgle",
+          "startLine": 7,
+          "endLine": 7
+        }
+      },
+      {
+        "source": "program:ORDERS",
+        "target": "file:QRPGLEREF/TAXPR.rpgle",
+        "type": "INCLUDES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "QRPGLESRC/ORDERS.rpgle",
+          "startLine": 11,
+          "endLine": 11
+        }
+      },
+      {
+        "source": "program:ORDERS",
+        "target": "file:copybooks/pricing.rpgleinc",
+        "type": "INCLUDES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "QRPGLESRC/ORDERS.rpgle",
+          "startLine": 9,
+          "endLine": 9
+        }
+      },
+      {
+        "source": "program:ORDERS",
+        "target": "file:legacy/rates.rpg",
+        "type": "INCLUDES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "QRPGLESRC/ORDERS.rpgle",
+          "startLine": 15,
+          "endLine": 15
+        }
+      }
+    ],
+    "diagnosticCodes": [
+      "UNKNOWN_PROGRAM",
+      "UNKNOWN_PROGRAM",
+      "UNKNOWN_PROGRAM",
+      "UNRESOLVED_INCLUDE",
+      "UNSUPPORTED_FORMAT",
+      "UNSUPPORTED_FORMAT",
+      "UNSUPPORTED_LANGUAGE",
+      "UNSUPPORTED_SYNTAX"
+    ]
+  }
+}

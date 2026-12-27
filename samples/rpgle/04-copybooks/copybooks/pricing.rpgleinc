@@ -1,0 +1,13 @@
+**FREE
+// The path below is relative to the directory of this file.
+/copy currency.rpgleinc
+
+dcl-ds priceRequest qualified template;
+  itemCode char(10);
+  quantity int(10);
+end-ds;
+
+dcl-pr getPrice extpgm('PRICING');
+  customerId int(10) const;
+  amount packed(11:2) const;
+end-pr;

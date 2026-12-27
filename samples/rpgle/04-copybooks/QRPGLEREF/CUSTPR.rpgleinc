@@ -1,0 +1,5 @@
+**FREE
+// Fully free-form copybook.
+dcl-pr getCustomer extpgm('CUSTINQ');
+  customerId int(10) const;
+end-pr;

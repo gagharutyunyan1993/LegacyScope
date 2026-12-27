@@ -2,7 +2,7 @@
 
 An open, local-first analyzer for understanding and modernizing legacy enterprise codebases.
 
-> **Status:** early development. The repository currently contains the project structure and design documents; none of the features below are implemented yet.
+> **Status:** early development. The repository currently contains the project structure, design documents and reference samples; none of the features below are implemented yet.
 
 ## What it will do
 
@@ -27,13 +27,14 @@ The first version will support a defined subset of RPGLE. COBOL is planned for l
 - [Data model](docs/data-model.md): entities, identifiers and JSON report format
 - [Analysis pipeline](docs/analysis-pipeline.md): stages of an analysis run and special cases
 - [MVP scope](docs/mvp-scope.md): what the first version supports
+- [Reference samples](samples/rpgle/README.md): RPGLE projects with expected analysis results
 
 ## Repository layout
 
 | Path | Purpose |
 |---|---|
 | `backend/app/` | API, parsers, analyzers, models and services |
-| `backend/tests/` | Backend tests |
+| `backend/tests/` | Backend tests and expected analysis results |
 | `frontend/` | Web interface |
 | `samples/` | Sample RPGLE, COBOL and SQL sources |
 | `docs/` | Project documentation |

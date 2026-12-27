@@ -1,0 +1,4 @@
+**FREE
+dcl-pr printInvoice extpgm('INVOICE');
+  customerName varchar(50) const;
+end-pr;

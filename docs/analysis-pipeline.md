@@ -66,7 +66,7 @@ The file is read as bytes, hashed and decoded as UTF-8, with or without a byte o
 
 The RPGLE parser first checks the source format. A source is fully free-form only if `**FREE` starts in column 1 of the first line and the rest of that line is blank. Any other source is column-limited. The check applies to every file separately, because [in RPGLE](https://www.ibm.com/docs/en/i/7.5?topic=statements-fully-free-form) `**FREE` does not carry over to included files.
 
-**Fully free-form files.** The parser splits the text into statements and recognizes the constructs listed in [MVP scope](mvp-scope.md#supported-constructs). Statements that cannot create a dependency are searched for calls and otherwise ignored.
+**Fully free-form files.** The parser splits the text into statements and recognizes the constructs listed in [MVP scope](mvp-scope.md#supported-constructs). A statement ends at its semicolon. Statements that cannot create a dependency are only searched for calls and checked for unbalanced parentheses and unterminated literals.
 
 **Column-limited files.** These are supported only as copybooks, and only for free-form declarations. The parser cannot know whether another file includes the current one, so it reads every column-limited file in the same limited way and sets `copybookOnly` in the result. Stage 6 [decides whether to keep it](#6-resolve-references).
 
@@ -75,16 +75,17 @@ The RPGLE parser first checks the source format. A source is fully free-form onl
 | Columns 1–5, and everything after column 80 | Ignored |
 | `*` in column 7, or `//` as the first text from column 6 on | Comment |
 | `/copy` or `/include` as the first text from column 7 on | Recognized |
-| `dcl-pr`, `dcl-s`, `dcl-c`, `dcl-ds` in columns 8–80, with [columns 6 and 7 blank](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/freestmt.htm) | Recognized |
+| `dcl-pr`, `dcl-s`, `dcl-c`, `dcl-ds` in columns 8–80, with [columns 6 and 7 blank](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/freestmt.htm) | Recognized, including parameters and subfields up to `end-pr` or `end-ds` |
+| Blank lines | Ignored |
 | Anything else | `UNSUPPORTED_SYNTAX`, one for each unbroken block of such lines |
 
-In both formats, conditional directives such as `/if` are not evaluated. All branches are analyzed, and the file gets one `CONDITIONAL_COMPILATION` diagnostic.
+In both formats, conditional directives (`/if`, `/elseif`, `/else`, `/endif`, `/define`, `/undefine`, `/eof`) are not evaluated. All branches, and everything after `/eof`, are analyzed, and the file gets one `CONDITIONAL_COMPILATION` diagnostic.
 
 ### 5. Build intermediate representation
 
 The parser returns a `ParsedUnit` with declarations, unresolved references and diagnostics. Three details matter for later stages:
 
-- In RPGLE, `name(x)` can be a call or an array element. The parser cannot always tell, because `name` may be declared in a copybook. It records a reference for every such name except built-in functions, and stage 6 decides.
+- In RPGLE, `name(x)` can be a call or an array element. The parser cannot always tell, because `name` may be declared in a copybook. It records a reference for every such name except built-in functions and operation codes, and stage 6 decides.
 - A `dcl-f` declaration becomes one or two table references, as described under [native files](#native-files).
 - Include directives are converted to file patterns:
 
@@ -94,6 +95,8 @@ The parser returns a `ParsedUnit` with declarations, unresolved references and d
 | `/copy SRCFILE,MEMBER` | `**/SRCFILE/MEMBER.*` |
 | `/copy MEMBER` | `**/QRPGLESRC/MEMBER.*` |
 | `/copy dir/file.rpgleinc` | `dir/file.rpgleinc` from the project root, then from the directory of the including file |
+
+An argument that contains neither a comma nor `/` nor `.` is a member name. An argument without a comma but with `/` or `.` is a path.
 
 A path without a suffix is also tried with `.rpgle` and `.rpgleinc`. An absolute path is treated as relative to the project root.
 
@@ -105,16 +108,22 @@ Patterns are matched ignoring case against all recognized files, **whether or no
 
 The resolver works in this order:
 
-1. **Includes.** Each reference takes the first pattern that matches at least one file. The resolver then sets the [role](data-model.md#sourcefile) of every file. A result marked `copybookOnly` is kept only if the file is a copybook. Otherwise it is discarded with its diagnostics, and the file is marked `SKIPPED` with a single `UNSUPPORTED_FORMAT`.
-2. **Entities.** Programs, procedures and variables get their identifiers. If a name is declared twice in one scope, the first declaration is used and the resolver reports `DUPLICATE_DECLARATION`.
+1. **Includes and roles.** Each include directive takes the first pattern that matches at least one file. The [roles](data-model.md#sourcefile) of files are set as described below.
+2. **Entities.** Programs, procedures and variables get their identifiers. If a name is declared twice in one scope, the first declaration is used and the resolver reports `DUPLICATE_DECLARATION`. A prototype and the procedure it describes are not duplicates, and neither are declarations in different files.
 3. **Calls.** Names are looked up as described below.
 4. **Database objects.** Tables and columns are created from SQL references, `extname` and `dcl-f`.
 
-Include directives found in a discarded result still count when roles are set, so the roles do not depend on the order of processing.
+**Roles** are found by following include directives:
+
+1. Start with every parsed file that is not marked `copybookOnly`, and with every `.rpgleinc` file.
+2. Every file included by a file reached so far becomes a copybook. If it was parsed, its own directives are followed in the same way, until no new files are found.
+3. A `copybookOnly` file that was not reached is a program in an unsupported format. Its result is discarded, including references and diagnostics, and it is marked `SKIPPED` with a single `UNSUPPORTED_FORMAT`.
+
+Directives in a skipped program are therefore ignored: they create no dependencies and do not change the roles of other files. The roles do not depend on the order in which files are processed.
 
 Copybooks are not pasted into programs. Each is parsed once, and its declarations are visible to every file that includes it, directly or through another copybook.
 
-**Calls** are looked up in the enclosing procedure, then in the file and everything it includes. The first declaration found decides:
+**Calls** are looked up in the enclosing procedure, then in the file, then in the files it includes. Included files are searched in the order of the directives, each one followed by its own includes; if a directive matches several files, they are taken in path order. The first declaration found decides:
 
 | Declaration | Result |
 |---|---|
@@ -128,7 +137,7 @@ If an external name is a named constant, its literal value is used. If it is a v
 
 **Tables** are identified by the name written in the code. `SALES.CUSTOMERS` and `SALES/CUSTOMERS` are the same table.
 
-**Columns** belong to the table given by their qualifier or, without one, to the only table in the statement. The parser replaces table aliases with the table names they stand for.
+**Columns** belong to the table given by their qualifier or, without one, to the only table that can own them. These are the tables in `FROM` and `JOIN` of the same `SELECT`, or the target table of an `UPDATE`, `DELETE` or `INSERT` column list. The target of an `INSERT` never owns columns of the `SELECT` that supplies the rows. The parser replaces table aliases with the table names they stand for.
 
 ### 7. Build dependency graph
 
@@ -198,11 +207,12 @@ A file declared with `dcl-f` on the `DISK` device, which is the [default](https:
 | `dcl-f CUST extdesc('CUSTOMERS');` | `CUSTOMERS` and `CUST` |
 | `dcl-f CUST extdesc('CUSTOMERS') extfile(*extdesc);` | `CUSTOMERS` |
 | `dcl-f CUSTOMERS extfile(fileName);` | `CUSTOMERS`, plus `DYNAMIC_FILE` for the run-time file |
+| `dcl-f DATA disk(80);` | `DATA`, as the run-time file |
 | `dcl-f DATA disk(80) extfile(fileName);` | None; `DYNAMIC_FILE` for the run-time file |
 
-All these dependencies have `allColumns: true` as a conservative assumption: the declaration does not show which columns are used. Names in `extfile` and `extdesc` literals keep their case. The library `*LIBL` means that there is no schema.
+All these dependencies have `allColumns: true` as a conservative assumption: the declaration does not show which columns are used. Names in `extfile`, `extdesc` and `extname` literals keep their case. The library `*LIBL` means that there is no schema.
 
-`READ`, `CHAIN`, `WRITE`, `UPDATE` and other record operations are not analyzed. Every `DISK` declaration therefore also gets `UNSUPPORTED_NATIVE_IO`.
+`READ`, `CHAIN`, `WRITE`, `UPDATE` and other record operations are not analyzed. Every `DISK` declaration therefore also gets `UNSUPPORTED_NATIVE_IO`, which covers all operations on that file. The operations themselves get no diagnostic.
 
 Files on the `WORKSTN` and `PRINTER` devices are not tables. They create neither a dependency nor a diagnostic. Declarations with `SEQ`, `SPECIAL`, `likefile` or `template` get `UNSUPPORTED_SYNTAX`.
 
@@ -215,14 +225,15 @@ An include directive proves the dependency by itself. If a matching file exists,
 ### Damaged files
 
 - **Unreadable or undecodable:** the file is marked `FAILED`. Files containing NUL bytes count as undecodable.
-- **Malformed statement:** the parser reports `SYNTAX_ERROR` and resumes after the next semicolon. A procedure without `end-proc` ends at the next `dcl-proc` or at the end of the file.
+- **Malformed statement:** the parser reports `SYNTAX_ERROR`, skips to the first semicolon after the error and continues with the next statement.
+- **Missing `end-proc`:** the procedure gets `SYNTAX_ERROR` and ends with its last statement before the next `dcl-proc` or the end of the file.
 - **Parser exception:** the pipeline catches it, reports `PARSER_FAILURE`, marks the file `FAILED` and discards its partial result.
 
 ### Cyclic dependencies
 
 Programs that call each other, and recursive procedures, are valid code and get no diagnostic. Impact analysis visits each entity once, so it always finishes.
 
-Circular includes usually rely on conditional directives, which are not evaluated. The resolver follows each included file once and reports the cycle.
+Circular includes usually rely on conditional directives, which are not evaluated. The resolver follows each included file once. It reports one `CIRCULAR_INCLUDE` for each group of files that include each other: in the first file of the group by path, at its first directive that leads to another file of the group or to itself.
 
 ### Unknown programs
 
@@ -237,7 +248,9 @@ dcl-pr runReport extpgm(programName);
 end-pr;
 ```
 
-Here the program name is in a variable. There is no provable target, so no dependency is created, and `DYNAMIC_CALL` marks the place. Programs that run a command passed as text can start any other program, so calls to them also get `DYNAMIC_CALL`, in addition to the ordinary dependency. The resolver takes their names from a configured list, which contains `QCMDEXC` in the MVP. `PREPARE` and `EXECUTE IMMEDIATE` get `DYNAMIC_SQL`.
+Here the program name is in a variable. There is no provable target, so no dependency is created, and every call gets `DYNAMIC_CALL`. Programs that run a command passed as text can start any other program, so calls to them also get `DYNAMIC_CALL`, in addition to the ordinary dependency and, if it applies, `UNKNOWN_PROGRAM`. The resolver takes their names from a configured list, which contains `QCMDEXC` in the MVP. 
+
+Dynamic SQL is reported where its text is supplied: `PREPARE` and `EXECUTE IMMEDIATE` get `DYNAMIC_SQL`. A later `EXECUTE` of the prepared statement gets no second diagnostic.
 
 ### Ambiguous references
 
@@ -245,8 +258,8 @@ The resolver creates one dependency for each candidate, all with `resolution: "A
 
 - several programs or exported procedures have the called name
 - an include pattern matches several files
-- a column without a qualifier is used in a statement with several tables
-- a table is used both with and without a schema: an unqualified reference then gets a dependency on the unqualified table and on every qualified table with that name
+- a column without a qualifier is used where [several tables can own it](#6-resolve-references)
+- a table is used both with and without a schema: an unqualified reference then gets a dependency on the unqualified table and on every qualified table with that name; columns of the unqualified table are treated the same way
 
 If one statement refers to the same target both exactly and ambiguously, only the `EXACT` dependency is kept.
 

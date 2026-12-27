@@ -1,0 +1,141 @@
+{
+  "scenario": "08-circular-dependencies",
+  "expected": {
+    "files": 5,
+    "programs": 3,
+    "procedures": 1,
+    "variables": 11,
+    "tables": 0,
+    "columns": 0,
+    "fileStates": [
+      {
+        "path": "ORDALLOC.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      },
+      {
+        "path": "REORDER.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      },
+      {
+        "path": "STOCKCHK.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      },
+      {
+        "path": "copybooks/address.rpgleinc",
+        "role": "COPYBOOK",
+        "status": "PARSED"
+      },
+      {
+        "path": "copybooks/customer.rpgleinc",
+        "role": "COPYBOOK",
+        "status": "PARSED"
+      }
+    ],
+    "dependencies": [
+      {
+        "source": "file:copybooks/address.rpgleinc",
+        "target": "file:copybooks/customer.rpgleinc",
+        "type": "INCLUDES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "copybooks/address.rpgleinc",
+          "startLine": 6,
+          "endLine": 6
+        }
+      },
+      {
+        "source": "file:copybooks/customer.rpgleinc",
+        "target": "file:copybooks/address.rpgleinc",
+        "type": "INCLUDES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "copybooks/customer.rpgleinc",
+          "startLine": 6,
+          "endLine": 6
+        }
+      },
+      {
+        "source": "procedure:REORDER.ORDERPARTS",
+        "target": "procedure:REORDER.ORDERPARTS",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "REORDER.rpgle",
+          "startLine": 28,
+          "endLine": 28
+        }
+      },
+      {
+        "source": "program:ORDALLOC",
+        "target": "program:STOCKCHK",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "ORDALLOC.rpgle",
+          "startLine": 17,
+          "endLine": 17
+        }
+      },
+      {
+        "source": "program:ORDALLOC",
+        "target": "file:copybooks/customer.rpgleinc",
+        "type": "INCLUDES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "ORDALLOC.rpgle",
+          "startLine": 7,
+          "endLine": 7
+        }
+      },
+      {
+        "source": "program:REORDER",
+        "target": "procedure:REORDER.ORDERPARTS",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "REORDER.rpgle",
+          "startLine": 15,
+          "endLine": 15
+        }
+      },
+      {
+        "source": "program:REORDER",
+        "target": "program:ORDALLOC",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "REORDER.rpgle",
+          "startLine": 16,
+          "endLine": 16
+        }
+      },
+      {
+        "source": "program:STOCKCHK",
+        "target": "program:REORDER",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "STOCKCHK.rpgle",
+          "startLine": 15,
+          "endLine": 15
+        }
+      }
+    ],
+    "diagnosticCodes": [
+      "CIRCULAR_INCLUDE",
+      "CONDITIONAL_COMPILATION",
+      "CONDITIONAL_COMPILATION"
+    ]
+  }
+}

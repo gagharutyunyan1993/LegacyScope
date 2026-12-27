@@ -1,0 +1,131 @@
+{
+  "scenario": "02-procedures",
+  "expected": {
+    "files": 2,
+    "programs": 2,
+    "procedures": 5,
+    "variables": 10,
+    "tables": 0,
+    "columns": 0,
+    "fileStates": [
+      {
+        "path": "ORDERCALC.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      },
+      {
+        "path": "TAXLIB.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      }
+    ],
+    "entities": [
+      {
+        "id": "procedure:ORDERCALC.LINETOTAL",
+        "external": false,
+        "ownerId": "program:ORDERCALC",
+        "externalName": null
+      },
+      {
+        "id": "procedure:TAXLIB.CALCTAX",
+        "external": false,
+        "ownerId": "program:TAXLIB",
+        "externalName": "CALCTAX"
+      },
+      {
+        "id": "procedure:TAXLIB.ROUNDAMOUNT",
+        "external": false,
+        "externalName": "roundAmount"
+      },
+      {
+        "id": "procedure:sendInvoiceMail",
+        "name": "sendInvoiceMail",
+        "external": true,
+        "ownerId": null
+      },
+      {
+        "id": "variable:ORDERCALC.LINETOTAL.QUANTITY",
+        "kind": "PARAMETER",
+        "dataType": "int(10)",
+        "ownerId": "procedure:ORDERCALC.LINETOTAL"
+      }
+    ],
+    "dependencies": [
+      {
+        "source": "procedure:TAXLIB.CALCTAX",
+        "target": "procedure:TAXLIB.ROUNDAMOUNT",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "TAXLIB.rpgle",
+          "startLine": 13,
+          "endLine": 13
+        }
+      },
+      {
+        "source": "program:ORDERCALC",
+        "target": "procedure:ORDERCALC.LINETOTAL",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "ORDERCALC.rpgle",
+          "startLine": 35,
+          "endLine": 35
+        }
+      },
+      {
+        "source": "program:ORDERCALC",
+        "target": "procedure:ORDERCALC.LOGTOTAL",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "ORDERCALC.rpgle",
+          "startLine": 41,
+          "endLine": 41
+        }
+      },
+      {
+        "source": "program:ORDERCALC",
+        "target": "procedure:TAXLIB.CALCTAX",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "ORDERCALC.rpgle",
+          "startLine": 38,
+          "endLine": 38
+        }
+      },
+      {
+        "source": "program:ORDERCALC",
+        "target": "procedure:TAXLIB.ROUNDAMOUNT",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "ORDERCALC.rpgle",
+          "startLine": 38,
+          "endLine": 38
+        }
+      },
+      {
+        "source": "program:ORDERCALC",
+        "target": "procedure:sendInvoiceMail",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "ORDERCALC.rpgle",
+          "startLine": 40,
+          "endLine": 40
+        }
+      }
+    ],
+    "diagnosticCodes": [
+      "UNKNOWN_PROCEDURE"
+    ]
+  }
+}

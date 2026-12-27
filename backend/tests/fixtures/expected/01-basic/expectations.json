@@ -1,0 +1,136 @@
+{
+  "scenario": "01-basic",
+  "expected": {
+    "files": 1,
+    "programs": 1,
+    "procedures": 0,
+    "variables": 19,
+    "tables": 0,
+    "columns": 0,
+    "fileStates": [
+      {
+        "path": "INVENTORY.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      }
+    ],
+    "entities": [
+      {
+        "id": "variable:INVENTORY.BATCHCODE",
+        "kind": "SUBFIELD",
+        "dataType": "char(8)",
+        "ownerId": "program:INVENTORY"
+      },
+      {
+        "id": "variable:INVENTORY.BATCHYEAR",
+        "kind": "SUBFIELD",
+        "dataType": "char(4)",
+        "ownerId": "program:INVENTORY"
+      },
+      {
+        "id": "variable:INVENTORY.COUNTDATE",
+        "kind": "VARIABLE",
+        "dataType": "date(*iso)",
+        "ownerId": "program:INVENTORY"
+      },
+      {
+        "id": "variable:INVENTORY.FIELD_SEPARATOR",
+        "kind": "CONSTANT",
+        "dataType": null,
+        "ownerId": "program:INVENTORY"
+      },
+      {
+        "id": "variable:INVENTORY.HELP_URL",
+        "kind": "CONSTANT",
+        "dataType": null,
+        "ownerId": "program:INVENTORY"
+      },
+      {
+        "id": "variable:INVENTORY.ISCLOSED",
+        "kind": "VARIABLE",
+        "dataType": "ind",
+        "ownerId": "program:INVENTORY"
+      },
+      {
+        "id": "variable:INVENTORY.ITEMCOUNT",
+        "kind": "VARIABLE",
+        "dataType": "int(10)",
+        "ownerId": "program:INVENTORY"
+      },
+      {
+        "id": "variable:INVENTORY.ITEMINDEX",
+        "kind": "VARIABLE",
+        "dataType": "int(10)",
+        "ownerId": "program:INVENTORY"
+      },
+      {
+        "id": "variable:INVENTORY.LASTUPDATED",
+        "kind": "VARIABLE",
+        "dataType": "timestamp",
+        "ownerId": "program:INVENTORY"
+      },
+      {
+        "id": "variable:INVENTORY.MAX_ITEMS",
+        "kind": "CONSTANT",
+        "dataType": null,
+        "ownerId": "program:INVENTORY"
+      },
+      {
+        "id": "variable:INVENTORY.QUANTITIES",
+        "kind": "VARIABLE",
+        "dataType": "int(10)",
+        "ownerId": "program:INVENTORY"
+      },
+      {
+        "id": "variable:INVENTORY.REPORTLINE",
+        "kind": "VARIABLE",
+        "dataType": "varchar(120)",
+        "ownerId": "program:INVENTORY"
+      },
+      {
+        "id": "variable:INVENTORY.STOCKITEM",
+        "kind": "DATA_STRUCTURE",
+        "dataType": null,
+        "ownerId": "program:INVENTORY"
+      },
+      {
+        "id": "variable:INVENTORY.STOCKITEM.CODE",
+        "kind": "SUBFIELD",
+        "dataType": "char(10)",
+        "ownerId": "variable:INVENTORY.STOCKITEM"
+      },
+      {
+        "id": "variable:INVENTORY.STOCKITEM.ONHAND",
+        "kind": "SUBFIELD",
+        "dataType": "int(10)",
+        "ownerId": "variable:INVENTORY.STOCKITEM"
+      },
+      {
+        "id": "variable:INVENTORY.STOCKITEM.UNITPRICE",
+        "kind": "SUBFIELD",
+        "dataType": "packed(9:2)",
+        "ownerId": "variable:INVENTORY.STOCKITEM"
+      },
+      {
+        "id": "variable:INVENTORY.TAX_RATE",
+        "kind": "CONSTANT",
+        "dataType": null,
+        "ownerId": "program:INVENTORY"
+      },
+      {
+        "id": "variable:INVENTORY.TOTALVALUE",
+        "kind": "VARIABLE",
+        "dataType": "packed(11:2)",
+        "ownerId": "program:INVENTORY"
+      },
+      {
+        "id": "variable:INVENTORY.WAREHOUSENAME",
+        "kind": "VARIABLE",
+        "dataType": "varchar(50)",
+        "ownerId": "program:INVENTORY"
+      }
+    ],
+    "dependencies": [],
+    "diagnosticCodes": []
+  }
+}

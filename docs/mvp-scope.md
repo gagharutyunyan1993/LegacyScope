@@ -41,9 +41,9 @@ Also in scope:
 | SQL statements | `SELECT INTO`, `DECLARE CURSOR` for a `SELECT`, `INSERT`, `UPDATE`, `DELETE` | Dynamic SQL, `MERGE`, `CALL`, DDL |
 | SQL structure | One table, or joins with `ON` | Subqueries, common table expressions, `UNION` |
 
-SQL statements that access no table by name, such as `OPEN`, `FETCH`, `CLOSE` and `COMMIT`, are accepted and ignored. A cursor's table access is recorded at its `DECLARE`. Files on the `WORKSTN` and `PRINTER` devices are accepted and ignored, because they are not tables.
+SQL statements that access no table by name, such as `OPEN`, `FETCH`, `CLOSE`, `EXECUTE` and `COMMIT`, are accepted and ignored. A cursor's table access is recorded at its `DECLARE`. Files on the `WORKSTN` and `PRINTER` devices are accepted and ignored, because they are not tables.
 
-Unsupported constructs always produce a diagnostic. They are never ignored silently.
+Unsupported constructs always produce a diagnostic. They are never ignored silently. Record operations are covered by the diagnostic of the file declaration.
 
 ## CLI
 

@@ -1,0 +1,139 @@
+{
+  "scenario": "03-program-calls",
+  "expected": {
+    "files": 4,
+    "programs": 5,
+    "procedures": 1,
+    "variables": 9,
+    "tables": 0,
+    "columns": 0,
+    "fileStates": [
+      {
+        "path": "INVOICE.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      },
+      {
+        "path": "LEDGER.cbl",
+        "role": null,
+        "status": "SKIPPED"
+      },
+      {
+        "path": "ORDER.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      },
+      {
+        "path": "PAYMENT.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      }
+    ],
+    "entities": [
+      {
+        "id": "program:INVOICE",
+        "external": false,
+        "fileId": "file:INVOICE.rpgle"
+      },
+      {
+        "id": "program:LEDGER",
+        "external": true,
+        "fileId": null
+      },
+      {
+        "id": "program:ORDER",
+        "external": false,
+        "fileId": "file:ORDER.rpgle"
+      },
+      {
+        "id": "program:PAYMENT",
+        "external": false,
+        "fileId": "file:PAYMENT.rpgle"
+      },
+      {
+        "id": "program:STOCKRSV",
+        "external": true,
+        "fileId": null
+      }
+    ],
+    "dependencies": [
+      {
+        "source": "procedure:PAYMENT.RECORDPAYMENT",
+        "target": "program:LEDGER",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "PAYMENT.rpgle",
+          "startLine": 30,
+          "endLine": 30
+        }
+      },
+      {
+        "source": "program:ORDER",
+        "target": "program:INVOICE",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "ORDER.rpgle",
+          "startLine": 41,
+          "endLine": 41
+        }
+      },
+      {
+        "source": "program:ORDER",
+        "target": "program:PAYMENT",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "ORDER.rpgle",
+          "startLine": 38,
+          "endLine": 38
+        }
+      },
+      {
+        "source": "program:ORDER",
+        "target": "program:PAYMENT",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "ORDER.rpgle",
+          "startLine": 39,
+          "endLine": 39
+        }
+      },
+      {
+        "source": "program:ORDER",
+        "target": "program:STOCKRSV",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "ORDER.rpgle",
+          "startLine": 34,
+          "endLine": 34
+        }
+      },
+      {
+        "source": "program:PAYMENT",
+        "target": "procedure:PAYMENT.RECORDPAYMENT",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "PAYMENT.rpgle",
+          "startLine": 18,
+          "endLine": 18
+        }
+      }
+    ],
+    "diagnosticCodes": [
+      "UNKNOWN_PROGRAM",
+      "UNKNOWN_PROGRAM",
+      "UNSUPPORTED_LANGUAGE"
+    ]
+  }
+}

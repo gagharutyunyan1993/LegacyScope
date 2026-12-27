@@ -1,0 +1,88 @@
+{
+  "scenario": "07-dynamic-references",
+  "expected": {
+    "files": 3,
+    "programs": 4,
+    "procedures": 0,
+    "variables": 6,
+    "tables": 1,
+    "columns": 0,
+    "fileStates": [
+      {
+        "path": "BATCHRUN.sqlrpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      },
+      {
+        "path": "FILELOAD.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARTIAL"
+      },
+      {
+        "path": "NIGHTRPT.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARSED"
+      }
+    ],
+    "entities": [
+      {
+        "id": "program:QCMDEXC",
+        "external": true,
+        "fileId": null
+      },
+      {
+        "id": "variable:BATCHRUN.COMPLETIONHANDLER",
+        "kind": "VARIABLE",
+        "dataType": "pointer(*proc)"
+      }
+    ],
+    "dependencies": [
+      {
+        "source": "program:BATCHRUN",
+        "target": "program:NIGHTRPT",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "BATCHRUN.sqlrpgle",
+          "startLine": 31,
+          "endLine": 31
+        }
+      },
+      {
+        "source": "program:BATCHRUN",
+        "target": "program:QCMDEXC",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "BATCHRUN.sqlrpgle",
+          "startLine": 41,
+          "endLine": 41
+        }
+      },
+      {
+        "source": "program:FILELOAD",
+        "target": "table:INBOUND",
+        "type": "REFERENCES",
+        "resolution": "EXACT",
+        "allColumns": true,
+        "evidence": {
+          "file": "FILELOAD.rpgle",
+          "startLine": 6,
+          "endLine": 6
+        }
+      }
+    ],
+    "diagnosticCodes": [
+      "DYNAMIC_CALL",
+      "DYNAMIC_CALL",
+      "DYNAMIC_CALL",
+      "DYNAMIC_FILE",
+      "DYNAMIC_SQL",
+      "DYNAMIC_SQL",
+      "UNKNOWN_PROGRAM",
+      "UNSUPPORTED_NATIVE_IO"
+    ]
+  }
+}

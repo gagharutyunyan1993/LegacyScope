@@ -1,0 +1,11 @@
+**FREE
+/if defined(ADDRESS_TYPES)
+/eof
+/endif
+/define ADDRESS_TYPES
+/copy copybooks/customer.rpgleinc
+
+dcl-ds addressType qualified template;
+  customerId int(10);
+  city varchar(50);
+end-ds;

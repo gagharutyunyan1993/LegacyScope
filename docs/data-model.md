@@ -20,7 +20,7 @@ An identifier is a type prefix followed by a key.
 | Program | `program:<NAME>` | `program:ORDER` |
 | Program, if several have the same name | `program:<NAME>@<path>` | `program:ORDER@liba/order.rpgle` |
 | Procedure | `procedure:<owner><NAME>` | `procedure:ORDER.NOTIFYCUSTOMER` |
-| Procedure, external | `procedure:<external name>` | `procedure:SENDMAIL` |
+| Procedure, external | `procedure:<external name>` | `procedure:sendInvoiceMail` |
 | Variable | `variable:<owner><NAME>` | `variable:ORDER.NOTIFYCUSTOMER.NAME` |
 | DatabaseTable | `table:[<SCHEMA>.]<NAME>` | `table:CUSTOMERS` |
 | DatabaseColumn | `column:[<SCHEMA>.]<TABLE>.<NAME>` | `column:CUSTOMERS.CUSTOMER_ID` |
@@ -189,14 +189,14 @@ A file in a recognized language, whether or not it could be parsed.
 
 | Status | Meaning |
 |---|---|
-| `PARSED` | Everything was recognized |
-| `PARTIAL` | Some statements were skipped or only partly analyzed, with diagnostics |
+| `PARSED` | Every statement was recognized. Names can still be unresolved or dynamic |
+| `PARTIAL` | The file has at least one `SYNTAX_ERROR`, `UNSUPPORTED_SYNTAX`, `UNSUPPORTED_SQL` or `UNSUPPORTED_NATIVE_IO`. No other code changes the status |
 | `FAILED` | The file could not be read or decoded, or the parser failed |
 | `SKIPPED` | The language or source format is not supported |
 
 The role is set by the first rule that applies:
 
-1. `COPYBOOK` if the extension is `.rpgleinc` or another file includes this one, whatever the status.
+1. `COPYBOOK` if the extension is `.rpgleinc` or an analyzed file includes this one, whatever the status. Include directives in skipped programs do not count. The exact procedure is in [Analysis pipeline: stage 6](analysis-pipeline.md#6-resolve-references).
 2. `PROGRAM_SOURCE` if the status is `PARSED` or `PARTIAL`.
 3. `null` otherwise.
 
@@ -262,7 +262,7 @@ A procedure that is defined in the project or called from it.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `id` | string | yes | Identifier |
-| `name` | string | yes | Procedure name |
+| `name` | string | yes | Procedure name; for external procedures the external name, with its case |
 | `external` | boolean | yes | `true` if no analyzed file defines the procedure |
 | `ownerId` | string | no | Owning `Program` or copybook `SourceFile`; `null` if external |
 | `externalName` | string | no | Name visible to other modules; `null` if not exported |
@@ -294,7 +294,7 @@ A declared variable, constant or parameter.
 | `id` | string | yes | Identifier |
 | `name` | string | yes | Variable name |
 | `kind` | enum | yes | `VARIABLE`, `CONSTANT`, `DATA_STRUCTURE`, `SUBFIELD`, `PARAMETER` |
-| `dataType` | string | no | Type as written in the source; `null` if the declaration has none |
+| `dataType` | string | no | Type keyword as written in the source, without other keywords such as `inz` or `dim`; `null` if the declaration has none |
 | `ownerId` | string | yes | Owning `Program`, `Procedure`, copybook `SourceFile` or, for a subfield, `Variable` |
 | `location` | SourceLocation | yes | Declaration |
 
@@ -367,12 +367,12 @@ One place in the code where the source entity depends on the target entity.
 | `type` | enum | yes | See below |
 | `resolution` | enum | yes | `EXACT` if only one target fits, `AMBIGUOUS` if this is one of several candidates |
 | `allColumns` | boolean | yes | `true` if a table dependency may involve columns that are not named in the code, such as `SELECT *` |
-| `evidence` | SourceLocation | yes | The whole statement that creates the dependency |
+| `evidence` | SourceLocation | yes | The whole statement that creates the dependency, up to its semicolon. For a block such as `dcl-ds`, only its first statement |
 
 | Type | Allowed targets | Created by |
 |---|---|---|
 | `CALLS` | Program, Procedure | Call of a program or procedure |
-| `READS` | DatabaseTable, DatabaseColumn | `SELECT`, including inside a cursor or `INSERT`; columns in the select list or on the right side of `SET` |
+| `READS` | DatabaseTable, DatabaseColumn | Tables: `SELECT`, including inside a cursor or `INSERT`. Columns: use in the select list or on the right side of `SET` |
 | `WRITES` | DatabaseTable, DatabaseColumn | `INSERT` and its column list |
 | `UPDATES` | DatabaseTable, DatabaseColumn | `UPDATE` and the columns assigned in `SET` |
 | `DELETES` | DatabaseTable | `DELETE` |
@@ -416,7 +416,7 @@ An error, warning or note about the analyzed code.
 | `fileId` | string | yes | `SourceFile` with the problem |
 | `location` | SourceLocation | no | `null` if the problem concerns the whole file |
 
-Relations: refers to a source file and, if possible, to a place in it.
+Relations: refers to a source file and, if possible, to a place in it. A problem that occurs in several places is reported for each of them, for example for every call of an unknown program. Diagnostics that are equal in all fields except `id` are reported once.
 
 ```json
 {
@@ -441,7 +441,7 @@ Relations: refers to a source file and, if possible, to a place in it.
 | `UNREADABLE_FILE` | ERROR | yes | The file cannot be opened or read |
 | `INVALID_ENCODING` | ERROR | yes | The file is not valid UTF-8 text |
 | `PARSER_FAILURE` | ERROR | yes | The parser failed unexpectedly |
-| `SYNTAX_ERROR` | ERROR | yes | A statement is malformed and was skipped |
+| `SYNTAX_ERROR` | ERROR | yes | A statement is malformed and was skipped, or a procedure has no `end-proc` |
 | `UNSUPPORTED_LANGUAGE` | INFO | yes | There is no parser for this language |
 | `UNSUPPORTED_FORMAT` | WARNING | yes | The program source is not fully free-form |
 | `UNSUPPORTED_SYNTAX` | WARNING | yes | A statement is not supported and was skipped |
@@ -761,7 +761,7 @@ Parsers produce these types and only the Symbol Resolver reads them. They are in
 | `location` | SourceLocation | Whole statement; becomes the evidence |
 | `name` | NameExpression | Referenced name |
 | `targetKind` | enum | `CALLABLE`, `TABLE`, `COLUMN`, `FILE` |
-| `candidateTables` | NameExpression[] | Columns only: tables in the statement that may own the column |
+| `candidateTables` | NameExpression[] | Columns only: tables that [can own the column](analysis-pipeline.md#6-resolve-references) |
 | `pathPatterns` | string[] | Includes only: file patterns in order of preference |
 | `allColumns` | boolean | Tables only |
 

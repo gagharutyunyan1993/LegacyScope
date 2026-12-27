@@ -1,0 +1,137 @@
+{
+  "scenario": "09-unsupported-syntax",
+  "expected": {
+    "files": 6,
+    "programs": 3,
+    "procedures": 2,
+    "variables": 2,
+    "tables": 1,
+    "columns": 2,
+    "fileStates": [
+      {
+        "path": "BADCHARS.rpgle",
+        "role": null,
+        "status": "FAILED"
+      },
+      {
+        "path": "INVCHECK.sqlrpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARTIAL"
+      },
+      {
+        "path": "NOENDPRC.rpgle",
+        "role": "PROGRAM_SOURCE",
+        "status": "PARTIAL"
+      },
+      {
+        "path": "PAYROLL.rpgle",
+        "role": null,
+        "status": "SKIPPED"
+      },
+      {
+        "path": "STOCKRPT.cbl",
+        "role": null,
+        "status": "SKIPPED"
+      },
+      {
+        "path": "invoices.sql",
+        "role": null,
+        "status": "SKIPPED"
+      }
+    ],
+    "entities": [
+      {
+        "id": "variable:INVCHECK.ISPAID",
+        "kind": "VARIABLE",
+        "dataType": "ind"
+      }
+    ],
+    "dependencies": [
+      {
+        "source": "procedure:NOENDPRC.STARTCHECK",
+        "target": "procedure:NOENDPRC.FINISHCHECK",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "NOENDPRC.rpgle",
+          "startLine": 11,
+          "endLine": 11
+        }
+      },
+      {
+        "source": "program:INVCHECK",
+        "target": "program:INVPRINT",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "INVCHECK.sqlrpgle",
+          "startLine": 42,
+          "endLine": 42
+        }
+      },
+      {
+        "source": "program:INVCHECK",
+        "target": "column:INVOICES.INVOICE_ID",
+        "type": "REFERENCES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "INVCHECK.sqlrpgle",
+          "startLine": 37,
+          "endLine": 40
+        }
+      },
+      {
+        "source": "program:INVCHECK",
+        "target": "column:INVOICES.STATUS",
+        "type": "UPDATES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "INVCHECK.sqlrpgle",
+          "startLine": 37,
+          "endLine": 40
+        }
+      },
+      {
+        "source": "program:INVCHECK",
+        "target": "table:INVOICES",
+        "type": "UPDATES",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "INVCHECK.sqlrpgle",
+          "startLine": 37,
+          "endLine": 40
+        }
+      },
+      {
+        "source": "program:NOENDPRC",
+        "target": "procedure:NOENDPRC.STARTCHECK",
+        "type": "CALLS",
+        "resolution": "EXACT",
+        "allColumns": false,
+        "evidence": {
+          "file": "NOENDPRC.rpgle",
+          "startLine": 5,
+          "endLine": 5
+        }
+      }
+    ],
+    "diagnosticCodes": [
+      "INVALID_ENCODING",
+      "SYNTAX_ERROR",
+      "SYNTAX_ERROR",
+      "SYNTAX_ERROR",
+      "UNKNOWN_PROGRAM",
+      "UNSUPPORTED_FORMAT",
+      "UNSUPPORTED_LANGUAGE",
+      "UNSUPPORTED_LANGUAGE",
+      "UNSUPPORTED_SQL",
+      "UNSUPPORTED_SQL",
+      "UNSUPPORTED_SYNTAX"
+    ]
+  }
+}

@@ -116,9 +116,16 @@ func resolved(t *testing.T, texts [3]string) Input {
 		unit := rpgle.Parse(file, texts[i])
 		sources = append(sources, resolver.Source{File: file, Unit: &unit})
 	}
-	for name, problem := range map[string]model.DiagnosticCode{"d.cbl": model.DiagnosticUnsupportedLanguage, "e.rpgleinc": model.DiagnosticUnreadableFile} {
-		file := model.SourceFile{ID: model.FileID(name), Path: name, Language: model.LanguageRPGLE, Status: model.SourceStatusFailed}
-		d, _ := model.NewDiagnostic(problem, file.ID, nil, "Test.")
+	for _, unparsed := range []struct {
+		file    model.SourceFile
+		problem model.DiagnosticCode
+	}{
+		{model.SourceFile{Path: "d.cbl", Language: model.LanguageCOBOL, Status: model.SourceStatusSkipped}, model.DiagnosticUnsupportedLanguage},
+		{model.SourceFile{Path: "e.rpgleinc", Language: model.LanguageRPGLE, Status: model.SourceStatusFailed}, model.DiagnosticUnreadableFile},
+	} {
+		file := unparsed.file
+		file.ID = model.FileID(file.Path)
+		d, _ := model.NewDiagnostic(unparsed.problem, file.ID, nil, "Test.")
 		sources = append(sources, resolver.Source{File: file, Diagnostics: []model.Diagnostic{d}})
 	}
 	p, err := resolver.Resolve(sources, resolver.DefaultConfig())

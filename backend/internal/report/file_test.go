@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -192,7 +193,7 @@ func TestModes(t *testing.T) {
 func TestReasonOfWriteFile(t *testing.T) {
 	newProject(t)
 	err := WriteFile("missing/report.json", "project", projectResult("demo"), Overwrite)
-	if !errors.Is(err, fs.ErrNotExist) || !strings.HasPrefix(err.Error(), `cannot write the report to "missing/report.json": `) {
+	if !errors.Is(err, fs.ErrNotExist) || !strings.HasPrefix(err.Error(), `report file "missing/report.json": `) {
 		t.Errorf("got %v", err)
 	}
 }
@@ -217,13 +218,15 @@ type faultyFiles struct {
 	osFiles
 	operation string // that fails
 	onClose   func() // runs before the temporary file is closed
+	onPublish func() // runs directly before the report gets its name
+	onRemove  func() // runs before the temporary file is removed
 	open      int
 	calls     []string
 }
 
 func (f *faultyFiles) call(operation string) error {
 	f.calls = append(f.calls, operation)
-	if operation == f.operation || f.operation == "Rename and Remove" && (operation == "Rename" || operation == "Remove") {
+	if slices.Contains(strings.Split(f.operation, " and "), operation) {
 		return &fs.PathError{Op: operation, Path: "x", Err: errDiskFull}
 	}
 	return nil
@@ -245,12 +248,28 @@ func (f *faultyFiles) Rename(from, to string) error {
 	if err := f.call("Rename"); err != nil {
 		return err
 	}
+	if f.onPublish != nil {
+		f.onPublish()
+	}
 	return f.osFiles.Rename(from, to)
+}
+
+func (f *faultyFiles) Link(from, to string) error {
+	if err := f.call("Link"); err != nil {
+		return err
+	}
+	if f.onPublish != nil {
+		f.onPublish()
+	}
+	return f.osFiles.Link(from, to)
 }
 
 func (f *faultyFiles) Remove(path string) error {
 	if err := f.call("Remove"); err != nil {
 		return err
+	}
+	if f.onRemove != nil {
+		f.onRemove()
 	}
 	return f.osFiles.Remove(path)
 }
@@ -305,15 +324,21 @@ func (f *faultyTemp) Close() error {
 }
 
 func TestFailuresOfFiles(t *testing.T) {
-	for _, operation := range []string{"CreateTemp", "Write", "Stat", "Chmod", "Sync", "Close", "Rename"} {
-		for _, output := range []string{"project/reports/analysis.json", "project/new.json"} {
-			if (operation == "Stat" || operation == "Chmod") && output == "project/new.json" {
-				continue // the permissions of a new file are not compared
-			}
+	const oldReport, newReport = "project/reports/analysis.json", "project/new.json"
+	for _, tt := range []struct {
+		output     string
+		mode       WriteMode
+		operations []string
+	}{
+		{oldReport, Overwrite, []string{"CreateTemp", "Write", "Stat", "Chmod", "Sync", "Close", "Rename"}},
+		{newReport, Overwrite, []string{"CreateTemp", "Write", "Sync", "Close", "Rename"}},
+		{newReport, CreateOnly, []string{"CreateTemp", "Write", "Sync", "Close", "Link"}},
+	} {
+		for _, operation := range tt.operations {
 			newProject(t)
 			want := tree(t)
 			files := &faultyFiles{operation: operation}
-			err := writeFile(files, output, "project", projectResult("demo"), Overwrite)
+			err := writeFile(files, tt.output, "project", projectResult("demo"), tt.mode)
 			var cause *fs.PathError
 			if !errors.Is(err, errDiskFull) || !errors.As(err, &cause) || cause.Op != operation {
 				t.Errorf("%s: got %v", operation, err)
@@ -335,6 +360,111 @@ func TestOrderOfOperations(t *testing.T) {
 	if got := strings.Join(files.calls, " "); got != "CreateTemp Write Sync Close Rename CreateTemp Write Stat Chmod Sync Close Rename" || files.open != 0 {
 		t.Errorf("got %s, %d open files", got, files.open)
 	}
+	files = &faultyFiles{}
+	noError(t, writeFile(files, "new.json", "project", projectResult("demo"), CreateOnly))
+	if got := strings.Join(files.calls, " "); got != "CreateTemp Write Sync Close Link Remove" || files.open != 0 {
+		t.Errorf("got %s, %d open files", got, files.open)
+	}
+}
+
+// A file system without hard links is an error. Rename could replace a file.
+func TestFailureOfLink(t *testing.T) {
+	newProject(t)
+	want := tree(t)
+	files := &faultyFiles{operation: "Link"}
+	err := writeFile(files, "report.json", "project", projectResult("demo"), CreateOnly)
+	checkReason(t, err, "hard link")
+	if !errors.Is(err, errDiskFull) || errors.Is(err, fs.ErrExist) || errors.Is(err, ErrTemporaryFileLeft) || slices.Contains(files.calls, "Rename") {
+		t.Errorf("got %v after %q", err, files.calls)
+	}
+	checkTree(t, want)
+}
+
+// The report has its name, so it must stay, and the caller must know that it
+// is complete.
+func TestFailureOfCleanupAfterCreation(t *testing.T) {
+	newProject(t)
+	files := &faultyFiles{operation: "Remove"}
+	err := writeFile(files, "outside/report.json", "project", projectResult("demo"), CreateOnly)
+	if !errors.Is(err, ErrTemporaryFileLeft) || !errors.Is(err, errDiskFull) || !strings.Contains(err.Error(), "report is complete") {
+		t.Errorf("got %v", err)
+	}
+	left, _ := filepath.Glob("outside/.legacyscope-report-*.tmp")
+	if len(left) != 1 {
+		t.Fatalf("got the temporary files %q, want one", left)
+	}
+	// Both names belong to the same file until one of them is replaced.
+	report := referenceReport(*projectResult("demo"))
+	noError(t, WriteFile("outside/report.json", "project", projectResult("other"), Overwrite))
+	after := tree(t)
+	if after[left[0]] != report || after[filepath.Join("outside", "report.json")] != referenceReport(*projectResult("other")) {
+		t.Error("the next report changed the wrong file")
+	}
+}
+
+// A program can open the report as soon as it has its name. If Windows then
+// refuses to remove the temporary name, the caller learns about it.
+func TestReportIsOpenDuringCleanup(t *testing.T) {
+	newProject(t)
+	var reader *os.File
+	files := &faultyFiles{onRemove: func() {
+		var err error
+		reader, err = os.Open("report.json")
+		noError(t, err)
+	}}
+	err := writeFile(files, "report.json", "project", projectResult("demo"), CreateOnly)
+	if err != nil && (!onWindows || !errors.Is(err, ErrTemporaryFileLeft)) {
+		t.Errorf("got %v", err)
+	}
+	content, readErr := io.ReadAll(reader)
+	noError(t, errors.Join(readErr, reader.Close()))
+	if string(content) != referenceReport(*projectResult("demo")) {
+		t.Errorf("the reader got %.100q", content)
+	}
+	if left, _ := filepath.Glob(".legacyscope-report-*.tmp"); (len(left) == 0) != (err == nil) {
+		t.Errorf("got error %v and the temporary files %q", err, left)
+	}
+}
+
+// Nothing that appears after the last check is replaced in the mode CreateOnly.
+func TestFileAppearsBeforePublication(t *testing.T) {
+	for name, appear := range map[string]func(t testing.TB){
+		"report":            func(t testing.TB) { noError(t, os.WriteFile("report.json", []byte(previous), 0o666)) },
+		"empty file":        func(t testing.TB) { noError(t, os.WriteFile("report.json", nil, 0o666)) },
+		"directory":         func(t testing.TB) { noError(t, os.Mkdir("report.json", 0o777)) },
+		"linked directory":  func(t testing.TB) { linkDirectory(t, "outside", "report.json") },
+		"hard link":         func(t testing.TB) { noError(t, os.Link("project/src/ORDER.sqlrpgle", "report.json")) },
+		"link to a report":  func(t testing.TB) { linkFile(t, "project/reports/analysis.json", "report.json") },
+		"link to a new one": func(t testing.TB) { linkFile(t, "outside/new.json", "report.json") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			newProject(t)
+			var want map[string]string
+			files := &faultyFiles{onPublish: func() {
+				appear(t)
+				want = withoutTemporary(tree(t))
+			}}
+			err := writeFile(files, "report.json", "project", projectResult("demo"), CreateOnly)
+			if !errors.Is(err, fs.ErrExist) || strings.Contains(err.Error(), "hard link") {
+				t.Errorf("got %v", err)
+			}
+			checkTree(t, want)
+		})
+	}
+	t.Run("overwrite", func(t *testing.T) {
+		newProject(t)
+		want := tree(t)
+		files := &faultyFiles{onPublish: func() { noError(t, os.WriteFile("report.json", []byte(previous), 0o666)) }}
+		noError(t, writeFile(files, "report.json", "project", projectResult("demo"), Overwrite))
+		want["report.json"] = referenceReport(*projectResult("demo"))
+		checkTree(t, want)
+	})
+}
+
+// withoutTemporary removes the temporary reports from the files of a tree.
+func withoutTemporary(files map[string]string) map[string]string {
+	maps.DeleteFunc(files, func(path, _ string) bool { return strings.HasPrefix(filepath.Base(path), ".legacyscope-report-") })
+	return files
 }
 
 func TestFailureOfCleanup(t *testing.T) {
@@ -379,22 +509,26 @@ func TestDestinationIsCheckedAgain(t *testing.T) {
 		"project disappeared": {func(t testing.TB) { noError(t, os.Rename("project", "moved")) }, "project directory"},
 		"other report":        {func(t testing.TB) { noError(t, os.WriteFile("report.json", []byte("x"), 0o666)) }, accepted},
 	} {
-		newProject(t)
-		var want map[string]string
-		files := &faultyFiles{onClose: func() { tt.change(t); want = tree(t) }}
-		err := writeFile(files, "report.json", "project", projectResult("demo"), Overwrite)
-		checkReason(t, err, tt.want)
-		if err == nil {
-			want["report.json"] = referenceReport(*projectResult("demo"))
-		}
-		for path := range want {
-			if strings.HasPrefix(path, ".legacyscope-report-") {
-				delete(want, path)
+		for _, mode := range []WriteMode{CreateOnly, Overwrite} {
+			newProject(t)
+			var want map[string]string
+			files := &faultyFiles{onClose: func() { tt.change(t); want = withoutTemporary(tree(t)) }}
+			err := writeFile(files, "report.json", "project", projectResult("demo"), mode)
+			if tt.want == accepted && mode == CreateOnly {
+				checkReason(t, err, exists)
+			} else {
+				checkReason(t, err, tt.want)
 			}
-		}
-		checkTree(t, want)
-		if t.Failed() {
-			t.Fatal(name)
+			if err == nil {
+				want["report.json"] = referenceReport(*projectResult("demo"))
+			}
+			checkTree(t, want)
+			if slices.Contains(files.calls, "Link") {
+				t.Error("the path was not checked again")
+			}
+			if t.Failed() {
+				t.Fatal(name, mode)
+			}
 		}
 	}
 }

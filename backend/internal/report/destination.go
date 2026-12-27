@@ -21,6 +21,7 @@ type fileSystem interface {
 	Lstat(path string) (fs.FileInfo, error)
 	CreateTemp(dir, pattern string) (tempFile, error)
 	Rename(from, to string) error
+	Link(from, to string) error
 	Remove(path string) error
 }
 
@@ -39,6 +40,7 @@ func (osFiles) Stat(path string) (fs.FileInfo, error)            { return os.Sta
 func (osFiles) Lstat(path string) (fs.FileInfo, error)           { return os.Lstat(path) }
 func (osFiles) CreateTemp(dir, pattern string) (tempFile, error) { return os.CreateTemp(dir, pattern) }
 func (osFiles) Rename(from, to string) error                     { return os.Rename(from, to) }
+func (osFiles) Link(from, to string) error                       { return os.Link(from, to) }
 func (osFiles) Remove(path string) error                         { return os.Remove(path) }
 
 // destination is the place of a report file. Paths are never cleaned, because

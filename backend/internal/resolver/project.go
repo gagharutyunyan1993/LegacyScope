@@ -3,7 +3,8 @@ package resolver
 import "legacyscope/internal/model"
 
 // ResolvedProject is everything that the resolver finds out about a project.
-// No list is nil. The result shares no data with the sources.
+// No list is nil, and all of them are in the order of the report. The result
+// shares no data with the sources.
 type ResolvedProject struct {
 	Files        []model.SourceFile
 	Programs     []model.Program   // also those that no analyzed file defines
@@ -30,7 +31,11 @@ func Resolve(sources []Source, config Config) (*ResolvedProject, error) {
 	if err != nil {
 		return nil, err
 	}
-	return merge(files, entities, ResolveCalls(files, entities, config), ResolveDatabase(files, entities)), nil
+	p := merge(files, entities, ResolveCalls(files, entities, config), ResolveDatabase(files, entities))
+	p.setStatuses()
+	p.sort()
+	p.number()
+	return p, nil
 }
 
 // merge puts the results of all steps together. It does not change them.

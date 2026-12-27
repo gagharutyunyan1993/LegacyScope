@@ -26,7 +26,7 @@ func project(t testing.TB, sources ...Source) *ResolvedProject {
 	}
 	reversed := slices.Clone(sources)
 	slices.Reverse(reversed)
-	for _, order := range [][]Source{reversed} {
+	for _, order := range [][]Source{reversed, shuffled(sources)} {
 		if other, err := Resolve(order, DefaultConfig()); err != nil || !reflect.DeepEqual(p, other) {
 			t.Fatalf("the order of the files changes the result: %v\n%s\n%s", err, toJSON(t, p), toJSON(t, other))
 		}
@@ -49,12 +49,22 @@ func checkProject(t testing.TB, p *ResolvedProject) {
 	}
 
 	kinds := map[string]string{}
+	last := ""
+	inOrder := func(id string) {
+		t.Helper()
+		kind, _, _ := strings.Cut(id, ":")
+		if lastKind, _, _ := strings.Cut(last, ":"); kind == lastKind && id <= last {
+			fail("wrong order", []string{last, id})
+		}
+		last = id
+	}
 	add := func(id, kind string) {
 		t.Helper()
 		if id == "" || kinds[id] != "" {
 			fail("wrong or repeated identifier", id)
 		}
 		kinds[id] = kind
+		inOrder(id)
 	}
 	paths, copybooks, statuses := map[string]string{}, map[string]bool{}, map[string]model.SourceStatus{}
 	for _, f := range p.Files {
@@ -101,7 +111,10 @@ func checkProject(t testing.TB, p *ResolvedProject) {
 		model.DependencyReads: {"table", "column"}, model.DependencyWrites: {"table", "column"}, model.DependencyUpdates: {"table", "column"}, model.DependencyReferences: {"table", "column"},
 	}
 	seen := map[model.Dependency]bool{}
-	for _, d := range p.Dependencies {
+	for i, d := range p.Dependencies {
+		if d.ID != fmt.Sprintf("dep:%d", i+1) || i > 0 && !isSorted(keyOfDependency(p.Dependencies[i-1]), keyOfDependency(d)) {
+			fail("wrong order", p.Dependencies[max(0, i-1):i+1])
+		}
 		if kind := kinds[d.Source]; !isUnit(d.Source) && kind != "procedure" || !slices.Contains(targets[d.Type], kinds[d.Target]) || !isPlace(d.Evidence) ||
 			d.AllColumns && kinds[d.Target] != "table" || d.Resolution != model.ResolutionExact && d.Resolution != model.ResolutionAmbiguous {
 			fail("wrong dependency", d)
@@ -112,8 +125,15 @@ func checkProject(t testing.TB, p *ResolvedProject) {
 		}
 		seen[d] = true
 	}
-	problems := map[string]bool{}
-	for _, d := range p.Diagnostics {
+	problems, isPartial := map[string]bool{}, map[string]bool{}
+	for i, d := range p.Diagnostics {
+		if d.ID != fmt.Sprintf("diag:%d", i+1) || i > 0 && !isSorted(keyOfDiagnostic(p.Diagnostics[i-1]), keyOfDiagnostic(d)) {
+			fail("wrong order", p.Diagnostics[max(0, i-1):i+1])
+		}
+		switch d.Code {
+		case "SYNTAX_ERROR", "UNSUPPORTED_SYNTAX", "UNSUPPORTED_SQL", "UNSUPPORTED_NATIVE_IO":
+			isPartial[d.FileID] = true
+		}
 		severity, mayHide, _ := model.DiagnosticMetadata(d.Code)
 		if statuses[d.FileID] == "" || d.Severity != severity || d.MayHideDependencies != mayHide || d.Message == "" || d.Location != nil && (!isPlace(*d.Location) || paths[d.Location.File] != d.FileID) {
 			fail("wrong diagnostic", d)
@@ -125,6 +145,30 @@ func checkProject(t testing.TB, p *ResolvedProject) {
 			problems[key] = true
 		}
 	}
+	for _, f := range p.Files {
+		if f.Status != model.SourceStatusSkipped && f.Status != model.SourceStatusFailed && (f.Status == model.SourceStatusPartial) != isPartial[f.ID] {
+			fail("wrong status", f)
+		}
+	}
+}
+
+// isSorted compares keys part by part. All parts are texts.
+func isSorted(a, b []string) bool { return slices.Compare(a, b) < 0 }
+
+func keyOfLocation(l model.SourceLocation) []string {
+	return []string{l.File, fmt.Sprintf("%09d", l.StartLine), fmt.Sprintf("%09d", l.EndLine)}
+}
+
+func keyOfDependency(d model.Dependency) []string {
+	return append([]string{d.Source, string(d.Type), d.Target}, keyOfLocation(d.Evidence)...)
+}
+
+func keyOfDiagnostic(d model.Diagnostic) []string {
+	lines := []string{"", ""}
+	if d.Location != nil {
+		lines = keyOfLocation(*d.Location)[1:]
+	}
+	return []string{d.FileID, lines[0], lines[1], string(d.Code), d.Message}
 }
 
 // checkMerge checks that a result has everything that the steps found, and

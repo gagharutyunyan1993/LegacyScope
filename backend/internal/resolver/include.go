@@ -181,7 +181,7 @@ func (r *includeResolver) result() *Result {
 		case file.Unit == nil:
 			result.Diagnostics = append(result.Diagnostics, source.Diagnostics...)
 		case r.isActive[i]:
-			file.Status = statusOf(file.Unit)
+			file.Status = statusOf(file.Unit.Diagnostics)
 			file.Role = new(model.SourceRoleProgramSource)
 			result.Diagnostics = append(append(result.Diagnostics, source.Diagnostics...), file.Unit.Diagnostics...)
 		default:

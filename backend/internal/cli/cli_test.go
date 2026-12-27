@@ -1,0 +1,201 @@
+package cli
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+const wantHelp = `LegacyScope
+Static analysis for legacy enterprise applications.
+
+Usage:
+  legacyscope <command> [options]
+
+Commands:
+  analyze     Analyze a source project
+  impact      Analyze the impact of a change
+
+Options:
+  -h, --help       Show help
+  -v, --version    Show version
+`
+
+const (
+	wantVersion = "LegacyScope 0.1.0-dev\n"
+	seeHelp     = "Run 'legacyscope --help' for usage.\n"
+	seeAnalyze  = "Run 'legacyscope analyze --help' for usage.\n"
+	seeImpact   = "Run 'legacyscope impact --help' for usage.\n"
+	target      = "column:CUSTOMERS.CUSTOMER_ID"
+)
+
+const wantAnalyzeHelp = `Analyze a source project and write a JSON report.
+
+Usage:
+  legacyscope analyze <project> [options]
+
+Arguments:
+  <project>    Root directory of the project
+
+Options:
+  --name <name>      Project name to show in the report
+  --output <file>    Write the report to a file instead of standard output
+  -h, --help         Show help
+`
+
+const wantImpactHelp = `Analyze the impact of a change to one entity and write a JSON report.
+
+Usage:
+  legacyscope impact <project> --target <entity id> [options]
+
+Arguments:
+  <project>    Root directory of the project
+
+Options:
+  --target <entity id>    Entity to change, such as column:CUSTOMERS.CUSTOMER_ID (required)
+  --name <name>           Project name to show in the report
+  --output <file>         Write the report to a file instead of standard output
+  -h, --help              Show help
+`
+
+const (
+	analyzeNotReady = "legacyscope: analyze is not implemented yet; no report was created\n"
+	impactNotReady  = "legacyscope: impact is not implemented yet; no report was created\n"
+)
+
+type runCase struct {
+	name       string
+	args       []string
+	wantCode   int
+	wantStdout string
+	wantStderr string
+}
+
+func checkRun(t *testing.T, tests []runCase) {
+	t.Helper()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Chdir(t.TempDir()) // some cases use relative output paths
+			var stdout, stderr bytes.Buffer
+			code := Run(tt.args, &stdout, &stderr)
+			if code != tt.wantCode {
+				t.Errorf("exit code = %d, want %d", code, tt.wantCode)
+			}
+			if got := stdout.String(); got != tt.wantStdout {
+				t.Errorf("stdout = %q, want %q", got, tt.wantStdout)
+			}
+			if got := stderr.String(); got != tt.wantStderr {
+				t.Errorf("stderr = %q, want %q", got, tt.wantStderr)
+			}
+		})
+	}
+}
+
+func TestRunTopLevel(t *testing.T) {
+	checkRun(t, []runCase{
+		{"nil arguments", nil, 0, wantHelp, ""},
+		{"empty arguments", []string{}, 0, wantHelp, ""},
+		{"long help", []string{"--help"}, 0, wantHelp, ""},
+		{"short help", []string{"-h"}, 0, wantHelp, ""},
+		{"long version", []string{"--version"}, 0, wantVersion, ""},
+		{"short version", []string{"-v"}, 0, wantVersion, ""},
+		{"unknown command", []string{"scan"}, 2, "", "legacyscope: unknown command 'scan'\n" + seeHelp},
+		{"command is case-sensitive", []string{"Analyze"}, 2, "", "legacyscope: unknown command 'Analyze'\n" + seeHelp},
+		{"empty command", []string{""}, 2, "", "legacyscope: unknown command ''\n" + seeHelp},
+		{"unknown long option", []string{"--verbose"}, 2, "", "legacyscope: unknown option '--verbose'\n" + seeHelp},
+		{"unknown short option", []string{"-x"}, 2, "", "legacyscope: unknown option '-x'\n" + seeHelp},
+		{"command option before command", []string{"--name", "demo", "analyze"}, 2, "", "legacyscope: unknown option '--name'\n" + seeHelp},
+	})
+}
+
+func TestRunCommandHelp(t *testing.T) {
+	checkRun(t, []runCase{
+		{"analyze long help", []string{"analyze", "--help"}, 0, wantAnalyzeHelp, ""},
+		{"analyze short help", []string{"analyze", "-h"}, 0, wantAnalyzeHelp, ""},
+		{"impact long help", []string{"impact", "--help"}, 0, wantImpactHelp, ""},
+		{"impact short help", []string{"impact", "-h"}, 0, wantImpactHelp, ""},
+		{"help after valid arguments", []string{"analyze", "./project", "--name", "demo", "--help"}, 0, wantAnalyzeHelp, ""},
+	})
+}
+
+func TestRunCommandUsageErrors(t *testing.T) {
+	checkRun(t, []runCase{
+		{"analyze without project", []string{"analyze"}, 2, "", "legacyscope analyze: missing argument <project>\n" + seeAnalyze},
+		{"analyze with options only", []string{"analyze", "--name", "demo"}, 2, "", "legacyscope analyze: missing argument <project>\n" + seeAnalyze},
+		{"analyze with empty project", []string{"analyze", ""}, 2, "", "legacyscope analyze: missing argument <project>\n" + seeAnalyze},
+		{"analyze with two projects", []string{"analyze", "a", "b"}, 2, "", "legacyscope analyze: unexpected argument 'b'\n" + seeAnalyze},
+		{"analyze with unknown option", []string{"analyze", "./project", "--format", "xml"}, 2, "", "legacyscope analyze: unknown option '--format'\n" + seeAnalyze},
+		{"analyze with unknown short option", []string{"analyze", "-n", "demo", "./project"}, 2, "", "legacyscope analyze: unknown option '-n'\n" + seeAnalyze},
+		{"analyze with target", []string{"analyze", "./project", "--target", target}, 2, "", "legacyscope analyze: unknown option '--target'\n" + seeAnalyze},
+		{"option without value at the end", []string{"analyze", "./project", "--output"}, 2, "", "legacyscope analyze: option '--output' needs a value\n" + seeAnalyze},
+		{"option followed by another option", []string{"analyze", "./project", "--output", "--name", "demo"}, 2, "", "legacyscope analyze: option '--output' needs a value\n" + seeAnalyze},
+		{"option with empty value", []string{"analyze", "./project", "--name="}, 2, "", "legacyscope analyze: option '--name' needs a value\n" + seeAnalyze},
+		{"repeated option", []string{"analyze", "./project", "--name", "a", "--name", "b"}, 2, "", "legacyscope analyze: option '--name' is given more than once\n" + seeAnalyze},
+		{"impact without project", []string{"impact", "--target", target}, 2, "", "legacyscope impact: missing argument <project>\n" + seeImpact},
+		{"impact without target", []string{"impact", "./project"}, 2, "", "legacyscope impact: missing option --target\n" + seeImpact},
+		{"impact with target without value", []string{"impact", "./project", "--target"}, 2, "", "legacyscope impact: option '--target' needs a value\n" + seeImpact},
+		{"impact with unknown option", []string{"impact", "./project", "--depth", "2"}, 2, "", "legacyscope impact: unknown option '--depth'\n" + seeImpact},
+	})
+}
+
+func TestRunCommandNotImplemented(t *testing.T) {
+	checkRun(t, []runCase{
+		{"analyze", []string{"analyze", "./project"}, 1, "", analyzeNotReady},
+		{"analyze with options after project", []string{"analyze", "./project", "--name", "demo", "--output", "report.json"}, 1, "", analyzeNotReady},
+		{"analyze with options before project", []string{"analyze", "--name", "demo", "./project"}, 1, "", analyzeNotReady},
+		{"analyze with equals signs", []string{"analyze", "--name=demo=1", "./project"}, 1, "", analyzeNotReady},
+		{"analyze with dash project after separator", []string{"analyze", "--name", "demo", "--", "-project"}, 1, "", analyzeNotReady},
+		{"analyze with value that starts with a dash", []string{"analyze", "./project", "--name=--demo"}, 1, "", analyzeNotReady},
+		{"impact", []string{"impact", "./project", "--target", target}, 1, "", impactNotReady},
+		{"impact with output", []string{"impact", "./project", "--target", target, "--output", "impact.json"}, 1, "", impactNotReady},
+	})
+}
+
+// No report may be created before the analysis exists, whatever the outcome.
+func TestRunCreatesNoFiles(t *testing.T) {
+	tests := []struct {
+		name string
+		args func(output string) []string
+	}{
+		{"analyze not implemented", func(o string) []string { return []string{"analyze", ".", "--output", o} }},
+		{"impact not implemented", func(o string) []string { return []string{"impact", ".", "--target", target, "--output", o} }},
+		{"analyze usage error", func(o string) []string { return []string{"analyze", "--output", o} }},
+		{"impact usage error", func(o string) []string { return []string{"impact", ".", "--output", o} }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			var stdout, stderr bytes.Buffer
+			if code := Run(tt.args(filepath.Join(dir, "report.json")), &stdout, &stderr); code == 0 {
+				t.Error("exit code = 0, want an error")
+			}
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(entries) != 0 {
+				t.Errorf("created %v, want no files", entries)
+			}
+		})
+	}
+}
+
+// An existing report must survive a failed run.
+func TestRunKeepsExistingOutput(t *testing.T) {
+	output := filepath.Join(t.TempDir(), "report.json")
+	if err := os.WriteFile(output, []byte("previous report"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"analyze", ".", "--output", output}, &stdout, &stderr); code != 1 {
+		t.Errorf("exit code = %d, want 1", code)
+	}
+	got, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "previous report" {
+		t.Errorf("output file = %q, want it unchanged", got)
+	}
+}

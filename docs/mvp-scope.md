@@ -50,15 +50,24 @@ Unsupported constructs always produce a diagnostic. They are never ignored silen
 ```text
 legacyscope analyze <project> [--name <name>] [--output <file>]
 legacyscope impact  <project> --target <entity id> [--name <name>] [--output <file>]
+legacyscope --help
+legacyscope --version
 ```
 
-Both commands write the same report. `impact` also fills the `impact` field. `--name` sets the project name in the report; without it the name is `null`. Without `--output` the report goes to standard output; messages always go to standard error.
+`analyze` and `impact` write the same report. `impact` also fills the `impact` field. `--name` sets the project name in the report; without it the name is `null`. Without `--output` the report goes to standard output; messages always go to standard error.
+
+- Options can be given before or after the project. A value follows its option as the next argument or after `=`. A value that starts with `--` needs the form with `=`.
+- After `--`, the next argument is the project even if it starts with a dash.
+- `-h` is short for `--help`, and `-v` for `--version`. Both write to standard output. `legacyscope analyze --help` describes one command, and `legacyscope` without arguments shows the general help.
+- Unknown options, repeated options and empty values are errors.
 
 | Exit code | Meaning |
 |---|---|
-| 0 | The report was written, possibly with diagnostics |
+| 0 | The report was written, possibly with diagnostics, or help or the version was shown |
 | 1 | [Fatal error](analysis-pipeline.md#fatal-errors); no report |
-| 2 | Invalid command-line arguments |
+| 2 | Invalid command-line arguments; no report |
+
+Until the analysis is implemented, `analyze` and `impact` check their arguments and end with exit code 1.
 
 ## Known limitations
 

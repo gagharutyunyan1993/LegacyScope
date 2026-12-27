@@ -3,20 +3,16 @@
 .env.*
 !.env.example
 
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
+# Go
+/backend/legacyscope
+*.exe
+*.test
+*.prof
+coverage.out
+
+# Build output
 build/
 dist/
-*.egg-info/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.coverage
-.coverage.*
-htmlcov/
 
 # Node.js
 node_modules/

@@ -3,8 +3,12 @@
 *.rpgle    text eol=lf
 *.sqlrpgle text eol=lf
 *.rpgleinc text eol=lf
+*.rpg      text eol=lf
 *.cbl      text eol=lf
 *.sql      text eol=lf
+*.txt      text eol=lf
 *.json     text eol=lf
 *.md       text eol=lf
-*.py       text eol=lf
+*.go       text eol=lf
+go.mod     text eol=lf
+go.sum     text eol=lf

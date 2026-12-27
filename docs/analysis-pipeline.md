@@ -248,7 +248,7 @@ dcl-pr runReport extpgm(programName);
 end-pr;
 ```
 
-Here the program name is in a variable. There is no provable target, so no dependency is created, and every call gets `DYNAMIC_CALL`. Programs that run a command passed as text can start any other program, so calls to them also get `DYNAMIC_CALL`, in addition to the ordinary dependency and, if it applies, `UNKNOWN_PROGRAM`. The resolver takes their names from a configured list, which contains `QCMDEXC` in the MVP. 
+Here the program name is in a variable. There is no provable target, so no dependency is created, and every call gets `DYNAMIC_CALL`. Programs that run a command passed as text can start any other program, so calls to them also get `DYNAMIC_CALL`, in addition to the ordinary dependency and, if it applies, `UNKNOWN_PROGRAM`. The resolver takes their names from a configured list, which contains `QCMDEXC` in the MVP.
 
 Dynamic SQL is reported where its text is supplied: `PREPARE` and `EXECUTE IMMEDIATE` get `DYNAMIC_SQL`. A later `EXECUTE` of the prepared statement gets no second diagnostic.
 

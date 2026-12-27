@@ -2,7 +2,7 @@
 
 An open, local-first analyzer for understanding and modernizing legacy enterprise codebases.
 
-> **Status:** early development. The repository currently contains the project structure, design documents and reference samples; none of the features below are implemented yet.
+> **Status:** early development. The design is complete and the command line exists, but the analysis itself is not implemented yet.
 
 ## What it will do
 
@@ -21,20 +21,40 @@ The first version will support a defined subset of RPGLE. COBOL is planned for l
 - **Verifiable results.** Every reported dependency points to a specific file and line of code.
 - **Local-first.** The product can run entirely inside your infrastructure, so source code does not have to leave it. AI providers are pluggable, including local models.
 
+## Building
+
+You need [Go](https://go.dev/dl/) 1.27 or later. There are no other dependencies.
+
+```bash
+cd backend
+go test ./...
+go build ./cmd/legacyscope
+```
+
+This creates the executable `legacyscope` (`legacyscope.exe` on Windows) in `backend/`. Run it with `--help` to see the commands:
+
+```bash
+./legacyscope --help
+```
+
+`analyze` and `impact` currently only check their arguments.
+
 ## Documentation
 
 - [Architecture](docs/architecture.md): principles, components and their contracts
 - [Data model](docs/data-model.md): entities, identifiers and JSON report format
 - [Analysis pipeline](docs/analysis-pipeline.md): stages of an analysis run and special cases
 - [MVP scope](docs/mvp-scope.md): what the first version supports
+- [Architecture decisions](docs/adr/): why the project is built the way it is
 - [Reference samples](samples/rpgle/README.md): RPGLE projects with expected analysis results
 
 ## Repository layout
 
 | Path | Purpose |
 |---|---|
-| `backend/app/` | API, parsers, analyzers, models and services |
-| `backend/tests/` | Backend tests and expected analysis results |
+| `backend/cmd/` | Entry point of the command-line tool |
+| `backend/internal/` | Analysis core |
+| `backend/tests/` | Expected analysis results |
 | `frontend/` | Web interface |
 | `samples/` | Sample RPGLE, COBOL and SQL sources |
 | `docs/` | Project documentation |

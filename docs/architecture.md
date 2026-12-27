@@ -7,6 +7,7 @@ Related documents:
 - [Data model](data-model.md): entities, identifiers and JSON format
 - [Analysis pipeline](analysis-pipeline.md): what happens at each stage, including failures
 - [MVP scope](mvp-scope.md): what the first version supports
+- [ADR-001](adr/001-go-implementation.md): why the core is written in Go
 
 ## Principles
 
@@ -80,12 +81,12 @@ parse(file: SourceFile, text: string) -> ParsedUnit
 | **Input** | One `SourceFile` and its text |
 | **Output** | One `ParsedUnit` |
 | **Depends on** | Intermediate representation types only |
-| **Error handling** | Reports `SYNTAX_ERROR` or an `UNSUPPORTED_*` diagnostic and continues with the next statement. An unexpected exception is caught by the pipeline and becomes `PARSER_FAILURE` |
+| **Error handling** | Reports `SYNTAX_ERROR` or an `UNSUPPORTED_*` diagnostic and continues with the next statement. An unexpected failure (a panic) is caught by the pipeline and becomes `PARSER_FAILURE` |
 | **Boundaries** | Sees one file at a time. Does not open other files, follow includes, or decide what a name refers to |
 
 All language-specific rules live here: statement syntax, name case, built-in functions, comments, embedded SQL extraction and include path conventions.
 
-**RPGLE Parser** is the only parser in the MVP. It accepts fully free-form sources and, for copybooks only, free-form declarations in column-limited sources. Embedded SQL is handled by a separate SQL component inside `parsers/`, so that a future COBOL parser can reuse it.
+**RPGLE Parser** is the only parser in the MVP. It accepts fully free-form sources and, for copybooks only, free-form declarations in column-limited sources. Embedded SQL is handled by a separate SQL component, `parser/sql`, so that a future COBOL parser can reuse it.
 
 ### Intermediate Representation
 
@@ -157,27 +158,42 @@ There are two kinds of errors:
 
 ## Code layout
 
-| Directory | Contents |
+The core is written in Go; [ADR-001](adr/001-go-implementation.md) explains why. The module root is `backend/`.
+
+| Directory in `backend/` | Contents |
 |---|---|
-| `backend/app/models/` | Entities and intermediate representation |
-| `backend/app/parsers/` | Parser Registry, RPGLE Parser, embedded SQL |
-| `backend/app/analyzers/` | Symbol Resolver, Dependency Graph, Impact Analyzer |
-| `backend/app/services/` | Source Scanner, analysis pipeline, JSON Report |
-| `backend/app/core/` | Shared configuration and fatal error types |
-| `backend/app/api/` | Reserved for the web API; not used in the MVP |
+| `cmd/legacyscope/` | Entry point; only passes arguments and streams to `cli` |
+| `internal/cli/` | Command line: arguments, help, messages and exit codes |
+| `internal/version/` | Application and schema versions |
+| `internal/model/` | Entities and intermediate representation |
+| `internal/scanner/` | Source Scanner |
+| `internal/lexer/` | Splits source text into tokens for the parsers |
+| `internal/parser/` | Parser contract and Parser Registry |
+| `internal/parser/rpgle/` | RPGLE Parser |
+| `internal/parser/sql/` | Embedded SQL, shared by all languages that contain it |
+| `internal/resolver/` | Symbol Resolver |
+| `internal/graph/` | Dependency Graph |
+| `internal/impact/` | Impact Analyzer |
+| `internal/pipeline/` | Analysis pipeline: runs the components and collects diagnostics |
+| `internal/report/` | JSON Report |
+| `tests/fixtures/expected/` | Expected results of the [reference samples](../samples/rpgle/README.md) |
+
+Packages that do not exist yet contain only a `.gitkeep` file.
 
 Import rules:
 
-- `models` imports no other package.
-- `parsers` and `analyzers` import `models` but never each other.
-- `services` connects them.
+- `model` and `version` import no other package of the project.
+- `scanner`, `lexer`, `parser`, `resolver`, `graph` and `report` import `model` if they need it, but not each other. There are two exceptions inside the parser: `parser/rpgle` imports `lexer` and `parser/sql`, and `parser/sql` imports `lexer`.
+- `impact` imports `model` and `graph`.
+- `pipeline` connects the components. Only `cli` imports `pipeline`.
+- `os.Exit` is called only in `cmd/legacyscope`. All other code returns errors or exit codes.
 
 ## Adding a language
 
-1. Implement the parser contract in `parsers/`.
+1. Implement the parser contract in a new package under `internal/parser/`.
 2. Register the parser.
 3. Add sample sources and tests.
 
-If a new language needs changes in `analyzers/`, the intermediate representation is missing a concept. Extend the representation rather than adding a language check to the core.
+If a new language needs changes in `resolver`, `graph` or `impact`, the intermediate representation is missing a concept. Extend the representation rather than adding a language check to the core.
 
 The SQL DDL parser planned for v0.2.0 follows the same steps. It will claim `.sql` files and add declarations of tables and columns to the intermediate representation. The resolver will then match SQL references against these declarations and fall back to today's behavior for tables without one.

@@ -132,7 +132,7 @@ An argument that contains neither a comma nor `/` nor `.` is a member name. An a
 
 An argument in quotes is always a path and is used exactly as written. A path without a suffix is also tried with `.rpgle` and `.rpgleinc`, in this order and for each directory. Patterns that lead out of the project are left out. An absolute path is treated as relative to the project root.
 
-Patterns are matched ignoring case against all recognized files, **whether or not they could be parsed**. Files [skipped by the scanner](#1-discover-files) are not among them. A pattern that ends in `.*` matches only files in the same language as the including file.
+Patterns are matched ignoring case against all recognized files, **whether or not they could be parsed**. Files [skipped by the scanner](#1-discover-files) are not among them. A pattern that ends in `.*` matches only files in the same language as the including file. The name before it ends at any dot, so `ORDER.*` also matches `ORDER.pgm.rpgle`. The search is described in [Symbol Resolver](symbol-resolver.md#finding-included-files).
 
 `EXEC SQL INCLUDE member` looks for `MEMBER.*` in the directory of the including file. `SQLCA` and `SQLDA` are built-in structures, not files, so including them creates no reference. Other forms, such as a path in quotes, get `UNSUPPORTED_SQL`.
 

@@ -171,7 +171,7 @@ The core is written in Go; [ADR-001](adr/001-go-implementation.md) explains why.
 | `internal/parser/` | Parser contract and Parser Registry |
 | `internal/parser/rpgle/` | RPGLE Parser; see [RPGLE Parser](rpgle-parser.md) |
 | `internal/parser/sql/` | Embedded SQL, shared by all languages that contain it; see [SQL Parser](sql-parser.md) |
-| `internal/resolver/` | Symbol Resolver |
+| `internal/resolver/` | Symbol Resolver; see [Symbol Resolver](symbol-resolver.md) |
 | `internal/graph/` | Dependency Graph |
 | `internal/impact/` | Impact Analyzer |
 | `internal/pipeline/` | Analysis pipeline: runs the components and collects diagnostics |

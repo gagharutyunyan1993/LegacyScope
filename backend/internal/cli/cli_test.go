@@ -64,6 +64,8 @@ const (
 	impactNotReady  = "legacyscope: impact is not implemented yet; no report was created\n"
 )
 
+const emptyProject = "legacyscope analyze: argument <project> is empty\n" + seeAnalyze
+
 type runCase struct {
 	name       string
 	args       []string
@@ -123,7 +125,7 @@ func TestRunCommandUsageErrors(t *testing.T) {
 	checkRun(t, []runCase{
 		{"analyze without project", []string{"analyze"}, 2, "", "legacyscope analyze: missing argument <project>\n" + seeAnalyze},
 		{"analyze with options only", []string{"analyze", "--name", "demo"}, 2, "", "legacyscope analyze: missing argument <project>\n" + seeAnalyze},
-		{"analyze with empty project", []string{"analyze", ""}, 2, "", "legacyscope analyze: missing argument <project>\n" + seeAnalyze},
+		{"analyze with empty project", []string{"analyze", ""}, 2, "", emptyProject},
 		{"analyze with two projects", []string{"analyze", "a", "b"}, 2, "", "legacyscope analyze: unexpected argument 'b'\n" + seeAnalyze},
 		{"analyze with unknown option", []string{"analyze", "./project", "--format", "xml"}, 2, "", "legacyscope analyze: unknown option '--format'\n" + seeAnalyze},
 		{"analyze with unknown short option", []string{"analyze", "-n", "demo", "./project"}, 2, "", "legacyscope analyze: unknown option '-n'\n" + seeAnalyze},
@@ -198,4 +200,65 @@ func TestRunKeepsExistingOutput(t *testing.T) {
 	if string(got) != "previous report" {
 		t.Errorf("output file = %q, want it unchanged", got)
 	}
+}
+
+// ISSUE-007: an empty argument must not be replaced by the next one.
+func TestRunEmptyProject(t *testing.T) {
+	const emptyImpactProject = "legacyscope impact: argument <project> is empty\n" + seeImpact
+	checkRun(t, []runCase{
+		{"analyze empty then project", []string{"analyze", "", "."}, 2, "", emptyProject},
+		{"analyze project then empty", []string{"analyze", ".", ""}, 2, "", "legacyscope analyze: unexpected argument ''\n" + seeAnalyze},
+		{"analyze empty after separator", []string{"analyze", "--", "", "."}, 2, "", emptyProject},
+		{"analyze empty with help", []string{"analyze", "", "--help"}, 2, "", emptyProject},
+		{"impact empty then project", []string{"impact", "", ".", "--target=table:TEST"}, 2, "", emptyImpactProject},
+		// Spaces are valid in paths and are not trimmed.
+		{"analyze project of spaces", []string{"analyze", " "}, 1, "", analyzeNotReady},
+	})
+}
+
+// ISSUE-008: at the top level, help and version stand alone.
+func TestRunHelpAndVersionStandAlone(t *testing.T) {
+	alone := func(option string) string {
+		return "legacyscope: option '" + option + "' cannot be combined with other arguments\n" + seeHelp
+	}
+	checkRun(t, []runCase{
+		{"version then unknown option", []string{"--version", "--bad"}, 2, "", alone("--version")},
+		{"version twice", []string{"--version", "--version"}, 2, "", alone("--version")},
+		{"version twice in both forms", []string{"-v", "--version"}, 2, "", alone("-v")},
+		{"version then help", []string{"--version", "--help"}, 2, "", alone("--version")},
+		{"short version then short help", []string{"-v", "-h"}, 2, "", alone("-v")},
+		{"version then command", []string{"--version", "analyze"}, 2, "", alone("--version")},
+		{"version then empty argument", []string{"--version", ""}, 2, "", alone("--version")},
+		{"help then unknown option", []string{"--help", "--bad"}, 2, "", alone("--help")},
+		{"help twice in both forms", []string{"--help", "-h"}, 2, "", alone("--help")},
+		{"short help then long version", []string{"-h", "--version"}, 2, "", alone("-h")},
+		{"help then command", []string{"--help", "analyze"}, 2, "", alone("--help")},
+	})
+}
+
+// ISSUE-008: in a command, help replaces required arguments but not validation.
+func TestRunCommandHelpValidatesArguments(t *testing.T) {
+	checkRun(t, []runCase{
+		{"project then help", []string{"analyze", "./project", "--help"}, 0, wantAnalyzeHelp, ""},
+		{"help then project", []string{"analyze", "--help", "./project"}, 0, wantAnalyzeHelp, ""},
+		{"option then help", []string{"analyze", "--name", "demo", "--help"}, 0, wantAnalyzeHelp, ""},
+		{"help then option", []string{"analyze", "-h", "--name=demo"}, 0, wantAnalyzeHelp, ""},
+		{"impact project then help", []string{"impact", "./project", "-h"}, 0, wantImpactHelp, ""},
+		{"impact target then help", []string{"impact", "--target", target, "--help"}, 0, wantImpactHelp, ""},
+
+		{"help then unknown option", []string{"analyze", "--help", "--bad"}, 2, "", "legacyscope analyze: unknown option '--bad'\n" + seeAnalyze},
+		{"unknown option then help", []string{"analyze", "--unknown", "--help"}, 2, "", "legacyscope analyze: unknown option '--unknown'\n" + seeAnalyze},
+		{"help then empty value", []string{"analyze", "--help", "--name="}, 2, "", "legacyscope analyze: option '--name' needs a value\n" + seeAnalyze},
+		{"help as missing value", []string{"analyze", "--name", "--help"}, 2, "", "legacyscope analyze: option '--name' needs a value\n" + seeAnalyze},
+		{"help then repeated option", []string{"analyze", "--help", "--name=a", "--name=b"}, 2, "", "legacyscope analyze: option '--name' is given more than once\n" + seeAnalyze},
+		{"help then two projects", []string{"analyze", "--help", "a", "b"}, 2, "", "legacyscope analyze: unexpected argument 'b'\n" + seeAnalyze},
+		{"help then target", []string{"analyze", "--help", "--target", target}, 2, "", "legacyscope analyze: unknown option '--target'\n" + seeAnalyze},
+		{"help then version", []string{"analyze", "--help", "--version"}, 2, "", "legacyscope analyze: unknown option '--version'\n" + seeAnalyze},
+		{"short help twice", []string{"impact", "-h", "-h"}, 2, "", "legacyscope impact: option '--help' is given more than once\n" + seeImpact},
+		{"long then short help", []string{"impact", "--help", "-h"}, 2, "", "legacyscope impact: option '--help' is given more than once\n" + seeImpact},
+		{"short then long help", []string{"analyze", "-h", "--help"}, 2, "", "legacyscope analyze: option '--help' is given more than once\n" + seeAnalyze},
+
+		{"help after separator is a project", []string{"analyze", "--", "--help"}, 1, "", analyzeNotReady},
+		{"help before separator and project", []string{"analyze", "--help", "--", "--help"}, 0, wantAnalyzeHelp, ""},
+	})
 }

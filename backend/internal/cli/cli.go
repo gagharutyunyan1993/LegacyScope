@@ -25,11 +25,15 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	switch args[0] {
-	case "-h", "--help":
-		fmt.Fprint(stdout, helpText)
-		return exitOK
-	case "-v", "--version":
-		fmt.Fprintf(stdout, "LegacyScope %s\n", version.Application)
+	case "-h", "--help", "-v", "--version":
+		if len(args) > 1 {
+			return usageError(stderr, "legacyscope", fmt.Errorf("option '%s' cannot be combined with other arguments", args[0]))
+		}
+		if args[0] == "-h" || args[0] == "--help" {
+			fmt.Fprint(stdout, helpText)
+		} else {
+			fmt.Fprintf(stdout, "LegacyScope %s\n", version.Application)
+		}
 		return exitOK
 	case "analyze":
 		return runCommand("analyze", analyzeHelpText, false, args[1:], stdout, stderr)

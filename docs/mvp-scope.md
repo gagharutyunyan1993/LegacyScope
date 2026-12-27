@@ -58,8 +58,10 @@ legacyscope --version
 
 - Options can be given before or after the project. A value follows its option as the next argument or after `=`. A value that starts with `--` needs the form with `=`.
 - After `--`, the next argument is the project even if it starts with a dash.
-- `-h` is short for `--help`, and `-v` for `--version`. Both write to standard output. `legacyscope analyze --help` describes one command, and `legacyscope` without arguments shows the general help.
-- Unknown options, repeated options and empty values are errors.
+- Unknown options, repeated options, empty values and an empty project are errors. Paths are used exactly as given; spaces are not trimmed.
+- `-h` is short for `--help`, and `-v` for `--version`. Both write to standard output. `legacyscope` without arguments shows the general help.
+- At the top level, `--help` and `--version` stand alone: any further argument is an error.
+- `legacyscope analyze --help` and `legacyscope impact --help` describe one command. The project and `--target` are then not required, but all arguments that are given must be valid. Repeating `--help` is an error, also in its short form.
 
 | Exit code | Meaning |
 |---|---|

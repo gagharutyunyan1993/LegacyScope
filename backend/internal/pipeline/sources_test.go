@@ -208,7 +208,7 @@ type fakeProject struct {
 	project
 	discoverError, closeError error
 	failures                  map[string]error // by path, for Read
-	onDiscovered              func()
+	onListed                  func(paths []string)
 	reads                     []string
 	closed                    int
 }
@@ -218,8 +218,8 @@ func (f *fakeProject) Discover() ([]string, error) {
 		return nil, f.discoverError
 	}
 	paths, err := f.project.Discover()
-	if f.onDiscovered != nil {
-		f.onDiscovered()
+	if f.onListed != nil {
+		f.onListed(paths)
 	}
 	return paths, err
 }
@@ -246,7 +246,7 @@ func open(t testing.TB, root string) *scanner.Scanner {
 
 func TestFileDisappears(t *testing.T) {
 	root := writeProject(t, map[string]string{"a.rpgle": valid, "b.rpgle": valid, "c.rpgle": valid})
-	files := &fakeProject{project: open(t, root), onDiscovered: func() { noError(t, os.Remove(filepath.Join(root, "b.rpgle"))) }}
+	files := &fakeProject{project: open(t, root), onListed: func([]string) { noError(t, os.Remove(filepath.Join(root, "b.rpgle"))) }}
 	sources, err := collect(files, registry(t))
 	noError(t, err)
 	check(t, sources, map[string]string{"a.rpgle": parsed, "b.rpgle": "RPGLE FAILED UNREADABLE_FILE", "c.rpgle": parsed})

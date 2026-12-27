@@ -286,9 +286,33 @@ The external name of a prototype is a literal or a symbol:
 | Variable, parameter, subfield (also as `names.report`) or anything else | `DYNAMIC_CALL`. Initial values and assignments are not evaluated |
 | Not declared | `UNKNOWN_SYMBOL` |
 
-The symbol is looked up where the prototype is declared. If it is not visible there, it is looked up in the file that contains the call, because a prototype in a copybook can use a constant of the program.
+The symbol is looked up in this order:
 
-Exported procedures with a symbolic name are resolved the same way before any call, but only where they are declared. If the name cannot be found out, `externalName` stays `null` and the diagnostic is at the declaration of the procedure. It can still be called by its own name in its file.
+1. **Where the prototype is declared.** For a prototype in a copybook, this is the copybook with the files it includes.
+2. **In the calling procedure,** but only if a directive in this procedure includes the copybook, directly or through others. The files that the procedure includes are part of this step.
+3. **In the calling file** and the files it includes.
+
+Steps 2 and 3 exist because a prototype in a copybook can use a constant of the program. Two procedures can therefore call different programs through the same prototype:
+
+```rpgle
+dcl-proc foo;
+  dcl-c TARGET 'ALPHA';
+  /copy api.rpgleinc     // dcl-pr doWork extpgm(TARGET) end-pr;
+  doWork();              // ALPHA
+end-proc;
+
+dcl-proc bar;
+  dcl-c TARGET 'BETA';
+  /copy api.rpgleinc
+  doWork();              // BETA
+end-proc;
+```
+
+If the copybook is included outside of the calling procedure, the constants of this procedure have no influence. If it is included at both places, the procedure comes first.
+
+If the name is given in a procedure, step 1 looks at this procedure, then at the files that it includes, and then at its file.
+
+Exported procedures with a symbolic name are resolved before any call, and only with step 1. If the name cannot be found out, `externalName` stays `null` and the diagnostic is at the declaration of the procedure. It can still be called by its own name in its file.
 
 ### Programs
 
@@ -313,8 +337,9 @@ Names are compared with their case. The name of a procedure without `extproc` is
 ### Performance of calls
 
 - Nothing is searched for a name that no file declares. Other names are searched once for each calling file.
-- The outcome of a prototype is also found once for each calling file.
-- If few files declare a name, their places in the search order are compared. The included files are not looked through one by one.
+- The outcome of a prototype is also found once for each calling file, or for each calling procedure if its external name can depend on it.
+- If few files declare a name, their places in the search order are compared. The included files are not looked through one by one. The same applies to procedures with the same external name.
+- The search order is found once for each file. Procedures that include the same files share theirs if they follow one another.
 - No step uses recursion.
 
 This is checked by `TestTimeOfCalls` and `BenchmarkCalls`.
@@ -325,7 +350,7 @@ This is checked by `TestTimeOfCalls` and `BenchmarkCalls`.
 - `**/` can match directories that are no libraries. The resolver does not know the library list of a job, so several matches stay ambiguous.
 - For the same reason, a name that is declared in two branches of a condition is reported as a duplicate, and only the first branch is used.
 - A conflict between a variable and a subfield that can be used without the name of its structure is not reported. The variable is used.
-- If the external name of a prototype in a copybook is a constant that is declared in a procedure around the `/copy` directive, the constant is not found, and the call gets `UNKNOWN_SYMBOL`.
+- The names of prototypes and procedures themselves do not depend on the place of a directive: what a file includes [is visible everywhere in it](analysis-pipeline.md#6-resolve-references). If two procedures include different copybooks that both declare `doWork`, both of them call the first one, with `EXACT`. A declaration of the file also comes before one in a copybook that only the procedure includes.
 - Values of variables are never followed, so a call is dynamic even if the program sets the name only once.
 - A program that includes itself, or that another file includes, becomes a copybook and defines no program.
 - Paths are compared character by character. `é` as one character and as `e` with an accent are different. Letters without a simple counterpart are different, too, such as `ß` and `SS`.

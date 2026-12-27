@@ -185,6 +185,59 @@ func ambiguousCalls(count int) []Source {
 	return sources
 }
 
+// sameSymbolicExport has procedures that all take the same external name from
+// a constant. Nobody calls them.
+func sameSymbolicExport(count int) []Source {
+	f := newFile("MODULE.rpgle")
+	f.textConstant(0, "NAME", "work")
+	for i := range count {
+		f.add(0, model.Declaration{Kind: model.DeclarationProcedure, Name: fmt.Sprintf("PROC%d", i), Linkage: new(model.LinkageProcedure), LinkageName: &model.NameExpression{Kind: model.NameSymbol, Text: "NAME"}})
+	}
+	return []Source{f.Source}
+}
+
+// sameLocalProcedure has programs that each call their own procedure WORK.
+func sameLocalProcedure(count int) []Source {
+	var sources []Source
+	for i := range count {
+		f := newFile(fmt.Sprintf("PGM%d.rpgle", i))
+		f.add(0, model.Declaration{Kind: model.DeclarationPrototype, Name: "RUNIT", Linkage: new(model.LinkageProcedure), LinkageName: &model.NameExpression{Kind: model.NameLiteral, Text: "WORK"}})
+		f.add(0, model.Declaration{Kind: model.DeclarationProcedure, Name: "WORK"})
+		f.call(0, "RUNIT")
+		sources = append(sources, f.Source)
+	}
+	return sources
+}
+
+// includesInProcedures has procedures that each include the first one of a
+// chain of as many copybooks. All of these copybooks have a prototype whose
+// external name is a constant of the procedure.
+func includesInProcedures(count int) []Source {
+	order := newFile("ORDER.rpgle")
+	sources := []Source{order.Source}
+	for i := range count {
+		f := newFile(fmt.Sprintf("C%d.rpgleinc", i))
+		if i < count-1 {
+			f.include(fmt.Sprintf("C%d.rpgleinc", i+1))
+		}
+		f.add(0, model.Declaration{Kind: model.DeclarationPrototype, Name: fmt.Sprintf("CALL%d", i), Linkage: new(model.LinkageProgram), LinkageName: &model.NameExpression{Kind: model.NameSymbol, Text: "TARGET"}})
+		sources = append(sources, f.Source)
+	}
+	for i := range count {
+		name := fmt.Sprintf("PROC%d", i)
+		procedure := order.procedure(name)
+		order.textConstant(procedure, "TARGET", fmt.Sprintf("PGM%d", i))
+		order.Unit.References = append(order.Unit.References, model.Reference{Type: model.DependencyIncludes, PathPatterns: []string{"C0.rpgleinc"}, Owner: procedure, Scope: []string{name}})
+		order.call(procedure, fmt.Sprintf("CALL%d", i))
+	}
+	return sources
+}
+
+func (f declaring) textConstant(owner int, name, text string) {
+	number := f.variable(owner, name, model.VariableKindConstant)
+	f.Unit.Declarations[number-1].Value = &model.NameExpression{Kind: model.NameLiteral, Text: text}
+}
+
 var callProjects = []struct {
 	name  string
 	count int
@@ -192,6 +245,7 @@ var callProjects = []struct {
 }{
 	{"Small", 1, smallCalls}, {"ManyCalls", 100000, manyCalls}, {"ManyPrograms", 10000, callingPrograms}, {"ManyExports", 10000, manyExports}, {"DeepIncludes", 10000, deepIncludes},
 	{"MissingSymbols", 100000, missingSymbols}, {"SharedCopybook", 10000, sharedPrototypes}, {"AmbiguousCalls", 10000, ambiguousCalls},
+	{"SameSymbolicExport", 8000, sameSymbolicExport}, {"SameLocalProcedure", 8000, sameLocalProcedure}, {"IncludesInProcedures", 2000, includesInProcedures},
 }
 
 func builtEntities(t testing.TB, sources []Source) (*Result, *Entities) {

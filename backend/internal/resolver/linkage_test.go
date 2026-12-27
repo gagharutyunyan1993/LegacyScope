@@ -2,6 +2,7 @@ package resolver
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"legacyscope/internal/model"
@@ -90,6 +91,116 @@ func TestNamesInConstants(t *testing.T) {
 	})
 }
 
+// A copybook with a prototype belongs to the procedure that includes it, so
+// its external name can be a constant of this procedure.
+func TestNamesInProceduresWithIncludes(t *testing.T) {
+	const (
+		foo     = "dcl-proc foo;\n  dcl-c TARGET 'ALPHA';\n  /copy api.rpgleinc\n  doWork();\nend-proc;\n" // 5 lines
+		bar     = "dcl-proc bar;\n  dcl-c TARGET 'BETA';\n  /copy api.rpgleinc\n  doWork();\nend-proc;\n"
+		noNames = "dcl-proc foo;\n  /copy api.rpgleinc\n  doWork();\nend-proc;\n"
+		global  = "dcl-c TARGET 'DEFAULT';\n"
+		header  = "/copy api.rpgleinc\n"
+	)
+	api := source("api.rpgleinc", "dcl-pr doWork extpgm(TARGET) end-pr;")
+	tests := []callCase{
+		{"two constants", a(foo+bar, api), "A.rpgle:5 procedure:A.FOO -> program:ALPHA EXACT\nA.rpgle:10 procedure:A.BAR -> program:BETA EXACT"},
+		{"global constant", a(global+foo+bar, api), "A.rpgle:6 procedure:A.FOO -> program:ALPHA EXACT\nA.rpgle:11 procedure:A.BAR -> program:BETA EXACT"},
+		{"other order", a(global+bar+foo, api), "A.rpgle:6 procedure:A.BAR -> program:BETA EXACT\nA.rpgle:11 procedure:A.FOO -> program:ALPHA EXACT"},
+		{"variable", a(global+strings.Replace(foo, "dcl-c TARGET 'ALPHA'", "dcl-s TARGET char(10)", 1)+bar, api), "A.rpgle:11 procedure:A.BAR -> program:BETA EXACT\nA.rpgle:6 DYNAMIC_CALL"},
+		{"no constant", a(noNames+bar, api), "A.rpgle:9 procedure:A.BAR -> program:BETA EXACT\nA.rpgle:4 UNKNOWN_SYMBOL"},
+		{"only a global constant", a(global+noNames+bar, api), "A.rpgle:5 procedure:A.FOO -> program:DEFAULT EXACT\nA.rpgle:10 procedure:A.BAR -> program:BETA EXACT"},
+		{"constant in the copybook", a(global+foo+bar, source("api.rpgleinc", "dcl-c TARGET 'OWN';\ndcl-pr doWork extpgm(TARGET) end-pr;")), "A.rpgle:6 procedure:A.FOO -> program:OWN EXACT\nA.rpgle:11 procedure:A.BAR -> program:OWN EXACT"},
+		{"constant in a copybook of the copybook", a(global+foo, source("api.rpgleinc", "/copy names.rpgleinc\ndcl-pr doWork extpgm(TARGET) end-pr;"), source("names.rpgleinc", "dcl-c TARGET 'OWN';")), "A.rpgle:6 procedure:A.FOO -> program:OWN EXACT"},
+
+		// The prototype belongs to the file, whatever the calling procedure declares.
+		{"include of the file", a(header+global+strings.ReplaceAll(foo+bar, "  /copy api.rpgleinc\n", ""), api), "A.rpgle:6 procedure:A.FOO -> program:DEFAULT EXACT\nA.rpgle:10 procedure:A.BAR -> program:DEFAULT EXACT"},
+		{"include of the file without a constant", a(header+strings.ReplaceAll(foo, "  /copy api.rpgleinc\n", ""), api), "A.rpgle:5 UNKNOWN_SYMBOL"},
+		{"other include in the procedure", a(header+global+strings.ReplaceAll(foo, "api", "other"), api, source("other.rpgleinc", "dcl-s x ind;")), "A.rpgle:7 procedure:A.FOO -> program:DEFAULT EXACT"},
+		{"prototype of the file", a("dcl-pr doWork extpgm(TARGET) end-pr;\n"+global+strings.ReplaceAll(foo, "api", "other"), source("other.rpgleinc", "dcl-c TARGET 'BETA';")), "A.rpgle:7 procedure:A.FOO -> program:DEFAULT EXACT"},
+		{"includes of the file and of a procedure", a(header+global+foo+strings.ReplaceAll(bar, "  /copy api.rpgleinc\n", ""), api), "A.rpgle:7 procedure:A.FOO -> program:ALPHA EXACT\nA.rpgle:11 procedure:A.BAR -> program:DEFAULT EXACT"},
+
+		{"nested copybook", a(global+strings.ReplaceAll(foo+bar, "api", "outer"), api, source("outer.rpgleinc", header)), "A.rpgle:6 procedure:A.FOO -> program:ALPHA EXACT\nA.rpgle:11 procedure:A.BAR -> program:BETA EXACT"},
+		{"constant in the outer copybook", a(global+strings.ReplaceAll(noNames, "api", "outer"), api, source("outer.rpgleinc", header+"dcl-c TARGET 'ALPHA';")), "A.rpgle:5 procedure:A.FOO -> program:ALPHA EXACT"},
+		{"cycle of copybooks", a(global+strings.ReplaceAll(foo, "api", "outer"), source("api.rpgleinc", "/copy outer.rpgleinc\ndcl-pr doWork extpgm(TARGET) end-pr;"), source("outer.rpgleinc", header)), "A.rpgle:6 procedure:A.FOO -> program:ALPHA EXACT"},
+		// A becomes a copybook, but the prototype is still its own.
+		{"file that includes itself", a(strings.ReplaceAll(foo, "api", "outer")+"dcl-pr doWork extpgm(TARGET) end-pr;", source("outer.rpgleinc", "/copy A.rpgle")), "A.rpgle:5 UNKNOWN_SYMBOL"},
+		{"procedures in a copybook", a("/copy b.rpgleinc", api, source("b.rpgleinc", global+foo+bar)), "b.rpgleinc:6 procedure:@b.rpgleinc:FOO -> program:ALPHA EXACT\nb.rpgleinc:11 procedure:@b.rpgleinc:BAR -> program:BETA EXACT"},
+
+		// The constants are in copybooks that the procedures include, too.
+		{"constants in copybooks", a(global+"dcl-proc foo;\n  /copy one.rpgleinc\n  /copy api.rpgleinc\n  doWork();\nend-proc;\ndcl-proc bar;\n  /copy two.rpgleinc\n  /copy api.rpgleinc\n  doWork();\nend-proc;", api, source("one.rpgleinc", "dcl-c TARGET 'ALPHA';"), source("two.rpgleinc", "dcl-c TARGET 'BETA';")),
+			"A.rpgle:6 procedure:A.FOO -> program:ALPHA EXACT\nA.rpgle:11 procedure:A.BAR -> program:BETA EXACT"},
+		{"constants in copybooks for local prototypes", a(global+"dcl-proc foo;\n  /copy one.rpgleinc\n  dcl-pr doWork extpgm(TARGET) end-pr;\n  doWork();\nend-proc;\ndcl-proc bar;\n  /copy two.rpgleinc\n  dcl-pr doWork extpgm(TARGET) end-pr;\n  doWork();\nend-proc;", source("one.rpgleinc", "dcl-c TARGET 'ALPHA';"), source("two.rpgleinc", "dcl-c TARGET 'BETA';")),
+			"A.rpgle:6 procedure:A.FOO -> program:ALPHA EXACT\nA.rpgle:11 procedure:A.BAR -> program:BETA EXACT"},
+	}
+	names := []string{"DEFAULT", "ALPHA", "BETA", "OWN"}
+	for _, tt := range tests {
+		for _, kind := range []string{"extpgm", "extproc"} {
+			t.Run(tt.name+"/"+kind, func(t *testing.T) {
+				want := tt.want
+				var sources []Source
+				module := ""
+				for _, name := range names {
+					if kind == "extpgm" {
+						sources = append(sources, source(name+".rpgle", ""))
+					}
+					module += "dcl-proc " + name + " export; end-proc;\n"
+				}
+				if kind == "extproc" {
+					sources = append(sources, source("MODULE.rpgle", module))
+					want = strings.ReplaceAll(want, "-> program:", "-> procedure:MODULE.")
+				}
+				for _, s := range tt.sources {
+					sources = append(sources, withLinkage(s, kind))
+				}
+				if got := describeCalls(call(t, sources...)); got != want {
+					t.Errorf("got\n%s\nwant\n%s", got, want)
+				}
+			})
+		}
+	}
+}
+
+// withLinkage returns a copy of the source that has prototypes for programs or
+// for procedures.
+func withLinkage(s Source, kind string) Source {
+	if kind == "extpgm" {
+		return s
+	}
+	unit := *s.Unit
+	unit.Declarations = slices.Clone(unit.Declarations)
+	for i, d := range unit.Declarations {
+		if d.Kind == model.DeclarationPrototype {
+			unit.Declarations[i].Linkage = new(model.LinkageProcedure)
+		}
+	}
+	s.Unit = &unit
+	return s
+}
+
+// Only the first declaration counts, and with it its external name.
+func TestSymbolicNamesOfDuplicates(t *testing.T) {
+	const names = "dcl-c ONE 'z';\ndcl-c TWO 'y';\n"
+	checkCalls(t, []callCase{
+		{"prototypes", a(names + "dcl-pr p extproc(ONE) end-pr;\ndcl-pr p extproc(TWO) end-pr;\np();"), "A.rpgle:6 program:A -> procedure:z EXACT\nA.rpgle:6 UNKNOWN_PROCEDURE"},
+		{"variable and prototype", a(names + "dcl-s p ind dim(5);\ndcl-pr p extproc(TWO) end-pr;\nx = p(1);"), ""},
+		{"procedures", a(names + "dcl-proc p export; dcl-pi *n extproc(ONE) end-pi; end-proc;\ndcl-proc p export; dcl-pi *n extproc(TWO) end-pi; end-proc;\ndcl-pr q extproc('z') end-pr;\ndcl-pr r extproc('y') end-pr;\nq();\nr();"),
+			"A.rpgle:8 program:A -> procedure:A.P EXACT\nA.rpgle:9 program:A -> procedure:y EXACT\nA.rpgle:9 UNKNOWN_PROCEDURE"},
+		// The name that the program declares would be used if that of the copybook were not found.
+		{"name after a duplicate", a("/copy b.rpgleinc\ndcl-c ONE 'wrong';\nq();", failed("0.rpgle"), source("b.rpgleinc", names+"dcl-s p ind;\ndcl-pr p extproc(TWO) end-pr;\ndcl-pr q extproc(ONE) end-pr;")), "A.rpgle:4 program:A -> procedure:z EXACT\nA.rpgle:4 UNKNOWN_PROCEDURE"},
+		{"prototype in a duplicate", a(names + "dcl-proc p; end-proc;\ndcl-proc p; dcl-pr q extproc(ONE) end-pr; /copy b.rpgleinc\n q(); end-proc;"), ""},
+		{"include in a duplicate", a(names+"dcl-pr q extpgm(ONE) end-pr;\ndcl-proc p; q(); end-proc;\ndcl-proc p;\n/copy b.rpgleinc\nend-proc;", source("b.rpgleinc", "dcl-c ONE 'x';")), "A.rpgle:5 procedure:A.P -> program:Z EXACT\nA.rpgle:5 UNKNOWN_PROGRAM"},
+	})
+}
+
+// An exported procedure takes its external name from its own includes first.
+func TestSymbolicExportWithIncludes(t *testing.T) {
+	calls := call(t, a("dcl-c theName 'z';\ndcl-proc p export;\n  /copy one.rpgleinc\n  dcl-pi *n extproc(theName) end-pi;\nend-proc;\ndcl-proc q export;\n  /copy two.rpgleinc\n  dcl-pi *n extproc(theName) end-pi;\nend-proc;",
+		source("one.rpgleinc", "dcl-c theName 'first';"), source("two.rpgleinc", "dcl-c theName 'second';"))...)
+	if want := []ResolvedExport{{"procedure:A.P", "first"}, {"procedure:A.Q", "second"}}; !slices.Equal(calls.Exports, want) {
+		t.Errorf("got %v, want %v", calls.Exports, want)
+	}
+}
+
 func TestDynamicCalls(t *testing.T) {
 	const callIt = "dcl-pr p extpgm(TARGET) end-pr;\np();"
 	checkCalls(t, []callCase{
@@ -102,6 +213,7 @@ func TestDynamicCalls(t *testing.T) {
 		{"library without a program", a("dcl-c TARGET 'LIB/ ';\n" + callIt), "A.rpgle:4 DYNAMIC_CALL"},
 		{"subfield", a("dcl-ds names;\n  target char(10);\nend-ds;\n" + callIt), "A.rpgle:6 DYNAMIC_CALL"},
 		{"qualified subfield", a("dcl-ds names qualified;\n  target char(10);\nend-ds;\ndcl-pr p extpgm(names.target) end-pr;\np();"), "A.rpgle:6 DYNAMIC_CALL"},
+		{"subfield of a constant", a("dcl-c names 'A';\ndcl-pr p extpgm(names.target) end-pr;\np();"), "A.rpgle:4 DYNAMIC_CALL"},
 		{"procedure", a("dcl-proc target; end-proc;\n" + callIt), "A.rpgle:4 DYNAMIC_CALL"},
 		{"variable of the including program", a("dcl-s target char(10);\n/copy b.rpgleinc\np();", source("b.rpgleinc", "dcl-pr p extpgm(TARGET) end-pr;")), "A.rpgle:4 DYNAMIC_CALL"},
 

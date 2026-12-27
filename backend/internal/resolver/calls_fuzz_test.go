@@ -24,6 +24,7 @@ type simpleFile struct {
 	includes []int
 	names    []simpleDeclaration
 	inside   map[string][]simpleDeclaration // of each procedure
+	copied   map[string][]int               // files that each procedure includes; they are also in includes
 }
 
 // FuzzCalls compares the result for small projects with that of a simple
@@ -50,7 +51,7 @@ func FuzzCalls(f *testing.F) {
 		count := 1 + take(5)
 		files, built := make([]simpleFile, count), make([]declaring, count)
 		for i := range files {
-			files[i].inside = map[string][]simpleDeclaration{}
+			files[i].inside, files[i].copied = map[string][]simpleDeclaration{}, map[string][]int{}
 			if take(3) == 0 {
 				files[i].path = fmt.Sprintf("%d/c.rpgleinc", i)
 			} else {
@@ -59,10 +60,19 @@ func FuzzCalls(f *testing.F) {
 			}
 			built[i] = newFile(files[i].path)
 		}
-		for range take(8) {
-			from, to := take(count), take(count)
-			files[from].includes = append(files[from].includes, to)
-			built[from].Unit.References = append(built[from].Unit.References, model.Reference{Type: model.DependencyIncludes, PathPatterns: []string{files[to].path}})
+		// procedure chooses one of the procedures of a file, if there is one.
+		procedure := func(i int) (number int, name string) {
+			var numbers []int
+			for n, d := range built[i].Unit.Declarations {
+				if d.Kind == model.DeclarationProcedure {
+					numbers = append(numbers, n+1)
+				}
+			}
+			if len(numbers) == 0 {
+				return 0, ""
+			}
+			number = numbers[take(len(numbers))]
+			return number, built[i].Unit.Declarations[number-1].Name
 		}
 		for range take(25) {
 			i := take(count)
@@ -70,13 +80,9 @@ func FuzzCalls(f *testing.F) {
 			owner, place := 0, &files[i].names
 			scopeName := ""
 			if d.kind != 'p' && d.kind != 'e' && take(3) == 0 { // in a procedure, if there is one
-				for n, other := range built[i].Unit.Declarations {
-					if other.Kind == model.DeclarationProcedure {
-						owner, scopeName = n+1, other.Name
-						inside := files[i].inside[other.Name]
-						place = &inside
-						break
-					}
+				if owner, scopeName = procedure(i); owner > 0 {
+					inside := files[i].inside[scopeName]
+					place = &inside
 				}
 			}
 			isTaken := slices.ContainsFunc(*place, func(other simpleDeclaration) bool {
@@ -110,6 +116,19 @@ func FuzzCalls(f *testing.F) {
 			if owner > 0 {
 				files[i].inside[scopeName] = *place
 			}
+		}
+
+		for range take(10) {
+			from, to := take(count), take(count)
+			r := model.Reference{Type: model.DependencyIncludes, PathPatterns: []string{files[to].path}}
+			if take(2) == 0 {
+				if owner, name := procedure(from); owner > 0 {
+					r.Owner, r.Scope = owner, []string{name}
+					files[from].copied[name] = append(files[from].copied[name], to)
+				}
+			}
+			files[from].includes = append(files[from].includes, to)
+			built[from].Unit.References = append(built[from].Unit.References, r)
 		}
 
 		// An included program is a copybook.
@@ -221,12 +240,48 @@ func (s simpleResolver) find(file int, inside, name string) (d simpleDeclaration
 	return
 }
 
-// externalName returns the external name of d, or a code.
-func (s simpleResolver) externalName(d simpleDeclaration, at int, in string, user int) (name, code string) {
+// findCopied returns the declaration of a name in a procedure or in the files
+// that it includes, and the list of these files.
+func (s simpleResolver) findCopied(file int, inside, name string) (d simpleDeclaration, reached []int, ok bool) {
+	if inside == "" {
+		return
+	}
+	for _, next := range s[file].copied[inside] {
+		reached = s.search(next, reached)
+	}
+	lists := [][]simpleDeclaration{s[file].inside[inside]}
+	for _, next := range reached {
+		lists = append(lists, s[next].names)
+	}
+	for _, list := range lists {
+		for _, one := range list {
+			if one.name == name && (!ok || one.kind == 'p' || one.kind == 'e') {
+				d, ok = one, true
+			}
+		}
+		if ok {
+			return
+		}
+	}
+	return
+}
+
+// externalName returns the external name of d, which is used in the given
+// file and procedure, or a code.
+func (s simpleResolver) externalName(d simpleDeclaration, at int, in string, user int, inside string) (name, code string) {
 	if !d.symbol {
 		return d.link, ""
 	}
-	holder, _, _, ok := s.find(at, in, d.link)
+	holder, _, ok := s.findCopied(at, in, d.link)
+	if !ok {
+		holder, _, _, ok = s.find(at, in, d.link)
+	}
+	if !ok && at != user {
+		local, reached, found := s.findCopied(user, inside, d.link)
+		if found && slices.Contains(reached, at) {
+			holder, ok = local, true
+		}
+	}
 	if !ok {
 		holder, _, _, ok = s.find(user, "", d.link)
 	}
@@ -243,7 +298,7 @@ func (s simpleResolver) exportProblems() (codes []string) {
 	for i, file := range s {
 		for _, d := range file.names {
 			if d.kind == 'e' {
-				if _, code := s.externalName(d, i, d.name, i); code != "" {
+				if _, code := s.externalName(d, i, d.name, i, ""); code != "" {
 					codes = append(codes, code)
 				}
 			}
@@ -263,7 +318,7 @@ func (s simpleResolver) call(file int, inside, name string) []string {
 	case 'p', 'e':
 		return []string{"procedure:" + s.unit(at) + d.name + " EXACT"}
 	}
-	link, code := s.externalName(d, at, in, file)
+	link, code := s.externalName(d, at, in, file, inside)
 	if code != "" {
 		return []string{code}
 	}
@@ -287,7 +342,7 @@ func (s simpleResolver) call(file int, inside, name string) []string {
 			for _, p := range s[i].names {
 				own := p.name
 				if p.kind == 'e' {
-					own, _ = s.externalName(p, i, p.name, i)
+					own, _ = s.externalName(p, i, p.name, i, "")
 				}
 				if own == link && (p.kind == 'e' || p.kind == 'p' && !exportedOnly) {
 					ids = append(ids, "procedure:"+s.unit(i)+p.name)

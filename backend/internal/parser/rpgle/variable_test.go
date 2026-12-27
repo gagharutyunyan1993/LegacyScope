@@ -1,6 +1,9 @@
 package rpgle
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestVariables(t *testing.T) {
 	checkParseFree(t, []parseCase{{
@@ -68,4 +71,37 @@ func TestDataStructures(t *testing.T) {
 	}, {
 		"directives inside", "dcl-ds a;\n/copy b\n  c ind;\nend-ds;", []string{"DATA_STRUCTURE A @2-2", "SUBFIELD A/C ind @4-4"}, nil, nil,
 	}})
+}
+
+func TestQualifiedStructures(t *testing.T) {
+	const text = freeLine + `dcl-ds plain;
+  dcl-subf qualified ind;
+end-ds;
+dcl-ds full QUALIFIED;
+  dcl-ds nested;
+    dcl-ds deeper; end-ds;
+  end-ds;
+end-ds;
+dcl-ds copy likeds(plain);
+dcl-ds record likerec(format);
+dcl-ds external extname('T') end-ds;
+dcl-ds externalFull extname('T') qualified end-ds;
+dcl-ds damaged qualified 5;
+  a ind;
+end-ds;
+dcl-ds plainDamaged 5;
+  b ind;
+end-ds;
+dcl-s s ind;`
+	unit := Parse(sourceFile("a.rpgle"), text)
+	checkUnit(t, text, unit)
+	var got []string
+	for _, d := range unit.Declarations {
+		if d.Qualified {
+			got = append(got, d.Name)
+		}
+	}
+	if want := []string{"FULL", "NESTED", "DEEPER", "COPY", "RECORD", "EXTERNALFULL", "DAMAGED"}; !slices.Equal(got, want) || len(unit.Declarations) != 14 {
+		t.Errorf("got %q of %d declarations, want %q", got, len(unit.Declarations), want)
+	}
 }

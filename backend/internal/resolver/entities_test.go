@@ -248,16 +248,19 @@ func TestInvalidUnits(t *testing.T) {
 		"scope without an owner":      func(u *model.ParsedUnit) { u.Declarations[1].Owner = 0 },
 		"owner without a scope":       func(u *model.ParsedUnit) { u.Declarations[1].Scope = nil },
 		"procedure in a procedure":    func(u *model.ParsedUnit) { u.Declarations[1].Kind = model.DeclarationProcedure },
+		"qualified variable":          func(u *model.ParsedUnit) { u.Declarations[1].Qualified = true },
+		"qualified procedure":         func(u *model.ParsedUnit) { u.Declarations[0].Qualified = true },
+		"nested, but not qualified":   func(u *model.ParsedUnit) { u.Declarations[5].Qualified = false },
 		"variable without a kind":     func(u *model.ParsedUnit) { u.Declarations[1].VariableKind = nil },
 		"unknown kind":                func(u *model.ParsedUnit) { u.Declarations[1].Kind = "" },
 		"prototype without a linkage": func(u *model.ParsedUnit) { u.Declarations[3].Linkage = nil },
 		"prototype without a name":    func(u *model.ParsedUnit) { u.Declarations[3].LinkageName = nil },
 		"negative owner of a call":    func(u *model.ParsedUnit) { u.References[0].Owner = -1 },
-		"unknown owner of a call":     func(u *model.ParsedUnit) { u.References[0].Owner = 6 },
+		"unknown owner of a call":     func(u *model.ParsedUnit) { u.References[0].Owner = 7 },
 		"call in a structure":         func(u *model.ParsedUnit) { u.References[0].Owner = 5; u.References[0].Scope = []string{"S"} },
 		"other scope of a call":       func(u *model.ParsedUnit) { u.References[0].Scope = []string{"Q"} },
 	} {
-		order := source("ORDER.rpgle", "dcl-proc p; dcl-s x ind; dcl-s y ind; a(); end-proc; dcl-pr q end-pr; dcl-ds s; end-ds;")
+		order := source("ORDER.rpgle", "dcl-proc p; dcl-s x ind; dcl-s y ind; a(); end-proc; dcl-pr q end-pr; dcl-ds s qualified; dcl-ds n; end-ds; end-ds;")
 		change(order.Unit)
 		files, err := ResolveIncludes([]Source{order})
 		if err != nil {

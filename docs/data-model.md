@@ -749,6 +749,7 @@ Parsers produce these types and only the Symbol Resolver reads them. They are in
 | `owner` | integer | Number of the innermost enclosing declaration in `declarations`, counted from 1; 0 at file level. It tells declarations with the same name apart |
 | `location` | SourceLocation | Declaration |
 | `variableKind`, `dataType` | enum, string | Variables only |
+| `qualified` | boolean | Data structures only: `true` if the subfields can only be used together with its name. Always `true` for a structure inside another one |
 | `value` | NameExpression or null | Constants only: the literal value, if it can be used as a name |
 | `linkage` | enum or null | `PROGRAM` or `PROCEDURE` for prototypes; `PROCEDURE` for exported procedures |
 | `linkageName` | NameExpression or null | External name |

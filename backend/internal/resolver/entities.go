@@ -156,6 +156,10 @@ func exportedName(d *model.Declaration) *string {
 func checkUnit(unit *model.ParsedUnit) error {
 	for i, d := range unit.Declarations {
 		isValid := d.Owner >= 0 && d.Owner <= i && hasScope(unit, d.Owner, d.Scope)
+		isStructure := d.VariableKind != nil && *d.VariableKind == model.VariableKindDataStructure
+		if isNested := isValid && d.Owner > 0 && unit.Declarations[d.Owner-1].Kind == model.DeclarationVariable; d.Qualified && !isStructure || isNested && isStructure && !d.Qualified {
+			isValid = false
+		}
 		switch d.Kind {
 		case model.DeclarationProcedure:
 			isValid = isValid && d.Owner == 0

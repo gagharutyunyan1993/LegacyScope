@@ -143,6 +143,11 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 			d.Kind == model.DeclarationProcedure && d.Linkage != nil && *d.Linkage != model.LinkageProcedure {
 			t.Fatalf("%q: the fields of %s do not fit", text, what)
 		}
+		isStructure := isVariable && *d.VariableKind == model.VariableKindDataStructure
+		isNested := isStructure && d.Owner > 0 && unit.Declarations[d.Owner-1].Kind == model.DeclarationVariable
+		if d.Qualified && !isStructure || isNested && !d.Qualified {
+			t.Fatalf("%q: %s has the wrong value Qualified %t", text, what, d.Qualified)
+		}
 		if d.DataType != nil && (*d.DataType == "" || strings.Contains(*d.DataType, "\n")) {
 			t.Fatalf("%q: %s has a wrong type", text, what)
 		}

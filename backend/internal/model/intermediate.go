@@ -40,6 +40,7 @@ type Declaration struct {
 	Location     SourceLocation
 	VariableKind *VariableKind   // variables only
 	DataType     *string         // variables only
+	Qualified    bool            // data structures only: subfields can only be used together with its name
 	Value        *NameExpression // constants only: the literal, if it can be used as a name
 	Linkage      *Linkage        // prototypes and exported procedures only
 	LinkageName  *NameExpression // external name

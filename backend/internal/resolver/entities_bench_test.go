@@ -29,7 +29,7 @@ func (f declaring) add(owner int, d model.Declaration) int {
 }
 
 func (f declaring) variable(owner int, name string, kind model.VariableKind) int {
-	return f.add(owner, model.Declaration{Kind: model.DeclarationVariable, Name: name, VariableKind: &kind, DataType: new("char(10)")})
+	return f.add(owner, model.Declaration{Kind: model.DeclarationVariable, Name: name, VariableKind: &kind, DataType: new("char(10)"), Qualified: kind == model.VariableKindDataStructure})
 }
 
 func (f declaring) procedure(name string) int {

@@ -25,7 +25,12 @@ type scope struct {
 	file   int         // index of the file
 	parent *scope      // nil for a file
 	owner  model.Owner // the entity that the scope belongs to
+	isOpen bool        // data structures that are not qualified: the names can also be used outside
 	names  map[string]declared
+
+	// fields contains the subfields of the open data structures in this scope.
+	// They belong to their structure, but their names can be used here.
+	fields map[string]*symbol
 }
 
 // declared is what a name stands for in one scope. A procedure and its
@@ -85,7 +90,27 @@ func (s *scope) declare(added *symbol) (first *symbol) {
 		s.names = map[string]declared{}
 	}
 	s.names[added.Name] = names
+	if s.isOpen && s.parent.fields[added.Name] == nil {
+		if s.parent.fields == nil {
+			s.parent.fields = map[string]*symbol{}
+		}
+		s.parent.fields[added.Name] = added
+	}
 	return nil
+}
+
+// find returns what a name stands for in this scope, without the scopes
+// around it, or nil. A procedure comes before its prototype, and a name that
+// is declared here before a subfield that can be used here.
+func (s *scope) find(name string) *symbol {
+	names := s.names[name]
+	switch {
+	case names.entity != nil:
+		return names.entity
+	case names.prototype != nil:
+		return names.prototype
+	}
+	return s.fields[name]
 }
 
 // describes reports whether a prototype can be that of the entity with the
@@ -100,7 +125,7 @@ func describes(prototype, entity *symbol) bool {
 func (s *symbol) setEntity(entity model.Owner) *scope {
 	s.id = entity.ID()
 	if s.Kind == model.DeclarationProcedure || *s.VariableKind == model.VariableKindDataStructure {
-		s.inside = &scope{file: s.scope.file, parent: s.scope, owner: entity}
+		s.inside = &scope{file: s.scope.file, parent: s.scope, owner: entity, isOpen: s.Kind == model.DeclarationVariable && !s.Qualified}
 	}
 	return s.inside
 }

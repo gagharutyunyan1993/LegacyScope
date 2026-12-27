@@ -68,6 +68,7 @@ func (p *parser) addDataStructure(s statement) (rest []lexer.Token) {
 		unknown: d.damaged && d.name == "",
 	}
 	_, b.canNest = findKeyword(d.attributes, "qualified")
+	isQualified := b.canNest || likeDS || likeRecord // these two imply it
 	if len(p.blocks) > 0 {
 		if parent := &p.blocks[len(p.blocks)-1]; parent.skipping {
 			if hasSubfields {
@@ -76,7 +77,7 @@ func (p *parser) addDataStructure(s statement) (rest []lexer.Token) {
 			return rest
 		} else if parent.kind == blockDataStructure {
 			b.depth = parent.depth + 1
-			b.canNest = true // a nested structure is always qualified
+			b.canNest, isQualified = true, true // a nested structure always is
 		}
 	}
 	if !d.damaged && b.depth <= maxNesting {
@@ -89,7 +90,10 @@ func (p *parser) addDataStructure(s statement) (rest []lexer.Token) {
 		}
 	} else if d.name != "" && (!d.damaged || hasSubfields) {
 		// A damaged structure is still declared if it owns subfields.
-		p.declareVariable(d, model.VariableKindDataStructure, nil, nil)
+		p.declare(model.Declaration{
+			Kind: model.DeclarationVariable, Name: normalize(d.name), Location: d.location,
+			VariableKind: new(model.VariableKindDataStructure), Qualified: isQualified,
+		})
 	}
 	if hasSubfields {
 		p.open(b, normalize(d.name))

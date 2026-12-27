@@ -87,6 +87,8 @@ func FuzzScopes(f *testing.F) {
 				d.Kind, d.Linkage, d.LinkageName = model.DeclarationPrototype, new(model.LinkageProgram), &model.NameExpression{}
 			case 4, 5:
 				d.Kind, d.VariableKind = model.DeclarationVariable, new(model.VariableKindDataStructure)
+				// Structures inside others always are.
+				d.Qualified = kind == 4 || d.Owner > 0 && unit.Declarations[d.Owner-1].Kind == model.DeclarationVariable
 			default:
 				d.Kind, d.VariableKind = model.DeclarationVariable, new(model.VariableKindVariable)
 			}

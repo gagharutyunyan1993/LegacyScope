@@ -81,8 +81,11 @@ func process(files project, file model.SourceFile, parse parser.Func) (resolver.
 		return resolver.Source{}, err
 	}
 	file.Status = model.SourceStatusParsed
-	unit := parse(file, data.Text)
-	return resolver.Source{File: file, Unit: &unit}, nil
+	unit := parseSafely(parse, file, data.Text)
+	if unit == nil {
+		return withoutUnit(file, model.SourceStatusFailed, model.DiagnosticParserFailure)
+	}
+	return resolver.Source{File: file, Unit: unit}, nil
 }
 
 // withoutUnit returns a file that was not parsed, with the reason.
@@ -97,6 +100,8 @@ func withoutUnit(file model.SourceFile, status model.SourceStatus, reason model.
 		message = "The file cannot be read."
 	case model.DiagnosticInvalidEncoding:
 		message = "The file is not valid UTF-8 text or contains a NUL byte."
+	case model.DiagnosticParserFailure:
+		message = "The parser failed unexpectedly."
 	}
 	diagnostic, err := model.NewDiagnostic(reason, file.ID, nil, message)
 	if err != nil {

@@ -145,7 +145,7 @@ warning: a\\nb.rpgle: UNREADABLE_FILE: C:\x
 }
 
 func TestErrorsOfComponents(t *testing.T) {
-	const exists = "legacyscope: report file \"r.json\" already exists.\nUse --overwrite to replace it.\n"
+	const exists = "legacyscope: report file \"r.json\" already exists.\n"
 	reportFile := func(err error) error { return fmt.Errorf("report file %q: %w", "r.json", err) }
 	busy := errors.New("busy")
 	for name, tt := range map[string]struct {
@@ -158,10 +158,11 @@ func TestErrorsOfComponents(t *testing.T) {
 		"several reasons":                      {false, errors.Join(errors.New("one\x1b"), errors.New("two")), nil, 1, `legacyscope: one\x1b; two` + "\n"},
 		"no hint for an error of the analysis": {false, fs.ErrExist, nil, 1, "legacyscope: file already exists\n"},
 		"report":                               {false, nil, reportFile(errors.New("it is read-only")), 1, "legacyscope: report file \"r.json\": it is read-only\n"},
-		"existing":                             {false, nil, reportFile(fs.ErrExist), 1, exists},
-		"existing, replaced":                   {true, nil, reportFile(fs.ErrExist), 1, "legacyscope: report file \"r.json\": file already exists\n"},
-		"appeared at the end":                  {false, nil, reportFile(&os.LinkError{Op: "link", Old: "a", New: "b", Err: fs.ErrExist}), 1, "legacyscope: report file \"r.json\": link a b: file already exists\nUse --overwrite to replace it.\n"},
-		"and a temporary file":                 {false, nil, reportFile(errors.Join(fs.ErrExist, busy)), 1, "legacyscope: report file \"r.json\": file already exists; busy\nUse --overwrite to replace it.\n"},
+		"existing":                             {false, nil, reportFile(report.ErrWouldOverwrite), 1, exists + "Use --overwrite to replace it.\n"},
+		"existing, not cleaned up":             {false, nil, reportFile(errors.Join(report.ErrWouldOverwrite, busy)), 1, "legacyscope: report file \"r.json\": it would be replaced: file already exists; busy\nUse --overwrite to replace it.\n"},
+		"appeared at the end":                  {false, nil, reportFile(fs.ErrExist), 1, exists + "Check the destination and try again.\n"},
+		"appeared at the end, not cleaned up":  {false, nil, reportFile(errors.Join(fs.ErrExist, busy)), 1, "legacyscope: report file \"r.json\": file already exists; busy\nCheck the destination and try again.\n"},
+		"appeared at the end, replaced":        {true, nil, reportFile(&os.LinkError{Op: "rename", Old: "a", New: "b", Err: fs.ErrExist}), 1, "legacyscope: report file \"r.json\": rename a b: file already exists\n"},
 		"temporary file left":                  {false, nil, reportFile(fmt.Errorf("%w: %w", report.ErrTemporaryFileLeft, busy)), 0, "warning: report file \"r.json\": the report is complete, but its temporary file was not removed: busy\n"},
 		"temporary file, exists?":              {false, nil, reportFile(fmt.Errorf("%w: %w", report.ErrTemporaryFileLeft, fs.ErrExist)), 0, "warning: report file \"r.json\": the report is complete, but its temporary file was not removed: file already exists\n"},
 	} {

@@ -173,7 +173,7 @@ func TestModes(t *testing.T) {
 		noError(t, os.WriteFile("file", []byte(content), 0o666))
 		want := tree(t)
 		var standard WriteMode
-		if err := WriteFile("file", "project", result, standard); !errors.Is(err, fs.ErrExist) {
+		if err := WriteFile("file", "project", result, standard); !errors.Is(err, fs.ErrExist) || !errors.Is(err, ErrWouldOverwrite) {
 			t.Errorf("got %v", err)
 		}
 		checkTree(t, want)
@@ -428,11 +428,16 @@ func TestReportIsOpenDuringCleanup(t *testing.T) {
 }
 
 // Nothing that appears after the last check is replaced in the mode CreateOnly.
+// Nobody knows whether it could be, so the error is not ErrWouldOverwrite.
 func TestFileAppearsBeforePublication(t *testing.T) {
 	for name, appear := range map[string]func(t testing.TB){
-		"report":            func(t testing.TB) { noError(t, os.WriteFile("report.json", []byte(previous), 0o666)) },
-		"empty file":        func(t testing.TB) { noError(t, os.WriteFile("report.json", nil, 0o666)) },
-		"directory":         func(t testing.TB) { noError(t, os.Mkdir("report.json", 0o777)) },
+		"report":     func(t testing.TB) { noError(t, os.WriteFile("report.json", []byte(previous), 0o666)) },
+		"empty file": func(t testing.TB) { noError(t, os.WriteFile("report.json", nil, 0o666)) },
+		"directory":  func(t testing.TB) { noError(t, os.Mkdir("report.json", 0o777)) },
+		"read-only file": func(t testing.TB) {
+			noError(t, os.WriteFile("report.json", []byte(previous), 0o444))
+			t.Cleanup(func() { os.Chmod("report.json", 0o666) }) // Windows cannot remove it otherwise
+		},
 		"linked directory":  func(t testing.TB) { linkDirectory(t, "outside", "report.json") },
 		"hard link":         func(t testing.TB) { noError(t, os.Link("project/src/ORDER.sqlrpgle", "report.json")) },
 		"link to a report":  func(t testing.TB) { linkFile(t, "project/reports/analysis.json", "report.json") },
@@ -446,7 +451,7 @@ func TestFileAppearsBeforePublication(t *testing.T) {
 				want = withoutTemporary(tree(t))
 			}}
 			err := writeFile(files, "report.json", "project", projectResult("demo"), CreateOnly)
-			if !errors.Is(err, fs.ErrExist) || strings.Contains(err.Error(), "hard link") {
+			if err != fs.ErrExist { // without the names of the temporary file
 				t.Errorf("got %v", err)
 			}
 			checkTree(t, want)
@@ -466,6 +471,27 @@ func TestFileAppearsBeforePublication(t *testing.T) {
 func withoutTemporary(files map[string]string) map[string]string {
 	maps.DeleteFunc(files, func(path, _ string) bool { return strings.HasPrefix(filepath.Base(path), ".legacyscope-report-") })
 	return files
+}
+
+// A conflict and a failed cleanup are both reported.
+func TestConflictAndFailureOfCleanup(t *testing.T) {
+	appear := func() { noError(t, os.WriteFile("report.json", []byte(previous), 0o666)) }
+	for _, tt := range []struct {
+		files *faultyFiles
+		seen  bool // by the check
+	}{
+		{&faultyFiles{operation: "Remove", onClose: appear}, true},
+		{&faultyFiles{operation: "Remove", onPublish: appear}, false},
+	} {
+		newProject(t)
+		err := writeFile(tt.files, "report.json", "project", projectResult("demo"), CreateOnly)
+		if !errors.Is(err, fs.ErrExist) || errors.Is(err, ErrWouldOverwrite) != tt.seen || !errors.Is(err, errDiskFull) || errors.Is(err, ErrTemporaryFileLeft) {
+			t.Errorf("got %v", err)
+		}
+		if got := tree(t)["report.json"]; got != previous {
+			t.Errorf("got %q", got)
+		}
+	}
 }
 
 func TestFailureOfCleanup(t *testing.T) {
@@ -517,6 +543,9 @@ func TestDestinationIsCheckedAgain(t *testing.T) {
 			err := writeFile(files, "report.json", "project", projectResult("demo"), mode)
 			if tt.want == accepted && mode == CreateOnly {
 				checkReason(t, err, exists)
+				if err != ErrWouldOverwrite { // the check has seen the file
+					t.Errorf("got %v", err)
+				}
 			} else {
 				checkReason(t, err, tt.want)
 			}

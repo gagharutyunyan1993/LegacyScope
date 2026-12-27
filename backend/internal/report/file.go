@@ -15,11 +15,18 @@ const tempPattern = ".legacyscope-report-*.tmp"
 type WriteMode uint8
 
 const (
-	// CreateOnly never replaces a file. The error is fs.ErrExist.
+	// CreateOnly never replaces a file. The error is fs.ErrExist, and also
+	// ErrWouldOverwrite if Overwrite would replace the file.
 	CreateOnly WriteMode = iota
 	// Overwrite replaces an existing file, whatever it contains.
 	Overwrite
 )
+
+// ErrWouldOverwrite means that the path leads to an existing file which the mode
+// Overwrite would replace: only the mode CreateOnly forbids it. It is also an
+// fs.ErrExist. That error alone means that something has taken the name directly
+// before the report got it, and that it is not known what it is.
+var ErrWouldOverwrite = fmt.Errorf("it would be replaced: %w", fs.ErrExist)
 
 // ErrTemporaryFileLeft means that the report was created and is complete, but
 // has a second, temporary name that could not be removed.
@@ -69,7 +76,10 @@ func writeFile(files fileSystem, outputPath, projectRoot string, result *model.A
 		return nil // the temporary name is gone
 	}
 	removeErr := files.Remove(temp.Name())
-	if err == nil && removeErr != nil {
+	switch {
+	case removeErr == nil:
+		return err // Join would wrap even a single error
+	case err == nil:
 		return fmt.Errorf("%w: %w", ErrTemporaryFileLeft, removeErr)
 	}
 	return errors.Join(err, removeErr)
@@ -83,10 +93,13 @@ func publish(files fileSystem, from, to string, mode WriteMode) error {
 		return files.Rename(from, to)
 	}
 	err := files.Link(from, to)
-	if err != nil && !errors.Is(err, fs.ErrExist) {
-		err = fmt.Errorf("cannot create the file with a hard link, which protects existing files: %w", err)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, fs.ErrExist):
+		return fs.ErrExist // the name of the temporary file would only confuse
 	}
-	return err
+	return fmt.Errorf("cannot create the file with a hard link, which protects existing files: %w", err)
 }
 
 // writeTemp writes and closes the temporary file. It gets the permissions of

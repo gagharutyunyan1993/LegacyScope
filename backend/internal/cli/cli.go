@@ -107,15 +107,22 @@ func writeFile(req request, result *model.AnalysisResult, stderr io.Writer, o op
 	case errors.Is(err, report.ErrTemporaryFileLeft):
 		fmt.Fprintf(stderr, "warning: %s\n", oneLine(err))
 		return exitOK // the report is complete
+	case errors.Is(err, report.ErrWouldOverwrite):
+		return existsError(stderr, req.output, err, "Use --overwrite to replace it.")
 	case mode == report.CreateOnly && errors.Is(err, fs.ErrExist):
-		reason := oneLine(err)
-		if errors.Unwrap(err) == fs.ErrExist { // there is nothing else to say
-			reason = fmt.Sprintf("report file %q already exists.", req.output)
-		}
-		fmt.Fprintf(stderr, "legacyscope: %s\nUse --overwrite to replace it.\n", reason)
-		return exitFatal
+		// It can be something that --overwrite does not replace either.
+		return existsError(stderr, req.output, err, "Check the destination and try again.")
 	}
 	return fatalError(stderr, err)
+}
+
+func existsError(stderr io.Writer, output string, err error, advice string) int {
+	reason := oneLine(err)
+	if cause := errors.Unwrap(err); cause == report.ErrWouldOverwrite || cause == fs.ErrExist { // there is nothing else to say
+		reason = fmt.Sprintf("report file %q already exists.", output)
+	}
+	fmt.Fprintf(stderr, "legacyscope: %s\n%s\n", reason, advice)
+	return exitFatal
 }
 
 // show writes a text that the user asked for.

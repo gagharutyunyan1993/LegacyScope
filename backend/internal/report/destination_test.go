@@ -2,6 +2,7 @@ package report
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -197,6 +198,17 @@ func TestDestinations(t *testing.T) {
 			}
 			d := destination{mode: Overwrite, files: osFiles{}, path: tt.output, root: "project", sources: sourceFiles}
 			info, err := d.check()
+
+			// ErrWouldOverwrite says that the other mode is the only thing
+			// that is missing.
+			d.mode = CreateOnly
+			_, createErr := d.check()
+			if want := err == nil && info != nil; errors.Is(createErr, ErrWouldOverwrite) != want {
+				t.Errorf("CreateOnly: got %v, but %v for Overwrite", createErr, err)
+			} else if !want && fmt.Sprint(createErr) != fmt.Sprint(err) {
+				t.Errorf("CreateOnly: got %v, want %v", createErr, err)
+			}
+
 			if tt.want == anyReason && err != nil {
 				return
 			}

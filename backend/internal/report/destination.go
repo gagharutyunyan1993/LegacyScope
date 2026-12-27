@@ -106,7 +106,7 @@ func (d destination) check() (fs.FileInfo, error) {
 		return nil, err
 	}
 	if existing != nil && d.mode == CreateOnly {
-		return nil, fs.ErrExist // after the reasons that apply to both modes
+		return nil, ErrWouldOverwrite // after the reasons that apply to both modes
 	}
 	return existing, nil
 }

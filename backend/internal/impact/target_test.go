@@ -65,10 +65,10 @@ func TestInvalidTargets(t *testing.T) {
 		"file:none":      "role",
 		"column:T.NEW":   "all columns", // the table is used, but every column is named
 		"column:EMPTY.X": "all columns",
-		"column:NONE.X":  "table",
-		"column:A.X":     "table",
-		"column:s.t.NEW": "table",        // the case matters
-		"column:S%2et.X": "not a column", // not the canonical form
+		"column:NONE.X":  "neither does its table",
+		"column:A.X":     "neither does its table",
+		"column:s.t.NEW": "neither does its table", // the case matters
+		"column:S%2et.X": "not a column",           // not the canonical form
 		"column:S.T.":    "not a column",
 		"column:T":       "not a column",
 	} {

@@ -184,10 +184,16 @@ func FuzzAnalyzeDeterminism(f *testing.F) {
 		writePair(t, two, string(a), string(b))
 		first, err := Analyze(one, Options{})
 		noError(t, err)
-		options := Options{OnNotice: func(Notice) {}}
+		// The callback of the second analysis overwrites its settings.
+		var options Options
+		options.OnNotice = func(Notice) {
+			if options.Target != nil {
+				*options.Target = "\xff"
+			}
+		}
 		if existing, _ := targetsOf(first); len(existing) > 2 { // the first two are the files
 			options.Target = &existing[2+int(choice)%(len(existing)-2)]
-			if first, err = Analyze(one, Options{Target: options.Target}); err != nil {
+			if first, err = Analyze(one, Options{Target: new(*options.Target)}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -210,6 +216,7 @@ func FuzzAnalyzeOptions(f *testing.F) {
 	}
 	root := f.TempDir()
 	writePair(f, root, valid, "**FREE\nexec sql select * into :x from T;\na();\n")
+	noError(f, os.WriteFile(filepath.Join(root, "c.rpgle"), []byte{0xFF}, 0o666)) // causes a notice
 	f.Fuzz(func(t *testing.T, name, target, analyzer string, given uint8) {
 		options := Options{AnalyzerVersion: analyzer}
 		isValid, isTarget := utf8.ValidString(analyzer), true
@@ -223,7 +230,16 @@ func FuzzAnalyzeOptions(f *testing.F) {
 			// Only columns of T can be targets without being in the code.
 			isTarget = target == "program:A" || target == "program:B" || target == "table:T" || strings.HasPrefix(target, "column:T.")
 		}
+		givenName, givenTarget, calls := name, target, 0
+		options.OnNotice = func(Notice) {
+			calls++
+			name, target = analyzer+"\xff", name
+		}
 		result, err := Analyze(root, options)
+		name, target = givenName, givenTarget // the options point to them
+		if isValid != (calls == 1) {
+			t.Errorf("got %d calls", calls)
+		}
 		if (err == nil) != (result != nil) {
 			t.Fatalf("got %v and %v", result, err)
 		}

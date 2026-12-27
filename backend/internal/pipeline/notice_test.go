@@ -131,6 +131,32 @@ type uncomparable []string
 
 func (u uncomparable) Error() string { return u[0] }
 
+// Nothing of a source or of the location of the project gets into a notice.
+func TestNoticesDoNotQuoteTheSource(t *testing.T) {
+	root := writeProject(t, map[string]string{"a.rpgle": "secret\xff", "b.rpgle": "secret\x00", "c.rpgle": "\xffsecret\x00"})
+	var got []Notice
+	result, err := Analyze(root, Options{OnNotice: func(n Notice) { got = append(got, n) }})
+	noError(t, err)
+	want := []Notice{
+		{model.DiagnosticInvalidEncoding, "a.rpgle", "not valid UTF-8 text"},
+		{model.DiagnosticInvalidEncoding, "b.rpgle", "contains a NUL byte"},
+		{model.DiagnosticInvalidEncoding, "c.rpgle", "not valid UTF-8 text"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %+v", got)
+	}
+	text := write(t, result)
+	for _, private := range []string{"secret", filepath.Base(root)} {
+		if strings.Contains(text, private) {
+			t.Errorf("%q is in the report", private)
+		}
+	}
+	// The report has one text for both reasons.
+	if d := result.Diagnostics; len(d) != 3 || d[0].Message != d[1].Message {
+		t.Errorf("got the diagnostics %+v", d)
+	}
+}
+
 // The real messages of the system are kept.
 func TestReasonOfTheSystem(t *testing.T) {
 	root := writeProject(t, map[string]string{"dir/APP.rpgle": valid})

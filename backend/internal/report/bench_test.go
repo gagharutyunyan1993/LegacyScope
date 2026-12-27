@@ -1,7 +1,9 @@
 package report
 
 import (
+	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -110,6 +112,72 @@ func BenchmarkReportUnicode(b *testing.B) {
 }
 func BenchmarkReportEscaping(b *testing.B)   { benchmarkReport(b, text("\"\\\n\t\x00\x1b", 1<<20)) }
 func BenchmarkReportDeepImpact(b *testing.B) { benchmarkReport(b, deepImpact(2000)) }
+
+func benchmarkFile(b *testing.B, result model.AnalysisResult, overwrite bool) {
+	newProject(b)
+	var size counter
+	noError(b, Write(&size, &result))
+	noError(b, WriteFile("report.json", "project", &result))
+	b.SetBytes(int64(size))
+	b.ReportAllocs()
+	for b.Loop() {
+		if !overwrite {
+			noError(b, os.Remove("report.json"))
+		}
+		noError(b, WriteFile("report.json", "project", &result))
+	}
+}
+
+func BenchmarkWriteFileSmall(b *testing.B) {
+	benchmarkFile(b, read(b, golden(b, "impact.json")), false)
+}
+func BenchmarkWriteFileOverwrite(b *testing.B) {
+	benchmarkFile(b, read(b, golden(b, "impact.json")), true)
+}
+func BenchmarkWriteFileUnicode(b *testing.B) {
+	benchmarkFile(b, text("Привет Հայաստան 日本語 😀 \u2028", 1<<20), false)
+}
+
+// The files of the large report are not on the disk, so this measures the
+// writing.
+func BenchmarkWriteFileLarge(b *testing.B) { benchmarkFile(b, large(20_000), false) }
+
+func BenchmarkWriteFileManySources(b *testing.B) {
+	for _, count := range []int{100, 1000, 10_000} {
+		newProject(b)
+		result := model.NewAnalysisResult("1.0", "0.1.0")
+		for i := range count {
+			dir := "src/" + strconv.Itoa(i/100)
+			path := dir + "/PROGRAM" + strconv.Itoa(i) + ".rpgle"
+			noError(b, os.MkdirAll("project/"+dir, 0o777))
+			noError(b, os.WriteFile("project/"+path, nil, 0o666))
+			result.Files = append(result.Files, model.SourceFile{ID: model.FileID(path), Path: path, Language: model.LanguageRPGLE, Status: model.SourceStatusParsed})
+		}
+		for _, output := range []string{"new.json", "project/reports/analysis.json"} {
+			name := map[bool]string{true: "new", false: "overwrite"}[output == "new.json"]
+			b.Run(fmt.Sprintf("files=%d/%s/check", count, name), func(b *testing.B) {
+				d := destination{files: osFiles{}, path: output, root: "project", sources: result.Files}
+				for b.Loop() {
+					_, err := d.check()
+					noError(b, err)
+				}
+			})
+			b.Run(fmt.Sprintf("files=%d/%s/file", count, name), func(b *testing.B) {
+				for b.Loop() {
+					noError(b, WriteFile(output, "project", &result))
+					if output == "new.json" {
+						noError(b, os.Remove(output))
+					}
+				}
+			})
+		}
+		b.Run(fmt.Sprintf("files=%d/serialize", count), func(b *testing.B) {
+			for b.Loop() {
+				noError(b, Write(io.Discard, &result))
+			}
+		})
+	}
+}
 
 // Eight times as much data must not take much more than eight times as long,
 // and the memory must not depend on the size of the report.

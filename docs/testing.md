@@ -9,6 +9,7 @@ This document describes the checks of the analysis core, how to run them, and th
 | Functional | Results, diagnostics, positions, owners, order, damaged sources, safety of files | `Test...` | Always |
 | Memory | Allocated memory, its growth with the input, texts that are kept too long | `TestMemory...`, `TestAllocations...`, `TestTextsAreNotKept` | Always |
 | Performance | Time, and its growth with the input | `TestPerformance...` in `performance_test.go` | Only with the build tag `performance` |
+| Correctness | Precision, recall and impact of 181 scenarios with [independent expectations](correctness-audit.md) | `tests/correctness/` | Always |
 | Integration | Complete reports of generated projects with up to 1,002 files, made by the compiled program | `tests/integration/` | Small projects always, large ones only with the build tag `integration` |
 | Benchmarks | Exact figures for comparisons; they never fail | `Benchmark...` | Only with `-bench` |
 | Fuzzing | Rules that hold for any input | `Fuzz...` | The seeds always, new inputs only with `-fuzz` |

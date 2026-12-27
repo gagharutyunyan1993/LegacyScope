@@ -80,6 +80,7 @@ go test -tags=integration -count=1 ./tests/integration
 - [Impact analysis](docs/impact-analysis.md): targets, reverse search, choice of the path and completeness
 - [JSON report](docs/json-report.md): canonical format, errors, and safe replacement of report files
 - [Testing](docs/testing.md): functional, memory and performance checks, fuzzing, race detector and rules for new tests
+- [Correctness audit](docs/correctness-audit.md): how many dependencies are found, missed and invented, with known defects
 - [Integration testing](docs/integration-testing.md): generated large projects, their control numbers and changes between runs
 - [MVP scope](docs/mvp-scope.md): what the first version supports
 - [Architecture decisions](docs/adr/): why the project is built the way it is
@@ -91,7 +92,7 @@ go test -tags=integration -count=1 ./tests/integration
 |---|---|
 | `backend/cmd/` | Entry point of the command-line tool |
 | `backend/internal/` | Analysis core |
-| `backend/tests/` | Expected analysis results and integration tests |
+| `backend/tests/` | Expected analysis results, the correctness audit and integration tests |
 | `frontend/` | Web interface |
 | `samples/` | Sample RPGLE, COBOL and SQL sources |
 | `docs/` | Project documentation |

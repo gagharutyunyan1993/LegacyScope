@@ -77,7 +77,7 @@ Identifiers are opaque to consumers. Use entity fields instead of splitting an i
 
 ### JSON format
 
-The report has one canonical form:
+The report has one canonical form. How it is written is described in [JSON Report](json-report.md).
 
 | Property | Rule |
 |---|---|
@@ -87,7 +87,7 @@ The report has one canonical form:
 | Empty arrays | `[]` |
 | Line breaks | LF on every platform, including on standard output |
 | End of file | Exactly one LF |
-| Encoding | UTF-8 without a byte order mark |
+| Encoding | UTF-8 without a byte order mark. Text that is not valid UTF-8 is an error |
 | Escaped characters | Only `"`, `\` and U+0000–U+001F. `\b`, `\f`, `\n`, `\r` and `\t` use the short form, the others `\u` and four lower-case hexadecimal digits |
 | All other characters | Written as they are, including `/` and non-ASCII characters |
 | Numbers | Integers only |

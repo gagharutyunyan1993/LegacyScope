@@ -146,8 +146,10 @@ The contract and the algorithm are described in [Impact Analysis](impact-analysi
 | **Input** | `AnalysisResult` |
 | **Output** | JSON document in the [canonical format](data-model.md#json-format) |
 | **Depends on** | Data model |
-| **Error handling** | Output cannot be written: fatal. An output path that is one of the analyzed source files is rejected |
+| **Error handling** | Output cannot be written, or a text is not valid UTF-8: fatal. An output path that is one of the analyzed source files is rejected |
 | **Boundaries** | Does no analysis and keeps the order and numbers of the resolver. Contains paths and line numbers but no source text |
+
+The contract is described in [JSON Report](json-report.md).
 
 ## Error policy
 
@@ -175,7 +177,7 @@ The core is written in Go; [ADR-001](adr/001-go-implementation.md) explains why.
 | `internal/graph/` | Dependency Graph; see [Dependency Graph](dependency-graph.md) |
 | `internal/impact/` | Impact Analyzer; see [Impact Analysis](impact-analysis.md) |
 | `internal/pipeline/` | Analysis pipeline: runs the components and collects diagnostics |
-| `internal/report/` | JSON Report |
+| `internal/report/` | JSON Report; see [JSON Report](json-report.md) |
 | `tests/fixtures/expected/` | Expected results of the [reference samples](../samples/rpgle/README.md) |
 
 Packages that do not exist yet contain only a `.gitkeep` file.

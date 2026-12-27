@@ -50,6 +50,6 @@ Limitations and how to handle them:
 
 - **No exhaustive matching.** The compiler does not report a missing case for a new enum value. Tests must cover every value.
 - **Map iteration order is random.** Report data must never depend on it. Lists are sorted before they are written.
-- **`encoding/json` does not produce the [canonical format](../data-model.md#json-format) by default.** It escapes `<`, `>` and `&` unless `SetEscapeHTML(false)` is used, and it always escapes U+2028 and U+2029, which the format requires to be written as they are. The `report` package must handle this and test it.
+- **`encoding/json` cannot produce the [canonical format](../data-model.md#json-format).** It always escapes U+2028 and U+2029, which the format requires to be written as they are, writes `nil` lists as `null` and replaces invalid UTF-8 without an error. The `report` package therefore uses `encoding/json/v2`, which is part of the standard library since Go 1.27; see [JSON Report](../json-report.md#implementation). It is not available in a build with `GOEXPERIMENT=nojsonv2`.
 - **Panics.** An unexpected failure in a parser is a panic. The pipeline must recover from it for each file and report `PARSER_FAILURE`. A panic in another goroutine cannot be recovered from outside, so parallel parsing must recover inside each goroutine.
 - **Smaller AI ecosystem.** AI features can use the JSON report from a separate process in any language.

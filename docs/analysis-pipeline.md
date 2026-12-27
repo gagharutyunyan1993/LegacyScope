@@ -223,7 +223,7 @@ The result shows what **may** be affected. It does not check whether a particula
 
 ### 9. Write JSON report
 
-The report is written in the [canonical JSON format](data-model.md#json-format). The order of the lists and the numbers of dependencies and diagnostics come from [stage 6](#6-resolve-references) and are not changed.
+The report is [written](json-report.md) in the [canonical JSON format](data-model.md#json-format). The order of the lists and the numbers of dependencies and diagnostics come from [stage 6](#6-resolve-references) and are not changed.
 
 ## Special cases
 

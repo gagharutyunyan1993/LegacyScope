@@ -35,6 +35,9 @@ func newSearch(g *graph.Graph, begin start) *search {
 	for _, id := range begin.entities {
 		s.add(reached{id: id})
 	}
+	if begin.owner != "" {
+		s.add(reached{id: begin.owner})
+	}
 	return s
 }
 
@@ -51,8 +54,21 @@ func (s *search) run() {
 				s.propose(next, reached{id: d.Source, distance: s.found[i].distance + 1, previous: i, dependency: d.ID})
 			}
 		}
+		s.addOwners(next)
 		s.rank(next)
 		first = next
+	}
+}
+
+// addOwners adds the owners of the procedures in the level that begins at the
+// given position. The way from a procedure to its owner is no dependency, so
+// both have the same path. The path of the procedure must therefore be known.
+func (s *search) addOwners(level int) {
+	for _, r := range s.found[level:] {
+		if owner, ok := s.graph.Owner(r.id); ok {
+			r.id = owner
+			s.propose(level, r)
+		}
 	}
 }
 

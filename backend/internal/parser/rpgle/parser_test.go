@@ -1,0 +1,250 @@
+package rpgle
+
+import (
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+
+	"legacyscope/internal/lexer"
+	"legacyscope/internal/model"
+)
+
+func sourceFile(path string) model.SourceFile {
+	return model.SourceFile{ID: model.FileID(path), Path: path, Language: model.LanguageRPGLE}
+}
+
+func describeName(name *model.NameExpression) string {
+	if name.Qualifier != nil {
+		return fmt.Sprintf("%s(%s:%s)", name.Kind, *name.Qualifier, name.Text)
+	}
+	return fmt.Sprintf("%s(%s)", name.Kind, name.Text)
+}
+
+// describeDeclaration writes a declaration as
+//
+//	KIND SCOPE/NAME type = value -> LINKAGE name @line-line
+//
+// without the parts that are nil.
+func describeDeclaration(d model.Declaration) string {
+	kind := string(d.Kind)
+	if d.VariableKind != nil {
+		kind = string(*d.VariableKind)
+	}
+	text := kind + " " + strings.Join(append(append([]string{}, d.Scope...), d.Name), "/")
+	if d.DataType != nil {
+		text += " " + *d.DataType
+	}
+	if d.Value != nil {
+		text += " = " + describeName(d.Value)
+	}
+	if d.Linkage != nil {
+		text += " -> " + string(*d.Linkage) + " " + describeName(d.LinkageName)
+	}
+	return fmt.Sprintf("%s @%d-%d", text, d.Location.StartLine, d.Location.EndLine)
+}
+
+func describeDeclarations(declarations []model.Declaration) string {
+	var lines []string
+	for _, d := range declarations {
+		lines = append(lines, describeDeclaration(d))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// describeCode writes the statements that are left for the next step as
+// SCOPE: STATEMENT.
+func describeCode(code []scopedStatement) string {
+	var lines []string
+	for _, c := range code {
+		lines = append(lines, strings.Join(c.Scope, "/")+": "+describe(c.statement))
+	}
+	return strings.Join(lines, "\n")
+}
+
+type parseCase struct {
+	name, source string
+	want         []string
+	diagnostics  []string
+	code         []string // not compared if nil
+}
+
+// checkParseFree parses fully free code. The line **FREE is added, so the code
+// starts on line 2.
+func checkParseFree(t *testing.T, tests []parseCase) {
+	t.Helper()
+	for i := range tests {
+		tests[i].source = freeLine + tests[i].source
+	}
+	checkParse(t, tests)
+}
+
+func checkParse(t *testing.T, tests []parseCase) {
+	t.Helper()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := parse("a.rpgle", tt.source)
+			unit := Parse(sourceFile("a.rpgle"), tt.source)
+			checkUnit(t, tt.source, unit)
+			if got, want := describeDeclarations(unit.Declarations), strings.Join(tt.want, "\n"); got != want {
+				t.Errorf("source\n%s\ngot\n%s\nwant\n%s", tt.source, got, want)
+			}
+			if got, want := describeDiagnostics(unit.Diagnostics), strings.Join(tt.diagnostics, "\n"); got != want {
+				t.Errorf("source\n%s\ngot diagnostics\n%s\nwant\n%s", tt.source, got, want)
+			}
+			if got, want := describeCode(p.code), strings.Join(tt.code, "\n"); tt.code != nil && got != want {
+				t.Errorf("source\n%s\ngot code\n%s\nwant\n%s", tt.source, got, want)
+			}
+		})
+	}
+}
+
+// checkUnit checks what must be true for the result of any text.
+func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
+	t.Helper()
+	lines := strings.Count(text, "\n") + 1
+	checkLocation := func(what string, location model.SourceLocation) {
+		if location.File != unit.Path || location.StartLine < 1 || location.EndLine < location.StartLine || location.EndLine > lines {
+			t.Fatalf("%q: %s has the location %+v", text, what, location)
+		}
+	}
+	if unit.Declarations == nil || unit.References == nil || unit.Diagnostics == nil {
+		t.Fatalf("%q: a list is nil", text)
+	}
+	if len(unit.References) != 0 {
+		t.Fatalf("%q: got references", text)
+	}
+	if unit.CopybookOnly != (lexer.DetectFormat(text) == lexer.FormatColumnLimited) {
+		t.Fatalf("%q: CopybookOnly is %t", text, unit.CopybookOnly)
+	}
+
+	// Names of everything that can own a declaration.
+	owners := map[string]bool{"": true}
+	line := 0
+	for _, d := range unit.Declarations {
+		what := describeDeclaration(d)
+		checkLocation(what, d.Location)
+		if d.Location.StartLine < line {
+			t.Fatalf("%q: %s is not in the order of the source", text, what)
+		}
+		line = d.Location.StartLine
+		if d.Name == "" || d.Name != strings.ToUpper(d.Name) || strings.ContainsAny(d.Name, " \n.") {
+			t.Fatalf("%q: %s has a wrong name", text, what)
+		}
+		if d.Scope == nil || !owners[strings.Join(d.Scope, "/")] {
+			t.Fatalf("%q: %s has an unknown owner", text, what)
+		}
+		isVariable := d.Kind == model.DeclarationVariable
+		if isVariable != (d.VariableKind != nil) || !isVariable && d.DataType != nil ||
+			d.Value != nil && *d.VariableKind != model.VariableKindConstant ||
+			(d.Linkage != nil) != (d.LinkageName != nil) || isVariable && d.Linkage != nil ||
+			d.Kind == model.DeclarationPrototype && d.Linkage == nil ||
+			d.Kind == model.DeclarationProcedure && d.Linkage != nil && *d.Linkage != model.LinkageProcedure {
+			t.Fatalf("%q: the fields of %s do not fit", text, what)
+		}
+		if d.DataType != nil && (*d.DataType == "" || strings.Contains(*d.DataType, "\n")) {
+			t.Fatalf("%q: %s has a wrong type", text, what)
+		}
+		for _, name := range []*model.NameExpression{d.Value, d.LinkageName} {
+			if name != nil && (name.Text == "" || name.Qualifier != nil && (name.Kind != model.NameLiteral || *name.Qualifier == "")) {
+				t.Fatalf("%q: %s has a wrong name expression", text, what)
+			}
+		}
+		if d.Kind == model.DeclarationProcedure || isVariable && *d.VariableKind == model.VariableKindDataStructure {
+			owners[strings.Join(append(append([]string{}, d.Scope...), d.Name), "/")] = true
+		}
+	}
+
+	line = 0
+	for _, d := range unit.Diagnostics {
+		if d.ID != "" || d.FileID != model.FileID(unit.Path) || d.Location == nil {
+			t.Fatalf("%q: wrong diagnostic %+v", text, d)
+		}
+		checkLocation(string(d.Code), *d.Location)
+		if d.Location.StartLine < line {
+			t.Fatalf("%q: diagnostics are not sorted", text)
+		}
+		line = d.Location.StartLine
+	}
+}
+
+func TestParse(t *testing.T) {
+	unit := Parse(sourceFile("lib/ORDER.rpgle"), "**FREE\ndcl-s total int(10)\nrealCall();\ndcl-s id int(10);")
+	checkUnit(t, "**FREE\n\n\n", unit)
+	if unit.Path != "lib/ORDER.rpgle" || unit.CopybookOnly {
+		t.Errorf("got %+v", unit)
+	}
+	if got, want := describeDeclarations(unit.Declarations), "VARIABLE ID int(10) @4-4"; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	if got, want := describeDiagnostics(unit.Diagnostics), "SYNTAX_ERROR@2-2 "+missingSemicolon; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+
+	for _, text := range []string{"", freeLine, "\n\n", "**FREE\n;\n;"} {
+		empty := model.ParsedUnit{Path: "a", Declarations: []model.Declaration{}, References: []model.Reference{},
+			Diagnostics: []model.Diagnostic{}, CopybookOnly: !strings.HasPrefix(text, freeLine)}
+		if got := Parse(sourceFile("a"), text); !reflect.DeepEqual(got, empty) {
+			t.Errorf("%q: got %+v", text, got)
+		}
+	}
+}
+
+// Everything that is not a declaration is kept with its scope for the next
+// step of the parser.
+func TestOtherStatements(t *testing.T) {
+	checkParseFree(t, []parseCase{{
+		"scopes of code", "ctl-opt main(a);\ndcl-f ORDERS;\nx = 1;\ndcl-proc a;\n  dcl-f RATES;\n  exec sql commit;\n  y = 1;\n  on-error;\nend-proc;\nz = 1;",
+		[]string{"PROCEDURE A @5-10"}, nil,
+		[]string{": RPG@2-2 ctl-opt main ( a ) ;", ": RPG@3-3 dcl-f ORDERS ;", ": RPG@4-4 x = 1 ;", "A: RPG@6-6 dcl-f RATES ;", "A: SQL@7-7 exec sql commit;",
+			"A: RPG@8-8 y = 1 ;", "A: RPG@9-9 on-error ;", ": RPG@11-11 z = 1 ;"},
+	}, {
+		"damaged code is left out", "x = (1;\ny = 1;", nil, []string{"SYNTAX_ERROR@2-2 " + missingParenthesis}, []string{": RPG@3-3 y = 1 ;"},
+	}, {
+		"enumeration", "dcl-enum sizes qualified;\n  tiny -1;\n  dcl-c big 'B';\nend-enum sizes;\ndcl-enum other end-enum;\ndcl-s id int(10);",
+		[]string{"VARIABLE ID int(10) @7-7"}, []string{"UNSUPPORTED_SYNTAX@2-2 " + unsupportedEnumeration, "UNSUPPORTED_SYNTAX@6-6 " + unsupportedEnumeration}, []string{""},
+	}, {
+		"damaged enumeration", "dcl-enum sizes qualified);\n  tiny 1;\nreturn;", nil, []string{"SYNTAX_ERROR@2-2 " + missingOpening}, []string{": RPG@4-4 return ;"},
+	}, {
+		"enumeration without an end", "dcl-enum sizes;\n  tiny 1;\nx = 1;", nil,
+		[]string{"UNSUPPORTED_SYNTAX@2-2 " + unsupportedEnumeration, "SYNTAX_ERROR@2-2 The enumeration has no end-enum."}, []string{": RPG@4-4 x = 1 ;"},
+	}})
+}
+
+func TestParseColumnLimited(t *testing.T) {
+	const free = "Only declarations in free form are supported in column-limited files."
+	const fixed = "Fixed-format code is not supported."
+	checkParse(t, []parseCase{{
+		"supported declarations",
+		"      * comment\n      /copy A\n       dcl-s id int(10);\n       dcl-c MAX 10;\n       dcl-ds row qualified;\n         a char(1);\n         dcl-subf b char(2);\n       end-ds;\n" +
+			"       dcl-pr send extpgm('SEND');\n         dcl-parm read char(1);\n       end-pr;\n     D a\n      /include B",
+		[]string{"VARIABLE ID int(10) @3-3", "CONSTANT MAX @4-4", "DATA_STRUCTURE ROW @5-5", "SUBFIELD ROW/A char(1) @6-6", "SUBFIELD ROW/B char(2) @7-7", "PROTOTYPE SEND -> PROGRAM LITERAL(SEND) @9-9"},
+		[]string{"UNSUPPORTED_SYNTAX@12-12 " + fixed}, []string{""},
+	}, {
+		"free-form code joins fixed-format lines",
+		"     D a\n       x = 1;\n       dcl-pi *n;\n         id int(10);\n       end-pi;\n     C b\n       exec sql commit;\n\n       return;\n       dcl-s id int(10);\n       ctl-opt nomain;\n       dcl-f A;\n     D c",
+		[]string{"VARIABLE ID int(10) @10-10"},
+		[]string{"UNSUPPORTED_SYNTAX@1-7 " + free, "UNSUPPORTED_SYNTAX@9-9 " + free, "UNSUPPORTED_SYNTAX@11-13 " + free}, []string{""},
+	}, {
+		"damaged code that is not supported is reported once",
+		"       x = (1;\n     D a\n       y = ??;\n\n       dcl-s id int(10;\n       dcl-proc a\n       dcl-s b ind;",
+		[]string{"VARIABLE B ind @7-7"},
+		[]string{"UNSUPPORTED_SYNTAX@1-3 " + free, "SYNTAX_ERROR@5-5 " + missingParenthesis, "UNSUPPORTED_SYNTAX@6-6 " + free}, nil,
+	}, {
+		"procedures", "       dcl-proc a;\n         dcl-s b ind;\n       end-proc;", []string{"VARIABLE B ind @2-2"},
+		[]string{"UNSUPPORTED_SYNTAX@1-1 " + free, "UNSUPPORTED_SYNTAX@3-3 " + free}, nil,
+	}, {
+		"unsupported lines end a declaration", "       dcl-pr a;\n     D b\n         c int(10);\n       end-pr;\n       dcl-ds d;\n         e = 1;", []string{"PROTOTYPE A -> PROCEDURE LITERAL(A) @1-1", "DATA_STRUCTURE D @5-5"},
+		[]string{"SYNTAX_ERROR@1-1 The prototype has no end-pr.", "UNSUPPORTED_SYNTAX@2-3 " + free, "SYNTAX_ERROR@4-4 The prototype has no start.",
+			"SYNTAX_ERROR@5-5 The data structure has no end-ds.", "UNSUPPORTED_SYNTAX@6-6 " + free}, nil,
+	}, {
+		"call after a missing semicolon", "       dcl-s a packed(11:2)\n       realCall();\n       dcl-s b ind;", []string{"VARIABLE B ind @3-3"},
+		[]string{"SYNTAX_ERROR@1-1 " + missingSemicolon, "UNSUPPORTED_SYNTAX@2-2 " + free}, nil,
+	}, {
+		"conditional compilation", "      /if defined(A)\n     D a\n      /endif\n       x = 1;", nil,
+		[]string{"CONDITIONAL_COMPILATION@1-1 Conditional compilation directives are not evaluated. All branches are analyzed.",
+			"UNSUPPORTED_SYNTAX@2-2 " + fixed, "UNSUPPORTED_SYNTAX@4-4 " + free}, nil,
+	}, {
+		"ignored columns", "abcde  dcl-s id" + strings.Repeat(" ", 65) + "ignored\nabcde    char(3);", []string{"VARIABLE ID char(3) @1-2"}, nil, nil,
+	}})
+}

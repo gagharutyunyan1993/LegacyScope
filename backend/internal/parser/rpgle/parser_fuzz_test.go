@@ -1,0 +1,140 @@
+package rpgle
+
+import (
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+
+	"legacyscope/internal/lexer"
+	"legacyscope/internal/model"
+)
+
+// FuzzDeclarationParser checks the result of any text, and that declarations
+// after a complete statement are always found, whatever is before them.
+func FuzzDeclarationParser(f *testing.F) {
+	for _, text := range readSamples(f) {
+		f.Add(text)
+	}
+	for _, code := range []string{
+		"dcl-s a packed(11:2)\nrealCall();", "dcl-ds a qualified;\ndcl-ds b;\nc ind;\nend-ds;", "dcl-proc a export;\ndcl-pi *n extproc(*dclcase) end-pi;", "dcl-pr a extpgm('B/C');\nd ind;",
+		"dcl-c a const('b');", "dcl-c a\n'b'\n*inlr = *on;", "dcl-proc;\ndcl-s a ind;\nend-proc\nb();", "dcl-enum a;\nb 1;", "dcl-pr a overload(b);", "dcl-ds a len(5 end-ds;\nend-ds;", "dcl-s a char(b...\n  c\n:d);",
+		"dcl-pi *n\nvalue int(10);", "dcl-subf a ind;", "dcl-pr a extproc(*java:'b':'c') end-pr;", "dcl-ds a;\n5 ind;\n*n ind;", "dcl-s", "end-proc)", "dcl-s a ind\n*b", "dcl-c a\n*b\n*c d", "dcl-s a? ind;",
+	} {
+		f.Add(freeLine + code)
+		f.Add("       " + strings.ReplaceAll(code, "\n", "\n       "))
+	}
+	f.Add("     D a\n       x = 1;\n       dcl-pr b;\n     D c\n       d ind;")
+	f.Fuzz(func(t *testing.T, text string) {
+		p := parse("a.rpgle", text)
+		unit := Parse(sourceFile("a.rpgle"), text)
+		checkUnit(t, text, unit)
+		if again := Parse(sourceFile("a.rpgle"), text); !reflect.DeepEqual(unit, again) {
+			t.Fatalf("%q: two results are different", text)
+		}
+		source := lexer.Tokenize(text)
+		if !reflect.DeepEqual(p.source, source) {
+			t.Fatalf("%q: the tokens were changed", text)
+		}
+		if len(p.blocks) != 0 || len(p.problems) != 0 {
+			t.Fatalf("%q: %d blocks and %d problems are left", text, len(p.blocks), len(p.problems))
+		}
+
+		statements, _ := split("a.rpgle", source)
+		last := len(statements) - 1
+		for last >= 0 && statements[last].Kind == statementDirective {
+			last--
+		}
+		if unit.CopybookOnly || strings.LastIndex(text, "**") > 0 || last >= 0 && statements[last].Kind == statementInvalid {
+			return // the new text could belong to compile-time data or to a damaged statement
+		}
+		more := Parse(sourceFile("a.rpgle"), text+"\ndcl-proc newProc;\ndcl-s local ind;\nend-proc;\ndcl-s global ind;").Declarations
+		line := strings.Count(text, "\n") + 2
+		want := describeDeclarations(unit.Declarations) + fmt.Sprintf("\nPROCEDURE NEWPROC @%d-%d\nVARIABLE NEWPROC/LOCAL ind @%d-%d\nVARIABLE GLOBAL ind @%d-%d", line, line+2, line+1, line+1, line+3, line+3)
+		if got := describeDeclarations(more); got != strings.TrimPrefix(want, "\n") {
+			t.Fatalf("%q: after adding declarations got\n%s\nwant\n%s", text, got, want)
+		}
+	})
+}
+
+// FuzzScopeTracking builds programs from whole statements in any order, so
+// that blocks are often not closed or closed twice. The owner of a variable or
+// a call follows from the last dcl-proc or end-proc alone, because both are
+// never inside another declaration.
+func FuzzScopeTracking(f *testing.F) {
+	statements := []string{
+		"dcl-proc p#;", "end-proc;", "dcl-s v#\n ind;", "call#();", "dcl-ds d# qualified;", "end-ds;", "dcl-pi *n;", "end-pi;", "dcl-pr r#;", "end-pr;", "m# int(10);", "exec sql commit;",
+		"dcl-ds e# likeds(x);", "dcl-s x# int(10;", "dcl-ds g# len(5;", "dcl-pi *n int(5;", "dcl-pr h# extpgm);", "m# int(10;", "dcl-enum n#;", "end-enum;", "dcl-s x# ind\nother#();", "dcl-ds *n;", "end-proc\nother#();", "/copy a", ";", "end-ds);",
+	}
+	const damagedProcedure = "dcl-proc p# export);"
+	statements = append(statements, damagedProcedure)
+	f.Add([]byte{0, 2, 1, 2, 3})
+	f.Add([]byte{0, 3, 0, 3, 1, 3})
+	f.Add([]byte{0, 6, 10, 0, 4, 10, 2, 1, 2})
+	f.Add([]byte{0, 4, 4, 10, 1, 5, 5, 2})
+	f.Add([]byte{26, 14, 10, 3, 22, 3})
+	f.Add([]byte{8, 10, 11, 1, 18, 10, 2, 9, 19})
+	f.Fuzz(func(t *testing.T, program []byte) {
+		if len(program) > 200 {
+			return
+		}
+		var text strings.Builder
+		text.WriteString("**FREE")
+		var variables, calls, procedures []string
+		owner := ""
+		line, procedureStart, lastLine := 1, 0, 0
+		endProcedure := func() {
+			if owner != "" {
+				procedures = append(procedures, fmt.Sprintf("%s@%d-%d", strings.ToUpper(owner), procedureStart, lastLine))
+			}
+			owner = ""
+		}
+		for i, b := range program {
+			statement := statements[int(b)%len(statements)]
+			numbered := strings.ReplaceAll(statement, "#", fmt.Sprint(i))
+			text.WriteString("\n" + numbered)
+			line++
+			switch {
+			case strings.HasPrefix(statement, "dcl-proc"):
+				endProcedure()
+				owner, procedureStart = fmt.Sprintf("p%d", i), line
+			case strings.HasPrefix(statement, "end-proc"):
+				lastLine = line
+				endProcedure()
+			case strings.HasPrefix(statement, "dcl-s v"):
+				variables = append(variables, strings.ToUpper(fmt.Sprintf("%s/v%d", owner, i)))
+			}
+			if strings.Contains(statement, "#()") {
+				calls = append(calls, strings.ToUpper(owner)+":"+numbered[strings.LastIndex(numbered, "\n")+1:])
+			}
+			line += strings.Count(numbered, "\n")
+			if statement != "/copy a" {
+				lastLine = line
+			}
+		}
+		endProcedure()
+
+		p := parse("a.rpgle", text.String())
+		unit := Parse(sourceFile("a.rpgle"), text.String())
+		checkUnit(t, text.String(), unit)
+		var gotVariables, gotCalls, gotProcedures []string
+		for _, d := range unit.Declarations {
+			switch {
+			case d.Kind == model.DeclarationProcedure:
+				gotProcedures = append(gotProcedures, fmt.Sprintf("%s@%d-%d", d.Name, d.Location.StartLine, d.Location.EndLine))
+			case d.Kind == model.DeclarationVariable && *d.VariableKind == model.VariableKindVariable:
+				gotVariables = append(gotVariables, strings.Join(d.Scope, "/")+"/"+d.Name)
+			}
+		}
+		for _, c := range p.code {
+			if name := c.Tokens[0].Lexeme; strings.HasPrefix(name, "call") || strings.HasPrefix(name, "other") {
+				gotCalls = append(gotCalls, strings.Join(c.Scope, "/")+":"+name+"();")
+			}
+		}
+		for _, check := range []struct{ got, want []string }{{gotVariables, variables}, {gotCalls, calls}, {gotProcedures, procedures}} {
+			if !reflect.DeepEqual(check.got, check.want) {
+				t.Fatalf("%s\ngot  %v\nwant %v", text.String(), check.got, check.want)
+			}
+		}
+	})
+}

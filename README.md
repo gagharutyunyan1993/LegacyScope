@@ -45,7 +45,7 @@ This creates the executable `legacyscope` (`legacyscope.exe` on Windows) in `bac
 - [Data model](docs/data-model.md): entities, identifiers and JSON report format
 - [Analysis pipeline](docs/analysis-pipeline.md): stages of an analysis run and special cases
 - [Lexer](docs/lexer.md): tokens, positions and error recovery
-- [RPGLE parser](docs/rpgle-parser.md): statements and recovery after syntax errors
+- [RPGLE parser](docs/rpgle-parser.md): statements, declarations, scopes and recovery after syntax errors
 - [MVP scope](docs/mvp-scope.md): what the first version supports
 - [Architecture decisions](docs/adr/): why the project is built the way it is
 - [Reference samples](samples/rpgle/README.md): RPGLE projects with expected analysis results

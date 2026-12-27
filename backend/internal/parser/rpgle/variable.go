@@ -1,0 +1,119 @@
+package rpgle
+
+import (
+	"strings"
+
+	"legacyscope/internal/lexer"
+	"legacyscope/internal/model"
+)
+
+// normalize returns the form in which names are compared. The result does not
+// keep the text of the whole file in memory.
+func normalize(name string) string {
+	return strings.Clone(strings.ToUpper(name))
+}
+
+func (p *parser) declareVariable(d definition, kind model.VariableKind, dataType *string, value *model.NameExpression) {
+	p.declare(model.Declaration{
+		Kind: model.DeclarationVariable, Name: normalize(d.name), Location: d.location,
+		VariableKind: &kind, DataType: dataType, Value: value,
+	})
+}
+
+func (p *parser) addVariable(s statement) (rest []lexer.Token) {
+	d, rest := p.define(s, 1, nameRequired)
+	if !d.damaged {
+		p.declareVariable(d, model.VariableKindVariable, p.dataType(d.attributes), nil)
+	}
+	return rest
+}
+
+func (p *parser) addConstant(s statement) (rest []lexer.Token) {
+	d, rest := p.define(s, 1, nameRequired)
+	if !d.damaged {
+		p.declareVariable(d, model.VariableKindConstant, nil, p.constantName(d.attributes))
+	}
+	return rest
+}
+
+// constantName returns the value of a constant if it is a character literal,
+// because only that can be used as a name.
+func (p *parser) constantName(value []lexer.Token) *model.NameExpression {
+	if parameters, ok := findKeyword(value, "const"); ok {
+		value = parameters
+	}
+	if len(value) != 1 {
+		return nil
+	}
+	return p.literalName(value[0])
+}
+
+// literalName returns the text of a character literal, or nil for another
+// token and for an empty text.
+func (p *parser) literalName(token lexer.Token) *model.NameExpression {
+	prefix, text := p.source.Literal(token)
+	if prefix != "" || text == "" {
+		return nil
+	}
+	return &model.NameExpression{Kind: model.NameLiteral, Text: strings.Clone(text)}
+}
+
+func (p *parser) addDataStructure(s statement) (rest []lexer.Token) {
+	d, rest := p.define(s, 1, nameOptional)
+	_, likeDS := findKeyword(d.attributes, "likeds")
+	_, likeRecord := findKeyword(d.attributes, "likerec")
+	hasSubfields := !d.complete && !likeDS && !likeRecord
+	// A damaged structure is still declared if it owns subfields.
+	if d.name != "" && (!d.damaged || hasSubfields) {
+		p.declareVariable(d, model.VariableKindDataStructure, nil, nil)
+	}
+	if hasSubfields {
+		_, qualified := findKeyword(d.attributes, "qualified")
+		nested := len(p.blocks) > 0 && p.blocks[len(p.blocks)-1].kind == blockDataStructure
+		p.open(block{
+			kind: blockDataStructure, start: d.location, reported: d.damaged,
+			unknown: d.damaged && d.name == "",
+			canNest: (qualified || nested) && len(p.blocks) < maxNesting, // a nested structure is always qualified
+		}, normalize(d.name))
+	}
+	return rest
+}
+
+// addMember processes a subfield or a parameter inside the given block.
+func (p *parser) addMember(s statement, inside blockKind) (rest []lexer.Token) {
+	name := 0
+	if s.Tokens[0].Kind == lexer.TokenKeyword {
+		name = 1
+		if inside == blockNone || inside == blockProcedure { // closeBefore has closed blocks of a wrong kind
+			if s.Kind != statementInvalid {
+				p.report(model.DiagnosticSyntaxError, s.Location, memberOutside)
+			}
+			return nil
+		}
+	}
+	d, rest := p.define(s, name, nameOptional)
+	if d.damaged || d.name == "" {
+		return rest
+	}
+	kind := model.VariableKindParameter
+	if inside == blockDataStructure {
+		kind = model.VariableKindSubfield
+	}
+	p.declareVariable(d, kind, p.dataType(d.attributes), nil)
+	return rest
+}
+
+// addEnumeration skips an enumeration. Its constants are not analyzed.
+func (p *parser) addEnumeration(s statement) (rest []lexer.Token) {
+	isDamaged := s.Kind == statementInvalid
+	if !isDamaged {
+		p.report(model.DiagnosticUnsupportedSyntax, s.Location, unsupportedEnumeration)
+	}
+	for _, token := range s.Tokens {
+		if token.Kind == lexer.TokenKeyword && strings.EqualFold(token.Lexeme, "end-enum") {
+			return nil
+		}
+	}
+	p.open(block{kind: blockEnumeration, start: s.Location, reported: isDamaged}, "")
+	return nil
+}

@@ -1,19 +1,31 @@
 # RPGLE Parser
 
-The package `internal/parser/rpgle` turns the tokens of the [lexer](lexer.md) into the [intermediate representation](data-model.md#intermediate-representation). It is built in steps. This document describes the first one, the **statement splitter**. It is internal: the parser has no public contract yet and is not connected to the command line.
+The package `internal/parser/rpgle` turns the tokens of the [lexer](lexer.md) into the [intermediate representation](data-model.md#intermediate-representation). It is built in steps:
 
-## Responsibilities
-
-| The splitter does | Later steps do |
+| Step | State |
 |---|---|
-| Group tokens into statements | Recognize declarations, calls and scopes |
-| Report damaged statements and set them apart | Report a missing `end-proc` |
-| Report fixed-format lines and conditional directives | Report free-form code that is not supported in column-limited files |
-| Keep SQL statements and directives whole | Read SQL, resolve `/copy` |
+| [Statements](#statements): group tokens, set damaged statements apart | Done |
+| [Declarations](#declarations) and [scopes](#scopes) | Done |
+| References: calls, SQL, files, `/copy` | Not implemented |
 
-It decides nothing about the meaning of a statement, reads no other files and creates no dependencies.
+The parser is not connected to the command line yet.
+
+## Contract
+
+```go
+func Parse(file model.SourceFile, text string) model.ParsedUnit
+```
+
+- `Parse` reads one file. The text must be [normalized](analysis-pipeline.md#3-read-source). Any text is accepted.
+- It opens no files, resolves no names and assigns no identifiers. The same input always gives the same result.
+- `Declarations` have the order of the source. Declarations with the same name are all kept; the resolver reports duplicates.
+- `References` is empty until the next step is implemented.
+- `Diagnostics` are sorted by their first line and not numbered.
+- `CopybookOnly` is `true` for column-limited sources.
 
 ## Statements
+
+The splitter groups tokens into statements. It decides nothing about their meaning.
 
 ```go
 type statement struct {
@@ -75,7 +87,87 @@ func (r Result) Literal(token Token) (prefix, text string)
 - In literals with the prefix `X`, `U` or `G`, leading blanks of the next line are left out after `-` too, as [documented](https://www.ibm.com/docs/en/i/7.5.0?topic=entries-continuation-rules).
 - The content of literals with a prefix is not decoded.
 
+## Declarations
+
+| Source | Declaration |
+|---|---|
+| `dcl-s` | `VARIABLE` |
+| `dcl-c` | `CONSTANT` |
+| `dcl-ds` | `DATA_STRUCTURE`; none for `dcl-ds *n` |
+| Subfield, with or without `dcl-subf` | `SUBFIELD` |
+| Parameter in `dcl-pi`, with or without `dcl-parm` | `PARAMETER` |
+| `dcl-proc` | `PROCEDURE` |
+| `dcl-pr` | `PROTOTYPE` |
+
+- **Names** are stored in upper case. Members with the name `*n` create no declaration.
+- **Location** is the statement that declares the name. For `dcl-ds` and `dcl-pr` this is only the first statement, as for [evidence](data-model.md#dependency). Procedures reach from `dcl-proc` to `end-proc`.
+- **Data types** are the [data-type keywords](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/datatypekw.htm) and `sqltype`, with their parameters as written in the source. A type on several lines is joined to one. `like`, `likeds` and `likerec` name another declaration and not a type, so `dataType` is `null`.
+- **Values** of constants are stored only for character literals, directly or in `const(...)`. The text is not changed: it is not known yet whether it will be used as a program name. Expressions are not evaluated.
+
+The parameters of `dcl-pi` are variables of the procedure or, outside of procedures, of the program. The parameters of `dcl-pr` only describe an interface, so they are checked but not declared.
+
+### External names
+
+| Source | Linkage | External name |
+|---|---|---|
+| `dcl-pr payment extpgm;` | `PROGRAM` | Literal `PAYMENT` |
+| `dcl-pr p extpgm('BILLING/INVOICE');` | `PROGRAM` | Literal `INVOICE`, qualifier `BILLING` |
+| `dcl-pr p extpgm('*LIBL/INVOICE');` | `PROGRAM` | Literal `INVOICE` |
+| `dcl-pr p extpgm(reportProgram);` | `PROGRAM` | Symbol `REPORTPROGRAM` |
+| `dcl-pr calcTax;` | `PROCEDURE` | Literal `CALCTAX` |
+| `dcl-pr p extproc('sendMail');` | `PROCEDURE` | Literal `sendMail` |
+| `dcl-pr p extproc(*cl : 'sendMail');`, also `*cwiden` and `*cnowiden` | `PROCEDURE` | Literal `sendMail` |
+| `dcl-pr sendMail extproc(*dclcase);` | `PROCEDURE` | Literal `sendMail` |
+
+Literals keep their case. Blanks around the parts of a program name are removed. An exported procedure gets its external name by the same rules, from `extproc` in its `dcl-pi`. Without `export`, a procedure has no linkage.
+
+These forms get `UNSUPPORTED_SYNTAX`:
+
+- other external names, such as Java methods and expressions; the prototype is left out, and an exported procedure is kept without linkage
+- prototypes with `overload`
+- enumerations (`dcl-enum`), including their constants
+
+## Scopes
+
+`Scope` contains the names of the enclosing declarations. Procedures and named data structures add their name; `dcl-pi` and `dcl-ds *n` do not.
+
+| Declaration | Scope |
+|---|---|
+| Variable, prototype or procedure of the file; parameter of the program | `[]` |
+| Parameter or variable of the procedure `CALC` | `[CALC]` |
+| Subfield of `ITEM` in `CALC` | `[CALC, ITEM]` |
+| Subfield of `dcl-ds *n` in `CALC` | `[CALC]` |
+
+```mermaid
+stateDiagram-v2
+    state "File: empty scope" as File
+    state "Procedure: scope P" as Procedure
+    state "Members of dcl-ds, dcl-pi or dcl-pr" as Members
+    [*] --> File
+    File --> Procedure: dcl-proc P
+    Procedure --> File: end-proc
+    Procedure --> Procedure: dcl-proc, end-proc is missing
+    File --> Members: dcl-ds, dcl-pi, dcl-pr
+    Procedure --> Members: dcl-ds, dcl-pi, dcl-pr
+    Members --> Members: nested dcl-ds and its end-ds
+    Members --> File: end keyword, or other code
+    Members --> Procedure: end keyword, or other code
+    File --> [*]: end of file
+```
+
+After its members, a declaration returns to the scope that contains it.
+
+- A data structure needs `end-ds` unless it has `likeds` or `likerec`. Prototypes and interfaces always need their end keyword. It can also stand in the first statement: `dcl-pi *n end-pi;`.
+- A data structure can only contain another one if it is `qualified` or nested itself, [as documented](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/freesubfield.htm).
+- Members with the name of an operation code need `dcl-subf` or `dcl-parm`. This is how a statement such as `return;` shows that an end keyword is missing.
+
+## Column-limited sources
+
+Only `dcl-s`, `dcl-c`, `dcl-ds` and `dcl-pr` with their members, and directives, are [supported](analysis-pipeline.md#4-parse). All other statements, damaged or not, and fixed-format lines get one `UNSUPPORTED_SYNTAX` for each block of consecutive lines. Such lines also end an open declaration.
+
 ## Recovery after errors
+
+### Damaged statements
 
 A statement is damaged if it contains a [lexical error](lexer.md#errors), unbalanced parentheses or no semicolon. It gets exactly one `SYNTAX_ERROR`, no matter how many errors it contains. The location is the whole statement, and the message describes one problem: the first lexical error if there is one, otherwise the parentheses, otherwise the semicolon.
 
@@ -103,9 +195,46 @@ The last rule has two exceptions, because these lines clearly continue the damag
 | `x = 'broken`<br>`realCall();` | `SYNTAX_ERROR` for line 1; line 2 is kept |
 | `f('broken`<br>`  : a`<br>`  : b);` | One `SYNTAX_ERROR` for lines 1–3 |
 
+### Damaged declarations
+
+`x = 1` without a semicolon looks like a part of the next statement, but the form of a declaration is known. A declaration without a semicolon ends before the first line that starts with:
+
+- a word that is not a keyword of declarations: `realCall();`
+- any name that is followed by an assignment, a dot or a data type: `value = 1;` or `value int(10);`
+- a special value or a built-in function; for a constant, only after a complete value
+
+The declaration gets `SYNTAX_ERROR`, and the rest is a statement of its own.
+
+A declaration also gets `SYNTAX_ERROR` if it has no name, contains anything but keywords and their parameters, or has a data type that is not [the first keyword](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/freesubfield.htm). For constants, two operands without an operator between them are an error.
+
+**A damaged declaration is left out, with two exceptions.** Procedures, and data structures with subfields, are kept if their name can be read, because they own other declarations. If the name of a procedure or data structure cannot be read, everything inside is left out: its owner is not known.
+
+### Missing end keywords
+
+| Open block | Ends before |
+|---|---|
+| `dcl-proc` | The next `dcl-proc`, or the end of the file |
+| `dcl-pi`, `dcl-pr`, `dcl-ds` | The first statement that cannot be a member: any other keyword with a hyphen, SQL, an operation code, a call, an assignment, a fixed-format line; or the end of the file |
+
+- The block gets one `SYNTAX_ERROR`, located at its first statement, unless that statement is damaged and already has one.
+- The procedure ends with its last statement. Directives and comments after that do not count.
+- An end keyword also ends the blocks inside its own. `end-proc` therefore ends an open `dcl-ds` of the procedure.
+- An end keyword without an open block of its kind gets `SYNTAX_ERROR` and ends nothing. `dcl-subf` and `dcl-parm` in the wrong place also get one.
+- A damaged subfield or parameter does not end its block.
+
+| Source | Result |
+|---|---|
+| `dcl-s amount packed(11:2)`<br>`realCall();` | `SYNTAX_ERROR` for line 1; the call is kept |
+| `dcl-proc first;`<br>`realCall();`<br>`dcl-proc second;`<br>`end-proc;` | `FIRST` has lines 1–2 and a `SYNTAX_ERROR`; `SECOND` has lines 3–4 |
+| `dcl-ds row;`<br>`  id int(10);`<br>`dcl-s total int(10);` | `SYNTAX_ERROR` for line 1; `ID` belongs to `ROW` and `TOTAL` to the file |
+
 ## Limitations
 
-- **A missing semicolon is not always noticed.** `x = 1` followed by the line `y = 2;` becomes one statement without a diagnostic, because names can follow each other in valid statements, such as `dsply text reply;`. Later steps know the form of each statement and have to report it.
+- **A missing semicolon is not always noticed.** `x = 1` followed by the line `y = 2;` becomes one statement without a diagnostic, because names can follow each other in valid statements, such as `dsply text reply;`. For the [declarations above](#damaged-declarations) it is noticed. The next step has to report it for all other statements, including `dcl-f` and `ctl-opt`.
+- **Conditional branches with their own blocks.** If two branches both contain a `dcl-proc` or `dcl-pr` that is closed after `/endif`, the first one gets a `SYNTAX_ERROR` although the code is valid.
+- **Missing `end-ds` of a qualified structure.** A `dcl-ds` after it is taken as nested, so its scope contains the name of the open structure, up to the next statement that ends both. Not more than 30 blocks can be open inside each other.
+- **Keywords are not checked further.** Combinations that a compiler rejects, and invalid parameters, are accepted.
+- **`*inlr` after a missing semicolon.** The lexer reads the asterisk as a multiplication, so the statement contains `*` and `inlr` as two tokens.
 - **Conditional branches with their own parentheses.** If two branches of one statement each contain its closing parenthesis, the statement gets a `SYNTAX_ERROR` although it is valid.
 - **Lost end of a literal.** If a damaged literal is followed by a line that looks like a statement but is not one, such as `dim(5);`, this line becomes a statement.
 - **Damage directly before a declaration.** After an operator or an opening parenthesis, as in `x =`, a line that starts with `dcl-*` can also be a subtraction. It is recognized as a declaration if a name follows, on the same line or after blank lines and comments. Otherwise it belongs to the statement before it, possibly without a diagnostic. This concerns:

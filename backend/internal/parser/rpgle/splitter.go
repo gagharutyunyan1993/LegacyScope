@@ -47,7 +47,7 @@ func (s *splitter) next(i int) int {
 			end++
 		}
 		location := s.add(statementFixed, s.tokens[i:end:end])
-		s.report(model.DiagnosticUnsupportedSyntax, location, "Fixed-format code is not supported.")
+		s.report(model.DiagnosticUnsupportedSyntax, location, unsupportedFixedFormat)
 		return end
 	}
 
@@ -80,7 +80,7 @@ func (s *splitter) next(i int) int {
 }
 
 func (s *splitter) add(kind statementKind, tokens []lexer.Token) model.SourceLocation {
-	location := model.SourceLocation{File: s.file, StartLine: tokens[0].Start.Line, EndLine: tokens[len(tokens)-1].End.Line}
+	location := locate(s.file, tokens)
 	s.statements = append(s.statements, statement{Kind: kind, Tokens: tokens, Location: location})
 	return location
 }
@@ -95,9 +95,20 @@ func (s *splitter) addDirective(i int) {
 }
 
 func (s *splitter) report(code model.DiagnosticCode, location model.SourceLocation, message string) {
+	s.diagnostics = append(s.diagnostics, newDiagnostic(s.file, code, location, message))
+}
+
+const unsupportedFixedFormat = "Fixed-format code is not supported."
+
+func newDiagnostic(file string, code model.DiagnosticCode, location model.SourceLocation, message string) model.Diagnostic {
 	// The only possible error is an unknown code, and all codes here are constants.
-	diagnostic, _ := model.NewDiagnostic(code, model.FileID(s.file), &location, message)
-	s.diagnostics = append(s.diagnostics, diagnostic)
+	diagnostic, _ := model.NewDiagnostic(code, model.FileID(file), &location, message)
+	return diagnostic
+}
+
+// locate returns the lines from the first to the last token.
+func locate(file string, tokens []lexer.Token) model.SourceLocation {
+	return model.SourceLocation{File: file, StartLine: tokens[0].Start.Line, EndLine: tokens[len(tokens)-1].End.Line}
 }
 
 func isDirective(token lexer.Token) bool {

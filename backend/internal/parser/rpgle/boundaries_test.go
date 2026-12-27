@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"legacyscope/internal/measure"
 	"legacyscope/internal/model"
 )
 
@@ -126,6 +127,10 @@ var damagedBlocks = []struct {
 	name  string
 	build func(count int) string
 }{{"Headers", damagedHeaders}, {"MissingNames", missingNames}, {"OpenParentheses", openParentheses}, {"OneOpenParenthesis", oneOpenParenthesis}}
+
+// damagedBlockCounts are the numbers of blocks for which the memory is compared
+// with that for the first number.
+var damagedBlockCounts = []int{1000, 2000, 4000, 8000}
 
 // BenchmarkDamagedBlocks must take time and memory in proportion to the
 // number of blocks.
@@ -289,4 +294,17 @@ func missingNames(count int) string {
 // whether end-proc ends a procedure.
 func oneOpenParenthesis(count int) string {
 	return freeLine + "y = (\n" + strings.Repeat("end-proc // a\n// b\n +\n", count) + "1);"
+}
+
+func TestMemoryOfDamagedBlocks(t *testing.T) {
+	for _, text := range damagedBlocks {
+		parse := func(count int) func() {
+			source := text.build(count)
+			return func() { Parse(sourceFile("a.rpgle"), source) }
+		}
+		first := damagedBlockCounts[0]
+		for _, count := range damagedBlockCounts[1:] {
+			measure.MemoryGrowth(t, text.name, count/first, parse(first), parse(count))
+		}
+	}
 }

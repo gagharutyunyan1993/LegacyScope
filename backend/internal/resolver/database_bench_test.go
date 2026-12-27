@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"legacyscope/internal/measure"
 	"legacyscope/internal/model"
 )
 
@@ -207,5 +208,20 @@ func TestTimeOfDatabase(t *testing.T) {
 		if grows {
 			t.Errorf("%s: %s, but %s for %d times the size", project.name, before, after, factor)
 		}
+	}
+}
+
+// Every reference that copied a list of candidates would need memory for the
+// whole list.
+func TestMemoryOfDatabase(t *testing.T) {
+	const factor = 8
+	for _, project := range databaseProjects {
+		small, large := min(project.count, 200), min(project.count, 200*factor)
+		if large < small*factor {
+			small, large = max(1, project.count/factor), max(1, project.count/factor)*factor
+		}
+		smallFiles, smallEntities := builtEntities(t, project.build(small))
+		largeFiles, largeEntities := builtEntities(t, project.build(large))
+		measure.MemoryGrowth(t, project.name, factor, func() { ResolveDatabase(smallFiles, smallEntities) }, func() { ResolveDatabase(largeFiles, largeEntities) })
 	}
 }

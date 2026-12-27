@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"legacyscope/internal/measure"
 )
 
 func TestDirectives(t *testing.T) {
@@ -185,4 +187,16 @@ func TestDamagedCodeIsFast(t *testing.T) {
 			t.Errorf("%q: %d KB took %v", code, size>>10, took)
 		}
 	}
+}
+
+// longName returns a declaration in an unfinished statement. The lexer looks
+// at the start of the name to recognize the declaration, and must not put all
+// its parts together for that.
+func longName(parts int) string {
+	return freeLine + "x =\ndcl-s\n" + strings.Repeat("a...\n", parts) + "b ind;"
+}
+
+func TestMemoryOfLongNames(t *testing.T) {
+	small, large := longName(1000), longName(8000)
+	measure.MemoryGrowth(t, "long name", 8, func() { Tokenize(small) }, func() { Tokenize(large) })
 }

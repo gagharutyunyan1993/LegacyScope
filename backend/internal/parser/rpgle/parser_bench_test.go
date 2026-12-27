@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"legacyscope/internal/measure"
 )
 
 func BenchmarkDeclarationParserSmall(b *testing.B) {
@@ -82,11 +84,11 @@ func longMember(letter string, size int) string {
 // TestMemoryOfLongMembers checks the total size of all allocations.
 func TestMemoryOfLongMembers(t *testing.T) {
 	for _, letter := range []string{"a", "A"} {
-		text := longMember(letter, 16<<10)
-		result := testing.Benchmark(func(b *testing.B) { benchmarkParse(b, text) })
-		if got := result.AllocedBytesPerOp(); got > 1<<20 {
-			t.Errorf("%s: parsing %d bytes allocates %d bytes", letter, len(text), got)
+		small, large := longMember(letter, 16<<10), longMember(letter, 128<<10)
+		if got, _ := measure.Allocated(func() { Parse(sourceFile("a.rpgle"), small) }); got > 1<<20 {
+			t.Errorf("%s: parsing %d bytes allocates %d bytes", letter, len(small), got)
 		}
+		measure.MemoryGrowth(t, letter, 8, func() { Parse(sourceFile("a.rpgle"), small) }, func() { Parse(sourceFile("a.rpgle"), large) })
 	}
 }
 
@@ -162,4 +164,15 @@ func benchmarkParse(b *testing.B, text string) {
 	for b.Loop() {
 		Parse(sourceFile("a.rpgle"), text)
 	}
+}
+
+// longName returns a structure with a name that has many parts, each on its own
+// line.
+func longName(parts int) string {
+	return freeLine + "dcl-ds z;\n" + strings.Repeat("a.\n", parts) + "a;\nend-ds;"
+}
+
+func TestMemoryOfLongNames(t *testing.T) {
+	small, large := longName(1000), longName(8000)
+	measure.MemoryGrowth(t, "long name", 8, func() { Parse(sourceFile("a.rpgle"), small) }, func() { Parse(sourceFile("a.rpgle"), large) })
 }

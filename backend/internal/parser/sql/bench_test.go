@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"legacyscope/internal/measure"
 	"legacyscope/internal/model"
 )
 
@@ -165,4 +166,12 @@ func manyTables(count int) string {
 		tables = append(tables, fmt.Sprintf("S%d.ORDERS", i))
 	}
 	return strings.Join(tables, ", ")
+}
+
+func TestMemoryOfRepetitions(t *testing.T) {
+	const factor = 8
+	small, large := repetitions(4<<10), repetitions(factor*4<<10)
+	for name, text := range large {
+		measure.MemoryGrowth(t, name, factor, func() { Parse(small[name], testLocation, nil) }, func() { Parse(text, testLocation, nil) })
+	}
 }

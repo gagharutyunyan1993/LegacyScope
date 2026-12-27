@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"legacyscope/internal/measure"
 	"legacyscope/internal/model"
 )
 
@@ -207,5 +208,18 @@ func TestTimeOfReport(t *testing.T) {
 	result := dependencies(40_000)
 	if allocations := testing.AllocsPerRun(3, func() { Write(io.Discard, &result) }); allocations > 100 {
 		t.Errorf("%.0f allocations for one report", allocations)
+	}
+}
+
+// The memory must not depend on the size of the report.
+func TestAllocationsOfReport(t *testing.T) {
+	result := dependencies(40_000)
+	bytes, objects := measure.Allocated(func() {
+		if err := Write(io.Discard, &result); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if objects > 100 || bytes > 1<<20 {
+		t.Errorf("%d bytes in %d objects for one report", bytes, objects)
 	}
 }

@@ -33,21 +33,22 @@ type language struct {
 }
 
 // NewRegistry creates a registry. Every language and every extension can be
-// registered only once.
+// registered only once, whatever the case of its letters.
 func NewRegistry(registrations ...Registration) (*Registry, error) {
 	r := &Registry{languages: map[string]language{}}
-	isKnown := map[model.Language]bool{}
+	isKnown := map[string]bool{} // by name, in lower case
 	for _, registration := range registrations {
 		name := registration.Language
+		key := lower(string(name))
 		switch {
 		case name == "":
 			return nil, errors.New("a registered language has no name")
-		case isKnown[name]:
+		case isKnown[key]:
 			return nil, fmt.Errorf("language %s is registered twice", name)
 		case len(registration.Extensions) == 0:
 			return nil, fmt.Errorf("language %s has no extensions", name)
 		}
-		isKnown[name] = true
+		isKnown[key] = true
 		for _, extension := range registration.Extensions {
 			if !isExtension(extension) {
 				return nil, fmt.Errorf("language %s has the invalid extension %q", name, extension)

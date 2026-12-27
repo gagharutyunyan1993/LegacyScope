@@ -115,6 +115,41 @@ func TestInvalidRegistrations(t *testing.T) {
 	}
 }
 
+// ISSUE-054: the case of the name makes no other language.
+func TestLanguageInAnotherCase(t *testing.T) {
+	conflicts := 0
+	for _, language := range []model.Language{model.LanguageRPGLE, model.LanguageRPG, model.LanguageCOBOL, model.LanguageCL, model.LanguageDDS, model.LanguageSQL} {
+		for lowered := 1; lowered < 1<<len(language); lowered++ { // a bit for each letter
+			name := []byte(language)
+			for i := range name {
+				if lowered>>i&1 == 1 {
+					name[i] += 'a' - 'A'
+				}
+			}
+			one, two := Registration{Language: language, Extensions: []string{".one"}}, Registration{Language: model.Language(name), Extensions: []string{".two"}, Parse: parserOf("x")}
+			for _, both := range [][]Registration{{one, two}, {two, one}} {
+				conflicts++
+				if r, err := NewRegistry(both...); r != nil || err == nil || !strings.Contains(err.Error(), "language "+string(both[1].Language)+" is registered twice") {
+					t.Errorf("%s and %s: got %v", both[0].Language, both[1].Language, err)
+				}
+			}
+		}
+	}
+	if conflicts != 172 {
+		t.Errorf("compared %d pairs, want 172", conflicts)
+	}
+}
+
+// The name is used in reports, so it stays as it was registered.
+func TestSimilarLanguages(t *testing.T) {
+	r := newRegistry(t, Registration{Language: model.LanguageRPG, Extensions: []string{".rpg"}}, Registration{Language: model.LanguageRPGLE, Extensions: []string{".rpgle"}},
+		Registration{Language: "TESTLANG", Extensions: []string{".test"}}, Registration{Language: "MixedCase", Extensions: []string{".mixed"}, Parse: parserOf("MixedCase")})
+	checkLookup(t, r, "a.rpg", model.LanguageRPG, false)
+	checkLookup(t, r, "a.rpgle", model.LanguageRPGLE, false)
+	checkLookup(t, r, "a.test", "TESTLANG", false)
+	checkLookup(t, r, "a.mixed", "MixedCase", true)
+}
+
 func TestRegistryNeverChanges(t *testing.T) {
 	all := registrations()
 	r := newRegistry(t, all...)

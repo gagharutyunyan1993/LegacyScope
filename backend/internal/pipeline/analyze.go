@@ -24,6 +24,7 @@ func Analyze(root string, options Options) (*model.AnalysisResult, error) {
 }
 
 func analyze(root string, options Options, languages []parser.Registration) (*model.AnalysisResult, error) {
+	options = options.copy() // before the check, so that the checked values are used
 	if err := checkInput(root, options); err != nil {
 		return nil, fmt.Errorf("invalid input: %w", err)
 	}
@@ -42,8 +43,8 @@ func analyze(root string, options Options, languages []parser.Registration) (*mo
 	return finish(resolved, options)
 }
 
-// finish turns the resolved project into the result. The resolver has already
-// sorted and numbered everything.
+// finish turns the resolved project into the result, which takes over the data
+// of both arguments. The resolver has already sorted and numbered everything.
 func finish(p *resolver.ResolvedProject, options Options) (*model.AnalysisResult, error) {
 	// The graph is also built without a target, because it checks the project
 	// for contradictions.
@@ -55,9 +56,7 @@ func finish(p *resolver.ResolvedProject, options Options) (*model.AnalysisResult
 		return nil, fmt.Errorf("cannot build the dependency graph: %w", err)
 	}
 	result := model.NewAnalysisResult(version.Schema, cmp.Or(options.AnalyzerVersion, version.Application))
-	if options.ProjectName != nil {
-		result.Project.Name = new(*options.ProjectName)
-	}
+	result.Project.Name = options.ProjectName
 	result.Files, result.Programs, result.Procedures, result.Variables = p.Files, p.Programs, p.Procedures, p.Variables
 	result.Tables, result.Columns, result.Dependencies, result.Diagnostics = p.Tables, p.Columns, p.Dependencies, p.Diagnostics
 	if options.Target != nil {

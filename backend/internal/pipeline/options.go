@@ -26,6 +26,18 @@ type Notice struct {
 	Detail string               // can be empty
 }
 
+// copy returns options that share no variables with the caller, whose callback
+// could change them during the analysis.
+func (o Options) copy() Options {
+	if o.ProjectName != nil {
+		o.ProjectName = new(*o.ProjectName)
+	}
+	if o.Target != nil {
+		o.Target = new(*o.Target)
+	}
+	return o
+}
+
 // checkInput returns an error if a value cannot be used. Values are never
 // changed; whether the target exists is decided by the impact analysis.
 func checkInput(root string, options Options) error {

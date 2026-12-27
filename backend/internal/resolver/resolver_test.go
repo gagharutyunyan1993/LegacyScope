@@ -212,7 +212,8 @@ func TestInvalidSources(t *testing.T) {
 func TestInvalidDiagnostics(t *testing.T) {
 	for name, change := range map[string]func(*model.Diagnostic){
 		"unknown code": func(d *model.Diagnostic) { d.Code = "NO_SUCH_CODE" }, "no code": func(d *model.Diagnostic) { d.Code = "" },
-		"wrong severity": func(d *model.Diagnostic) { d.Severity = model.SeverityInfo }, "no severity": func(d *model.Diagnostic) { d.Severity = "" },
+		"unknown code without properties": func(d *model.Diagnostic) { d.Code, d.Severity, d.MayHideDependencies = "NO_SUCH_CODE", "", false },
+		"wrong severity":                  func(d *model.Diagnostic) { d.Severity = model.SeverityInfo }, "no severity": func(d *model.Diagnostic) { d.Severity = "" },
 		"wrong influence": func(d *model.Diagnostic) { d.MayHideDependencies = !d.MayHideDependencies },
 		"no message":      func(d *model.Diagnostic) { d.Message = "" }, "blank message": func(d *model.Diagnostic) { d.Message = " \t" },
 	} {

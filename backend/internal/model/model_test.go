@@ -47,7 +47,7 @@ func TestReportModelsWithoutValues(t *testing.T) {
 		{DatabaseColumn{}, `{"id":"","name":"","tableId":""}`},
 		{Dependency{}, `{"id":"","source":"","target":"","type":"","resolution":"","allColumns":false,"evidence":{"file":"","startLine":0,"endLine":0}}`},
 		{Diagnostic{}, `{"id":"","severity":"","code":"","message":"","mayHideDependencies":false,"fileId":"","location":null}`},
-		{NewImpactItem("", 0, nil), `{"entityId":"","distance":0,"path":[]}`},
+		{NewImpactItem("", nil), `{"entityId":"","distance":0,"path":[]}`},
 		{NewImpactResult("", false, nil), `{"target":"","complete":false,"items":[]}`},
 		{NewAnalysisResult("1.0", "0.1.0-dev"), `{"schemaVersion":"1.0","analyzerVersion":"0.1.0-dev","project":{"name":null},` +
 			`"files":[],"programs":[],"procedures":[],"variables":[],"tables":[],"columns":[],"dependencies":[],"diagnostics":[],"impact":null}`},
@@ -85,8 +85,8 @@ func TestReportModelsWithValues(t *testing.T) {
 			`{"id":"dep:1","source":"program:A","target":"table:T","type":"READS","resolution":"AMBIGUOUS","allColumns":true,"evidence":` + locationJSON + `}`},
 		{Diagnostic{ID: "diag:1", Severity: SeverityInfo, Code: DiagnosticSyntaxError, Message: "m", MayHideDependencies: true, FileID: "file:a.rpgle", Location: &location},
 			`{"id":"diag:1","severity":"INFO","code":"SYNTAX_ERROR","message":"m","mayHideDependencies":true,"fileId":"file:a.rpgle","location":` + locationJSON + `}`},
-		{NewImpactResult("table:T", true, []ImpactItem{NewImpactItem("program:A", 1, []string{"dep:1"})}),
-			`{"target":"table:T","complete":true,"items":[{"entityId":"program:A","distance":1,"path":["dep:1"]}]}`},
+		{NewImpactResult("table:T", true, []ImpactItem{NewImpactItem("program:A", []string{"dep:1", "dep:2"})}),
+			`{"target":"table:T","complete":true,"items":[{"entityId":"program:A","distance":2,"path":["dep:1","dep:2"]}]}`},
 	}
 	for _, tt := range tests {
 		t.Run(reflect.TypeOf(tt.value).Name(), func(t *testing.T) {

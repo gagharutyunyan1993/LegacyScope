@@ -23,10 +23,11 @@ type ImpactItem struct {
 	Path     []string `json:"path"`     // dependency identifiers, starting at the target; never nil
 }
 
-// NewImpactItem returns an affected entity. A nil path becomes an empty list.
-func NewImpactItem(entityID string, distance int, path []string) ImpactItem {
+// NewImpactItem returns an affected entity. Its distance is the length of the
+// path. A nil path becomes an empty list.
+func NewImpactItem(entityID string, path []string) ImpactItem {
 	if path == nil {
 		path = []string{}
 	}
-	return ImpactItem{EntityID: entityID, Distance: distance, Path: path}
+	return ImpactItem{EntityID: entityID, Distance: len(path), Path: path}
 }

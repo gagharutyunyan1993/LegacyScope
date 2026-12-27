@@ -30,8 +30,7 @@ func Analyze(g *graph.Graph, diagnostics []model.Diagnostic, target string) (*mo
 func (s *search) items() []model.ImpactItem {
 	items := make([]model.ImpactItem, 0, len(s.found)-s.changed)
 	for i := s.changed; i < len(s.found); i++ {
-		path := s.path(i)
-		items = append(items, model.NewImpactItem(s.found[i].id, len(path), path))
+		items = append(items, model.NewImpactItem(s.found[i].id, s.path(i)))
 	}
 	slices.SortFunc(items, func(a, b model.ImpactItem) int {
 		return cmp.Or(cmp.Compare(a.Distance, b.Distance), strings.Compare(a.EntityID, b.EntityID))

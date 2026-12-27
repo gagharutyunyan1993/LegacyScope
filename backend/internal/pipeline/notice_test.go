@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 
 	"legacyscope/internal/graph"
@@ -66,21 +67,82 @@ func TestNotices(t *testing.T) {
 	}
 }
 
-// Some errors of the system contain the complete path of the file.
-func TestReasonHasNoPath(t *testing.T) {
-	root := writeProject(t, map[string]string{"a.rpgle": valid})
-	for want, reason := range map[string]error{
-		"no access":         &fs.PathError{Op: "read", Path: filepath.Join(root, "a.rpgle"), Err: errors.New("no access")},
-		"not regular":       errors.New("not regular"),
-		"permission denied": fs.ErrPermission,
-	} {
-		var got []Notice
-		files := &fakeProject{project: open(t, root), failures: map[string]error{"a.rpgle": &scanner.ReadError{Path: "a.rpgle", Code: model.DiagnosticUnreadableFile, Err: reason}}}
-		_, err := collect(files, registry(t), func(n Notice) { got = append(got, n) })
-		noError(t, err)
-		if !slices.Equal(got, []Notice{{model.DiagnosticUnreadableFile, "a.rpgle", want}}) {
-			t.Errorf("got %+v, want %q", got, want)
+// customError has a text that nobody knows.
+type customError struct {
+	text  string
+	cause error
+}
+
+func (e customError) Error() string { return e.text }
+func (e customError) Unwrap() error { return e.cause }
+
+// ISSUE-058: errors can contain paths and more, at any depth. Only texts that
+// are known to be harmless get into a notice.
+func TestReasonOfReadErrors(t *testing.T) {
+	const unknown = "unknown error"
+	root := writeProject(t, map[string]string{"APP.rpgle": "secret source"})
+	pathError := func(path string, err error) error { return &fs.PathError{Op: "open", Path: path, Err: err} }
+	system := syscall.Errno(5) // the text depends on the system
+	paths := []string{filepath.Join(root, "APP.rpgle"), `C:\Users\someone\APP.rpgle`, "/home/someone/APP.rpgle", `\\server\share\APP.rpgle`, `\\?\C:\private\APP.rpgle`, "file:///home/someone/APP.rpgle", "secret source"}
+	for _, path := range paths {
+		for name, tt := range map[string]struct {
+			err  error
+			want string
+		}{
+			"one":                    {pathError(path, fs.ErrPermission), "permission denied"},
+			"two":                    {pathError("APP.rpgle", pathError(path, fs.ErrPermission)), "permission denied"},
+			"three":                  {pathError("APP.rpgle", pathError(path, pathError(path, fs.ErrNotExist))), "file does not exist"},
+			"text around":            {fmt.Errorf("cannot read %s: %w", path, pathError(path, fs.ErrPermission)), "permission denied"},
+			"text between":           {pathError(path, fmt.Errorf("cannot read %s: %w", path, pathError(path, fs.ErrClosed))), "file already closed"},
+			"system":                 {pathError(path, system), system.Error()},
+			"system, deep":           {pathError(path, fmt.Errorf("%s: %w", path, &os.SyscallError{Syscall: path, Err: system})), system.Error()},
+			"link error":             {&os.LinkError{Op: "link", Old: path, New: path, Err: system}, system.Error()},
+			"custom error":           {customError{path, system}, system.Error()},
+			"joined":                 {errors.Join(errors.New(path), pathError(path, fs.ErrPermission)), "permission denied"},
+			"joined, first wins":     {errors.Join(pathError(path, fs.ErrNotExist), pathError(path, system)), "file does not exist"},
+			"joined, inside":         {pathError(path, errors.Join(errors.New(path), fmt.Errorf("%s: %w", path, system), fs.ErrClosed)), system.Error()},
+			"joined, all unknown":    {errors.Join(errors.New(path), customError{path, nil}), unknown},
+			"unknown":                {errors.New("cannot open " + path), unknown},
+			"unknown, inside":        {pathError("APP.rpgle", errors.New("cannot open "+path)), unknown},
+			"reason only in a text":  {fmt.Errorf("%s: %v", path, fs.ErrPermission), unknown},
+			"nothing":                {pathError(path, nil), unknown},
+			"scanner":                {scanner.ErrNotRegular, "not a regular file, or reached through a link"},
+			"scanner, inside":        {pathError(path, scanner.ErrNotRegular), "not a regular file, or reached through a link"},
+			"uncomparable error":     {uncomparable{path}, unknown},
+			"other errors of fs":     {pathError(path, fs.ErrInvalid), "invalid argument"},
+			"other errors of fs (2)": {pathError(path, fs.ErrExist), "file already exists"},
+		} {
+			var got []Notice
+			files := &fakeProject{project: open(t, root), failures: map[string]error{"APP.rpgle": &scanner.ReadError{Path: "APP.rpgle", Code: model.DiagnosticUnreadableFile, Err: tt.err}}}
+			sources, err := collect(files, registry(t), func(n Notice) { got = append(got, n) })
+			noError(t, err)
+			if !slices.Equal(got, []Notice{{model.DiagnosticUnreadableFile, "APP.rpgle", tt.want}}) {
+				t.Errorf("%s, %s: got %+v, want %q", name, path, got, tt.want)
+			}
+			if message := sources[0].Diagnostics[0].Message; message != "The file cannot be read." {
+				t.Errorf("%s: the reason is in the diagnostic: %q", name, message)
+			}
 		}
+	}
+}
+
+// uncomparable errors must not be compared with ==.
+type uncomparable []string
+
+func (u uncomparable) Error() string { return u[0] }
+
+// The real messages of the system are kept.
+func TestReasonOfTheSystem(t *testing.T) {
+	root := writeProject(t, map[string]string{"dir/APP.rpgle": valid})
+	name := filepath.Join(root, "dir", "APP.rpgle")
+	files := &fakeProject{project: open(t, root), onListed: func([]string) { noError(t, os.Remove(name)) }}
+	_, missing := os.Lstat(name + "x")
+	want := missing.(*fs.PathError).Err.Error()
+	var got []string
+	_, err := collect(files, registry(t), func(n Notice) { got = append(got, n.Detail) })
+	noError(t, err)
+	if !slices.Equal(got, []string{want}) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
 

@@ -46,10 +46,11 @@ func (e *ReadError) Unwrap() error {
 	return e.Err
 }
 
+// Reasons of a ReadError that do not come from the system.
 var (
-	errNotRegular  = errors.New("not a regular file, or reached through a link")
-	errInvalidUTF8 = errors.New("not valid UTF-8 text")
-	errNUL         = errors.New("contains a NUL byte")
+	ErrNotRegular  = errors.New("not a regular file, or reached through a link")
+	ErrInvalidUTF8 = errors.New("not valid UTF-8 text")
+	ErrNUL         = errors.New("contains a NUL byte")
 )
 
 // Read reads one file. The path must have the form that Discover returns;
@@ -103,7 +104,7 @@ func (s *Scanner) readRaw(path string) ([]byte, error) {
 			return nil, err
 		}
 		if !info.IsDir() {
-			return nil, errNotRegular
+			return nil, ErrNotRegular
 		}
 	}
 	info, err := s.root.Lstat(name)
@@ -111,7 +112,7 @@ func (s *Scanner) readRaw(path string) ([]byte, error) {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return nil, errNotRegular
+		return nil, ErrNotRegular
 	}
 	return s.root.ReadFile(name)
 }
@@ -120,10 +121,10 @@ func (s *Scanner) readRaw(path string) ([]byte, error) {
 // same, because every line break is replaced by exactly one "\n".
 func decode(raw []byte) (string, error) {
 	if !utf8.Valid(raw) {
-		return "", errInvalidUTF8
+		return "", ErrInvalidUTF8
 	}
 	if bytes.IndexByte(raw, 0) >= 0 {
-		return "", errNUL
+		return "", ErrNUL
 	}
 	text := strings.TrimPrefix(string(raw), "\ufeff")
 	text = strings.ReplaceAll(text, "\r\n", "\n")

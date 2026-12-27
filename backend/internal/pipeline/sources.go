@@ -1,9 +1,9 @@
 package pipeline
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
-	"io/fs"
 
 	"legacyscope/internal/model"
 	"legacyscope/internal/parser"
@@ -77,7 +77,7 @@ func process(files project, file model.SourceFile, parse parser.Func) (source re
 	var unusable *scanner.ReadError
 	if errors.As(err, &unusable) {
 		source, err = withoutUnit(file, model.SourceStatusFailed, unusable.Code)
-		return source, reasonOf(unusable), err
+		return source, cmp.Or(knownReason(unusable), "unknown error"), err
 	}
 	if err != nil {
 		return resolver.Source{}, "", err
@@ -91,16 +91,6 @@ func process(files project, file model.SourceFile, parse parser.Func) (source re
 		return source, place, err
 	}
 	return resolver.Source{File: file, Unit: unit}, "", nil
-}
-
-// reasonOf returns the reason of a problem with a file, without its path: the
-// path is known, and some errors of the system contain an absolute one.
-func reasonOf(problem *scanner.ReadError) string {
-	var withPath *fs.PathError
-	if errors.As(problem.Err, &withPath) {
-		return withPath.Err.Error()
-	}
-	return problem.Err.Error()
 }
 
 // withoutUnit returns a file that was not parsed, with the reason.

@@ -31,8 +31,11 @@ func benchmarkAnalyze(b *testing.B, root string, size int, options Options) {
 // program is a source of about 1 KB with declarations, calls and SQL. All
 // programs together form a tree of calls whose root is the first one.
 func program(i int) string {
-	return fmt.Sprintf("**FREE\n/copy copybooks/common.rpgleinc\ndcl-pr next extpgm('PROGRAM%d');\n  id packed(9);\nend-pr;\n", i/2) +
-		strings.Repeat("dcl-proc p;\n  dcl-s id packed(9);\n  exec sql select ID into :id from CUSTOMER where NAME = 'x';\n  if id > 0;\n    next(id);\n  endif;\nend-proc;\n", 5)
+	text := fmt.Sprintf("**FREE\n/copy copybooks/common.rpgleinc\ndcl-pr callNext extpgm('PROGRAM%d');\n  id packed(9);\nend-pr;\n", i/2)
+	for p := range 5 {
+		text += fmt.Sprintf("dcl-proc p%d;\n  dcl-s id packed(9);\n  exec sql select ID into :id from CUSTOMER where NAME = 'x';\n  if id > 0;\n    callNext(id);\n  endif;\nend-proc;\n", p)
+	}
+	return text
 }
 
 func manyFiles(b *testing.B, count int, extension string) (root string, size int) {
@@ -69,7 +72,7 @@ func BenchmarkCollectSourcesLargeFile(b *testing.B) {
 }
 
 func largeFile(b *testing.B) (root string, size int) {
-	text := program(1) + strings.Repeat("next(id);\nexec sql select ID into :id from CUSTOMER where NAME = 'x';\n", 30_000)
+	text := program(1) + strings.Repeat("callNext(id);\nexec sql select ID into :id from CUSTOMER where NAME = 'x';\n", 30_000)
 	return writeProject(b, map[string]string{"LARGE.rpgle": text}), len(text)
 }
 
@@ -101,8 +104,10 @@ func BenchmarkAnalyzeImpact(b *testing.B) {
 			options := Options{Target: new("program:PROGRAM0")}
 			result, err := Analyze(root, options)
 			noError(b, err)
-			if len(result.Impact.Items) < count-1 {
-				b.Fatalf("got only %d affected entities", len(result.Impact.Items))
+			// All programs but the target, with five procedures each. Those
+			// of the target are parts of it.
+			if want := (count - 1) * 6; len(result.Impact.Items) != want {
+				b.Fatalf("got %d affected entities, want %d", len(result.Impact.Items), want)
 			}
 			benchmarkAnalyze(b, root, size, options)
 		})

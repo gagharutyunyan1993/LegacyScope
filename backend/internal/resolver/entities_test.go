@@ -264,6 +264,10 @@ func TestSharedListsOfTables(t *testing.T) {
 
 func TestInvalidUnits(t *testing.T) {
 	for name, change := range map[string]func(unit *model.ParsedUnit){
+		"declaration elsewhere":       func(u *model.ParsedUnit) { u.Declarations[1].Location.File = "OTHER.rpgle" },
+		"declaration without a line":  func(u *model.ParsedUnit) { u.Declarations[1].Location.StartLine = 0 },
+		"reference elsewhere":         func(u *model.ParsedUnit) { u.References[0].Location.File = "" },
+		"reference that ends early":   func(u *model.ParsedUnit) { u.References[0].Location.EndLine = 0 },
 		"negative owner":              func(u *model.ParsedUnit) { u.Declarations[1].Owner = -1 },
 		"owner is the same":           func(u *model.ParsedUnit) { u.Declarations[1].Owner = 2 },
 		"owner is a variable":         func(u *model.ParsedUnit) { u.Declarations[2].Owner = 2; u.Declarations[2].Scope = []string{"P", "X"} },

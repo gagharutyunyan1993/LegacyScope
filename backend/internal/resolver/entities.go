@@ -16,7 +16,7 @@ type Entities struct {
 	Variables  []model.Variable  // in the same order
 
 	// Includes are the dependencies on included files, in the order of
-	// Result.Includes. They are not numbered yet.
+	// Result.Includes, but without repetitions. They are not numbered yet.
 	Includes []model.Dependency
 
 	// Diagnostics contains only the problems found here, in the same order.
@@ -129,6 +129,7 @@ func (e *Entities) addDeclarations(file int, parsed *model.ParsedUnit, unit mode
 // addIncludes creates the dependencies on included files and makes the names in
 // these files visible where the directive is.
 func (e *Entities) addIncludes(files *Result) {
+	found := &findings{} // one line can include the same file twice
 	for _, include := range files.Includes {
 		scopes := e.symbols.scopes[include.File]
 		source := scopes[include.Owner]
@@ -140,10 +141,11 @@ func (e *Entities) addIncludes(files *Result) {
 		} else {
 			source.included = append(source.included, include.Target)
 		}
-		e.Includes = append(e.Includes, model.Dependency{
+		found.add(model.Dependency{
 			Source: source.owner.ID(), Target: files.Files[include.Target].ID, Type: model.DependencyIncludes, Resolution: include.Resolution, Evidence: include.Location,
 		})
 	}
+	e.Includes = found.dependencies
 }
 
 // exportedName returns the external name of a procedure. It is nil if the
@@ -160,7 +162,7 @@ func exportedName(d *model.Declaration) *string {
 func checkUnit(unit *model.ParsedUnit) error {
 	tables := checkedTables{}
 	for i, d := range unit.Declarations {
-		isValid := d.Owner >= 0 && d.Owner <= i && hasScope(unit, d.Owner, d.Scope)
+		isValid := isPlaceIn(unit.Path, d.Location) && d.Owner >= 0 && d.Owner <= i && hasScope(unit, d.Owner, d.Scope)
 		isStructure := d.VariableKind != nil && *d.VariableKind == model.VariableKindDataStructure
 		if isNested := isValid && d.Owner > 0 && unit.Declarations[d.Owner-1].Kind == model.DeclarationVariable; d.Qualified && !isStructure || isNested && isStructure && !d.Qualified {
 			isValid = false
@@ -180,7 +182,7 @@ func checkUnit(unit *model.ParsedUnit) error {
 		}
 	}
 	for i, r := range unit.References {
-		if r.Owner < 0 || r.Owner > len(unit.Declarations) || !hasScope(unit, r.Owner, r.Scope) ||
+		if !isPlaceIn(unit.Path, r.Location) || r.Owner < 0 || r.Owner > len(unit.Declarations) || !hasScope(unit, r.Owner, r.Scope) ||
 			r.Owner > 0 && unit.Declarations[r.Owner-1].Kind != model.DeclarationProcedure ||
 			r.UnknownOwner && (r.Owner > 0 || r.Type != model.DependencyIncludes) || !belongsToStructure(unit, r) || !tables.areValid(r) {
 			return fmt.Errorf("file %q: reference %d (%s %q) is not valid", unit.Path, i+1, r.Type, r.Name.Text)

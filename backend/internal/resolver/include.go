@@ -67,9 +67,23 @@ func checkSources(sources []Source) error {
 			return fmt.Errorf("file %q has the status %s, but this does not fit the result of the parser", path, source.File.Status)
 		case source.Unit != nil && source.Unit.Path != path:
 			return fmt.Errorf("file %q has the result of %q", path, source.Unit.Path)
+		case source.File.ID != model.FileID(path):
+			return fmt.Errorf("file %q has the identifier %q", path, source.File.ID)
+		}
+		isWrong := func(d model.Diagnostic) bool {
+			return d.FileID != source.File.ID || d.Location != nil && !isPlaceIn(path, *d.Location)
+		}
+		if slices.ContainsFunc(source.Diagnostics, isWrong) || source.Unit != nil && slices.ContainsFunc(source.Unit.Diagnostics, isWrong) {
+			return fmt.Errorf("file %q has a diagnostic for a place that is not in it", path)
 		}
 	}
 	return nil
+}
+
+// isPlaceIn reports whether a location is a range of lines in a file. Without
+// this, a dependency could have evidence that does not exist.
+func isPlaceIn(path string, l model.SourceLocation) bool {
+	return l.File == path && 1 <= l.StartLine && l.StartLine <= l.EndLine
 }
 
 // followIncludes starts with all files that count in any case and follows

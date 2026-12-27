@@ -23,7 +23,7 @@ func (f declaring) programPrototype(name, program string) {
 }
 
 func (f declaring) include(path string) {
-	f.Unit.References = append(f.Unit.References, model.Reference{Type: model.DependencyIncludes, PathPatterns: []string{path}})
+	f.refer(model.Reference{Type: model.DependencyIncludes, TargetKind: model.TargetFile, PathPatterns: []string{path}})
 }
 
 func smallCalls(int) []Source {
@@ -252,7 +252,7 @@ func ownCopybooks(count int, names func(i int) []string) (order declaring, proce
 }
 
 func (f declaring) includeIn(procedure int, path string) {
-	f.Unit.References = append(f.Unit.References, model.Reference{Type: model.DependencyIncludes, PathPatterns: []string{path}, Owner: procedure, Scope: []string{f.Unit.Declarations[procedure-1].Name}})
+	f.refer(model.Reference{Type: model.DependencyIncludes, TargetKind: model.TargetFile, PathPatterns: []string{path}, Owner: procedure, Scope: []string{f.Unit.Declarations[procedure-1].Name}})
 }
 
 // scopedPrototypes has procedures that all call the same name, which means

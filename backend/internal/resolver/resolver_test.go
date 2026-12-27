@@ -191,7 +191,14 @@ func TestInvalidSources(t *testing.T) {
 	failedWithUnit.File.Status = model.SourceStatusFailed
 	withoutUnit := parsed("a.rpgle")
 	withoutUnit.Unit = nil
+	withoutID, wrongFile, wrongLine, wrongRange, early := parsed("a.rpgle"), parsed("a.rpgle").found(model.DiagnosticSyntaxError), parsed("a.rpgle").found(model.DiagnosticSyntaxError), parsed("a.rpgle").found(model.DiagnosticSyntaxError), skipped("a.rpgle")
+	withoutID.File.ID = ""
+	wrongFile.Unit.Diagnostics[0].FileID = "file:b.rpgle"
+	wrongLine.Unit.Diagnostics[0].Location.StartLine = 0
+	wrongRange.Unit.Diagnostics[0].Location.StartLine = 2
+	early.Diagnostics[0].Location = &model.SourceLocation{File: "b.rpgle", StartLine: 1, EndLine: 1}
 	for name, sources := range map[string][]Source{
+		"wrong identifier": {withoutID}, "diagnostic of another file": {wrongFile}, "diagnostic without a line": {wrongLine}, "diagnostic that ends before it starts": {wrongRange}, "early diagnostic in another file": {early},
 		"file twice": {parsed("a.rpgle"), parsed("b.rpgle"), skipped("a.rpgle")}, "result of another file": {other}, "failed file with a result": {failedWithUnit}, "parsed file without a result": {withoutUnit},
 	} {
 		if result, err := ResolveIncludes(sources); err == nil || result != nil || !strings.Contains(err.Error(), "a.rpgle") {

@@ -9,7 +9,6 @@ The package `internal/parser/rpgle` turns the tokens of the [lexer](lexer.md) in
 | [References](#references): calls, `/copy` and `/include`, `dcl-f`, `extname` | Done |
 | References: [SQL](#sql) | Done, by the [SQL parser](sql-parser.md) |
 
-The parser is not connected to the command line yet.
 
 ## Contract
 

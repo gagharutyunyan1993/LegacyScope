@@ -1,6 +1,6 @@
 # Analysis Pipeline
 
-This document describes what happens during one analysis run, from source files to the JSON report. [`pipeline.Analyze`](architecture.md#analysis-pipeline) carries out the stages 1 to 8 and returns the result; its caller writes the report. Component contracts are in [Architecture](architecture.md); entities, fields and diagnostic codes are in the [data model](data-model.md).
+This document describes what happens during one analysis run, from source files to the JSON report. [`pipeline.Analyze`](architecture.md#analysis-pipeline) carries out the stages 1 to 8 and returns the result; its caller, the [command line](cli.md), writes the report. Component contracts are in [Architecture](architecture.md); entities, fields and diagnostic codes are in the [data model](data-model.md).
 
 ## Overview
 
@@ -247,7 +247,7 @@ The result shows what **may** be affected. It does not check whether a particula
 
 The report is [written](json-report.md) in the [canonical JSON format](data-model.md#json-format). The order of the lists and the numbers of dependencies and diagnostics come from [stage 6](#6-resolve-references) and are not changed.
 
-A report file is first written under a temporary name and gets its final name when it is complete, so an error never leaves a damaged report. An existing file is replaced only if this was [requested](mvp-scope.md#output-file). The output path must not be one of the files in the report, whatever way leads to it. The rules are in [Report files](json-report.md#report-files).
+A report file is first written under a temporary name and gets its final name when it is complete, so an error never leaves a damaged report. An existing file is replaced only if this was [requested](cli.md#report-files). The output path must not be one of the files in the report, whatever way leads to it. The rules are in [Report files](json-report.md#report-files).
 
 ## Notices
 
@@ -409,6 +409,6 @@ Rules that follow:
 
 - Files are processed, and lists sorted, by Unicode code point, not by locale.
 - The report contains no timestamps, durations, absolute paths, or user and host names.
-- Diagnostic messages contain no text from the operating system or from exceptions, because it varies between platforms and languages. Such details are only available as [notices](#notices), which the command line writes to standard error.
+- Diagnostic messages contain no text from the operating system or from exceptions, because it varies between platforms and languages. Such details are only available as [notices](#notices), which the command line writes to [standard error](cli.md#warnings).
 - If files are ever parsed in parallel, results are put back in path order before stage 6.
 - The report is written in the [canonical JSON format](data-model.md#json-format), so equal results are also equal bytes.

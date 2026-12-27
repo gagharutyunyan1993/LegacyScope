@@ -175,7 +175,7 @@ The contract is described in [JSON Report](json-report.md).
 | **Output** | `AnalysisResult`, ready for the JSON report |
 | **Depends on** | All components above except the JSON report |
 | **Error handling** | Turns failures of single files into diagnostics. Every fatal error names its stage and keeps its reason; there is no result then |
-| **Boundaries** | Writes nothing: no report, no file and no message. The caller decides where the report goes |
+| **Boundaries** | Writes nothing: no report, no file and no message. The caller, `cli`, decides where the report goes |
 
 ```go
 func Analyze(root string, options Options) (*model.AnalysisResult, error)
@@ -215,8 +215,8 @@ The core is written in Go; [ADR-001](adr/001-go-implementation.md) explains why.
 
 | Directory in `backend/` | Contents |
 |---|---|
-| `cmd/legacyscope/` | Entry point; only passes arguments and streams to `cli` |
-| `internal/cli/` | Command line: arguments, help, messages and exit codes |
+| `cmd/legacyscope/` | Entry point; only passes arguments and streams to `cli`, and turns a closed pipe into an ordinary error |
+| `internal/cli/` | Command line: arguments, help, messages and exit codes. It calls `pipeline` and then `report`, and does nothing with files itself. See [Command line](cli.md) |
 | `internal/version/` | Application and schema versions |
 | `internal/model/` | Entities and intermediate representation |
 | `internal/scanner/` | Source Scanner |
@@ -237,6 +237,7 @@ Import rules:
 - `scanner`, `lexer`, `parser`, `resolver`, `graph` and `report` import `model` if they need it, but not each other. There are two exceptions inside the parser: `parser/rpgle` imports `lexer` and `parser/sql`, and `parser/sql` imports `lexer`.
 - `impact` imports `model` and `graph`.
 - `pipeline` connects the components. Only `cli` imports `pipeline`.
+- `cli` imports only `pipeline`, `report`, `model` and `version`.
 - `os.Exit` is called only in `cmd/legacyscope`. All other code returns errors or exit codes.
 
 ## Adding a language

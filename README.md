@@ -2,19 +2,32 @@
 
 An open, local-first analyzer for understanding and modernizing legacy enterprise codebases.
 
-> **Status:** early development. The command line exists, and so do all parts of the analysis: they find and parse the RPGLE sources of a project, resolve them into entities and dependencies, build the dependency graph, analyze the impact of a change and write the JSON report without risk for the analyzed files. One function runs the complete analysis. The command line does not use it yet.
+> **Status:** early development. The command line analyzes [a defined subset of RPGLE](docs/mvp-scope.md) and writes a JSON report with programs, procedures, tables, their dependencies and the impact of a change. There is no web interface yet.
+
+## What it does
+
+Point LegacyScope at a directory with RPGLE sources and get a JSON report with:
+
+- programs, procedures, variables, database tables and columns
+- their dependencies: calls, included files and access to tables
+- **impact analysis**: what is affected if you change a given field, table or program
+- diagnostics that say what could not be analyzed
+
+```bash
+legacyscope analyze ./project --name ERP --output analysis.json
+legacyscope impact ./project --target column:CUSTOMERS.CUSTOMER_ID --output impact.json
+```
+
+The options, exit codes and messages are described in [Command line](docs/cli.md).
 
 ## What it will do
 
-Point LegacyScope at a legacy codebase and get:
-
-- an interactive map of programs, database tables and their dependencies
-- **impact analysis**: what is affected if you change a given field, table or program
+- an interactive map of the system
 - generated documentation and business-rule explanations
 - modernization recommendations
 - answers to questions about the code
 
-The first version will support a defined subset of RPGLE. COBOL is planned for later.
+COBOL is planned for later.
 
 ## Principles
 
@@ -31,16 +44,17 @@ go test ./...
 go build ./cmd/legacyscope
 ```
 
-This creates the executable `legacyscope` (`legacyscope.exe` on Windows) in `backend/`. Run it with `--help` to see the commands:
+This creates the executable `legacyscope` (`legacyscope.exe` on Windows) in `backend/`. It runs on its own and can be copied to computers without Go. Try it with a sample project:
 
 ```bash
 ./legacyscope --help
+./legacyscope analyze ../samples/rpgle/11-order-demo --name order-demo
+./legacyscope impact ../samples/rpgle/11-order-demo --target column:CUSTOMERS.CUSTOMER_ID
 ```
-
-`analyze` and `impact` currently only check their arguments.
 
 ## Documentation
 
+- [Command line](docs/cli.md): commands, arguments, exit codes, messages and examples
 - [Architecture](docs/architecture.md): principles, components and their contracts
 - [Data model](docs/data-model.md): entities, identifiers and JSON report format
 - [Analysis pipeline](docs/analysis-pipeline.md): stages of an analysis run and special cases

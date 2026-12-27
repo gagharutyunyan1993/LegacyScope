@@ -355,6 +355,8 @@ A declaration also gets `SYNTAX_ERROR` if it has no name, contains anything but 
 
 Other statements cannot be told apart from a name: `return;` after `dcl-proc` declares a procedure `RETURN`.
 
+**An open parenthesis does not hide the end of a procedure.** If `end-proc;` or `end-proc total;` starts a line while a parenthesis is open, the statement ends before it and gets the `SYNTAX_ERROR` for the missing parenthesis. This applies to all statements, for example `dcl-proc total export(`, `dcl-s x char(` and `y = fn(`. If the parenthesis is closed, as in `y = fn(` and `end-proc);`, the code is a valid subtraction.
+
 On one line, a declaration or damaged text ends before `end-proc`, and before a keyword that directly follows its own. Any other keyword on the same line, as in `dcl-pr total end-ds;`, makes the declaration malformed.
 
 ### Missing semicolons
@@ -414,6 +416,7 @@ The first operand can always stand on the next line. An assignment to an indicat
 - **`*inlr` after a missing semicolon.** The lexer reads the asterisk as a multiplication, so the statement contains `*` and `inlr` as two tokens.
 - **Conditional branches with their own parentheses.** If two branches of one statement each contain its closing parenthesis, the statement gets a `SYNTAX_ERROR` although it is valid.
 - **Lost end of a literal.** If a damaged literal is followed by a line that looks like a statement but is not one, such as `dim(5);`, this line becomes a statement.
+- **Operator directly before the end of a procedure.** `y = 1 +` and `end-proc;` on the next line are a valid subtraction of the variables `end` and `proc`, so the procedure does not end there. The same applies if a directive stands between `end-proc` and its semicolon.
 - **Damage directly before a declaration.** After an operator or an opening parenthesis, as in `x =`, a line that starts with `dcl-*` can also be a subtraction. It is recognized as a declaration if a name follows, on the same line or after blank lines and comments. Otherwise it belongs to the statement before it, possibly without a diagnostic. This concerns:
   - declarations without a name, such as `dcl-ds *n;`
   - the names `and`, `or`, `to`, `downto` and `by`, in any case, because these words can follow a subtraction

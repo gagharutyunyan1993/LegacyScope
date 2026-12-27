@@ -49,6 +49,7 @@ type lexer struct {
 	tokens    []Token
 	errors    []Error
 	statement int // index of the first token of the current statement
+	depth     int // open parentheses since the last semicolon or keyword
 
 	names map[int]string // joined names that are split with "...", by the offset of their tokens
 
@@ -300,6 +301,33 @@ func (l *lexer) startsNamedDeclaration() bool {
 	return true
 }
 
+// startsProcedureEnd reports whether "end-proc;" or "end-proc name;" starts
+// here. After an open parenthesis this cannot be a subtraction, because the
+// parenthesis would never be closed.
+func (l *lexer) startsProcedureEnd() bool {
+	if !strings.EqualFold(l.rest()[:keywordLength(l.rest())], "end-proc") {
+		return false
+	}
+	saved := l.cursor
+	defer func() { l.cursor = saved }()
+	l.advance(len("end-proc"))
+	l.skipToCode()
+	l.advance(identifierLength(l.rest()))
+	for l.continueName() {
+		l.advance(identifierLength(l.rest()))
+	}
+	l.skipToCode()
+	return strings.HasPrefix(l.rest(), ";")
+}
+
+// skipToCode moves over blanks, comments and blank lines.
+func (l *lexer) skipToCode() {
+	if isBlankOrComment(l.rest()) {
+		l.continueText()
+	}
+	l.skipBlanks()
+}
+
 // expectsKeyword reports whether the keyword at the start of text is really a
 // keyword here, and not a subtraction such as x = end-ds.
 func (l *lexer) expectsKeyword(text string) bool {
@@ -312,6 +340,9 @@ func (l *lexer) expectsKeyword(text string) bool {
 		return true
 	}
 	if l.damagedBefore() || previous.End.Line < l.pos.Line && l.startsNamedDeclaration() {
+		return true
+	}
+	if previous.End.Line < l.pos.Line && l.depth > 0 && l.startsProcedureEnd() {
 		return true
 	}
 	if !endsOperand(previous) {
@@ -427,8 +458,14 @@ func (l *lexer) take(kind TokenKind, length int) {
 func (l *lexer) emit(kind TokenKind, start, end Position) {
 	l.tokens = append(l.tokens, Token{Kind: kind, Lexeme: l.source[start.Offset:end.Offset], Start: start, End: end})
 	switch kind {
+	case TokenLParen:
+		l.depth++
+	case TokenRParen:
+		l.depth = max(0, l.depth-1)
+	case TokenKeyword:
+		l.depth = 0
 	case TokenSemicolon, TokenSQLBlock, TokenFixedLine:
-		l.statement = len(l.tokens)
+		l.statement, l.depth = len(l.tokens), 0
 	case TokenDirective, TokenInvalid:
 		if l.statement == len(l.tokens)-1 {
 			l.statement = len(l.tokens)

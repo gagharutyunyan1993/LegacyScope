@@ -2,6 +2,7 @@ package rpgle
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -121,28 +122,45 @@ func damagedHeaders(count int) string {
 	return freeLine + strings.Repeat("dcl-proc\nend-proc;\n", count)
 }
 
-// BenchmarkDamagedHeaders must take time and memory in proportion to the
+var damagedBlocks = []struct {
+	name  string
+	build func(count int) string
+}{{"Headers", damagedHeaders}, {"MissingNames", missingNames}, {"OpenParentheses", openParentheses}, {"OneOpenParenthesis", oneOpenParenthesis}}
+
+// BenchmarkDamagedBlocks must take time and memory in proportion to the
 // number of blocks.
-func BenchmarkDamagedHeaders(b *testing.B) {
-	for _, count := range []int{1000, 2000, 4000, 8000} {
-		b.Run(fmt.Sprint(count), func(b *testing.B) { benchmarkParse(b, damagedHeaders(count)) })
+func BenchmarkDamagedBlocks(b *testing.B) {
+	for _, text := range damagedBlocks {
+		for _, count := range []int{1000, 2000, 4000, 8000} {
+			b.Run(fmt.Sprintf("%s/%d", text.name, count), func(b *testing.B) { benchmarkParse(b, text.build(count)) })
+		}
 	}
 }
 
-func TestDamagedHeadersGrow(t *testing.T) {
+func TestDamagedBlocksGrow(t *testing.T) {
 	const factor = 8
-	measure := func(count int) (time.Duration, int64) {
-		text := damagedHeaders(count)
-		result := testing.Benchmark(func(b *testing.B) { benchmarkParse(b, text) })
-		return time.Duration(result.NsPerOp()), result.AllocedBytesPerOp()
+	measure := func(text string) (best time.Duration, memory uint64) {
+		best = time.Hour
+		for range 3 {
+			var before, after runtime.MemStats
+			runtime.ReadMemStats(&before)
+			start := time.Now()
+			Parse(sourceFile("a.rpgle"), text)
+			best = min(best, time.Since(start))
+			runtime.ReadMemStats(&after)
+			memory = after.TotalAlloc - before.TotalAlloc
+		}
+		return best, memory
+	}
+	for _, text := range damagedBlocks {
+		smallTime, smallMemory := measure(text.build(1000))
+		largeTime, largeMemory := measure(text.build(1000 * factor))
+		if largeMemory > 2*factor*smallMemory || largeTime > 100*time.Millisecond && largeTime > 3*factor*smallTime {
+			t.Errorf("%s: %v and %d bytes, but %v and %d bytes for %d times the size", text.name, smallTime, smallMemory, largeTime, largeMemory, factor)
+		}
 	}
 	if unit := Parse(sourceFile("a.rpgle"), damagedHeaders(1000)); len(unit.Diagnostics) != 1000 || len(unit.Declarations) != 0 {
-		t.Fatalf("got %d diagnostics and %d declarations", len(unit.Diagnostics), len(unit.Declarations))
-	}
-	smallTime, smallMemory := measure(1000)
-	largeTime, largeMemory := measure(1000 * factor)
-	if largeMemory > 2*factor*smallMemory || largeTime > 100*time.Millisecond && largeTime > 3*factor*smallTime {
-		t.Errorf("%v and %d bytes, but %v and %d bytes for %d times the size", smallTime, smallMemory, largeTime, largeMemory, factor)
+		t.Errorf("got %d diagnostics and %d declarations", len(unit.Diagnostics), len(unit.Declarations))
 	}
 }
 
@@ -219,4 +237,56 @@ func TestNamesOnTheNextLine(t *testing.T) {
 		{"name on the line of the keyword", "dcl-proc helper();\n  a();\nend-proc;\ndcl-ds other = 1;\nend-ds;", []string{"PROCEDURE HELPER @2-4", "DATA_STRUCTURE OTHER @5-5"},
 			append(malformed("2-2"), malformed("5-5")...), []string{"HELPER: RPG@3-3 a ( ) ;"}},
 	})
+}
+
+// ISSUE-037: a statement with an open parenthesis ends before end-proc.
+func TestEndOfProcedureAfterOpenParenthesis(t *testing.T) {
+	const after = "\ndoWork();\nexec sql select T.CODE into :x from T;\n/copy api.rpgleinc"
+	for _, tt := range []struct{ code, declarations string }{
+		{"dcl-proc p export(", "PROCEDURE P -> PROCEDURE LITERAL(P) @2-3"},
+		{"dcl-proc p;\n  y = fn(", "PROCEDURE P @2-4"},
+		{"dcl-proc p;\n  y = 1 + (", "PROCEDURE P @2-4"},
+		{"dcl-proc p;\n  dcl-s x char(", "PROCEDURE P @2-4"},
+		{"dcl-proc p;\n  dcl-ds row extname(", "PROCEDURE P @2-4\nDATA_STRUCTURE P/ROW @3-3"},
+		{"dcl-proc p;\n  y = fn(a :", "PROCEDURE P @2-4"},
+		{"dcl-proc (", ""},
+	} {
+		for _, end := range []string{"end-proc;", "END-PROC p;"} {
+			text := freeLine + tt.code + "\n" + end + after
+			unit := Parse(sourceFile("a.rpgle"), text)
+			checkUnit(t, text, unit)
+			if got := describeDeclarations(unit.Declarations); got != tt.declarations {
+				t.Errorf("%q: got\n%s\nwant\n%s", text, got, tt.declarations)
+			}
+			line := strings.Count(tt.code, "\n") + 2
+			want := fmt.Sprintf("CALLS DOWORK @%d-%[1]d\nREADS T.CODE @%d-%[2]d\nREADS T @%d-%[2]d\nINCLUDES api.rpgleinc @%[4]d-%[4]d", line+2, line+3, line+3, line+4)
+			if got := describeReferences(unit.References); got != want {
+				t.Errorf("%q: got\n%s\nwant\n%s", text, got, want)
+			}
+			if got, want := describeDiagnostics(unit.Diagnostics), fmt.Sprintf("SYNTAX_ERROR@%d-%[1]d %s", line, missingParenthesis); got != want {
+				t.Errorf("%q: got\n%s\nwant\n%s", text, got, want)
+			}
+		}
+	}
+
+	valid := []parseCase{}
+	for _, code := range []string{"x = end-proc;", "y = 1 +\n    end-proc;", "y = fn(\n    end-proc);", "y = (\n    end-proc);", "y = fn(1) +\n    end-proc;"} {
+		lines := strings.Count(code, "\n")
+		valid = append(valid, parseCase{code, "dcl-proc p;\n" + code + "\ndoWork();\nend-proc;", []string{fmt.Sprintf("PROCEDURE P @2-%d", 5+lines)}, nil, nil})
+	}
+	checkParseFree(t, valid)
+}
+
+func openParentheses(count int) string {
+	return freeLine + strings.Repeat("dcl-proc p;\n  y = fn(\nend-proc;\n", count)
+}
+
+func missingNames(count int) string {
+	return freeLine + strings.Repeat("dcl-proc\n  helper();\nend-proc;\n", count)
+}
+
+// oneOpenParenthesis has many places where the rest of the text decides
+// whether end-proc ends a procedure.
+func oneOpenParenthesis(count int) string {
+	return freeLine + "y = (\n" + strings.Repeat("end-proc // a\n// b\n +\n", count) + "1);"
 }

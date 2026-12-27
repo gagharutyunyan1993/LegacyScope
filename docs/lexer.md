@@ -78,10 +78,11 @@ They are recognized in these places:
 - at the start of a line if the statement before has no semicolon
 - directly after another word of the group "Declarations", on the same line or a later one. Only a name can follow there, so in `dcl-proc` and `end-proc;` on the next line the name is missing, and `end` is not the name. Comments, directives and unexpected characters between the two words do not matter
 - for `end-*`, at the end of a declaration such as `dcl-pi *n end-pi;`
+- for `end-proc` at the start of a line, if a parenthesis of the statement is open and only a semicolon, or one name and a semicolon, follows. In `y = f(` and `end-proc;` on the next line, a subtraction is impossible, because the parenthesis would never be closed. Blank lines and comments do not matter, but a directive in between does
 
-After an operator or an opening parenthesis, only a `dcl-*` word at the start of a line that is followed by a name shows that a new statement starts. The name can also stand on a later line, after blank lines and comments. The words `and`, `or`, `to`, `downto` and `by` are not taken for names here, because they can follow a subtraction. A name that is [continued](#continued-text) on the next line is compared as a whole.
+Apart from that, after an operator or an opening parenthesis only a `dcl-*` word at the start of a line that is followed by a name shows that a new statement starts. The name can also stand on a later line, after blank lines and comments. The words `and`, `or`, `to`, `downto` and `by` are not taken for names here, because they can follow a subtraction. A name that is [continued](#continued-text) on the next line is compared as a whole.
 
-Everywhere else, as in `x = end-ds;`, the result is a subtraction. `end`, `dcl` and `on` alone are ordinary names: `dcl-proc end;` declares the procedure `END`.
+Everywhere else, as in `x = end-ds;`, or in `y = 1 +` and `end-proc;` on the next line, the result is a subtraction. `end`, `dcl` and `on` alone are ordinary names: `dcl-proc end;` declares the procedure `END`.
 
 ### Special values
 

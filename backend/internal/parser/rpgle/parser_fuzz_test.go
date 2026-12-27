@@ -70,7 +70,8 @@ func FuzzScopeTracking(f *testing.F) {
 	}
 	const damagedProcedure = "dcl-proc p# export);"
 	statements = append(statements, damagedProcedure,
-		"dcl-proc\nend-proc;", "dcl-proc p# end-proc;", "dcl-proc\ndcl-pi *n end-pi;", "dcl-ds\nend-ds;", "dcl-pr end-pr;", "end-ds\nend-proc;", "dcl-s x# ind end-proc;", "end-proc\ndcl-ds *n;", "end-proc end#;", "? end-proc;", "dcl-proc\nother#();", "dcl-ds\nq# = 1;")
+		"dcl-proc\nend-proc;", "dcl-proc p# end-proc;", "dcl-proc\ndcl-pi *n end-pi;", "dcl-ds\nend-ds;", "dcl-pr end-pr;", "end-ds\nend-proc;", "dcl-s x# ind end-proc;", "end-proc\ndcl-ds *n;", "end-proc end#;", "? end-proc;", "dcl-proc\nother#();", "dcl-ds\nq# = 1;",
+		"q# = fn(\nend-proc;", "dcl-proc p# export(\nend-proc;", "dcl-s x# char(\n  end-proc;", "q# = fn(\nend-proc);")
 	f.Add([]byte{0, 2, 1, 2, 3})
 	f.Add([]byte{0, 3, 0, 3, 1, 3})
 	f.Add([]byte{0, 6, 10, 0, 4, 10, 2, 1, 2})
@@ -80,7 +81,7 @@ func FuzzScopeTracking(f *testing.F) {
 	f.Add(slices.Repeat([]byte{4}, 40))
 	f.Add([]byte{8, 10, 11, 1, 18, 10, 2, 9, 19})
 	f.Add([]byte{30, 3, 2, 31, 3, 32, 2, 3, 1, 3, 33, 34, 3})
-	f.Add([]byte{0, 4, 10, 35, 3, 0, 36, 3, 0, 37, 10, 5, 3, 0, 38, 2, 0, 39, 3, 0, 40, 3, 23, 1, 3, 0, 41, 3})
+	f.Add([]byte{0, 4, 10, 35, 3, 0, 36, 3, 0, 37, 10, 5, 3, 0, 38, 2, 0, 39, 3, 0, 40, 3, 23, 1, 3, 0, 41, 3, 1, 0, 42, 3, 43, 3, 0, 44, 3, 0, 45, 3})
 	f.Fuzz(func(t *testing.T, program []byte) {
 		if len(program) > 200 {
 			return
@@ -121,7 +122,7 @@ func FuzzScopeTracking(f *testing.F) {
 					owner = unknownOwner
 				}
 				if strings.HasSuffix(statement, "end-proc;") {
-					lastLine = line
+					lastLine = line + strings.Count(numbered, "\n")
 					endProcedure()
 				}
 			case strings.HasPrefix(statement, "end-proc"):

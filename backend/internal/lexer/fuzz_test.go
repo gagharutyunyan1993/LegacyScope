@@ -14,7 +14,7 @@ func addSeeds(f *testing.F) {
 	for _, code := range []string{
 		"", "'", "'a+\n'", "'a+\nb", "a...\nb", "exec sql", "exec sql '\"/*--//;", "exec sql /*\n*/;", "exec sql 'a+\n';", "/copy '//", "** x", "%", "*", "**=",
 		"exec sql /* a /* ; */ ' */ b;", "exec sql /* /* */ ;", "exec sql '/*' */* ;\nexec sql /* ; */ a;", "exec sql /* ;/*/*/ */*/* ; */*/;", "a...\n\n// b\nc", "'a+\n\n// b'\nc'", "'a-\ny = 'b'", "?%a ?*b ?", "a...\ndcl-s", "x =\ndcl-s // a\n\ny ind;", "x =\ndcl-s\n/copy b\n", "x =\ndcl-s\n+ y;",
-		"x = a *b*c ** *d;", "1.2E-3,4", "end-ds dcl-s", "dcl-proc\nend-proc;", "dcl-ds // a\n\n/copy b\nEnd-DS;", "ctl-opt ? dcl-pi *n end-pi;", "\xff\x00\u2028", "\r\t\v",
+		"x = a *b*c ** *d;", "1.2E-3,4", "end-ds dcl-s", "dcl-proc\nend-proc;", "dcl-ds // a\n\n/copy b\nEnd-DS;", "ctl-opt ? dcl-pi *n end-pi;", "y = f(\nend-proc // a\n b...\n c;", "y = (\nend-proc\n/copy a\n;", "\xff\x00\u2028", "\r\t\v",
 	} {
 		f.Add(freeLine + code)
 		f.Add("       " + code)

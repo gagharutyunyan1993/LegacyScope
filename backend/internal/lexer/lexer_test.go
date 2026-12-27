@@ -152,6 +152,36 @@ func TestKeywordsAfterDeclarationKeywords(t *testing.T) {
 	})
 }
 
+// ISSUE-037: an open parenthesis before "end-proc;" can never be closed, so
+// this is the end of a procedure and not a subtraction.
+func TestEndOfProcedureAfterOpenParenthesis(t *testing.T) {
+	for _, before := range []string{"y = f(", "y = 1 + (", "y = f(a :", "y = (a +", "y = f((a) +", "y = ) + (", "dcl-s x char(", "dcl-proc p export(", "f(a.", "f(-", "y = f( // a", "y = f(\n/copy A", "y = f( ? +"} {
+		for _, end := range []string{"end-proc;", "End-Proc ;", "end-proc p;", "end-proc // a;\n\n  ;", "end-proc\n  p // a\n;", "end-proc p...\n  q...\n  r;"} {
+			for _, between := range []string{"\n", "\n\n  // b\n  "} {
+				text := before + between + end + " a;"
+				for _, source := range []string{freeLine + text, "       " + strings.ReplaceAll(text, "\n", "\n       ")} {
+					result := Tokenize(source)
+					checkInvariants(t, source, result)
+					if got := describe(t, result.Tokens); !strings.Contains(got, " KEYWORD="+end[:len("end-proc")]+" ") {
+						t.Errorf("%q: got %s", source, got)
+					}
+				}
+			}
+		}
+	}
+	for _, code := range []string{
+		"x = end-proc;", "y = 1 +\nend-proc;", "y = f(\nend-proc);", "y = (\nend-proc);", "y = f(\n  end-proc : a);", "y = (\nend-proc + 1;", "y = (\nend-proc p);", "y = (\nend-proc and a;", "y = (\nend-proc.a;",
+		"y = f(a) +\nend-proc;", "y = (1) +\nend-proc;", "y = f(end-proc;", "y = f( end-proc p;", "y = f(\nend-proc", "y = f(\nend-proc p", "y = f(\nend-proc // ;", "y = f(\nend-proc\n/copy A\n;", "y = f(\nend-proc a...\n;",
+		"y = f(\nend-procs;", "y = f(\nend-ds;", "y = f(\nend - proc;", "y = f(;\nx = 1 +\nend-proc;", "y = f(\ndcl-c a 1 +\nend-proc;",
+	} {
+		result := Tokenize(freeLine + code)
+		checkInvariants(t, freeLine+code, result)
+		if got := describe(t, result.Tokens); strings.Contains(strings.ToLower(got), "keyword=end") {
+			t.Errorf("%q: got %s", code, got)
+		}
+	}
+}
+
 func TestIdentifiers(t *testing.T) {
 	checkFree(t, []lexCase{
 		{"special characters", "#tot@l$ = _x1;", "IDENTIFIER=#tot@l$ EQUAL== IDENTIFIER=_x1 SEMICOLON=;", ""},

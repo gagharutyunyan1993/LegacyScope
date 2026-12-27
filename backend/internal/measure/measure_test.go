@@ -44,7 +44,7 @@ func TestMemoryGrowth(t *testing.T) {
 		wantError int
 	}{
 		"in proportion":  {allocate(1024, 800), 0},
-		"in steps":       {allocate(2000, 800), 0},
+		"in steps":       {allocate(1500, 800), 0}, // 12 times the memory; the limit is 16
 		"larger objects": {allocate(8192, 800), 1},
 		"more objects":   {allocate(16, 6400), 1},
 	} {

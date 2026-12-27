@@ -36,6 +36,7 @@ func MemoryGrowth(t testing.TB, name string, factor int, small, large func()) {
 	largeBytes, largeObjects := Allocated(large)
 	// Lists and maps grow in steps, which can double the memory.
 	limit := 2 * uint64(factor)
+	t.Logf("%-30s %12d bytes %10d objects, %12d bytes %10d objects", name, smallBytes, smallObjects, largeBytes, largeObjects)
 	if largeBytes > limit*smallBytes || largeObjects > limit*smallObjects {
 		t.Errorf("%s: %d bytes in %d objects, but %d bytes in %d objects for %d times the size", name, smallBytes, smallObjects, largeBytes, largeObjects, factor)
 	}

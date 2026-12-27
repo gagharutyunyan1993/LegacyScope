@@ -71,12 +71,25 @@ func Parse(text string, location model.SourceLocation, scope []string) ([]Refere
 
 - Host variables with their subfields and indicators: `:customer.id:nulls`
 - Literals, also `X'00'` and `DATE '2025-01-31'`, and everything in comments
-- Names of functions, sequences, cursors and data types
+- Names of functions, cursors and data types
 - [Special registers](https://www.ibm.com/docs/en/ssw_ibm_i_75/db2/rbafzspecreg.htm), such as `CURRENT DATE` and `USER`, and units such as `DAYS`
-- Keywords as arguments: `CHAR(D, ISO)`, `TRIM(BOTH ' ' FROM A)`, `EXTRACT(YEAR FROM D)`
+- [Keywords as arguments](#keywords-as-arguments): `CHAR(D, ISO)`, `TRIM(BOTH ' ' FROM A)`, `EXTRACT(YEAR FROM D)`
+- Sequences: `NEXT VALUE FOR LIB.SEQ`, `PREVIOUS VALUE FOR LIB.SEQ`, their short forms `NEXTVAL FOR` and `PREVVAL FOR`, and `LIB.SEQ.NEXTVAL`. A sequence creates no reference
 - Tables as arguments: `RRN(C)`
 - In `ORDER BY`, a name without a qualifier that the select list gives to a result, as in `SELECT A + 1 AS TOTAL ... ORDER BY TOTAL`
 - Names in the values of `INSERT` and in counts of rows. No table can own them, so they are global variables
+
+### Keywords as arguments
+
+These words are keywords only as the given argument of the given function. Everywhere else, as in `COALESCE(PRICE, OCTETS)`, they are names of columns.
+
+| Words | Function and position of the argument |
+|---|---|
+| `EUR`, `ISO`, `JIS`, `LOCAL`, `USA` | 2: `CHAR`, `VARCHAR`, `GRAPHIC`, `VARGRAPHIC`, `NCHAR`, `NVARCHAR` |
+| `B`, `BOTH`, `L`, `LEADING`, `T`, `TRAILING` | 2: `STRIP`; before the first argument of `TRIM` |
+| `CODEUNITS16`, `CODEUNITS32`, `OCTETS` | 2: `CHAR_LENGTH`, `CHARACTER_LENGTH`, `LENGTH`<br>3: `LEFT`, `RIGHT`, `STRLEFT`, `STRRIGHT`, `POSITION`<br>4: `SUBSTRING`, `LOCATE`<br>5: `LOCATE_IN_STRING`, `INSTR`, `INSERT`, `OVERLAY`, `REGEXP_COUNT`, `REGEXP_LIKE`<br>7: `REGEXP_REPLACE`, `REGEXP_SUBSTR`<br>8: `REGEXP_INSTR` |
+
+The units of strings come from [Db2 for other systems](https://www.ibm.com/docs/en/db2/11.5.x?topic=functions-substring). [Db2 for i](https://www.ibm.com/docs/en/i/7.5.0?topic=functions-substring) does not describe them. They follow all arguments that the function has on IBM i, so they cannot hide a column there: in `SUBSTRING(A, 1, OCTETS)`, `OCTETS` is a column.
 
 ## Names
 
@@ -88,7 +101,7 @@ func Parse(text string, location model.SourceLocation, scope []string) ([]Refere
 | `"CustomerName"` | | `CustomerName` |
 | `"A""B"` | | `A"B` |
 
-Ordinary names are stored in upper case. Delimited names keep their case and are never keywords. In expressions, `/` is always a division.
+Ordinary names are stored in upper case. Delimited names keep their case and are never keywords, so `CLIENT "USERID"` is the column `CLIENT` with a new name, and not a special register. In expressions, `/` is always a division.
 
 ## Diagnostics
 
@@ -114,11 +127,13 @@ These parts of otherwise supported statements get `UNSUPPORTED_SQL`:
 3. **Expressions.** Operands and operators take turns. Open parentheses, functions and `CASE` are kept in a list and not on the call stack, so no nesting is too deep.
 4. **Columns.** At the end of a query its tables are known, and every column gets its candidates. Columns with the same candidates share one list. Treat it as read-only.
 
-The time grows in proportion to the length of the text and the number of references. This is checked by `TestTimeOfRepetitions`.
+The time grows in proportion to the length of the text and the number of references. This is checked by `TestTimeOfRepetitions` and, for the tokens alone, by `BenchmarkSQLManyQuotedTokens`.
 
 ## Limitations
 
 - Every name in an expression that is not listed [above](#what-is-not-a-column) is taken for a column. A global variable without a schema looks the same.
+- `NEXTVAL FOR UPDATE` and `PREVVAL FOR UPDATE` are a column before `FOR UPDATE`, and never a sequence with the name `UPDATE`. In `SUBSTRING(A FROM NEXTVAL FOR B)`, `FOR` stands before the length, so `NEXTVAL` is a column.
+- A unit of time as a name without `AS`, as in `SELECT A YEAR`, is not noted as the name of the result.
 - With system naming, `LIB/FUNCTION(A)` in an expression is read as a division, so `LIB` is taken for a column.
 - `ORDER BY A + 1` uses the result with the name `A` if there is one, and not a column of the same name.
 - Some mistakes that a compiler finds are not reported, such as a wrong order of the last clauses or `BETWEEN` without `AND`. They create no references to names that are not in the statement.

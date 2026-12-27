@@ -149,7 +149,7 @@ func (p *parser) table(use model.DependencyType) {
 	case next.isSymbol("("), next.isWord("FOR") && (p.peekAt(1).isWord("SYSTEM_TIME") || p.peekAt(1).isWord("BUSINESS_TIME")):
 		p.unsupported(unsupportedTable) // a function, or a table at another time
 	}
-	if p.accept("AS") || p.peek().isName() && !wordsAfterTable[p.peek().text] {
+	if p.accept("AS") || p.peek().isName() && !p.peek().isOneOf(wordsAfterTable) {
 		short := p.name()
 		if p.peek().isSymbol("(") {
 			p.unsupported(unsupportedTable) // it also renames the columns

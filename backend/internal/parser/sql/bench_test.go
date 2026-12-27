@@ -84,31 +84,72 @@ func BenchmarkSQLNestedExpressions(b *testing.B) {
 	benchmarkParse(b, "", "select "+strings.Repeat(start, depth)+"1"+strings.Repeat(end, depth)+" from T")
 }
 
+// quotedTokens are short tokens in quotes that can fill one long line.
+var quotedTokens = []struct{ name, text string }{{"Literals", "'x',"}, {"Names", `"X",`}}
+
+// BenchmarkSQLManyQuotedTokens reads only the tokens, without references. The
+// speed must not depend on the size.
+func BenchmarkSQLManyQuotedTokens(b *testing.B) {
+	for _, quoted := range quotedTokens {
+		for size := 64; size <= 1024; size *= 2 {
+			text := "select " + strings.Repeat(quoted.text, size<<10/len(quoted.text)) + " Z from T"
+			b.Run(fmt.Sprintf("%s/%dKB", quoted.name, size), func(b *testing.B) {
+				b.ReportAllocs()
+				b.SetBytes(int64(len(text)))
+				for b.Loop() {
+					tokenize(text)
+				}
+			})
+		}
+	}
+}
+
 func BenchmarkSQLDamaged(b *testing.B) {
 	texts := statements(strings.TrimSuffix(smallQuery, ";") + " and (CUSTOMER_ID > 5;")
 	benchmarkParse(b, model.DiagnosticSyntaxError, texts...)
 }
 
-// TestTimeOfRepetitions finds inputs that take much longer when they are twice
-// as long.
+// TestTimeOfRepetitions finds inputs whose time grows faster than their size.
 func TestTimeOfRepetitions(t *testing.T) {
-	const size = 400 << 10
+	const factor = 8
+	small, large := repetitions(50<<10), repetitions(factor*50<<10)
+	for name, text := range large {
+		// Other work of the computer can make a run longer, so only the shortest
+		// one counts.
+		before, after := time.Hour, time.Hour
+		grows := true
+		for run := 0; run < 5 && grows; run++ {
+			before = min(before, timeOfParse(small[name]))
+			after = min(after, timeOfParse(text))
+			// Quadratic growth means 64 times as long. Short times are not exact.
+			grows = after > 100*time.Millisecond && after > 3*factor*before
+		}
+		t.Logf("%-25s %8d bytes %s", name, len(text), after)
+		if grows {
+			t.Errorf("%s: %s for %d bytes, but %s for %d bytes", name, before, len(small[name]), after, len(text))
+		}
+	}
+}
+
+func timeOfParse(text string) time.Duration {
+	start := time.Now()
+	Parse(text, testLocation, nil)
+	return time.Since(start)
+}
+
+// repetitions returns texts of about the given size in which something is
+// repeated.
+func repetitions(size int) map[string]string {
 	fill := func(part string) string { return strings.Repeat(part, size/len(part)) }
-	for name, text := range map[string]string{
+	return map[string]string{
 		"name": "select " + fill("A") + " from T", "delimited name": `select "` + fill(`A""`) + `" from T`, "literal": "select '" + fill("''") + "' from T", "continued literal": "select '" + fill("a+\n//\n") + "' from T",
 		"comments": "select A " + fill("/**/") + " from T", "nested comments": "select " + fill("/*") + fill("*/") + " A from T", "open comment": "select " + fill("/*"), "open comments": "select A " + fill("/**/ /* "), "line comments": "select A " + fill("--\n") + " from T",
 		"qualifiers": "select " + fill("A.") + "B from T", "columns": "select " + fill("A,") + "B from T", "qualified columns": "select " + fill("T.A,") + "B from T", "stars": "select " + fill("*,") + "B from " + fill("T,") + "T", "columns and tables": "select " + fill("A,") + "B from " + fill("T,") + "T", "tables": "select A from " + fill("T,") + "T",
 		"different tables": "select ORDERS.A from " + manyTables(size/20), "joins": manyJoins(size / 40), "open joins": "select A from T " + fill("join T ") + fill("on A=1 "), "parentheses": "select " + fill("(") + "A" + fill(")") + " from T", "open parentheses": "select " + fill("("), "open table parentheses": "select A from " + fill("("), "case": "select " + fill("case when "), "functions": "select " + fill("f(") + "A" + fill(")") + " from T",
 		"signs": "select " + fill("-") + " A from T", "names of results": "select " + fill("A B,") + "C from T order by " + fill("B,") + "C", "sort keys": "select A as B from T order by " + fill("A,B,") + "C", "values": "insert into T values " + fill("(1,2),") + "(1,2)", "assignments": "update T set " + fill("A=B,") + "C=D", "variables": "select A into " + fill(":a.b:c,") + ":d from T",
 		"window": "select sum(A) over(order by A rows " + fill("1 ") + ") from T", "types": "select cast(A as " + fill("(") + fill(")") + ") from T", "ignored": "set " + fill("A,"), "words": fill("A "), "clauses": "select A from T " + fill("for read only "), "host variable": "select A into :" + fill("a.") + "b from T",
-	} {
-		start := time.Now()
-		references, _ := Parse(text, testLocation, nil)
-		if elapsed := time.Since(start); elapsed > 2*time.Second {
-			t.Errorf("%s: %d bytes with %d references took %s", name, len(text), len(references), elapsed)
-		} else {
-			t.Logf("%-25s %8d bytes %8d references %s", name, len(text), len(references), elapsed)
-		}
+		"short literals": "select " + fill("'x',") + "Z from T", "short delimited names": "select " + fill(`"X",`) + "Z from T", "literals and names": "select " + fill(`'x' "X",`) + "Z from T", "literals of two lines": "select " + fill("'a+\nb',") + "Z from T", "lines with literals": "select " + fill("'x',\n") + "Z from T",
+		"comments between literals": "select " + fill("/**/'x',") + "Z from T", "numbers": "select " + fill("1.5e3,") + "Z from T", "units": "select " + fill("char_length(A, octets),") + "Z from T", "arguments": "select f(" + fill("A, ") + "A) from T", "sequences": "select " + fill("nextval for S,") + "Z from T", "registers": "select " + fill("client userid,") + "Z from T",
 	}
 }
 

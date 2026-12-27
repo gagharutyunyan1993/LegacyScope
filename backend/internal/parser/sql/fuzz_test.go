@@ -84,11 +84,13 @@ func FuzzColumns(f *testing.F) {
 			tables := "T1|T2"
 			switch take() % 5 {
 			case 1:
-				tables, name = "T1", "x."+name
+				tables, name = "T1", "\"LIMIT\"."+name
 			case 2:
 				tables, name = "T2", "t2 . "+name
 			case 3:
 				tables, name = "T2", "T2."+name
+			case 4: // keywords at other places
+				name = []string{"OCTETS", "ISO", "CLIENT", "B", "NEXTVAL"}[len(want)%5]
 			}
 			parts := strings.Split(name, ".")
 			want = append(want, fmt.Sprintf("%s %s.%s", use, tables, strings.ToUpper(strings.TrimSpace(parts[len(parts)-1]))))
@@ -101,7 +103,7 @@ func FuzzColumns(f *testing.F) {
 				kind %= 6
 			}
 			inner := func() string { return expression(depth + 1) }
-			switch kind % 18 {
+			switch kind % 21 {
 			case 1:
 				return "'fake1 '' from fake2'"
 			case 2:
@@ -136,12 +138,18 @@ func FuzzColumns(f *testing.F) {
 				return "case when " + inner() + " not between 1 and " + inner() + " or not " + inner() + " is not null then 1 end"
 			case 17:
 				return "char(" + inner() + ", iso)"
+			case 18:
+				return "trim(" + inner() + ")"
+			case 19:
+				return "char_length(" + inner() + ", octets)"
+			case 20:
+				return "nextval for fake.fake"
 			}
 			return column()
 		}
 
 		use = model.DependencyReads
-		text := "select " + expression(0) + " fakeName, " + expression(0) + " as fakeName2 into :fake8, :fake9 from t1 x join t2"
+		text := "select " + expression(0) + " \"USERID\", " + expression(0) + " as fakeName2 into :fake8, :fake9 from t1 \"LIMIT\" join t2"
 		want = append(want, "READS T1", "READS T2")
 		use = model.DependencyReferences
 		text += " on " + expression(0) + " = 1"
@@ -151,7 +159,7 @@ func FuzzColumns(f *testing.F) {
 		if take()%2 == 0 {
 			text += " group by " + expression(0) + ", " + expression(0) + " having " + expression(0) + " like 'fake10'"
 		}
-		text += " order by " + expression(0) + " desc, fakeName fetch first 5 rows only"
+		text += " order by " + expression(0) + " desc, userid fetch first 5 rows only"
 
 		references, diagnostic := Parse(text, testLocation, []string{"SEND"})
 		checkResult(t, text, references, diagnostic)

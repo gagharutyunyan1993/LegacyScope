@@ -113,7 +113,7 @@ func nextToken(text string) (t token, length int) {
 		}
 		return token{kind: tokenInvalid}, 0
 	case '"':
-		length := 1 + quoteEnd(text[1:lineLength(text)], '"')
+		length := 1 + quoteEnd(text[1:], '"')
 		if length <= len(`""`) {
 			return token{kind: tokenInvalid}, 0
 		}
@@ -128,12 +128,14 @@ func nextToken(text string) (t token, length int) {
 	return token{kind: tokenInvalid}, 0
 }
 
-// quoteEnd returns the offset after the first single occurrence of a quote. A
-// doubled quote stands for the quote itself. The result is 0 if there is none.
-func quoteEnd(line string, quote byte) int {
-	for i := 0; i < len(line); i++ {
-		if line[i] == quote {
-			if i+1 == len(line) || line[i+1] != quote {
+// quoteEnd returns the offset after the first single occurrence of a quote in
+// the first line of text. A doubled quote stands for the quote itself. The
+// result is 0 if there is none. Nothing after the quote is read, because a line
+// can contain any number of quotes.
+func quoteEnd(text string, quote byte) int {
+	for i := 0; i < len(text) && text[i] != '\n'; i++ {
+		if text[i] == quote {
+			if i+1 == len(text) || text[i+1] != quote {
 				return i + 1
 			}
 			i++
@@ -148,10 +150,10 @@ func quoteEnd(line string, quote byte) int {
 func literalLength(text string) int {
 	start := 1 // of the part of the literal on the current line
 	for {
-		line := text[start:][:lineLength(text[start:])]
-		if end := quoteEnd(line, '\''); end > 0 {
+		if end := quoteEnd(text[start:], '\''); end > 0 {
 			return start + end
 		}
+		line := text[start:][:lineLength(text[start:])]
 		if !strings.HasSuffix(strings.TrimRightFunc(line, unicode.IsSpace), "+") {
 			return 0
 		}

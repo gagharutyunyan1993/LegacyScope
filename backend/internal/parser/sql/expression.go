@@ -8,8 +8,10 @@ import (
 
 // frame is something in an expression that was opened and not closed yet.
 type frame struct {
-	kind     frameKind
-	function string // name of the function; "" if it is qualified or delimited
+	kind      frameKind
+	function  string // name of the function; "" if it is qualified or delimited
+	argument  int    // position of the current argument of the function, from 1
+	afterFrom bool   // between FROM and FOR in SUBSTRING or OVERLAY
 }
 
 type frameKind uint8
@@ -48,7 +50,7 @@ func (p *parser) expression(use model.DependencyType) {
 }
 
 func (p *parser) open(kind frameKind, function string) {
-	p.frames = append(p.frames, frame{kind, function})
+	p.frames = append(p.frames, frame{kind: kind, function: function, argument: 1})
 }
 
 func (p *parser) close() {
@@ -114,7 +116,7 @@ const groupingSets = "GROUPING SETS"
 
 // wordOperand reads an operand that starts with a word.
 func (p *parser) wordOperand(use model.DependencyType) (complete bool) {
-	word, next := p.peek().text, p.peekAt(1)
+	word, next := p.peek(), p.peekAt(1)
 	switch {
 	case p.accept("NOT"):
 		return false
@@ -127,32 +129,53 @@ func (p *parser) wordOperand(use model.DependencyType) (complete bool) {
 	case p.accept("CURRENT"):
 		p.specialRegister()
 		return true
-	case reservedWords[word]:
+	case word.isOneOf(reservedWords):
 		p.damaged()
 		return true
-	case next.kind == tokenString && literalTypes[word]:
+	case next.kind == tokenString && word.isOneOf(literalTypes):
 		p.skip(2)
 		return true
-	case word == "GROUPING" && next.isWord("SETS") && p.peekAt(2).isSymbol("("):
+	case word.isWord("GROUPING") && next.isWord("SETS") && p.peekAt(2).isSymbol("("):
 		p.skip(3)
 		p.open(frameFunction, groupingSets)
 		return false
+	case p.startsShortSequence():
+		p.skip(2)
+		p.sequence()
+		return true
 	case p.accept("NEXT", "VALUE", "FOR"), p.accept("PREVIOUS", "VALUE", "FOR"):
-		p.name()
-		if p.acceptSymbol(".") || p.acceptSymbol("/") {
-			p.namePart()
-		}
+		p.sequence()
 		return true
 	case next.isSymbol("("), next.isSymbol("."):
 		return p.named(use)
-	case constants[word]:
+	case word.isOneOf(constants):
 		p.skip(1)
 		return true
-	case word == "CLIENT" && clientRegisters[next.text]:
+	case word.isWord("CLIENT") && next.isOneOf(clientRegisters):
 		p.skip(2)
 		return true
 	}
 	return p.named(use)
+}
+
+// startsShortSequence reports whether NEXTVAL FOR or PREVVAL FOR comes next. A
+// column can have the same name and stand before FOR UPDATE, FOR READ ONLY or
+// the FOR in SUBSTRING(A FROM NEXTVAL FOR 2).
+func (p *parser) startsShortSequence() bool {
+	word, name := p.peek(), p.peekAt(2)
+	if !word.isWord("NEXTVAL") && !word.isWord("PREVVAL") || !p.peekAt(1).isWord("FOR") {
+		return false
+	}
+	f, _ := p.inside()
+	return !f.afterFrom && !name.isWord("UPDATE") && !name.isWord("FETCH") && !(name.isWord("READ") && p.peekAt(3).isWord("ONLY"))
+}
+
+// sequence reads the name of a sequence.
+func (p *parser) sequence() {
+	p.name()
+	if p.acceptSymbol(".") || p.acceptSymbol("/") {
+		p.namePart()
+	}
 }
 
 // constants are operands that look like names. Most of them are special
@@ -172,7 +195,7 @@ var registerWords = wordSet(`CLIENT_ACCTNG CLIENT_APPLNAME CLIENT_PROGRAMID CLIE
 // specialRegister reads a special register after CURRENT.
 func (p *parser) specialRegister() {
 	first := p.peek()
-	if first.kind != tokenWord || !registerWords[first.text] {
+	if !first.isOneOf(registerWords) {
 		p.damaged()
 	}
 	p.skip(1)
@@ -276,7 +299,7 @@ func (p *parser) function(name string) (complete bool) {
 	case name == "EXTRACT":
 		p.namePart()
 		p.expect("FROM")
-	case name == "TRIM" && first.kind == tokenWord && trimSides[first.text] && (next.kind == tokenString || next.isSymbol(":") || next.isWord("FROM") || next.isName()):
+	case name == "TRIM" && first.isOneOf(trimSides) && !next.isWord("CONCAT") && (next.kind == tokenString || next.isSymbol(":") || next.isWord("FROM") || next.isName()):
 		p.skip(1)
 		p.accept("FROM")
 	default:
@@ -293,9 +316,26 @@ var tableFunctions = wordSet("DATAPARTITIONNAME DATAPARTITIONNUM DBPARTITIONNAME
 
 var trimSides = wordSet("B BOTH L LEADING T TRAILING")
 
-// argumentWords are arguments after the first one that are not columns.
-var argumentWords = map[string]map[string]bool{
-	"STRIP": trimSides, "CHAR": dateFormats, "VARCHAR": dateFormats, "GRAPHIC": dateFormats, "VARGRAPHIC": dateFormats, "NCHAR": dateFormats, "NVARCHAR": dateFormats,
+// position is a function together with the position of an argument, from 1.
+type position struct {
+	function string
+	argument int
+}
+
+// argumentWords are the keywords that certain arguments can be. The same words
+// are names of columns everywhere else.
+//
+// The units of strings belong to Db2 on other systems. They follow the last
+// argument that the function has on IBM i, so no column of a program for IBM i
+// is taken for a unit.
+var argumentWords = map[position]map[string]bool{
+	{"CHAR_LENGTH", 2}: stringUnits, {"CHARACTER_LENGTH", 2}: stringUnits, {"LENGTH", 2}: stringUnits,
+	{"LEFT", 3}: stringUnits, {"RIGHT", 3}: stringUnits, {"STRLEFT", 3}: stringUnits, {"STRRIGHT", 3}: stringUnits, {"POSITION", 3}: stringUnits,
+	{"SUBSTRING", 4}: stringUnits, {"LOCATE", 4}: stringUnits,
+	{"LOCATE_IN_STRING", 5}: stringUnits, {"INSTR", 5}: stringUnits, {"INSERT", 5}: stringUnits, {"OVERLAY", 5}: stringUnits,
+	{"REGEXP_COUNT", 5}: stringUnits, {"REGEXP_LIKE", 5}: stringUnits, {"REGEXP_REPLACE", 7}: stringUnits, {"REGEXP_SUBSTR", 7}: stringUnits, {"REGEXP_INSTR", 8}: stringUnits,
+	{"CHAR", 2}: dateFormats, {"VARCHAR", 2}: dateFormats, {"GRAPHIC", 2}: dateFormats, {"VARGRAPHIC", 2}: dateFormats, {"NCHAR", 2}: dateFormats, {"NVARCHAR", 2}: dateFormats,
+	{"STRIP", 2}: trimSides,
 }
 
 var dateFormats = wordSet("EUR ISO JIS LOCAL USA")
@@ -318,7 +358,9 @@ func (p *parser) operator() (wantsOperand, more bool) {
 			p.unsupported(unsupportedExpression)
 		case t.text == "," && isInside && f.kind <= frameWindow:
 			p.skip(1)
-			if word := p.peek(); f.kind == frameFunction && word.kind == tokenWord && (stringUnits[word.text] || argumentWords[f.function][word.text]) &&
+			argument := &p.frames[len(p.frames)-1].argument
+			*argument++
+			if f.kind == frameFunction && p.peek().isOneOf(argumentWords[position{f.function, *argument}]) &&
 				(p.peekAt(1).isSymbol(")") || p.peekAt(1).isSymbol(",")) {
 				p.skip(1)
 				return false, true
@@ -361,7 +403,7 @@ func (p *parser) wordOperator(f frame) (wantsOperand, found bool) {
 			p.damaged()
 		}
 		return false, true
-	case durations[p.peek().text]:
+	case p.peek().isOneOf(durations):
 		p.skip(1)
 		return false, true
 	case p.accept("IGNORE", "NULLS"), p.accept("RESPECT", "NULLS"):
@@ -395,10 +437,14 @@ func (p *parser) argumentWord(function string) (wantsOperand, found bool) {
 		p.dataType()
 		p.frames[len(p.frames)-1].function = "" // complete
 		return false, true
+	case (function == "SUBSTRING" || function == "OVERLAY") && p.accept("FROM"):
+		p.frames[len(p.frames)-1].afterFrom = true
+		return true, true
 	case (function == "TRIM" || function == "SUBSTRING" || function == "OVERLAY") && p.acceptOneOf("FROM", "FOR", "PLACING"):
+		p.frames[len(p.frames)-1].afterFrom = false
 		return true, true
 	case p.accept("USING"):
-		if !stringUnits[p.peek().text] {
+		if !p.peek().isOneOf(stringUnits) {
 			p.damaged()
 		}
 		p.skip(1)

@@ -94,12 +94,18 @@ func (t token) isWord(word string) bool {
 	return t.kind == tokenWord && t.text == word
 }
 
+// isOneOf reports whether the token is one of the given words. All sets of
+// words are used through it, because a name in quotes is never a keyword.
+func (t token) isOneOf(words map[string]bool) bool {
+	return t.kind == tokenWord && words[t.text]
+}
+
 func (t token) isSymbol(symbol string) bool {
 	return t.kind == tokenSymbol && t.text == symbol
 }
 
 func (t token) isName() bool {
-	return t.kind == tokenDelimited || t.kind == tokenWord && !reservedWords[t.text]
+	return t.kind == tokenDelimited || t.kind == tokenWord && !t.isOneOf(reservedWords)
 }
 
 // accept skips the given words if they come next, and only then.
@@ -176,7 +182,7 @@ func (p *parser) statement() {
 	case first.isWord("WITH"), first.isSymbol("("):
 		p.unsupported(unsupportedQuery)
 	case first.kind == tokenWord:
-		p.other(first.text)
+		p.other(first)
 	default:
 		p.damaged()
 	}
@@ -186,10 +192,9 @@ func (p *parser) statement() {
 // end checks that nothing is left but a semicolon.
 func (p *parser) end() {
 	switch word := p.peek(); {
-	case word.kind != tokenWord:
-	case setOperations[word.text]:
+	case word.isOneOf(setOperations):
 		p.unsupported(unsupportedQuery)
-	case word.text == "TABLESAMPLE", word.text == "NATURAL":
+	case word.isWord("TABLESAMPLE"), word.isWord("NATURAL"):
 		p.unsupported(unsupportedTable)
 	}
 	p.acceptSymbol(";")
@@ -204,9 +209,9 @@ var setOperations = wordSet("UNION EXCEPT INTERSECT MINUS START CONNECT")
 
 // other reads a statement that is not analyzed. Most of those that name no
 // table are ignored.
-func (p *parser) other(word string) {
-	second := p.peekAt(1)
-	if !ignoredStatements[word] && !plainStatements[word] || word == "BEGIN" && !second.isWord("DECLARE") || word == "DESCRIBE" && second.isWord("TABLE") {
+func (p *parser) other(first token) {
+	second, isPlain := p.peekAt(1), first.isOneOf(plainStatements)
+	if !first.isOneOf(ignoredStatements) && !isPlain || first.isWord("BEGIN") && !second.isWord("DECLARE") || first.isWord("DESCRIBE") && second.isWord("TABLE") {
 		p.unsupported(unsupportedStatement)
 		return
 	}
@@ -217,7 +222,7 @@ func (p *parser) other(word string) {
 		case t.kind == tokenInvalid,
 			// This finds most of the statements that have no semicolon and contain
 			// RPGLE code. Otherwise its calls would be lost without a diagnostic.
-			plainStatements[word] && (t.kind == tokenString || t.kind == tokenSymbol && !strings.Contains(",:.+-", t.text)):
+			isPlain && (t.kind == tokenString || t.kind == tokenSymbol && !strings.Contains(",:.+-", t.text)):
 			p.damaged()
 		}
 		p.skip(1)
@@ -244,7 +249,7 @@ func (p *parser) include() {
 		return
 	}
 	p.skip(1)
-	if name.text == "SQLCA" || name.text == "SQLDA" {
+	if name.isWord("SQLCA") || name.isWord("SQLDA") {
 		return
 	}
 	p.refer(name, model.Reference{

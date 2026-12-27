@@ -203,6 +203,113 @@ func TestExpressions(t *testing.T) {
 	}
 }
 
+// queryForms are the statements that contain a query, with the references that
+// come before those of the query.
+var queryForms = []struct{ start, want string }{
+	{"", ""}, {"declare c cursor for ", ""}, {"insert into LOG (X) ", "WRITES LOG\nWRITES LOG.X\n"},
+}
+
+// checkQuery checks a query in all statements that can contain it.
+func checkQuery(t *testing.T, query, want string) {
+	t.Helper()
+	for _, form := range queryForms {
+		text := form.start + query
+		references, diagnostic := Parse(text, testLocation, []string{"SEND"})
+		checkResult(t, text, references, diagnostic)
+		if got := describeReferences(references); diagnostic != nil || got != form.want+want {
+			t.Errorf("%s\ngot %+v\n%s\nwant\n%s", text, diagnostic, got, form.want+want)
+		}
+	}
+}
+
+// A name in quotes is never a keyword.
+func TestNamesInQuotes(t *testing.T) {
+	for _, name := range strings.Fields("CONNECT LEFT LIMIT MINUS NATURAL OFFSET OPTIMIZE OVERRIDING RIGHT SKIP START TABLESAMPLE USE WAIT") {
+		checkQuery(t, fmt.Sprintf(`select "%s".ID from ORDERS "%[1]s"`, name), "READS ORDERS.ID\nREADS ORDERS")
+	}
+	for _, name := range strings.Fields("ACCTNG APPLNAME PROGRAMID USERID WRKSTNNAME") {
+		checkQuery(t, fmt.Sprintf(`select CLIENT "%s" from CUSTOMERS`, name), "READS CUSTOMERS.CLIENT\nREADS CUSTOMERS")
+	}
+
+	// All words with a meaning, at all places where a name can stand.
+	for _, words := range []map[string]bool{
+		reservedWords, wordsAfterTable, clientRegisters, registerWords, constants, literalTypes, durations, stringUnits, trimSides, dateFormats, tableFunctions, setOperations, ignoredStatements, plainStatements,
+		wordSet("ALL DISTINCT ASC DESC NULLS FIRST LAST OVER IGNORE RESPECT WITHIN ROWS ROW NEXTVAL PREVVAL NEXT PREVIOUS VALUE COUNT TRIM EXTRACT GROUPING SETS INDICATOR SYSTEM_TIME DELETE UPDATE INSERT SQLCA"),
+	} {
+		for word := range words {
+			checkQuery(t, fmt.Sprintf(`select CLIENT "%s", f("%[1]s"), char(A, "%[1]s"), "%[1]s"."%[1]s" "%[1]s" from "%[1]s"."%[1]s" "%[1]s" join OTHER on "%[1]s"."%[1]s" = B where C = "%[1]s" group by "%[1]s" order by OTHER."%[1]s"`, word),
+				strings.NewReplacer("$", word, "@", word+"/"+word+"|OTHER").Replace("READS @.CLIENT\nREADS @.$\nREADS @.A\nREADS @.$\nREADS $/$.$\nREADS $/$\nREADS OTHER\nREFERENCES $/$.$\nREFERENCES @.B\nREFERENCES @.C\nREFERENCES @.$\nREFERENCES @.$\nREFERENCES OTHER.$"))
+		}
+	}
+}
+
+// Units of strings, sides and formats are only keywords as certain arguments
+// of certain functions. Everywhere else they are names of columns.
+func TestKeywordsAsArguments(t *testing.T) {
+	positions := map[string]int{} // of the keyword, for each function and keyword
+	add := func(functions string, position int, words string) {
+		for _, function := range strings.Fields(functions) {
+			for _, word := range strings.Fields(words) {
+				positions[function+" "+word] = position
+			}
+		}
+	}
+	const units = "CODEUNITS16 CODEUNITS32 OCTETS"
+	add("CHAR_LENGTH CHARACTER_LENGTH LENGTH", 2, units)
+	add("LEFT RIGHT STRLEFT STRRIGHT POSITION", 3, units)
+	add("SUBSTRING LOCATE", 4, units)
+	add("LOCATE_IN_STRING INSTR INSERT OVERLAY REGEXP_COUNT REGEXP_LIKE", 5, units)
+	add("REGEXP_REPLACE REGEXP_SUBSTR", 7, units)
+	add("REGEXP_INSTR", 8, units)
+	add("CHAR VARCHAR GRAPHIC VARGRAPHIC NCHAR NVARCHAR", 2, "EUR ISO JIS LOCAL USA")
+	add("STRIP", 2, "B BOTH L LEADING T TRAILING")
+
+	functions := map[string]bool{"COALESCE": true, "MAX": true, "CONCAT": true, "SUBSTR": true, "TRIM": true, "LIB.CHAR_LENGTH": true, `"CHAR_LENGTH"`: true, "LIB.CHAR": true}
+	for key := range positions {
+		functions[strings.Fields(key)[0]] = true
+	}
+	for function := range functions {
+		for _, word := range strings.Fields(units + " EUR ISO JIS LOCAL USA B BOTH L LEADING T TRAILING") {
+			for count := 1; count <= 9; count++ {
+				for position := 1; position <= count; position++ {
+					arguments := strings.Split(strings.Repeat("1 ", count-1)+"1", " ")
+					arguments[position-1] = word
+					want := "READS ITEMS.PRICE\nREADS ITEMS." + word + "\nREADS ITEMS"
+					if positions[function+" "+word] == position {
+						want = "READS ITEMS.PRICE\nREADS ITEMS"
+					}
+					checkQuery(t, fmt.Sprintf("select PRICE, %s(%s) from ITEMS", function, strings.Join(arguments, ", ")), want)
+				}
+			}
+		}
+	}
+
+	checkQuery(t, "select coalesce(PRICE, OCTETS), char_length(coalesce(A, OCTETS), OCTETS), coalesce(char_length(B, OCTETS), OCTETS), trim(B concat 'x'), trim(L || 'x') from ITEMS",
+		"READS ITEMS.PRICE\nREADS ITEMS.OCTETS\nREADS ITEMS.A\nREADS ITEMS.OCTETS\nREADS ITEMS.B\nREADS ITEMS.OCTETS\nREADS ITEMS.B\nREADS ITEMS.L\nREADS ITEMS")
+}
+
+func TestSequences(t *testing.T) {
+	for _, words := range []string{"next value for", "nextval for", "previous value for", "prevval for"} {
+		for _, sequence := range []string{"SEQ", "LIB.SEQ", "LIB/SEQ", `"lib"."seq"`} {
+			use := words + " " + sequence
+			checkParse(t, []parseCase{
+				{use, "insert into LOGS (ID, VAL) values (" + use + ", :v)", []string{"WRITES LOGS", "WRITES LOGS.ID", "WRITES LOGS.VAL"}},
+				{use, "update LOGS set ID = " + use + ", VAL = f(" + use + ") + A where B = 1", []string{"UPDATES LOGS", "UPDATES LOGS.ID", "UPDATES LOGS.VAL", "READS LOGS.A", "REFERENCES LOGS.B"}},
+			})
+			checkQuery(t, "select "+use+", A from T", "READS T.A\nREADS T")
+		}
+	}
+	checkParse(t, []parseCase{
+		{"columns", "select NEXTVAL, PREVVAL + 1, substring(A from NEXTVAL for 2), substring(A from PREVVAL for B) from T order by NEXTVAL for update of C",
+			[]string{"READS T.NEXTVAL", "READS T.PREVVAL", "READS T.A", "READS T.NEXTVAL", "READS T.A", "READS T.PREVVAL", "READS T.B", "READS T", "REFERENCES T.NEXTVAL", "REFERENCES T.C"}},
+		{"sequences in functions with FOR", "select substring(A from 1 for nextval for S), substring(B, nextval for S, 2), substring(nextval for S from 1 for 2), overlay(C placing 'x' from (prevval for S) for nextval for S) from T",
+			[]string{"READS T.A", "READS T.B", "READS T.C", "READS T"}},
+		{"columns in functions with FOR", "select overlay(A placing 'x' from 1 + NEXTVAL for PREVVAL), trim('x' from nextval for S) from T", []string{"READS T.A", "READS T.NEXTVAL", "READS T.PREVVAL", "READS T"}},
+		{"read only", "select A from T where B = PREVVAL for read only", []string{"READS T.A", "READS T", "REFERENCES T.B", "REFERENCES T.PREVVAL"}},
+		{"fetch only", "select A from T order by NEXTVAL for fetch only", []string{"READS T.A", "READS T", "REFERENCES T.NEXTVAL"}},
+	})
+}
+
 func TestConditions(t *testing.T) {
 	tests := []struct{ condition, columns string }{
 		{"A = 1", "A"}, {"not A <> B", "A B"}, {"A = 1 and (B < 2 or C >= 3) and not (D <= 4)", "A B C D"}, {"A in (1, B, :c)", "A B"}, {"A not in ('x')", "A"}, {"A between B and C and D = 1", "A B C D"}, {"A not between 1 and 2", "A"},
@@ -326,7 +433,7 @@ func TestDiagnostics(t *testing.T) {
 			"select A B C from D", "select A from B C D", "select A as from B", "select A from B as", "select A from B as where C = 1", "select A from B group A", "select A from B group by", "select A from B group by A,", "select A from B having", "select A from B order A", "select A from B order by", "select A from B order by A desc asc", "select A from B order by A nulls", "select A.B. from A", "select A. from A",
 			"select A from B.", "select A from B/", "select A from :b", "select A from 'B'", "select A from 1", "select A from B join", "select A from B join C", "select A from B join C on", "select A from B on A = 1", "select A from B left C on A = 1", "select A from B cross join C on A = 1", "select A from (B", "select A from B)", "select A from (B join C) on A = 1", "select A from B inner", "select case A end from B", "select case when A then end from B",
 			"select case when A = 1 then 2 from B", "select case when A = 1 else 2 end from B", "select case A then 1 end from B", "select case when A = 1 when 2 end from B", "select case when A = 1 then 2 else 3 else 4 end from B", "select case when A = 1 then 2, 3 end from B", "select (case when A = 1 then 2) from B", "select A then B from C", "select cast(A) from B", "select cast(A as) from B", "select cast(A as int from B", "select cast(A as =) from B", "select f(A as B) from C", "select current A from B", "select current from B", "select current timestamp(A) from B", "select current timestamp 6) from B",
-			"select char_length(A using B) from C", "select sum(*) over from B", "select sum(A) over B from C", "select sum(A) over(order B) from C", "select sum(A) over(A) from C", "select sum(A) over(asc) from C", "select sum(A) over(partition A) from C", "select sum(A) over(order by B rows from C", "select sum(A) within B from C", "select * A from B", "select A * from B", "select f(* A) from B", "select f(1 *) from B", "select * + 1 from B", "select rrn() from B", "select rrn(1) from B", "select rrn(A, B) from B", "select extract(A) from B", "select next value SEQ from B", "select next value for from B",
+			"select char_length(A using B) from C", "select char_length(A using \"OCTETS\") from C", "select nextval for from C", "select nextval for 1 from C", "select prevval for LIB. from C", "select sum(*) over from B", "select sum(A) over B from C", "select sum(A) over(order B) from C", "select sum(A) over(A) from C", "select sum(A) over(asc) from C", "select sum(A) over(partition A) from C", "select sum(A) over(order by B rows from C", "select sum(A) within B from C", "select * A from B", "select A * from B", "select f(* A) from B", "select f(1 *) from B", "select * + 1 from B", "select rrn() from B", "select rrn(1) from B", "select rrn(A, B) from B", "select extract(A) from B", "select next value SEQ from B", "select next value for from B",
 			"select A from B fetch first 1", "select A from B fetch 1 rows only", "select A from B fetch first 1 rows", "select A from B for", "select A from B for update of", "select A from B for update of 1", "select A from B offset rows", "select A from B limit", "select A from B with", "select A from B with X", "select A from B optimize for", "select A from B optimize 1 rows", "select A from B skip locked", "select A from B where current of c1",
 			"select A from B; select C from D", "select A from B;;", "select 'A from B", "select A from B where C = 'x", "select A /* from B", "select A [1] from B", "commit \x01", "open c1 [", "set :a = 'b", "select A from B where C is", "select A from B where C is not", "select A from B where C is distinct B", "select A from B where C and", "select A 'x' from B", "select 1 2 from B", "select A from B where A = 1 'x'", "select :a :b :c from B", "select A from B where A like",
 			"update", "update A", "update A set", "update A set B", "update A set B =", "update A set B = 1,", "update A set B = 1 C = 2", "update A set = 1", "update A set (B = 1", "update A set (B, C) 1", "update A set () = (1)", "update A set 1 = 2", "update set A = 1", "update A set B = 1 where current of", "update A set B = 1 where current c1", "update A where B = 1", "update A set B > 1",

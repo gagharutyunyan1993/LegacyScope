@@ -31,7 +31,8 @@ type Include struct {
 	File       int // index of the file with the directive
 	Target     int // index of the included file
 	Resolution model.Resolution
-	Scope      []string // names of the procedures around the directive
+	Scope      []string // name of the procedure around the directive; empty if there is none
+	Owner      int      // number of its declaration, from 1; 0 if there is none
 	Location   model.SourceLocation
 }
 

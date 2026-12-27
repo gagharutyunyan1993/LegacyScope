@@ -15,6 +15,10 @@ type Entities struct {
 	Procedures []model.Procedure // in the order of the files and of the source
 	Variables  []model.Variable  // in the same order
 
+	// Includes are the dependencies on included files, in the order of
+	// Result.Includes. They are not numbered yet.
+	Includes []model.Dependency
+
 	// Diagnostics contains only the problems found here, in the same order.
 	// They are not numbered yet.
 	Diagnostics []model.Diagnostic
@@ -42,6 +46,7 @@ func BuildEntities(files *Result) (*Entities, error) {
 			e.addDeclarations(i, file.Unit, units[i])
 		}
 	}
+	e.addIncludes(files)
 	return e, nil
 }
 
@@ -118,6 +123,22 @@ func (e *Entities) addDeclarations(file int, parsed *model.ParsedUnit, unit mode
 			}
 			e.Variables = append(e.Variables, v)
 		}
+	}
+}
+
+// addIncludes creates the dependencies on included files.
+func (e *Entities) addIncludes(files *Result) {
+	for _, include := range files.Includes {
+		scopes := e.symbols.scopes[include.File]
+		source := scopes[include.Owner]
+		if source == nil {
+			// The directive is in a procedure that was left out, but it is a line of
+			// the file and has an effect on all of it.
+			source = scopes[0]
+		}
+		e.Includes = append(e.Includes, model.Dependency{
+			Source: source.owner.ID(), Target: files.Files[include.Target].ID, Type: model.DependencyIncludes, Resolution: include.Resolution, Evidence: include.Location,
+		})
 	}
 }
 

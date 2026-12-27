@@ -143,7 +143,7 @@ SQL statements are read by the [SQL parser](sql-parser.md).
 The resolver works in this order:
 
 1. **Includes and roles.** Each include directive takes the first pattern that matches at least one file. The source of `INCLUDES` is the procedure that contains the directive, otherwise the program or copybook. The list of included files is still one for the whole file: a declaration from a copybook is visible everywhere in it, wherever the directive stands. The [roles](data-model.md#sourcefile) of files are set as described below.
-2. **Entities.** Programs, procedures and variables get their identifiers. If a name is declared twice in one scope, the first declaration is used and the resolver reports `DUPLICATE_DECLARATION`. A prototype and the procedure it describes are not duplicates, and neither are declarations in different files.
+2. **Entities.** Programs, procedures and variables get their identifiers. If a name is declared twice in one scope, the first declaration is used and the resolver reports `DUPLICATE_DECLARATION`. A prototype and the procedure it describes are not duplicates, and neither are declarations in different files. A prototype with `extpgm` describes a program, so it cannot share its name with a procedure. What a duplicate contains is [not used](symbol-resolver.md#duplicate-declarations).
 3. **Calls.** Names are looked up as described below.
 4. **Database objects.** Tables and columns are created from SQL references, `extname` and `dcl-f`.
 

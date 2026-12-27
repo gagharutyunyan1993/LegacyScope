@@ -265,6 +265,8 @@ func TestInvalidUnits(t *testing.T) {
 		}
 		if entities, err := BuildEntities(files); err == nil || entities != nil || !strings.Contains(err.Error(), "ORDER.rpgle") {
 			t.Errorf("%s: got %v and error %v", name, entities, err)
+		} else if want := map[string]string{"other scope": `declaration 2 (VARIABLE "X")`, "other scope of a call": `reference 1 (CALLS "A")`}[name]; !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got error %v", name, err)
 		}
 	}
 }

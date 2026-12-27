@@ -8,7 +8,6 @@ import (
 	"os"
 	"path"
 	"slices"
-	"strings"
 	"testing"
 
 	"legacyscope/internal/model"
@@ -117,20 +116,6 @@ func readExpected(t *testing.T, scenario string) expectations {
 	return want
 }
 
-// sourceID returns the entity that contains a directive. TASK-009.2 will do
-// this for all references.
-func sourceID(file File, scope []string) string {
-	unit := model.CopybookUnit(file.Path)
-	if *file.Role == model.SourceRoleProgramSource {
-		name, _, _ := strings.Cut(path.Base(file.Path), ".")
-		unit = model.ProgramUnit(name)
-	}
-	if len(scope) > 0 {
-		return unit.Procedure(scope[0]).ID()
-	}
-	return unit.ID()
-}
-
 func TestSamples(t *testing.T) {
 	entries, err := os.ReadDir(samplesDir)
 	if err != nil {
@@ -176,13 +161,11 @@ func TestSamples(t *testing.T) {
 
 		includes := map[expectedDependency]bool{}
 		directives := map[model.SourceLocation]bool{}
-		for _, include := range result.Includes {
-			directives[include.Location] = true
-			total[string(include.Resolution)]++
+		for _, d := range build(t, sources...).Includes {
+			directives[d.Evidence] = true
+			total[string(d.Resolution)]++
 			links[scenario]++
-			includes[expectedDependency{
-				Source: sourceID(result.Files[include.File], include.Scope), Target: result.Files[include.Target].ID, Type: string(model.DependencyIncludes), Resolution: string(include.Resolution), Evidence: include.Location,
-			}] = true
+			includes[expectedDependency{d.Source, d.Target, string(d.Type), string(d.Resolution), d.AllColumns, d.Evidence}] = true
 		}
 		if !maps.Equal(includes, want.includes) {
 			t.Errorf("%s: got includes\n%v\nwant\n%v", scenario, includes, want.includes)

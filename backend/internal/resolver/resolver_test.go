@@ -203,10 +203,11 @@ func TestInvalidSources(t *testing.T) {
 func TestScopeAndLocation(t *testing.T) {
 	order := parsed("src/ORDER.sqlrpgle", "src/A.*", "src/A.*")
 	order.Unit.References[1].Scope = []string{"CALC"}
+	order.Unit.References[1].Owner = 1
 	order.Unit.References[1].Location.EndLine = 5
 	result := resolve(t, []Source{order, parsed("src/a.rpgle")})
 	want := []Include{
-		{File: 0, Target: 1, Resolution: model.ResolutionExact, Scope: []string{"CALC"}, Location: model.SourceLocation{File: "src/ORDER.sqlrpgle", StartLine: 1, EndLine: 5}},
+		{File: 0, Target: 1, Resolution: model.ResolutionExact, Scope: []string{"CALC"}, Owner: 1, Location: model.SourceLocation{File: "src/ORDER.sqlrpgle", StartLine: 1, EndLine: 5}},
 		{File: 0, Target: 1, Resolution: model.ResolutionExact, Scope: []string{}, Location: model.SourceLocation{File: "src/ORDER.sqlrpgle", StartLine: 2, EndLine: 2}},
 	}
 	if !reflect.DeepEqual(result.Includes, want) || !slices.Equal(result.Files[0].Included, []int{1}) {

@@ -4,12 +4,13 @@ The package `internal/resolver` decides what the names in the parsed files of a 
 
 | Part | State |
 |---|---|
-| Includes, roles and status of files | Done, described here |
-| Entities, calls, tables and columns | Not implemented |
+| Includes, roles and status of files: `ResolveIncludes` | Done, described here |
+| Programs, procedures, variables and the symbol table: `BuildEntities` | Done, described [below](#entities) |
+| Calls, tables and columns | Not implemented |
 
 The package works only on the [intermediate representation](data-model.md#intermediate-representation). It opens no files, calls no parser and does not change its input.
 
-## Contract
+## Contract of ResolveIncludes
 
 ```go
 func ResolveIncludes(sources []Source) (*Result, error)
@@ -30,12 +31,12 @@ func ResolveIncludes(sources []Source) (*Result, error)
 | `Files` | All files, sorted by path, with their final role and status |
 | `Files[i].Unit` | The `ParsedUnit` if its declarations and references count, otherwise `nil`. The next steps only look at files with a unit |
 | `Files[i].Included` | The files that this one includes directly, in the order of the directives and without repetitions. Files of the same directive are sorted by path |
-| `Includes` | One link for each directive and each file it matches, with resolution, scope and location |
+| `Includes` | One link for each directive and each file it matches, with resolution, scope, number of the enclosing procedure and location |
 | `Diagnostics` | All diagnostics that count, in the order of the files. They are not numbered yet |
 
 Files refer to each other by their position in `Files`.
 
-The links have no source entity yet, because programs and procedures do not exist at this point. File, role and scope are enough to find it later.
+The links have no source entity yet, because programs and procedures do not exist at this point. `BuildEntities` [adds it](#owners-of-includes).
 
 An error is returned only if the input contradicts itself: a path is given twice, a unit belongs to another file, or the status does not fit the unit. This is a mistake of the caller, never a problem of the analyzed project.
 
@@ -102,22 +103,129 @@ A parsed file that counts is `PARTIAL` if the parser reported one of the codes [
 
 All links of a cycle are kept. Each file is followed once, so cycles do not matter for the search.
 
-Files that include each other, directly or through others, form a group (a strongly connected component, found with Tarjan's algorithm). Each group gets one `CIRCULAR_INCLUDE`: in its first file by path, at the first directive of this file that leads to a file of the group or to itself. Two cycles with a common file are one group. A file that includes itself is a group of its own.
+Files that include each other, directly or through others, form a group (a strongly connected component, found with Tarjan's algorithm). Each group gets one `CIRCULAR_INCLUDE`: in its first file by path, at the first directive of this file that leads to a file of the group or to itself. Two cycles with a common file are one group. A file that includes itself is a group of its own, unless it also belongs to a larger one. Then the larger group gets the only diagnostic.
 
 Only files that count are looked at.
 
 ## Determinism and performance
 
 - The input is sorted by path, by code point. After that, only the order of directives matters. The order of the input has no influence on the result.
-- Time and memory grow in proportion to the number of files, directives and links. The number of links can be much larger than the number of directives if many directives fit many files.
+- Following the directives and finding cycles takes time in proportion to the number of files and links. The number of links can be much larger than the number of directives if many directives fit many files.
+- Building the index means sorting its keys, so the time grows slightly faster than their number: O(k log k). A file has one key for its path and one for each dot in its name. Each new pattern needs a binary search in the keys; the result is kept for the same pattern in other files.
 - Only direct includes are stored. A list of everything that a file includes through others would need far too much memory for long chains.
 - No step uses recursion, so chains and cycles can have any length.
 
 This is checked by `TestTimeOfLargeProjects` and `BenchmarkResolver`.
 
+## Entities
+
+```go
+func BuildEntities(files *Result) (*Entities, error)
+```
+
+`BuildEntities` takes the result of `ResolveIncludes` and does not change it.
+
+| Field | Content |
+|---|---|
+| `Programs` | One for each file with the role `PROGRAM_SOURCE`, in the order of the files |
+| `Procedures`, `Variables` | One for each declaration that is used, in the order of the files and of the source |
+| `Includes` | The `INCLUDES` dependencies, not numbered yet |
+| `Diagnostics` | One `DUPLICATE_DECLARATION` for each declaration that is not used, not numbered yet. Diagnostics of `ResolveIncludes` are not repeated |
+
+```mermaid
+flowchart LR
+    F[Files with roles] --> P[Programs and copybooks]
+    P --> D{Name free in its scope?}
+    D -->|yes| E[Procedure, variable or prototype]
+    D -->|no| X[DUPLICATE_DECLARATION]
+    E --> S[Symbol table]
+    E --> I[Owners of includes]
+```
+
+An error is returned only if the result of a parser contradicts itself, for example if the owner of a declaration does not exist. This is a mistake in the program, never a problem of the analyzed project.
+
+External programs and procedures do not exist at this point. They are created when calls are resolved.
+
+### Programs
+
+The name of a program is the file name up to the first dot, in upper case. If several programs have the same name, the identifiers of all of them [contain the path](data-model.md#identifiers). Copybooks and files that are `FAILED` or `SKIPPED` do not count for this. Programs with the same name are not a problem by themselves, so there is no diagnostic.
+
+### Procedures and variables
+
+The owner is the innermost declaration around the name that adds a name to the [scope](rpgle-parser.md#scopes), otherwise the program or copybook:
+
+| Declaration | Owner |
+|---|---|
+| Procedure | Program or copybook |
+| Variable, constant, data structure or parameter | Procedure, program or copybook |
+| Subfield or nested data structure | Data structure |
+| Subfield of a structure without a name | What contains the structure |
+
+Prototypes are symbols, but no entities. Their parameters are not declared at all.
+
+`externalName` is set for exported procedures. If the name is in a constant or variable, as in `extproc(theName)`, it stays `null` here, and the procedure is kept in a separate list until the value can be looked up.
+
+### Symbol table
+
+```text
+Project
+├── ORDER.sqlrpgle            program:ORDER
+│   ├── CUSTOMERID            variable
+│   ├── CUSTOMERNAME          variable
+│   └── NOTIFYCUSTOMER        procedure
+│       └── NAME              variable
+└── copybooks/invoice.rpgleinc
+    └── PRINTINVOICE          prototype
+```
+
+Each file, procedure and data structure has a scope: its owner, the scope around it and a map of the names that are declared directly in it. A name stands for a procedure or variable, for a prototype, or for a procedure and its prototype. The values of constants are found through their declarations.
+
+| Question | Answer |
+|---|---|
+| Which scope contains a reference? | By file and number of the enclosing procedure |
+| What does a name mean in a scope? | A map lookup; the scopes around it and included files are not searched |
+| Which programs have a name? | Index by name |
+| Which procedures are exported with an external name? | Index by external name with its case. All candidates are kept, those in copybooks as well |
+
+A copybook has its declarations once, no matter how many files include it.
+
+### Duplicate declarations
+
+A name can be declared once in a scope. Later declarations are reported and not used, whatever their kind.
+
+| Same name in the same scope | Result |
+|---|---|
+| Two variables, constants, parameters or subfields, or two of different kinds | Duplicate |
+| Two procedures | Duplicate |
+| Two prototypes | Duplicate |
+| Variable and procedure, or variable and prototype | Duplicate |
+| Procedure and prototype | Allowed: the prototype describes the procedure |
+| Procedure and prototype with `extpgm` | Duplicate: the prototype describes a program |
+
+Different scopes never conflict: a local name can be the same as a global one, and different structures and files can use the same names.
+
+Nothing inside a duplicate is used, and it gets no diagnostics of its own. If a procedure is declared twice, the variables of the second one do not become those of the first one, and its references have no scope. The number of the enclosing declaration in the [intermediate representation](data-model.md#intermediate-representation) tells both apart. The diagnostic says that dependencies may be missing.
+
+The status of the file does not change.
+
+### Owners of includes
+
+| Directive | Source of `INCLUDES` |
+|---|---|
+| In a program | Program |
+| In a copybook | Source file |
+| In a procedure | Procedure |
+| In a procedure that is a duplicate or has no readable name | Program or source file |
+
+### Performance
+
+Time and memory grow in proportion to the number of declarations. Finding a name does not depend on how many there are. This is checked by `TestTimeOfEntities`, `BenchmarkEntities` and `BenchmarkLookup`.
+
 ## Limitations
 
 - Conditional directives are [not evaluated](analysis-pipeline.md#4-parse), so a cycle that a compiler never sees is reported, too.
 - `**/` can match directories that are no libraries. The resolver does not know the library list of a job, so several matches stay ambiguous.
+- For the same reason, a name that is declared in two branches of a condition is reported as a duplicate, and only the first branch is used.
+- Subfields always belong to their data structure. The intermediate representation does not say whether the structure is `qualified`, so a conflict between a variable and a subfield that is used without the name of its structure is not found.
 - A program that includes itself, or that another file includes, becomes a copybook and defines no program.
 - Paths are compared character by character. `é` as one character and as `e` with an accent are different. Letters without a simple counterpart are different, too, such as `ß` and `SS`.

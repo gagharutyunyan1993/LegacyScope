@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 )
 
 // errHelp reports that the user asked for help instead of running a command.
@@ -12,10 +13,11 @@ var errHelp = errors.New("help requested")
 // request holds the validated arguments of analyze or impact. Options that
 // were not given are empty.
 type request struct {
-	project string
-	name    string
-	target  string
-	output  string
+	project   string
+	name      string
+	target    string
+	output    string
+	overwrite bool
 }
 
 // parseRequest parses the arguments after the command name. The flag package
@@ -45,6 +47,9 @@ func parseRequest(args []string, acceptsTarget bool) (request, error) {
 			if arg == "" {
 				return request{}, errors.New("argument <project> is empty")
 			}
+			if !utf8.ValidString(arg) {
+				return request{}, errors.New("argument <project> is not valid UTF-8")
+			}
 			req.project = arg
 			continue
 		}
@@ -58,9 +63,18 @@ func parseRequest(args []string, acceptsTarget bool) (request, error) {
 			}
 			help = true
 			continue
+		case "--overwrite":
+			if req.overwrite {
+				return request{}, errors.New("option '--overwrite' is given more than once")
+			}
+			req.overwrite = true
+			continue
 		}
 
 		option, value, hasValue := strings.Cut(arg, "=")
+		if option == "--overwrite" {
+			return request{}, errors.New("option '--overwrite' does not accept a value")
+		}
 		field, known := options[option]
 		if !known {
 			return request{}, fmt.Errorf("unknown option '%s'", option)
@@ -72,12 +86,20 @@ func parseRequest(args []string, acceptsTarget bool) (request, error) {
 		if value == "" {
 			return request{}, fmt.Errorf("option '%s' needs a value", option)
 		}
+		// Windows would replace invalid bytes in a path and use another file.
+		// The other values could not be written to the report.
+		if !utf8.ValidString(value) {
+			return request{}, fmt.Errorf("the value of option '%s' is not valid UTF-8", option)
+		}
 		if *field != "" {
 			return request{}, fmt.Errorf("option '%s' is given more than once", option)
 		}
 		*field = value
 	}
 
+	if req.overwrite && req.output == "" {
+		return request{}, errors.New("option '--overwrite' needs option '--output'")
+	}
 	if help {
 		return request{}, errHelp
 	}

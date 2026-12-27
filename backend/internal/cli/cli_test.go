@@ -40,7 +40,8 @@ Arguments:
 
 Options:
   --name <name>      Project name to show in the report
-  --output <file>    Write the report to a file instead of standard output
+  --output <file>    Write the report to a new file instead of standard output
+  --overwrite        Replace the file given with --output if it exists
   -h, --help         Show help
 `
 
@@ -55,7 +56,8 @@ Arguments:
 Options:
   --target <entity id>    Entity to change, such as column:CUSTOMERS.CUSTOMER_ID (required)
   --name <name>           Project name to show in the report
-  --output <file>         Write the report to a file instead of standard output
+  --output <file>         Write the report to a new file instead of standard output
+  --overwrite             Replace the file given with --output if it exists
   -h, --help              Show help
 `
 
@@ -260,5 +262,48 @@ func TestRunCommandHelpValidatesArguments(t *testing.T) {
 
 		{"help after separator is a project", []string{"analyze", "--", "--help"}, 1, "", analyzeNotReady},
 		{"help before separator and project", []string{"analyze", "--help", "--", "--help"}, 0, wantAnalyzeHelp, ""},
+	})
+}
+
+func TestRunOverwrite(t *testing.T) {
+	const (
+		noOutput = "legacyscope analyze: option '--overwrite' needs option '--output'\n" + seeAnalyze
+		hasValue = "legacyscope analyze: option '--overwrite' does not accept a value\n" + seeAnalyze
+	)
+	checkRun(t, []runCase{
+		{"without output", []string{"analyze", ".", "--overwrite"}, 2, "", noOutput},
+		{"without output and project", []string{"analyze", "--overwrite"}, 2, "", noOutput},
+		{"true", []string{"analyze", ".", "--output=x", "--overwrite=true"}, 2, "", hasValue},
+		{"false", []string{"analyze", ".", "--output=x", "--overwrite=false"}, 2, "", hasValue},
+		{"empty value", []string{"analyze", ".", "--output=x", "--overwrite="}, 2, "", hasValue},
+		{"twice", []string{"analyze", ".", "--output=x", "--overwrite", "--overwrite"}, 2, "", "legacyscope analyze: option '--overwrite' is given more than once\n" + seeAnalyze},
+		{"next argument is no value", []string{"analyze", "--output=x", "--overwrite", "true", "."}, 2, "", "legacyscope analyze: unexpected argument '.'\n" + seeAnalyze},
+		{"instead of a value", []string{"analyze", ".", "--output", "--overwrite"}, 2, "", "legacyscope analyze: option '--output' needs a value\n" + seeAnalyze},
+		{"short form", []string{"analyze", ".", "--output=x", "-f"}, 2, "", "legacyscope analyze: unknown option '-f'\n" + seeAnalyze},
+		{"help without output", []string{"analyze", "--help", "--overwrite"}, 2, "", noOutput},
+		{"help with output", []string{"analyze", "--help", "--output", "x", "--overwrite"}, 0, wantAnalyzeHelp, ""},
+		{"impact without output", []string{"impact", ".", "--target", target, "--overwrite"}, 2, "", "legacyscope impact: option '--overwrite' needs option '--output'\n" + seeImpact},
+		{"impact help with output", []string{"impact", "--overwrite", "--output", "x", "-h"}, 0, wantImpactHelp, ""},
+		{"at the top level", []string{"--overwrite"}, 2, "", "legacyscope: unknown option '--overwrite'\n" + seeHelp},
+	})
+}
+
+// Invalid bytes cannot be written to the report, and Windows would use another
+// file. Messages show them and control characters in a readable form.
+func TestRunInvalidArguments(t *testing.T) {
+	notUTF8 := func(option string) string {
+		return "legacyscope impact: the value of option '" + option + "' is not valid UTF-8\n" + seeImpact
+	}
+	valid := []string{"impact", ".", "--name", "\uFFFD", "--target", "table:Ж", "--output", "é .json", "--help"}
+	checkRun(t, []runCase{
+		{"valid", valid, 0, wantImpactHelp, ""},
+		{"project", []string{"analyze", "a\xff"}, 2, "", "legacyscope analyze: argument <project> is not valid UTF-8\n" + seeAnalyze},
+		{"name", []string{"impact", ".", "--name", "\xff"}, 2, "", notUTF8("--name")},
+		{"target", []string{"impact", ".", "--target=table:\xc3"}, 2, "", notUTF8("--target")},
+		{"output", []string{"impact", ".", "--output", "x\xed\xa0\x80.json"}, 2, "", notUTF8("--output")},
+		{"help", []string{"impact", "--help", "--output", "\xff"}, 2, "", notUTF8("--output")},
+		{"unknown option", []string{"analyze", "--\xff\n\x1b[31m"}, 2, "", `legacyscope analyze: unknown option '--\xff\n\x1b[31m'` + "\n" + seeAnalyze},
+		{"unexpected argument", []string{"analyze", ".", "é\r\u2028\u202e"}, 2, "", `legacyscope analyze: unexpected argument 'é\r\u2028\u202e'` + "\n" + seeAnalyze},
+		{"command", []string{"\x00"}, 2, "", `legacyscope: unknown command '\x00'` + "\n" + seeHelp},
 	})
 }

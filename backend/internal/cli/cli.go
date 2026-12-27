@@ -61,6 +61,6 @@ func runCommand(name, help string, acceptsTarget bool, args []string, stdout, st
 }
 
 func usageError(stderr io.Writer, command string, err error) int {
-	fmt.Fprintf(stderr, "%s: %v\nRun '%s --help' for usage.\n", command, err, command)
+	fmt.Fprintf(stderr, "%s: %s\nRun '%s --help' for usage.\n", command, printable(err.Error()), command)
 	return exitUsage
 }

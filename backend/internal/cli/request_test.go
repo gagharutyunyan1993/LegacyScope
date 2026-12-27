@@ -26,11 +26,21 @@ func TestParseRequestValues(t *testing.T) {
 			request{project: "./project", name: "--demo"}},
 		{"value with spaces and non-ASCII letters", []string{"./données été", "--name", "Entrepôt ERP"}, false,
 			request{project: "./données été", name: "Entrepôt ERP"}},
+		{"overwrite after output", []string{"./project", "--output", "report.json", "--overwrite"}, false,
+			request{project: "./project", output: "report.json", overwrite: true}},
+		{"overwrite before output and project", []string{"--overwrite", "./project", "--output=report.json"}, true,
+			request{project: "./project", output: "report.json", overwrite: true}},
+		{"overwrite as project and as value", []string{"--output=--overwrite", "--", "--overwrite"}, false,
+			request{project: "--overwrite", output: "--overwrite"}},
 		{"project after separator", []string{"--name", "demo", "--", "--project"}, false,
 			request{project: "--project", name: "demo"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			if tt.want.target == "" && tt.acceptsTarget {
+				tt.args = append(tt.args, "--target", "table:T")
+				tt.want.target = "table:T"
+			}
 			got, err := parseRequest(tt.args, tt.acceptsTarget)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)

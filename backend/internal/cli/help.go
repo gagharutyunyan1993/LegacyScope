@@ -25,7 +25,8 @@ Arguments:
 
 Options:
   --name <name>      Project name to show in the report
-  --output <file>    Write the report to a file instead of standard output
+  --output <file>    Write the report to a new file instead of standard output
+  --overwrite        Replace the file given with --output if it exists
   -h, --help         Show help
 `
 
@@ -40,6 +41,7 @@ Arguments:
 Options:
   --target <entity id>    Entity to change, such as column:CUSTOMERS.CUSTOMER_ID (required)
   --name <name>           Project name to show in the report
-  --output <file>         Write the report to a file instead of standard output
+  --output <file>         Write the report to a new file instead of standard output
+  --overwrite             Replace the file given with --output if it exists
   -h, --help              Show help
 `

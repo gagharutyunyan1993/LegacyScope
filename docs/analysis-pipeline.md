@@ -63,7 +63,7 @@ If a directory cannot be listed, the run stops with a [fatal error](#fatal-error
 
 ### 2. Detect language
 
-The registry decides by file extension, ignoring case:
+The registry decides by the last extension of the file name, ignoring the case of ASCII letters:
 
 | Extensions | Language | MVP |
 |---|---|---|
@@ -75,6 +75,11 @@ The registry decides by file extension, ignoring case:
 | `.sql` | SQL | Skipped |
 
 A file with any of these extensions is a **recognized file** and always appears in the report. Files in a language without a parser are not read: they are marked `SKIPPED` and get `UNSUPPORTED_LANGUAGE`, so the user can see what was not analyzed. Files with other extensions are ignored and do not appear.
+
+| Path | Result |
+|---|---|
+| `ORDER.RPGLE`, `order.PGM.RpGlE`, `src.v2/ORDER.sqlrpgle` | RPGLE |
+| `ORDER.rpgle.bak`, `ORDER`, `ORDER.` | Ignored |
 
 ### 3. Read source
 
@@ -137,6 +142,23 @@ Patterns are matched ignoring case against all recognized files, **whether or no
 `EXEC SQL INCLUDE member` looks for `MEMBER.*` in the directory of the including file. `SQLCA` and `SQLDA` are built-in structures, not files, so including them creates no reference. Other forms, such as a path in quotes, get `UNSUPPORTED_SQL`.
 
 SQL statements are read by the [SQL parser](sql-parser.md).
+
+### Result of stages 1 to 5
+
+Every recognized file gives one entry for the [resolver](symbol-resolver.md), in the order of the paths:
+
+| Situation | `status` | Diagnostic | `sha256` | `ParsedUnit` |
+|---|---|---|---|---|
+| Parsed | `PARSED` | Only those of the parser, in the `ParsedUnit` | yes | yes |
+| No parser for the language | `SKIPPED` | `UNSUPPORTED_LANGUAGE` | `null`, because the file is not read | no |
+| Cannot be read | `FAILED` | `UNREADABLE_FILE` | `null` | no |
+| Not valid text | `FAILED` | `INVALID_ENCODING` | yes | no |
+| The parser panicked | `FAILED` | `PARSER_FAILURE` | yes | no |
+
+- The statuses are preliminary, and the roles are not known yet. Stage 6 decides both, including `PARTIAL` and what happens to files with `copybookOnly`.
+- **If a parser panics**, the other files are processed as usual. Everything it found in the file is dropped, because it can be incomplete. The report contains no text of the panic. Only the call of the parser is protected this way: a mistake in the pipeline itself stays visible as an error.
+- Files are processed one after the other. Each one is read once, and its text is dropped as soon as it is parsed.
+- Any other problem, such as a project directory that cannot be listed or closed, is a [fatal error](#fatal-errors), and there is no result.
 
 ### 6. Resolve references
 
@@ -322,7 +344,7 @@ If one statement refers to the same target both exactly and ambiguously, only th
 
 Only these conditions stop a run:
 
-- the project root does not exist, is not a directory or cannot be read
+- the project root does not exist, is not a directory, cannot be read, or its path is not valid UTF-8
 - the files of the project [cannot be listed completely](#1-discover-files)
 - the impact target does not exist, except for the [columns described above](#8-analyze-impact), or has an unsupported type
 - the report cannot be written, the output file exists and may not be replaced, or the output path is one of the analyzed files

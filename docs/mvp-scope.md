@@ -86,6 +86,14 @@ legacyscope --version
 | 1 | [Fatal error](analysis-pipeline.md#fatal-errors); no report |
 | 2 | Invalid command-line arguments; no report |
 
+If the report was created but its [temporary name](json-report.md#creating-without-replacing) could not be removed, the exit code is 0, because the report is complete. A warning on standard error contains the path and the reason:
+
+```text
+warning: report file "report.json": the report is complete, but its temporary file was not removed: ...
+```
+
+This is no diagnostic of the project, so it does not appear in the report and has no influence on `ImpactResult.complete`. If the report could not be created, the exit code is 1, whether or not the temporary file was removed.
+
 Until the analysis is implemented, `analyze` and `impact` check their arguments and end with exit code 1.
 
 ## Known limitations

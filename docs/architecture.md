@@ -61,18 +61,31 @@ Entity names such as `SourceFile` and `Dependency` are defined in the [data mode
 | **Purpose** | Map a file to its language and to the parser for that language |
 | **Input** | File path |
 | **Output** | Language and parser, or "language known, no parser", or "not a source file" |
-| **Depends on** | The set of parsers registered at startup |
-| **Error handling** | Known language without a parser: `UNSUPPORTED_LANGUAGE`, file marked `SKIPPED`. Two parsers claiming one language or extension: fatal at startup |
-| **Boundaries** | Decides by extension only. Does not read or parse files |
+| **Depends on** | The languages and parsers registered at startup |
+| **Error handling** | A language or extension that is registered twice, in any case of letters, or an invalid extension: fatal at startup |
+| **Boundaries** | Decides by extension only. Does not read or parse files. Cannot be changed after it was created. Knows no particular language |
+
+The registry gets one entry for each language:
+
+```go
+type Registration struct {
+	Language   model.Language
+	Extensions []string // of its files, such as ".rpgle"; the case does not matter
+	Parse      Func     // nil if there is no parser for the language
+}
+
+func NewRegistry(registrations ...Registration) (*Registry, error)
+func (r *Registry) Lookup(file string) (model.Language, Func)
+```
+
+`Lookup` returns an empty language for a file that is no source file, and no parser for a language that is known but not supported. All entries are in one place, `internal/pipeline/languages.go`.
 
 ### Parsers
 
-Every parser implements the same contract:
+Every parser is a function with the same contract:
 
-```text
-language:   the language it handles
-extensions: the file extensions it claims
-parse(file: SourceFile, text: string) -> ParsedUnit
+```go
+type Func func(file model.SourceFile, text string) model.ParsedUnit
 ```
 
 | | |
@@ -81,7 +94,7 @@ parse(file: SourceFile, text: string) -> ParsedUnit
 | **Input** | One `SourceFile` and its text |
 | **Output** | One `ParsedUnit` |
 | **Depends on** | Intermediate representation types only |
-| **Error handling** | Reports `SYNTAX_ERROR` or an `UNSUPPORTED_*` diagnostic and continues with the next statement. An unexpected failure (a panic) is caught by the pipeline and becomes `PARSER_FAILURE` |
+| **Error handling** | Reports `SYNTAX_ERROR` or an `UNSUPPORTED_*` diagnostic and continues with the next statement. An unexpected failure (a panic) is caught by the pipeline and becomes `PARSER_FAILURE`. Go cannot catch a stack overflow, so the depth of recursion must not depend on the source |
 | **Boundaries** | Sees one file at a time. Does not open other files, follow includes, or decide what a name refers to |
 
 All language-specific rules live here: statement syntax, name case, built-in functions, comments, embedded SQL extraction and include path conventions.
@@ -176,11 +189,9 @@ The core is written in Go; [ADR-001](adr/001-go-implementation.md) explains why.
 | `internal/resolver/` | Symbol Resolver; see [Symbol Resolver](symbol-resolver.md) |
 | `internal/graph/` | Dependency Graph; see [Dependency Graph](dependency-graph.md) |
 | `internal/impact/` | Impact Analyzer; see [Impact Analysis](impact-analysis.md) |
-| `internal/pipeline/` | Analysis pipeline: runs the components and collects diagnostics |
+| `internal/pipeline/` | Analysis pipeline: runs the components and collects diagnostics. So far it covers the [stages 1 to 5](analysis-pipeline.md#result-of-stages-1-to-5) |
 | `internal/report/` | JSON Report; see [JSON Report](json-report.md) |
 | `tests/fixtures/expected/` | Expected results of the [reference samples](../samples/rpgle/README.md) |
-
-Packages that do not exist yet contain only a `.gitkeep` file.
 
 Import rules:
 
@@ -193,7 +204,7 @@ Import rules:
 ## Adding a language
 
 1. Implement the parser contract in a new package under `internal/parser/`.
-2. Register the parser.
+2. Register the parser in `internal/pipeline/languages.go`. The processing of files does not change.
 3. Add sample sources and tests.
 
 If a new language needs changes in `resolver`, `graph` or `impact`, the intermediate representation is missing a concept. Extend the representation rather than adding a language check to the core.

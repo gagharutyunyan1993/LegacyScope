@@ -18,20 +18,79 @@ An identifier is a type prefix followed by a key.
 |---|---|---|
 | SourceFile | `file:<path>` | `file:copybooks/invoice.rpgleinc` |
 | Program | `program:<NAME>` | `program:ORDER` |
-| Procedure | `procedure:<owner key>.<NAME>` | `procedure:ORDER.NOTIFYCUSTOMER` |
-| Variable | `variable:<owner key>.<NAME>` | `variable:ORDER.NOTIFYCUSTOMER.NAME` |
+| Program, if several have the same name | `program:<NAME>@<path>` | `program:ORDER@liba/order.rpgle` |
+| Procedure | `procedure:<owner><NAME>` | `procedure:ORDER.NOTIFYCUSTOMER` |
+| Procedure, external | `procedure:<external name>` | `procedure:SENDMAIL` |
+| Variable | `variable:<owner><NAME>` | `variable:ORDER.NOTIFYCUSTOMER.NAME` |
 | DatabaseTable | `table:[<SCHEMA>.]<NAME>` | `table:CUSTOMERS` |
-| DatabaseColumn | `column:<table key>.<NAME>` | `column:CUSTOMERS.CUSTOMER_ID` |
+| DatabaseColumn | `column:[<SCHEMA>.]<TABLE>.<NAME>` | `column:CUSTOMERS.CUSTOMER_ID` |
 | Dependency | `dep:<number>` | `dep:1` |
 | Diagnostic | `diag:<number>` | `diag:1` |
 
-The owner key is the owner's identifier without its prefix. Rules for special cases:
+`<owner>` depends on the owning entity:
 
-- **Several programs with the same name:** all of them get their path as a suffix, for example `program:ORDER@liba/order.rpgle`.
-- **Procedure whose source is not in the project:** `procedure:<external name>`, without an owner.
-- **Dependencies and diagnostics** are numbered after sorting, so their numbers are only meaningful within one report.
+| Owner | `<owner>` | Example |
+|---|---|---|
+| Program | Key of the program, then `.` | `procedure:ORDER.CALC` |
+| Program with a path in its key | Key of the program, then `:` | `procedure:ORDER@liba/order.rpgle:CALC` |
+| Copybook | `@<path>:` | `procedure:@copybooks/tax.rpgleinc:CALC` |
+| Procedure or variable | Key of the owner, then `.` | `variable:ORDER.CALC.TOTAL` |
+
+**Escaping.** Every name and path is escaped before it is put into an identifier. An escaped character is written as `%` and two upper-case hexadecimal digits.
+
+| Character | Escaped as | In names | In paths |
+|---|---|---|---|
+| `%` | `%25` | yes | yes |
+| `:` | `%3A` | yes | yes |
+| `@` | `%40` | yes | yes |
+| `.` | `%2E` | yes | no |
+| Control characters U+0000–U+001F and U+007F | `%00`–`%1F`, `%7F` | yes | yes |
+
+All other characters, including spaces and non-ASCII letters, are kept. Only identifiers are escaped: fields such as `name`, `schema` and `path` hold the original value.
+
+After escaping, `.`, `:` and `@` can only be separators, except for a `.` inside a path. A path always follows `file:` or `@` and ends at the next `:` or at the end of the identifier, so every identifier can be read in only one way.
+
+| Entities that could collide | Identifiers |
+|---|---|
+| Table `ORDERS` in schema `SALES` | `table:SALES.ORDERS` |
+| Table `"SALES.ORDERS"` without a schema | `table:SALES%2EORDERS` |
+| | |
+| Column `ID` of table `SALES.ORDERS` | `column:SALES.ORDERS.ID` |
+| Column `"ORDERS.ID"` of table `SALES` | `column:SALES.ORDERS%2EID` |
+| | |
+| Variable `X` in procedure `RPGLE` of program `ORDER` | `variable:ORDER.RPGLE.X` |
+| Variable `X` in copybook `ORDER.RPGLE` | `variable:@ORDER.RPGLE:X` |
+| | |
+| Table `"A.B"` | `table:A%2EB` |
+| Table `"A%2EB"` | `table:A%252EB` |
+| | |
+| Program `ORDER` in `liba/order.rpgle` | `program:ORDER@liba/order.rpgle` |
+| Program `ORDER` in `libb/order.rpgle` | `program:ORDER@libb/order.rpgle` |
+
+**Guarantees:**
+
+- **Unique.** Escaping separates different names. Programs that share a name all get a path. Within one scope a name belongs to one declaration of any kind; a second one is dropped with `DUPLICATE_DECLARATION`.
+- **Deterministic and independent of scan order.** Entity identifiers use only names and paths, never counters. Dependencies and diagnostics are numbered after sorting.
+- **Stable.** Repeated analysis of the same project gives the same identifiers. Changing the project can change them: a second program `ORDER` adds a path to the first one, and dependency and diagnostic numbers are only meaningful within one report.
 
 Identifiers are opaque to consumers. Use entity fields instead of splitting an identifier.
+
+### JSON format
+
+The report has one canonical form:
+
+| Property | Rule |
+|---|---|
+| Key order | As in the field tables of this document |
+| Indentation | 2 spaces per level; every object field and array element on its own line |
+| Separators | `,` at the end of the line; `: ` between key and value |
+| Empty arrays | `[]` |
+| Line breaks | LF on every platform, including on standard output |
+| End of file | Exactly one LF |
+| Encoding | UTF-8 without a byte order mark |
+| Escaped characters | Only `"`, `\` and U+0000–U+001F. `\b`, `\f`, `\n`, `\r` and `\t` use the short form, the others `\u` and four lower-case hexadecimal digits |
+| All other characters | Written as they are, including `/` and non-ASCII characters |
+| Numbers | Integers only |
 
 ## Relationships
 
@@ -105,9 +164,9 @@ The analyzed project.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `name` | string | yes | Name of the root directory unless set by the user |
+| `name` | string | no | Name given with `--name`; `null` if not given |
 
-Relations: contains all other entities of the report. The root path is not stored, because it would make reports differ between machines.
+Relations: contains all other entities of the report. The path and name of the root directory are not stored, because they would make reports [differ between machines](analysis-pipeline.md#determinism).
 
 ```json
 {
@@ -124,20 +183,24 @@ A file in a recognized language, whether or not it could be parsed.
 | `id` | string | yes | Identifier |
 | `path` | string | yes | Path relative to the project root |
 | `language` | enum | yes | `RPGLE`, `RPG`, `COBOL`, `CL`, `DDS`, `SQL` |
-| `role` | enum | no | `PROGRAM_SOURCE` or `COPYBOOK`; `null` if the file was not parsed |
+| `role` | enum | no | `PROGRAM_SOURCE` or `COPYBOOK`; `null` if unknown. See below |
 | `status` | enum | yes | See below |
-| `sha256` | string | no | Hash of the raw bytes; `null` if the file could not be read |
+| `sha256` | string | no | Hash of the raw bytes, in lower-case hexadecimal; `null` if the file was not read |
 
 | Status | Meaning |
 |---|---|
 | `PARSED` | Everything was recognized |
-| `PARTIAL` | Some statements were skipped, with diagnostics |
+| `PARTIAL` | Some statements were skipped or only partly analyzed, with diagnostics |
 | `FAILED` | The file could not be read or decoded, or the parser failed |
 | `SKIPPED` | The language or source format is not supported |
 
-A file is a `COPYBOOK` if its extension is `.rpgleinc` or if another file includes it. Any other parsed file is a `PROGRAM_SOURCE`.
+The role is set by the first rule that applies:
 
-Relations: a `PROGRAM_SOURCE` defines one `Program`. A `COPYBOOK` can own procedures and variables.
+1. `COPYBOOK` if the extension is `.rpgleinc` or another file includes this one, whatever the status.
+2. `PROGRAM_SOURCE` if the status is `PARSED` or `PARTIAL`.
+3. `null` otherwise.
+
+Relations: a `PROGRAM_SOURCE` defines one `Program`. A `COPYBOOK` can own procedures and variables, and can be the target of `INCLUDES` even if it was not parsed.
 
 ```json
 {
@@ -178,7 +241,7 @@ A program that is defined in the project or called from it.
 |---|---|---|---|
 | `id` | string | yes | Identifier |
 | `name` | string | yes | For project files, the file name up to the first dot |
-| `external` | boolean | yes | `true` if the source is not in the project |
+| `external` | boolean | yes | `true` if no analyzed file defines the program |
 | `fileId` | string | no | Defining `SourceFile`; `null` if external |
 
 Relations: defined by a `SourceFile`; owns procedures and variables. Module sources (`ctl-opt nomain`) are also represented as programs, because the source does not say how modules are bound together.
@@ -200,7 +263,7 @@ A procedure that is defined in the project or called from it.
 |---|---|---|---|
 | `id` | string | yes | Identifier |
 | `name` | string | yes | Procedure name |
-| `external` | boolean | yes | `true` if the source is not in the project |
+| `external` | boolean | yes | `true` if no analyzed file defines the procedure |
 | `ownerId` | string | no | Owning `Program` or copybook `SourceFile`; `null` if external |
 | `externalName` | string | no | Name visible to other modules; `null` if not exported |
 | `location` | SourceLocation | no | From `dcl-proc` to `end-proc`; `null` if external |
@@ -235,7 +298,7 @@ A declared variable, constant or parameter.
 | `ownerId` | string | yes | Owning `Program`, `Procedure`, copybook `SourceFile` or, for a subfield, `Variable` |
 | `location` | SourceLocation | yes | Declaration |
 
-Relations: owned by the scope that declares it. Parameters of prototypes are not variables. In the MVP variables are an inventory only: their uses in expressions are not tracked.
+Relations: owned by the scope that declares it. Parameters of prototypes are not variables. An unnamed data structure (`dcl-ds *n`) is not a variable either; its subfields belong to the enclosing scope. In the MVP variables are an inventory only: their uses in expressions are not tracked.
 
 ```json
 {
@@ -262,7 +325,7 @@ A table or view used by the code.
 | `name` | string | yes | Table name |
 | `schema` | string | no | Schema or library; `null` if the code does not qualify the name |
 
-Relations: has columns. Tables are derived from references in the code, because table definitions are not parsed in the MVP.
+Relations: has columns. Tables are derived from references in SQL, `extname` and `dcl-f`, because table definitions are not parsed in the MVP.
 
 ```json
 {
@@ -313,14 +376,14 @@ One place in the code where the source entity depends on the target entity.
 | `WRITES` | DatabaseTable, DatabaseColumn | `INSERT` and its column list |
 | `UPDATES` | DatabaseTable, DatabaseColumn | `UPDATE` and the columns assigned in `SET` |
 | `DELETES` | DatabaseTable | `DELETE` |
-| `REFERENCES` | DatabaseTable, DatabaseColumn | Use without data access: columns in `WHERE`, `ON`, `GROUP BY`, `HAVING` or `ORDER BY`; a data structure declared with `extname` |
+| `REFERENCES` | DatabaseTable, DatabaseColumn | Use without data access: columns in `WHERE`, `ON`, `GROUP BY`, `HAVING` or `ORDER BY`; a data structure declared with `extname`; a [native file](analysis-pipeline.md#native-files) declared with `dcl-f` |
 | `INCLUDES` | SourceFile | `/copy`, `/include`, `EXEC SQL INCLUDE` |
 
 Relations and rules:
 
 - The source is the innermost entity that contains the code: the procedure, otherwise the program, otherwise the copybook file.
 - The combination of `source`, `type`, `target` and `evidence` is unique. Two identical calls on one line are one dependency.
-- `allColumns` is `true` for `SELECT *`, for `INSERT` without a column list and for `extname`. It is always `false` for targets other than tables.
+- `allColumns` is `true` for `SELECT *`, for `INSERT` without a column list, for `extname` and for `dcl-f`. It is always `false` for targets other than tables.
 - A dependency without a known target is not created. It becomes a [diagnostic](#diagnostic) instead.
 
 ```json
@@ -380,18 +443,19 @@ Relations: refers to a source file and, if possible, to a place in it.
 | `PARSER_FAILURE` | ERROR | yes | The parser failed unexpectedly |
 | `SYNTAX_ERROR` | ERROR | yes | A statement is malformed and was skipped |
 | `UNSUPPORTED_LANGUAGE` | INFO | yes | There is no parser for this language |
-| `UNSUPPORTED_FORMAT` | WARNING | yes | The RPG source is not fully free-form |
+| `UNSUPPORTED_FORMAT` | WARNING | yes | The program source is not fully free-form |
 | `UNSUPPORTED_SYNTAX` | WARNING | yes | A statement is not supported and was skipped |
 | `UNSUPPORTED_SQL` | WARNING | yes | An SQL statement is not supported and was skipped |
-| `UNSUPPORTED_NATIVE_IO` | WARNING | yes | A file is declared with `dcl-f`; its record operations are not analyzed |
+| `UNSUPPORTED_NATIVE_IO` | WARNING | yes | A database file is declared with `dcl-f`; its record operations are not analyzed |
 | `CONDITIONAL_COMPILATION` | INFO | no | Conditional directives are ignored and all branches are analyzed |
 | `DUPLICATE_DECLARATION` | WARNING | yes | A name is declared twice in one scope; the first declaration is used |
 | `CIRCULAR_INCLUDE` | WARNING | no | Files include each other |
-| `UNRESOLVED_INCLUDE` | WARNING | yes | The included file is not in the project |
-| `UNKNOWN_PROGRAM` | WARNING | yes | The called program is not in the project |
-| `UNKNOWN_PROCEDURE` | WARNING | yes | The called procedure is not in the project |
+| `UNRESOLVED_INCLUDE` | WARNING | yes | No recognized file matches the include directive |
+| `UNKNOWN_PROGRAM` | WARNING | yes | No analyzed file defines the called program |
+| `UNKNOWN_PROCEDURE` | WARNING | yes | No analyzed file defines the called procedure |
 | `UNKNOWN_SYMBOL` | WARNING | yes | A name used like a call is not declared anywhere |
 | `DYNAMIC_CALL` | WARNING | yes | The called program or procedure is known only at run time |
+| `DYNAMIC_FILE` | WARNING | yes | The file opened by a `dcl-f` declaration is known only at run time |
 | `DYNAMIC_SQL` | WARNING | yes | The SQL text is known only at run time |
 | `AMBIGUOUS_REFERENCE` | WARNING | no | Several targets fit; all are reported |
 
@@ -426,7 +490,7 @@ Lists can be empty but not `null`. Sort order, by Unicode code point for strings
 
 | ImpactResult field | Type | Required | Description |
 |---|---|---|---|
-| `target` | string | yes | Entity whose change is analyzed |
+| `target` | string | yes | Identifier of the changed entity. A column can be [missing from `columns`](analysis-pipeline.md#8-analyze-impact) |
 | `complete` | boolean | yes | `false` if any diagnostic in the report has `mayHideDependencies` |
 | `items` | ImpactItem[] | yes | Affected entities sorted by `distance`, then `entityId` |
 
@@ -436,7 +500,7 @@ Lists can be empty but not `null`. Sort order, by Unicode code point for strings
 | `distance` | integer | yes | Number of dependencies in `path` |
 | `path` | string[] | yes | `Dependency` identifiers leading from the target to the entity |
 
-Complete report for the example project, with `column:CUSTOMERS.CUSTOMER_ID` as the impact target:
+Complete report for the example project, named `order-demo`, with `column:CUSTOMERS.CUSTOMER_ID` as the impact target:
 
 ```json
 {
@@ -673,6 +737,7 @@ Parsers produce these types and only the Symbol Resolver reads them. They are in
 | `declarations` | Declaration[] | Procedures, prototypes and variables |
 | `references` | Reference[] | Everything that may become a dependency |
 | `diagnostics` | Diagnostic[] | Problems found while parsing, not yet numbered |
+| `copybookOnly` | boolean | `true` if the source format is supported only for copybooks |
 
 **Declaration:**
 
@@ -683,7 +748,7 @@ Parsers produce these types and only the Symbol Resolver reads them. They are in
 | `scope` | string[] | Names of the enclosing declarations; empty at file level |
 | `location` | SourceLocation | Declaration |
 | `variableKind`, `dataType` | enum, string | Variables only |
-| `value` | string or null | Literal value of a constant |
+| `value` | NameExpression or null | Constants only: the literal value, if it can be used as a name |
 | `linkage` | enum or null | `PROGRAM` or `PROCEDURE` for prototypes; `PROCEDURE` for exported procedures |
 | `linkageName` | NameExpression or null | External name |
 
@@ -696,7 +761,7 @@ Parsers produce these types and only the Symbol Resolver reads them. They are in
 | `location` | SourceLocation | Whole statement; becomes the evidence |
 | `name` | NameExpression | Referenced name |
 | `targetKind` | enum | `CALLABLE`, `TABLE`, `COLUMN`, `FILE` |
-| `candidateTables` | string[] | Columns only: tables in the statement that may own the column |
+| `candidateTables` | NameExpression[] | Columns only: tables in the statement that may own the column |
 | `pathPatterns` | string[] | Includes only: file patterns in order of preference |
 | `allColumns` | boolean | Tables only |
 
@@ -706,3 +771,4 @@ Parsers produce these types and only the Symbol Resolver reads them. They are in
 |---|---|---|
 | `kind` | enum | `LITERAL` or `SYMBOL` |
 | `text` | string | The name |
+| `qualifier` | string or null | Schema or library of a literal name; `null` if there is none or it is `*LIBL` |

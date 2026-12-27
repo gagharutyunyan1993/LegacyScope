@@ -12,7 +12,7 @@ Related documents:
 
 | Principle | Meaning | How the design enforces it |
 |---|---|---|
-| Deterministic | The same input always gives the same result | Reports are sorted and contain no timestamps, durations or absolute paths |
+| Deterministic | The same input always gives the same result | The [input](analysis-pipeline.md#determinism) is defined exactly, and the report has one [canonical form](data-model.md#json-format) |
 | Local-first | Analysis works without an internet connection | No component makes network calls |
 | Evidence-based | Dependencies are confirmed by source code | `Dependency.evidence` is mandatory; anything that cannot be proven becomes a diagnostic |
 | Language-agnostic core | Other languages can be added | Only parsers know a language; everything after them works on the intermediate representation |
@@ -80,12 +80,12 @@ parse(file: SourceFile, text: string) -> ParsedUnit
 | **Input** | One `SourceFile` and its text |
 | **Output** | One `ParsedUnit` |
 | **Depends on** | Intermediate representation types only |
-| **Error handling** | Reports `SYNTAX_ERROR` or an `UNSUPPORTED_*` diagnostic, skips to the next statement and continues. An unexpected exception is caught by the pipeline and becomes `PARSER_FAILURE` |
+| **Error handling** | Reports `SYNTAX_ERROR` or an `UNSUPPORTED_*` diagnostic and continues with the next statement. An unexpected exception is caught by the pipeline and becomes `PARSER_FAILURE` |
 | **Boundaries** | Sees one file at a time. Does not open other files, follow includes, or decide what a name refers to |
 
 All language-specific rules live here: statement syntax, name case, built-in functions, comments, embedded SQL extraction and include path conventions.
 
-**RPGLE Parser** is the only parser in the MVP. It accepts fully free-form sources. Embedded SQL is handled by a separate SQL component inside `parsers/`, so that a future COBOL parser can reuse it.
+**RPGLE Parser** is the only parser in the MVP. It accepts fully free-form sources and, for copybooks only, free-form declarations in column-limited sources. Embedded SQL is handled by a separate SQL component inside `parsers/`, so that a future COBOL parser can reuse it.
 
 ### Intermediate Representation
 
@@ -105,8 +105,8 @@ Its structure is described in [Data model: intermediate representation](data-mod
 | | |
 |---|---|
 | **Purpose** | Create entities and decide what every name refers to |
-| **Input** | All `ParsedUnit` objects of the project |
-| **Output** | Entities, `Dependency` list, diagnostics |
+| **Input** | All recognized files with their status, and the `ParsedUnit` of each parsed file |
+| **Output** | Entities, `Dependency` list, final role and status of each file, diagnostics |
 | **Depends on** | Intermediate representation, data model |
 | **Error handling** | Names that cannot be resolved never stop the stage. See [special cases](analysis-pipeline.md#special-cases) |
 | **Boundaries** | The only component that assigns entity identifiers and creates dependencies. Never guesses: if several targets fit, all are reported as `AMBIGUOUS` |
@@ -141,9 +141,9 @@ The algorithm is described in [Analysis pipeline: stage 8](analysis-pipeline.md#
 
 | | |
 |---|---|
-| **Purpose** | Serialize the result |
+| **Purpose** | Serialize the result in canonical form |
 | **Input** | `AnalysisResult` |
-| **Output** | UTF-8 JSON document |
+| **Output** | JSON document in the [canonical format](data-model.md#json-format) |
 | **Depends on** | Data model |
 | **Error handling** | Output cannot be written: fatal. An output path that is one of the analyzed source files is rejected |
 | **Boundaries** | Does no analysis. Contains paths and line numbers but no source text |
@@ -179,3 +179,5 @@ Import rules:
 3. Add sample sources and tests.
 
 If a new language needs changes in `analyzers/`, the intermediate representation is missing a concept. Extend the representation rather than adding a language check to the core.
+
+The SQL DDL parser planned for v0.2.0 follows the same steps. It will claim `.sql` files and add declarations of tables and columns to the intermediate representation. The resolver will then match SQL references against these declarations and fall back to today's behavior for tables without one.

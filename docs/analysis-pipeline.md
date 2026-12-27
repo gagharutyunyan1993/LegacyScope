@@ -56,7 +56,7 @@ The registry decides by file extension, ignoring case:
 | `.pf`, `.lf`, `.dspf`, `.prtf` | DDS | Skipped |
 | `.sql` | SQL | Skipped |
 
-Skipped files appear in the report with `UNSUPPORTED_LANGUAGE`, so the user can see what was not analyzed. Files with other extensions are ignored and do not appear.
+A file with any of these extensions is a **recognized file** and always appears in the report. Files in a language without a parser are not read: they are marked `SKIPPED` and get `UNSUPPORTED_LANGUAGE`, so the user can see what was not analyzed. Files with other extensions are ignored and do not appear.
 
 ### 3. Read source
 
@@ -64,19 +64,28 @@ The file is read as bytes, hashed and decoded as UTF-8, with or without a byte o
 
 ### 4. Parse
 
-The RPGLE parser first checks the source format. A source is fully free-form only if `**FREE` starts in column 1 of the first line and the rest of that line is blank. Any other source is column-limited: it gets `UNSUPPORTED_FORMAT` and is marked `SKIPPED`.
+The RPGLE parser first checks the source format. A source is fully free-form only if `**FREE` starts in column 1 of the first line and the rest of that line is blank. Any other source is column-limited. The check applies to every file separately, because [in RPGLE](https://www.ibm.com/docs/en/i/7.5?topic=statements-fully-free-form) `**FREE` does not carry over to included files.
 
-This check applies to every file separately. [In RPGLE](https://www.ibm.com/docs/en/i/7.5?topic=statements-fully-free-form) `**FREE` does not carry over to included files, so a copybook needs its own.
+**Fully free-form files.** The parser splits the text into statements and recognizes the constructs listed in [MVP scope](mvp-scope.md#supported-constructs). Statements that cannot create a dependency are searched for calls and otherwise ignored.
 
-The parser then splits the text into statements and recognizes the constructs listed in [MVP scope](mvp-scope.md#supported-constructs). Statements that cannot create a dependency are searched for calls and otherwise ignored.
+**Column-limited files.** These are supported only as copybooks, and only for free-form declarations. The parser cannot know whether another file includes the current one, so it reads every column-limited file in the same limited way and sets `copybookOnly` in the result. Stage 6 [decides whether to keep it](#6-resolve-references).
 
-Conditional directives such as `/if` are not evaluated. All branches are analyzed, and the file gets one `CONDITIONAL_COMPILATION` diagnostic.
+| Part of a line | Treatment |
+|---|---|
+| Columns 1–5, and everything after column 80 | Ignored |
+| `*` in column 7, or `//` as the first text from column 6 on | Comment |
+| `/copy` or `/include` as the first text from column 7 on | Recognized |
+| `dcl-pr`, `dcl-s`, `dcl-c`, `dcl-ds` in columns 8–80, with [columns 6 and 7 blank](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/freestmt.htm) | Recognized |
+| Anything else | `UNSUPPORTED_SYNTAX`, one for each unbroken block of such lines |
+
+In both formats, conditional directives such as `/if` are not evaluated. All branches are analyzed, and the file gets one `CONDITIONAL_COMPILATION` diagnostic.
 
 ### 5. Build intermediate representation
 
-The parser returns a `ParsedUnit` with declarations, unresolved references and diagnostics. Two details matter for later stages:
+The parser returns a `ParsedUnit` with declarations, unresolved references and diagnostics. Three details matter for later stages:
 
 - In RPGLE, `name(x)` can be a call or an array element. The parser cannot always tell, because `name` may be declared in a copybook. It records a reference for every such name except built-in functions, and stage 6 decides.
+- A `dcl-f` declaration becomes one or two table references, as described under [native files](#native-files).
 - Include directives are converted to file patterns:
 
 | Directive | Patterns |
@@ -86,7 +95,9 @@ The parser returns a `ParsedUnit` with declarations, unresolved references and d
 | `/copy MEMBER` | `**/QRPGLESRC/MEMBER.*` |
 | `/copy dir/file.rpgleinc` | `dir/file.rpgleinc` from the project root, then from the directory of the including file |
 
-A path without a suffix is also tried with `.rpgle` and `.rpgleinc`. Patterns are matched ignoring case, against files parsed as RPGLE. An absolute path is treated as relative to the project root.
+A path without a suffix is also tried with `.rpgle` and `.rpgleinc`. An absolute path is treated as relative to the project root.
+
+Patterns are matched ignoring case against all recognized files, **whether or not they could be parsed**. A pattern that ends in `.*` matches only files in the same language as the including file.
 
 `EXEC SQL INCLUDE member` looks for `MEMBER.*` in the directory of the including file. `SQLCA` and `SQLDA` are built-in structures, not files, so including them creates no reference.
 
@@ -94,10 +105,12 @@ A path without a suffix is also tried with `.rpgle` and `.rpgleinc`. Patterns ar
 
 The resolver works in this order:
 
-1. **Includes.** Each reference takes the first pattern that matches at least one file. This also determines which files are copybooks.
+1. **Includes.** Each reference takes the first pattern that matches at least one file. The resolver then sets the [role](data-model.md#sourcefile) of every file. A result marked `copybookOnly` is kept only if the file is a copybook. Otherwise it is discarded with its diagnostics, and the file is marked `SKIPPED` with a single `UNSUPPORTED_FORMAT`.
 2. **Entities.** Programs, procedures and variables get their identifiers. If a name is declared twice in one scope, the first declaration is used and the resolver reports `DUPLICATE_DECLARATION`.
 3. **Calls.** Names are looked up as described below.
-4. **Database objects.** Tables and columns are created from SQL references and `extname`.
+4. **Database objects.** Tables and columns are created from SQL references, `extname` and `dcl-f`.
+
+Include directives found in a discarded result still count when roles are set, so the roles do not depend on the order of processing.
 
 Copybooks are not pasted into programs. Each is parsed once, and its declarations are visible to every file that includes it, directly or through another copybook.
 
@@ -111,7 +124,7 @@ Copybooks are not pasted into programs. Each is parsed once, and its declaration
 | Any other prototype | `CALLS` to the procedure with that name in the same file or, failing that, to an exported procedure with that `externalName` anywhere in the project |
 | None | `UNKNOWN_SYMBOL` |
 
-If the external name is a named constant, its literal value is used. If it is a variable, the call is dynamic.
+If an external name is a named constant, its literal value is used. If it is a variable, the target is known only at run time: see [dynamic calls](#dynamic-calls) and [native files](#native-files).
 
 **Tables** are identified by the name written in the code. `SALES.CUSTOMERS` and `SALES/CUSTOMERS` are the same table.
 
@@ -135,6 +148,8 @@ The analysis starts from the target and everything that is part of it:
 | Table | The table and its columns |
 | Column | The column, plus dependencies on its table with `allColumns` |
 
+A column that the code never names is also accepted as a target if its table has at least one dependency with `allColumns`. Otherwise columns that are used only through `dcl-f` or `SELECT *` could not be analyzed. Such a column is not added to `columns`.
+
 It then searches the graph breadth-first against the direction of the dependencies:
 
 1. Every entity that depends on an affected entity is affected, one step further away.
@@ -147,13 +162,17 @@ The result shows what **may** be affected. It does not check whether a particula
 
 ### 9. Write JSON report
 
-The lists are sorted, dependencies and diagnostics are numbered, and the report is written as UTF-8 JSON. Numbering uses the final sort order and happens before stage 8, because impact paths refer to dependency numbers.
+The lists are sorted, dependencies and diagnostics are numbered, and the report is written in the [canonical JSON format](data-model.md#json-format). Numbering uses the final sort order and happens before stage 8, because impact paths refer to dependency numbers.
 
 ## Special cases
 
 | Case | Dependency | Diagnostic |
 |---|---|---|
-| Unsupported syntax | None for that statement | `UNSUPPORTED_SYNTAX`, `UNSUPPORTED_SQL`, `UNSUPPORTED_NATIVE_IO` or `UNSUPPORTED_FORMAT` |
+| Unsupported syntax | None for that statement | `UNSUPPORTED_SYNTAX`, `UNSUPPORTED_SQL` or `UNSUPPORTED_FORMAT` |
+| Native file, name known | `REFERENCES` to the table | `UNSUPPORTED_NATIVE_IO` |
+| Native file, name dynamic | Only to the compile-time file | `UNSUPPORTED_NATIVE_IO` and `DYNAMIC_FILE` |
+| Included file found but not parsed | `INCLUDES` | The diagnostic of the included file |
+| Included file not found | None | `UNRESOLVED_INCLUDE` |
 | Damaged file | None, or only from readable statements | `UNREADABLE_FILE`, `INVALID_ENCODING`, `SYNTAX_ERROR` or `PARSER_FAILURE` |
 | Circular calls | All, as usual | None |
 | Circular includes | All, as usual | `CIRCULAR_INCLUDE` |
@@ -164,6 +183,34 @@ The lists are sorted, dependencies and diagnostics are numbered, and the report 
 ### Unsupported syntax
 
 The parser skips the statement up to its closing semicolon and continues. The file is marked `PARTIAL`. A statement is never skipped without a diagnostic.
+
+### Native files
+
+A file declared with `dcl-f` on the `DISK` device, which is the [default](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/freefiledef.htm), gives access to a database table without SQL. RPGLE distinguishes two names, and the program depends on both:
+
+- **The compile-time file** supplies the column layout. It is the name in [`extdesc`](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/fextdesc.htm) or, without it, the declared name. Program-described files, such as `disk(80)`, have none.
+- **The run-time file** is the one that is opened. It is the name in [`extfile`](https://www.ibm.com/docs/en/i/7.5.0?topic=keywords-extfilefilename-extdesc) or, without it, the declared name, even if `extdesc` is present. `extfile(*extdesc)` selects the name in `extdesc`.
+
+| Declaration | `REFERENCES` to |
+|---|---|
+| `dcl-f CUSTOMERS;` | `CUSTOMERS` |
+| `dcl-f CUSTOMERS extfile('SALES/CUSTHIST');` | `CUSTOMERS` and `SALES.CUSTHIST` |
+| `dcl-f CUST extdesc('CUSTOMERS');` | `CUSTOMERS` and `CUST` |
+| `dcl-f CUST extdesc('CUSTOMERS') extfile(*extdesc);` | `CUSTOMERS` |
+| `dcl-f CUSTOMERS extfile(fileName);` | `CUSTOMERS`, plus `DYNAMIC_FILE` for the run-time file |
+| `dcl-f DATA disk(80) extfile(fileName);` | None; `DYNAMIC_FILE` for the run-time file |
+
+All these dependencies have `allColumns: true` as a conservative assumption: the declaration does not show which columns are used. Names in `extfile` and `extdesc` literals keep their case. The library `*LIBL` means that there is no schema.
+
+`READ`, `CHAIN`, `WRITE`, `UPDATE` and other record operations are not analyzed. Every `DISK` declaration therefore also gets `UNSUPPORTED_NATIVE_IO`.
+
+Files on the `WORKSTN` and `PRINTER` devices are not tables. They create neither a dependency nor a diagnostic. Declarations with `SEQ`, `SPECIAL`, `likefile` or `template` get `UNSUPPORTED_SYNTAX`.
+
+### Included files that cannot be parsed
+
+An include directive proves the dependency by itself. If a matching file exists, the resolver creates `INCLUDES` even if the file is `SKIPPED` or `FAILED`. The file keeps its own diagnostic, which has `mayHideDependencies`, so `ImpactResult.complete` is `false`. Its declarations are unavailable, and calls that need them get `UNKNOWN_SYMBOL`.
+
+`UNRESOLVED_INCLUDE` means only that no recognized file matches the directive. It creates no dependency, because there is no file to point to.
 
 ### Damaged files
 
@@ -179,9 +226,9 @@ Circular includes usually rely on conditional directives, which are not evaluate
 
 ### Unknown programs
 
-If the name is known but the source is not in the project, the resolver creates a `Program` with `external: true` and an ordinary dependency with evidence. The external program can be used as an impact target. Unknown procedures are handled the same way, with `UNKNOWN_PROCEDURE`.
+If the name is known but no analyzed file defines the program, the resolver creates a `Program` with `external: true` and an ordinary dependency with evidence. The external program can be used as an impact target. Unknown procedures are handled the same way, with `UNKNOWN_PROCEDURE`.
 
-An include that matches no file creates only `UNRESOLVED_INCLUDE`, because there is no file to point to.
+A skipped or failed file defines no program. If the project contains such a file with the called name, for example `PAYMENT.cbl` for a call to `PAYMENT`, the message of `UNKNOWN_PROGRAM` names it.
 
 ### Dynamic calls
 
@@ -201,22 +248,49 @@ The resolver creates one dependency for each candidate, all with `resolution: "A
 - a column without a qualifier is used in a statement with several tables
 - a table is used both with and without a schema: an unqualified reference then gets a dependency on the unqualified table and on every qualified table with that name
 
+If one statement refers to the same target both exactly and ambiguously, only the `EXACT` dependency is kept.
+
 ## Fatal errors
 
 Only these conditions stop a run:
 
 - the project root does not exist or cannot be read
-- the impact target does not exist in the result or has an unsupported type
+- the impact target does not exist, except for the [columns described above](#8-analyze-impact), or has an unsupported type
 - the report cannot be written, or the output path is one of the analyzed files
 - an internal error occurs outside the parsing of a single file
 
-A project without supported files is not an error. It produces a report with empty lists.
+A project without supported files is not an error. Its report still lists every recognized file. For a project that contains only `PAYMENT.cbl`:
+
+| List | Entries |
+|---|---|
+| `files` | 1, with status `SKIPPED` |
+| `programs` | 0 |
+| `dependencies` | 0 |
+| `diagnostics` | 1, `UNSUPPORTED_LANGUAGE` |
+
+All lists are empty only if the project has no recognized files at all.
 
 ## Determinism
 
-The same files and the same LegacyScope version must produce byte-identical reports on any machine. Therefore:
+The same input must produce a byte-identical report on any machine. The input consists of:
 
-- files are processed, and lists sorted, by Unicode code point, not by locale
-- the report contains no timestamps, durations, absolute paths, or user and host names
-- timing and progress messages go to standard error
-- if files are ever parsed in parallel, results are put back in path order before stage 6
+| Input | Appears in the report as |
+|---|---|
+| Relative path and raw bytes of every recognized file | `files` |
+| LegacyScope version | `analyzerVersion`, `schemaVersion` |
+| Project name, if set with `--name` | `project.name` |
+| Impact target, if set with `--target` | `impact.target` |
+
+Nothing else may influence the report. In particular, the location and name of the root directory and the output path are not part of the input. Without `--name`, `project.name` is `null` rather than the directory name.
+
+File content counts as raw bytes. If a version control system converts line endings on checkout, the input is different and so are the hashes.
+
+A file that cannot be read because of its permissions or a disk error counts as different input, since its bytes are not available.
+
+Rules that follow:
+
+- Files are processed, and lists sorted, by Unicode code point, not by locale.
+- The report contains no timestamps, durations, absolute paths, or user and host names.
+- Diagnostic messages contain no text from the operating system or from exceptions, because it varies between platforms and languages. Such details go to standard error, together with timing and progress messages.
+- If files are ever parsed in parallel, results are put back in path order before stage 6.
+- The report is written in the [canonical JSON format](data-model.md#json-format), so equal results are also equal bytes.

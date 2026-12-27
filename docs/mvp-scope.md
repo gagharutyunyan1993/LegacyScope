@@ -1,6 +1,6 @@
 # MVP Scope
 
-The first version is a command-line tool that analyzes fully free-form RPGLE and writes a JSON report. This document sets its limits. The design behind it is in [Architecture](architecture.md), [Data model](data-model.md) and [Analysis pipeline](analysis-pipeline.md).
+The first version, v0.1.0, is a command-line tool that analyzes fully free-form RPGLE and writes a JSON report. This document sets its limits. The design behind it is in [Architecture](architecture.md), [Data model](data-model.md) and [Analysis pipeline](analysis-pipeline.md).
 
 ## Features
 
@@ -22,31 +22,37 @@ The first version is a command-line tool that analyzes fully free-form RPGLE and
 | PostgreSQL | ❌ |
 | Authentication | ❌ |
 
-Include directives (`/copy`, `/include`) are also in scope. The `INCLUDES` dependency type requires them, and program prototypes usually live in copybooks.
+Also in scope:
+
+- **Include directives** (`/copy`, `/include`). The `INCLUDES` dependency type requires them, and program prototypes usually live in copybooks.
+- **Column-limited copybooks**, for free-form declarations only. Fixed-format RPG itself stays out of scope.
+- **Native file declarations** (`dcl-f`), as references to tables. Record operations stay out of scope.
 
 ## Supported constructs
 
 | Area | Supported | Not supported |
 |---|---|---|
-| Source format | Files that start with `**FREE` | Column-limited files, including copybooks without `**FREE` |
-| Declarations | `dcl-s`, `dcl-c`, `dcl-ds` with subfields, `dcl-pi`, `dcl-pr`, `dcl-proc` | `dcl-f` is detected, but record operations are not analyzed |
+| Source format | Files that start with `**FREE` | Column-limited program sources |
+| Column-limited copybooks | `dcl-pr`, `dcl-s`, `dcl-c`, `dcl-ds`, `/copy`, `/include` | Everything else, including fixed-format specifications |
+| Declarations | `dcl-s`, `dcl-c`, `dcl-ds` with subfields, `dcl-pi`, `dcl-pr`, `dcl-proc` | |
+| Native files | `dcl-f` for `DISK` files, with `extfile` and `extdesc` | Record operations (`READ`, `CHAIN`, `WRITE`, `UPDATE` and others), run-time file names, `SEQ`, `SPECIAL`, `likefile`, `template` |
 | Calls | `callp` and calls by name, to programs (`extpgm`) and procedures (`extproc`, local or exported) | Calls through a variable or procedure pointer |
 | Includes | `/copy`, `/include`, `EXEC SQL INCLUDE` | Evaluation of `/if`, `/define` and similar directives |
 | SQL statements | `SELECT INTO`, `DECLARE CURSOR` for a `SELECT`, `INSERT`, `UPDATE`, `DELETE` | Dynamic SQL, `MERGE`, `CALL`, DDL |
 | SQL structure | One table, or joins with `ON` | Subqueries, common table expressions, `UNION` |
 
-SQL statements that access no table by name, such as `OPEN`, `FETCH`, `CLOSE` and `COMMIT`, are accepted and ignored. A cursor's table access is recorded at its `DECLARE`.
+SQL statements that access no table by name, such as `OPEN`, `FETCH`, `CLOSE` and `COMMIT`, are accepted and ignored. A cursor's table access is recorded at its `DECLARE`. Files on the `WORKSTN` and `PRINTER` devices are accepted and ignored, because they are not tables.
 
 Unsupported constructs always produce a diagnostic. They are never ignored silently.
 
 ## CLI
 
 ```text
-legacyscope analyze <project> [--output <file>]
-legacyscope impact  <project> --target <entity id> [--output <file>]
+legacyscope analyze <project> [--name <name>] [--output <file>]
+legacyscope impact  <project> --target <entity id> [--name <name>] [--output <file>]
 ```
 
-Both commands write the same report. `impact` also fills the `impact` field. Without `--output` the report goes to standard output; messages always go to standard error.
+Both commands write the same report. `impact` also fills the `impact` field. `--name` sets the project name in the report; without it the name is `null`. Without `--output` the report goes to standard output; messages always go to standard error.
 
 | Exit code | Meaning |
 |---|---|
@@ -56,20 +62,17 @@ Both commands write the same report. `impact` also fills the `impact` field. Wit
 
 ## Known limitations
 
-- **Native file access is not analyzed.** Many RPG programs use `READ`, `CHAIN`, `WRITE` and `UPDATE` on files declared with `dcl-f` instead of SQL. Their table dependencies will be missing.
+- **Native file access is analyzed only partly.** A file declared with `dcl-f` is linked to its table, but the report does not show whether the program reads or changes it, or which columns it uses. Impact analysis treats all columns as used.
+- **Logical files and views are separate tables.** The link to the physical file they are based on is not known.
 - **Table definitions are not read.** Columns are known only if the code names them, and long and short names of the same table are treated as different tables.
 - **Variable uses are not tracked.** Impact analysis does not follow a value from a column through variables.
 - **Binding is not known.** Sources do not say which modules form a program, so a call to an exported procedure is matched by name across the whole project.
 - **Only UTF-8 files are read.** Sources in other encodings must be converted first.
 
-Where a limitation affects a project, the report contains diagnostics, and `ImpactResult.complete` is `false` if dependencies may be missing. The exceptions are variable uses and tables with several names: they cannot be detected, so `complete: true` does not cover them.
+Where a limitation affects a project, the report contains diagnostics, and `ImpactResult.complete` is `false` if dependencies may be missing. The exceptions are variable uses, logical files, views and tables with several names: they cannot be detected, so `complete: true` does not cover them.
 
-## Open questions
+## Planned for v0.2.0
 
-These need a decision before the parser is implemented. The documents describe the behavior in the first column.
+- **SQL DDL parser.** Reading `CREATE TABLE` from `.sql` files will make the columns of a table known, which removes ambiguity in joins and gives exact results for `SELECT *`. Until then, tables and columns are derived from their use in the code. The design [already allows for it](architecture.md#adding-a-language).
 
-| Current scope | Alternative | Why it matters |
-|---|---|---|
-| Native file access only produces a diagnostic | Record `dcl-f` as `REFERENCES` to the table, or analyze record operations fully | It is common in existing RPG code, so impact analysis may miss most table use |
-| Copybooks without `**FREE` are skipped | Parse free-form declarations in column-limited copybooks | Prototypes in such copybooks are lost, and calls that use them become `UNKNOWN_SYMBOL` |
-| `.sql` files are skipped | Read `CREATE TABLE` statements | Known columns would remove ambiguity in joins and give exact results for `SELECT *` |
+Full analysis of record operations and support for fixed-format RPG are left for later versions.

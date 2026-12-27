@@ -254,6 +254,8 @@ func TestInvalidUnits(t *testing.T) {
 		"variable without a kind":     func(u *model.ParsedUnit) { u.Declarations[1].VariableKind = nil },
 		"unknown kind":                func(u *model.ParsedUnit) { u.Declarations[1].Kind = "" },
 		"prototype without a linkage": func(u *model.ParsedUnit) { u.Declarations[3].Linkage = nil },
+		"export without a linkage":    func(u *model.ParsedUnit) { u.Declarations[0].LinkageName = &model.NameExpression{} },
+		"export without a name":       func(u *model.ParsedUnit) { u.Declarations[0].Linkage = new(model.LinkageProcedure) },
 		"prototype without a name":    func(u *model.ParsedUnit) { u.Declarations[3].LinkageName = nil },
 		"negative owner of a call":    func(u *model.ParsedUnit) { u.References[0].Owner = -1 },
 		"unknown owner of a call":     func(u *model.ParsedUnit) { u.References[0].Owner = 7 },

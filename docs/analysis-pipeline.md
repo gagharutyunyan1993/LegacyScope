@@ -161,11 +161,13 @@ Copybooks are not pasted into programs. Each is parsed once, and its declaration
 
 | Declaration | Result |
 |---|---|
-| Variable | Array element, not a call: the reference is dropped |
+| Variable, constant, parameter or data structure | Array element, not a call: the reference is dropped. This includes subfields of a structure that is not qualified |
 | Procedure | `CALLS` to that procedure |
 | Prototype with `extpgm` | `CALLS` to the program with that name. A library qualifier is ignored, because source files do not say which library they are compiled into |
-| Any other prototype | `CALLS` to the procedure with that name in the same file or, failing that, to an exported procedure with that `externalName` anywhere in the project |
+| Any other prototype | `CALLS` to the procedure with that name in the same file or in the files it includes. Failing that, to an exported procedure with that `externalName` anywhere in the project |
 | None | `UNKNOWN_SYMBOL` |
+
+The details are in [Symbol Resolver](symbol-resolver.md#calls).
 
 If an external name is a named constant, its literal value is used. If it is a variable, the target is known only at run time: see [dynamic calls](#dynamic-calls) and [native files](#native-files).
 

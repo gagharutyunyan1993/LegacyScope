@@ -25,8 +25,18 @@ type Calls struct {
 	Programs   []model.Program
 	Procedures []model.Procedure
 
+	// Exports are the external names of procedures that are given by a constant.
+	// BuildEntities could not know them.
+	Exports []ResolvedExport
+
 	Dependencies []model.Dependency
 	Diagnostics  []model.Diagnostic
+}
+
+// ResolvedExport is the external name of an exported procedure.
+type ResolvedExport struct {
+	ProcedureID  string
+	ExternalName string
 }
 
 // ResolveCalls finds out what the possible calls in the files refer to. The
@@ -34,6 +44,7 @@ type Calls struct {
 // same project. They are not changed.
 func ResolveCalls(files *Result, entities *Entities, config Config) *Calls {
 	r := newCallResolver(files, entities, config)
+	r.resolveExports()
 	for i, file := range files.Files {
 		if file.Unit != nil {
 			r.resolveCalls(i, file.Unit.References)
@@ -47,6 +58,14 @@ type callResolver struct {
 	entities *Entities
 	exports  map[string][]*symbol // exported procedures by external name
 	locals   map[string][]*symbol // other procedures by name
+	commands map[string]bool      // names of programs that run a command
+
+	// unanalyzed contains the paths of the files that were not analyzed and are
+	// not copybooks, by the name of the program that they could contain.
+	unanalyzed map[string][]string
+
+	external map[string]bool     // identifiers of the external entities in the result
+	holders  map[*symbol]*symbol // what the external name of a symbol stands for where it is given
 	result   *Calls
 
 	// About the file whose calls are being resolved:
@@ -74,14 +93,25 @@ type problemAt struct {
 
 func newCallResolver(files *Result, entities *Entities, config Config) *callResolver {
 	r := &callResolver{
-		lookup:   newLookup(files, entities.symbols),
-		entities: entities,
-		exports:  entities.symbols.exports,
-		locals:   map[string][]*symbol{},
-		result:   &Calls{},
+		lookup:     newLookup(files, entities.symbols),
+		entities:   entities,
+		exports:    entities.symbols.exports,
+		locals:     map[string][]*symbol{},
+		commands:   map[string]bool{},
+		unanalyzed: map[string][]string{},
+		external:   map[string]bool{},
+		holders:    map[*symbol]*symbol{},
+		result:     &Calls{},
+	}
+	for _, name := range config.CommandPrograms {
+		r.commands[strings.ToUpper(name)] = true
 	}
 	for i, file := range files.Files {
 		if file.Unit == nil {
+			if file.Role == nil {
+				name := programName(file.Path)
+				r.unanalyzed[name] = append(r.unanalyzed[name], file.Path)
+			}
 			continue
 		}
 		for n, d := range file.Unit.Declarations {
@@ -137,24 +167,6 @@ func (r *callResolver) resolveCall(from *scope, name string) outcome {
 		r.prototypes[s] = found
 	}
 	return found
-}
-
-// resolvePrototype finds the program or procedure that a file calls through a
-// prototype.
-func (r *callResolver) resolvePrototype(file int, prototype *symbol) outcome {
-	name := prototype.LinkageName.Text
-	if *prototype.Linkage == model.LinkageProgram {
-		var ids []string
-		for _, i := range r.entities.symbols.programs[strings.ToUpper(name)] {
-			ids = append(ids, r.entities.Programs[i].ID)
-		}
-		return candidates(prototype.Name, "programs", ids)
-	}
-	var ids []string
-	for _, s := range r.procedures(file, name) {
-		ids = append(ids, s.id)
-	}
-	return candidates(prototype.Name, "procedures", ids)
 }
 
 // procedures returns the procedures that a prototype with the given external

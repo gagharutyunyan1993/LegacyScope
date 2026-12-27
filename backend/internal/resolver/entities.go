@@ -162,7 +162,7 @@ func checkUnit(unit *model.ParsedUnit) error {
 		}
 		switch d.Kind {
 		case model.DeclarationProcedure:
-			isValid = isValid && d.Owner == 0
+			isValid = isValid && d.Owner == 0 && (d.Linkage == nil) == (d.LinkageName == nil)
 		case model.DeclarationPrototype:
 			isValid = isValid && d.Linkage != nil && d.LinkageName != nil
 		case model.DeclarationVariable:

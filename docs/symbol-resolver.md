@@ -6,7 +6,8 @@ The package `internal/resolver` decides what the names in the parsed files of a 
 |---|---|
 | Includes, roles and status of files: `ResolveIncludes` | Done, described here |
 | Programs, procedures, variables and the symbol table: `BuildEntities` | Done, described [below](#entities) |
-| Calls, tables and columns | Not implemented |
+| Calls, external programs and external procedures: `ResolveCalls` | Done, described [below](#calls) |
+| Tables and columns | Not implemented |
 
 The package works only on the [intermediate representation](data-model.md#intermediate-representation). It opens no files, calls no parser and does not change its input.
 
@@ -144,7 +145,7 @@ flowchart LR
 
 An error is returned only if the result of a parser contradicts itself, for example if the owner of a declaration does not exist. This is a mistake in the program, never a problem of the analyzed project.
 
-External programs and procedures do not exist at this point. They are created when calls are resolved.
+External programs and procedures do not exist at this point. They are created when [calls](#calls) are resolved.
 
 ### Programs
 
@@ -163,7 +164,7 @@ The owner is the innermost declaration around the name that adds a name to the [
 
 Prototypes are symbols, but no entities. Their parameters are not declared at all.
 
-`externalName` is set for exported procedures. If the name is in a constant or variable, as in `extproc(theName)`, it stays `null` here, and the procedure is kept in a separate list until the value can be looked up.
+`externalName` is set for exported procedures. If the name is in a constant or variable, as in `extproc(theName)`, it stays `null` here, and the procedure is kept in a separate list until `ResolveCalls` [looks up the value](#external-names).
 
 ### Symbol table
 
@@ -178,7 +179,7 @@ Project
     └── PRINTINVOICE          prototype
 ```
 
-Each file, procedure and data structure has a scope: its owner, the scope around it and a map of the names that are declared directly in it. A name stands for a procedure or variable, for a prototype, or for a procedure and its prototype. The values of constants are found through their declarations.
+Each file, procedure and data structure has a scope: its owner, the scope around it and a map of the names that are declared directly in it. The subfields of a structure that is not [qualified](rpgle-parser.md#declarations) can also be used without its name, so the scope around the structure has a second map that leads to them. Their owners and identifiers stay the same. If the scope itself declares the name, that comes first. A name stands for a procedure or variable, for a prototype, or for a procedure and its prototype. The values of constants are found through their declarations.
 
 | Question | Answer |
 |---|---|
@@ -221,11 +222,110 @@ The status of the file does not change.
 
 Time and memory grow in proportion to the number of declarations. Finding a name does not depend on how many there are. This is checked by `TestTimeOfEntities`, `BenchmarkEntities` and `BenchmarkLookup`.
 
+## Calls
+
+```go
+func ResolveCalls(files *Result, entities *Entities, config Config) *Calls
+```
+
+`ResolveCalls` takes the results of `ResolveIncludes` and `BuildEntities` and does not change them. `Config` contains the names of the programs that [run a command](analysis-pipeline.md#dynamic-calls); `DefaultConfig` has `QCMDEXC`.
+
+| Field | Content |
+|---|---|
+| `Programs`, `Procedures` | External programs and procedures: they are called, but no analyzed file defines them. Each occurs once |
+| `Exports` | External names of exported procedures that are given by a constant |
+| `Dependencies` | The `CALLS` dependencies, not numbered yet |
+| `Diagnostics` | Problems with calls and with the names of exported procedures, not numbered yet |
+
+```mermaid
+flowchart TD
+    A[Possible call: name] --> B{What is the name?}
+    B -->|variable, constant, parameter, subfield| C[Array element: dropped]
+    B -->|procedure| D[CALLS to the procedure]
+    B -->|not declared| U[UNKNOWN_SYMBOL]
+    B -->|prototype| E{External name known?}
+    E -->|only at run time| Y[DYNAMIC_CALL]
+    E -->|symbol not declared| U
+    E -->|yes, program| P[Programs with this name]
+    E -->|yes, procedure| Q[Procedures with this name]
+    P --> N{How many?}
+    Q --> N
+    N -->|one| O[CALLS, EXACT]
+    N -->|several| M[CALLS to each, AMBIGUOUS, and AMBIGUOUS_REFERENCE]
+    N -->|none| X[CALLS to an external entity, and UNKNOWN_PROGRAM or UNKNOWN_PROCEDURE]
+```
+
+The target of a call always comes from a declaration. A name that is not declared is never compared with the names of files.
+
+### Visible names
+
+A name is looked up in the enclosing procedure, in the file, and in the files that it includes. The first declaration decides:
+
+```text
+ORDER.rpgle          /copy a, /copy b
+├── a.rpgleinc       /copy c
+│   └── c.rpgleinc
+└── b.rpgleinc
+
+Order: ORDER, a, c, b
+```
+
+- Each file is searched once, so cycles do not matter.
+- A copybook does not see the names of the program that includes it. The only exception is described under [external names](#external-names).
+- If a scope has a procedure and its prototype, the procedure decides.
+- References in a procedure that is a [duplicate](#duplicate-declarations) are skipped.
+
+### External names
+
+The external name of a prototype is a literal or a symbol:
+
+| Symbol | Result |
+|---|---|
+| Constant with a text | The text is used like a literal. For programs, everything up to the last `/` and blanks around the name are ignored |
+| Constant with another value, or with a program name that is empty | `DYNAMIC_CALL` |
+| Variable, parameter, subfield (also as `names.report`) or anything else | `DYNAMIC_CALL`. Initial values and assignments are not evaluated |
+| Not declared | `UNKNOWN_SYMBOL` |
+
+The symbol is looked up where the prototype is declared. If it is not visible there, it is looked up in the file that contains the call, because a prototype in a copybook can use a constant of the program.
+
+Exported procedures with a symbolic name are resolved the same way before any call, but only where they are declared. If the name cannot be found out, `externalName` stays `null` and the diagnostic is at the declaration of the procedure. It can still be called by its own name in its file.
+
+### Programs
+
+Names are compared in upper case. If several programs have the name, all of them are targets.
+
+If a file that was not analyzed has the name of an unknown program, the message contains its path. This applies to `FAILED` and `SKIPPED` files that no other file includes.
+
+### Procedures
+
+The procedure for a prototype with the external name `E` is searched in this order:
+
+1. In the calling file, then in the files that it includes, in the order described above. A procedure fits if it is exported as `E`, or if it is not exported and its own name is `E`. The search ends at the first file with a procedure that fits.
+2. In all files, but only exported procedures.
+
+Names are compared with their case. The name of a procedure without `extproc` is in upper case.
+
+### Repeated calls
+
+- Two calls of the same target from the same source with the same location are one dependency. If one of them is exact and the other one ambiguous, the dependency is `EXACT`.
+- A problem is reported for each location of a call, and once if one statement has it several times.
+
+### Performance of calls
+
+- Nothing is searched for a name that no file declares. Other names are searched once for each calling file.
+- The outcome of a prototype is also found once for each calling file.
+- If few files declare a name, their places in the search order are compared. The included files are not looked through one by one.
+- No step uses recursion.
+
+This is checked by `TestTimeOfCalls` and `BenchmarkCalls`.
+
 ## Limitations
 
 - Conditional directives are [not evaluated](analysis-pipeline.md#4-parse), so a cycle that a compiler never sees is reported, too.
 - `**/` can match directories that are no libraries. The resolver does not know the library list of a job, so several matches stay ambiguous.
 - For the same reason, a name that is declared in two branches of a condition is reported as a duplicate, and only the first branch is used.
-- Subfields always belong to their data structure. The intermediate representation does not say whether the structure is `qualified`, so a conflict between a variable and a subfield that is used without the name of its structure is not found.
+- A conflict between a variable and a subfield that can be used without the name of its structure is not reported. The variable is used.
+- If the external name of a prototype in a copybook is a constant that is declared in a procedure around the `/copy` directive, the constant is not found, and the call gets `UNKNOWN_SYMBOL`.
+- Values of variables are never followed, so a call is dynamic even if the program sets the name only once.
 - A program that includes itself, or that another file includes, becomes a copybook and defines no program.
 - Paths are compared character by character. `é` as one character and as `e` with an accent are different. Letters without a simple counterpart are different, too, such as `ß` and `SS`.

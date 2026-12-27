@@ -25,13 +25,17 @@ func call(t testing.TB, sources ...Source) *Calls {
 	exports := func() string {
 		var lines []string
 		for name, symbols := range entities.symbols.exports {
-			lines = append(lines, name+": "+describeExports(symbols[:cap(symbols)]))
+			line := name + ": " + describeExports(symbols)
+			for _, s := range symbols[len(symbols):cap(symbols)] {
+				line += fmt.Sprintf(" %t", s == nil) // nothing was written behind the list
+			}
+			lines = append(lines, line)
 		}
 		slices.Sort(lines)
 		return strings.Join(append(lines, describeExports(entities.symbols.symbolicExports)), "\n")
 	}
 	for name, symbols := range entities.symbols.exports {
-		entities.symbols.exports[name] = append(make([]*symbol, 0, len(symbols)), symbols...)
+		entities.symbols.exports[name] = append(make([]*symbol, 0, len(symbols)+2), symbols...)
 	}
 	before := toJSON(t, files) + toJSON(t, entities) + exports()
 	calls := ResolveCalls(files, entities, DefaultConfig())
@@ -174,6 +178,7 @@ func TestCallsOfProcedures(t *testing.T) {
 			"A.rpgle:4 program:A -> procedure:@c.rpgleinc:P EXACT\nD.rpgle:3 program:D -> procedure:@c.rpgleinc:P AMBIGUOUS\nD.rpgle:3 program:D -> procedure:@e.rpgleinc:P AMBIGUOUS\nD.rpgle:3 AMBIGUOUS_REFERENCE"},
 		{"nearest copybook", a("/copy b.rpgleinc\n/copy c.rpgleinc\ndcl-pr q extproc('Z') end-pr;\nq();", source("b.rpgleinc", "dcl-proc x export; dcl-pi *n extproc('Z') end-pi; end-proc;"), source("c.rpgleinc", "dcl-proc z; end-proc;"), source("D.rpgle", "dcl-proc z export; end-proc;")),
 			"A.rpgle:5 program:A -> procedure:@b.rpgleinc:X EXACT"},
+		{"file that was not analyzed", a("dcl-proc b;\n  dcl-pr q end-pr;\n  q();\nend-proc;\ndcl-proc q; end-proc;", failed("0.rpgle"), source("C.rpgle", "dcl-proc q export; end-proc;")), "A.rpgle:4 procedure:A.B -> procedure:A.Q EXACT"},
 		{"duplicates are not candidates", a("dcl-pr p extpgm('A') end-pr;\ndcl-proc p; end-proc;\ndcl-proc q; end-proc; dcl-proc q; end-proc;\ndcl-proc r;\n  dcl-pr q end-pr;\n  dcl-pr p end-pr;\n  q();\n  p();\nend-proc;", source("B.rpgle", "dcl-proc p export;\nend-proc;")),
 			"A.rpgle:8 procedure:A.R -> procedure:A.Q EXACT\nA.rpgle:9 procedure:A.R -> procedure:B.P EXACT"},
 		{"two procedures of one file with the same external name", a("dcl-pr q extproc('z');\nend-pr;\nq();\ndcl-proc x export;\n  dcl-pi *n extproc('z') end-pi;\nend-proc;\ndcl-proc y export;\n  dcl-pi *n extproc('z') end-pi;\nend-proc;"),
@@ -185,6 +190,7 @@ func TestCallsOfPrograms(t *testing.T) {
 	checkCalls(t, []callCase{
 		{"name", a("dcl-pr pay extpgm('PAYMENT');\nend-pr;\npay();", source("lib/Payment.pgm.rpgle", "")), "A.rpgle:4 program:A -> program:PAYMENT EXACT"},
 		{"name of the prototype", a("dcl-pr b extpgm;\nend-pr;\nb();", source("B.rpgle", "")), "A.rpgle:4 program:A -> program:B EXACT"},
+		{"after a duplicate", a("dcl-pr b extpgm end-pr;\ndcl-proc p; end-proc;\ndcl-proc p; b(); end-proc;\ndcl-proc q; b(); end-proc;", source("B.rpgle", "")), "A.rpgle:5 procedure:A.Q -> program:B EXACT"},
 		{"other case", a("dcl-pr b extpgm('payment ');\nend-pr;\nb();", source("PAYMENT.rpgle", "")), "A.rpgle:4 program:A -> program:PAYMENT EXACT"},
 		{"library", a("dcl-pr b extpgm('FINANCE/PAYMENT');\nend-pr;\nb();", source("OTHER/PAYMENT.rpgle", "")), "A.rpgle:4 program:A -> program:PAYMENT EXACT"},
 		{"itself", a("dcl-pr again extpgm('A');\nend-pr;\nagain();"), "A.rpgle:4 program:A -> program:A EXACT"},

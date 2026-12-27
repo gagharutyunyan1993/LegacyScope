@@ -142,6 +142,14 @@ func TestFileThatIsIncludedTwice(t *testing.T) {
 	}
 }
 
+func TestFileAfterOneThatIsIncludedTwice(t *testing.T) {
+	find := lookupIn(t, source("order.rpgle", "/copy a.rpgleinc\n/copy b.rpgleinc\n/copy c.rpgleinc"), source("a.rpgleinc", "/copy b.rpgleinc"),
+		source("b.rpgleinc", ""), source("c.rpgleinc", "dcl-s x ind;"))
+	if got, want := find("", "X"), "c.rpgleinc VARIABLE @2 variable:@c.rpgleinc:X"; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
 // Some files declare the name, but cannot be reached. It does not matter
 // whether there are more of them than of the included files.
 func TestNamesInManyFiles(t *testing.T) {

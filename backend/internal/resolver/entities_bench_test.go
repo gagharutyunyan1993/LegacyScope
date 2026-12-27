@@ -129,6 +129,7 @@ var entityProjects = []struct {
 }{
 	{"Small", 1, smallEntities}, {"ManyPrograms", 10000, manyPrograms}, {"ManyVariables", 100000, manyVariables}, {"ManyProcedures", 10000, manyProcedures},
 	{"DuplicateNames", 10000, duplicateNames}, {"SharedCopybook", 1000, sharedCopybook}, {"NestedStructures", 10000, nestedStructures},
+	{"RepeatedColumn", 10000, repeatedColumn},
 }
 
 func resolvedFiles(t testing.TB, sources []Source) *Result {

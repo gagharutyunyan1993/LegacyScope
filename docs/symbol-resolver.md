@@ -224,7 +224,7 @@ The place of the directive also decides [where the names are visible](#visible-n
 
 ### Performance
 
-Time and memory grow in proportion to the number of declarations. Finding a name does not depend on how many there are. This is checked by `TestTimeOfEntities`, `BenchmarkEntities` and `BenchmarkLookup`.
+Time and memory grow in proportion to the number of declarations and references. Finding a name does not depend on how many there are. All fields of the intermediate representation are checked, but a list of candidate tables that many columns share is read only once. This is checked by `TestTimeOfEntities`, `BenchmarkEntities` and `BenchmarkLookup`.
 
 ## Calls
 

@@ -158,6 +158,7 @@ func exportedName(d *model.Declaration) *string {
 // checkUnit looks for contradictions in the result of a parser. Everything
 // else in this package relies on them being absent.
 func checkUnit(unit *model.ParsedUnit) error {
+	tables := checkedTables{}
 	for i, d := range unit.Declarations {
 		isValid := d.Owner >= 0 && d.Owner <= i && hasScope(unit, d.Owner, d.Scope)
 		isStructure := d.VariableKind != nil && *d.VariableKind == model.VariableKindDataStructure
@@ -181,7 +182,7 @@ func checkUnit(unit *model.ParsedUnit) error {
 	for i, r := range unit.References {
 		if r.Owner < 0 || r.Owner > len(unit.Declarations) || !hasScope(unit, r.Owner, r.Scope) ||
 			r.Owner > 0 && unit.Declarations[r.Owner-1].Kind != model.DeclarationProcedure ||
-			r.UnknownOwner && (r.Owner > 0 || r.Type != model.DependencyIncludes) || !belongsToStructure(unit, r) || !hasCandidates(r) {
+			r.UnknownOwner && (r.Owner > 0 || r.Type != model.DependencyIncludes) || !belongsToStructure(unit, r) || !tables.areValid(r) {
 			return fmt.Errorf("file %q: reference %d (%s %q) is not valid", unit.Path, i+1, r.Type, r.Name.Text)
 		}
 	}
@@ -201,11 +202,33 @@ func belongsToStructure(unit *model.ParsedUnit, r model.Reference) bool {
 	return kind != nil && *kind == model.VariableKindDataStructure
 }
 
-// hasCandidates reports whether a reference to a column contains the names of
-// the tables that can own it.
-func hasCandidates(r model.Reference) bool {
+// checkedTables contains how many names of a list of candidate tables are known
+// to be valid, by the first name. Thousands of columns can share one list, so
+// it must not be read for each of them.
+type checkedTables map[*model.NameExpression]int
+
+// areValid reports whether a reference to a column contains the names of the
+// tables that can own it.
+func (c checkedTables) areValid(r model.Reference) bool {
+	if r.TargetKind != model.TargetColumn {
+		return true
+	}
 	isSymbol := func(name model.NameExpression) bool { return name.Kind != model.NameLiteral }
-	return r.TargetKind != model.TargetColumn || !isSymbol(r.Name) && len(r.CandidateTables) > 0 && !slices.ContainsFunc(r.CandidateTables, isSymbol)
+	tables := r.CandidateTables
+	if isSymbol(r.Name) || len(tables) == 0 {
+		return false
+	}
+	first := &tables[0]
+	checked := c[first]
+	if len(tables) <= checked {
+		return true
+	}
+	// Another list can start with the same name and be longer.
+	if slices.ContainsFunc(tables[checked:], isSymbol) {
+		return false
+	}
+	c[first] = len(tables)
+	return true
 }
 
 // hasScope reports whether the scope is that of the declarations inside the

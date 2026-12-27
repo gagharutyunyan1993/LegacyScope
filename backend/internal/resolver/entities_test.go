@@ -238,6 +238,30 @@ func TestFieldsOfEntities(t *testing.T) {
 	}
 }
 
+// Lists of candidate tables can share an array, but have different lengths.
+func TestSharedListsOfTables(t *testing.T) {
+	tables := []model.NameExpression{literal("", "T"), literal("", "U"), literal("", "V"), {Kind: model.NameSymbol, Text: "W"}}
+	for _, tt := range []struct {
+		name    string
+		lists   [][]model.NameExpression
+		isValid bool
+	}{
+		{"valid", [][]model.NameExpression{tables[:2], tables[:1], tables[:3], tables[1:3], tables[:2]}, true},
+		{"longer list", [][]model.NameExpression{tables[:1], tables[:3], tables[:4]}, false},
+		{"longer list after a shorter one", [][]model.NameExpression{tables[:3], tables[:1], tables[:4]}, false},
+		{"other start", [][]model.NameExpression{tables[:3], tables[1:4]}, false},
+		{"invalid from the start", [][]model.NameExpression{tables[3:4]}, false},
+	} {
+		f := newFile("A.rpgle")
+		for _, list := range tt.lists {
+			f.column(model.DependencyReads, "C", list)
+		}
+		if _, err := BuildEntities(resolvedFiles(t, []Source{f.Source})); (err == nil) != tt.isValid {
+			t.Errorf("%s: %v", tt.name, err)
+		}
+	}
+}
+
 func TestInvalidUnits(t *testing.T) {
 	for name, change := range map[string]func(unit *model.ParsedUnit){
 		"negative owner":              func(u *model.ParsedUnit) { u.Declarations[1].Owner = -1 },

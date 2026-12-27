@@ -2,6 +2,7 @@ package resolver
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -130,6 +131,21 @@ func sharedCandidates(count int) []Source {
 	return []Source{f.Source}
 }
 
+// listOf returns a list with the given number of parts.
+func listOf(count int, separator string, part func(i int) string) string {
+	parts := make([]string, count)
+	for i := range parts {
+		parts[i] = part(i)
+	}
+	return strings.Join(parts, separator)
+}
+
+// repeatedColumn names one column as often as there are tables.
+func repeatedColumn(count int) []Source {
+	return []Source{source("ORDER.rpgle", "exec sql select "+listOf(count, ", ", func(int) string { return "STATUS" })+
+		" into :r from "+listOf(count, ", ", func(i int) string { return fmt.Sprintf("T%d", i) })+";")}
+}
+
 var databaseProjects = []struct {
 	name  string
 	count int
@@ -137,6 +153,7 @@ var databaseProjects = []struct {
 }{
 	{"Small", 1, smallDatabase}, {"ManyTables", 10000, manyTables}, {"RepeatedReferences", 100000, repeatedReferences}, {"ManySchemas", 10000, manySchemas},
 	{"NativeFiles", 10000, nativeFiles}, {"ManyColumns", 100000, manyColumns}, {"AmbiguousColumns", 100, ambiguousColumns}, {"SharedCandidates", 100000, sharedCandidates},
+	{"RepeatedColumn", 10000, repeatedColumn},
 }
 
 func BenchmarkDatabase(b *testing.B) {

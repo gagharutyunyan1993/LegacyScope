@@ -7,7 +7,7 @@ The package `internal/parser/rpgle` turns the tokens of the [lexer](lexer.md) in
 | [Statements](#statements): group tokens, set damaged statements apart | Done |
 | [Declarations](#declarations) and [scopes](#scopes) | Done |
 | [References](#references): calls, `/copy` and `/include`, `dcl-f`, `extname` | Done |
-| References: SQL | Not implemented |
+| References: [SQL](#sql) | Done, by the [SQL parser](sql-parser.md) |
 
 The parser is not connected to the command line yet.
 
@@ -273,6 +273,15 @@ Every `DISK` declaration gets one `UNSUPPORTED_NATIVE_IO`. Files on `WORKSTN` an
 - A literal keeps its case. It can contain a library; `*LIBL` means that there is none.
 - Any other name is a `SYMBOL`: a variable or a constant. The parser does not look it up, because it may be declared in a copybook. The resolver takes the value of a constant, and reports `DYNAMIC_FILE` for a variable.
 - Everything else, such as an expression or `'LIB/FILE(MEMBER)'`, gets `UNSUPPORTED_SYNTAX`. Names of the same declaration that can be read are kept.
+
+### SQL
+
+Every undamaged `SQL_BLOCK` is passed to the [SQL parser](sql-parser.md) together with its location and scope. The RPGLE parser adds the position of the block to the offsets of the references, so that they are sorted together with all others.
+
+- SQL functions are never calls.
+- `EXEC SQL INCLUDE` has the same [source](#includes) as `/copy`.
+- In a procedure whose name cannot be read, other references are left out, but diagnostics such as `DYNAMIC_SQL` are kept.
+- A block with a lexical error only gets the `SYNTAX_ERROR` of that error.
 
 ## Column-limited sources
 

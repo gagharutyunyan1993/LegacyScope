@@ -53,7 +53,7 @@ func TestNoCalls(t *testing.T) {
 		text := freeLine + source
 		unit := Parse(sourceFile("a.rpgle"), text)
 		checkUnit(t, text, unit)
-		if got := describeReferences(unit.References); got != "" {
+		if got := describeReferences(unit.References); strings.Contains(got, "CALLS") || got != "" && !strings.HasPrefix(source, "exec sql") {
 			t.Errorf("%s: got\n%s", source, got)
 		}
 	}

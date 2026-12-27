@@ -59,7 +59,7 @@ func TestUnclosedDeclarations(t *testing.T) {
 		{"return;", "", ": RPG@4-4 return ;", true},
 		{"READ date;", "", ": RPG@4-4 READ date ;", true},
 		{"on-error;", "", ": RPG@4-4 on-error ;", true},
-		{"exec sql commit;", "", ": SQL@4-4 exec sql commit;", true},
+		{"exec sql commit;", "", "", true},
 		{"", "", "", true},
 	}
 	join := func(parts ...string) []string {

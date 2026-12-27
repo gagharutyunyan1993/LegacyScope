@@ -20,6 +20,7 @@ func FuzzReferenceExtraction(f *testing.F) {
 	for _, code := range []string{
 		"a(b(c)) = d(1).e(2);", "x = a()\nb();", "read F\n*in(5) = *on;", "if (a) and (b);", "callp(e) a...\n  b(c);", "ctl-opt main(a)\nb();", "dcl-proc;\na();", "dcl-proc a\nb()\nend-proc c();",
 		"for i = a() to (b) by\nc(1);", "return\nendif", "eval(h)\nx = a()\n/copy b\nc();", "x = a(\n/if defined(b)\n1);\n/endif\n", "*", "a.", "a.b(", "else\n*", "a\n%b(1)", "a\n*in", "select\n;", "on-error\na()", "x = a()\n/copy b\n + c();", "if a() an...\n  d (b());", "fo...\nr i = 1 t...\no *hival;", "dcl-f A ext...\n// b\n\nfile('C');", "dcl-f A extdesc('B/C') extfile(d)\nb();", "dcl-f A disk(8) extfile(*extdesc);", "dcl-ds a extname('*LIBL/B' : c) end-ds;", "/copy", "/copy a,b\n/include 'c d' e", "dcl-ds a;\n/copy b/c\nend-ds;", "x = a()\n/copy b\nc();",
+		"exec sql select a.*, \"b\" into :c from d/e a where f = 'g;';\nh();", "dcl-proc p;\nexec sql update a set b = c(d);\nend-proc;", "dcl-proc ?;\nexec sql include a;\nexec sql delete from b;\nend-proc;", "exec sql insert into a select * from b;", "exec sql merge into a;exec sql prepare b from :c;",
 	} {
 		f.Add(freeLine + code)
 		f.Add("       " + strings.ReplaceAll(code, "\n", "\n       "))

@@ -55,8 +55,8 @@ type parser struct {
 	references   []foundReference
 }
 
-// scopedStatement is an undamaged statement that is not a declaration. These
-// statements are searched for references.
+// scopedStatement is an undamaged RPGLE statement that is not a declaration.
+// These statements are searched for calls.
 type scopedStatement struct {
 	statement
 	Scope []string // names of the enclosing declarations
@@ -112,7 +112,7 @@ func (p *parser) add(s statement) {
 		if p.limited {
 			p.addUnsupported(s)
 		} else {
-			p.keep(s)
+			p.addSQL(s)
 		}
 	}
 	p.lastLine = s.Location.EndLine
@@ -179,7 +179,7 @@ var limitedKeywords = map[string]bool{
 	"dcl-s": true, "dcl-c": true, "dcl-ds": true, "dcl-subf": true, "end-ds": true, "dcl-pr": true, "dcl-parm": true, "end-pr": true,
 }
 
-// keep stores a statement that can contain references.
+// keep stores a statement that can contain calls.
 func (p *parser) keep(s statement) {
 	if scope, known := p.scope(); known {
 		p.code = append(p.code, scopedStatement{statement: s, Scope: scope})

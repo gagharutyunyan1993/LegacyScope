@@ -144,7 +144,8 @@ func TestExpectedOrderDemo(t *testing.T) {
 }
 
 // Every expected dependency that does not come from SQL needs a reference on
-// the same lines and with the same owner.
+// the same lines and with the same owner. For SQL, see
+// TestExpectedSQLDependencies.
 func TestExpectedDependencies(t *testing.T) {
 	type dependency struct {
 		Source, Target, Type string
@@ -197,6 +198,100 @@ func TestExpectedDependencies(t *testing.T) {
 	}
 }
 
+// The references from SQL must become exactly the expected dependencies, no
+// more and no fewer. The test takes over the work of the resolver.
+func TestExpectedSQLDependencies(t *testing.T) {
+	type dependency struct {
+		Source, Target, Type, Resolution string
+		AllColumns                       bool
+		Evidence                         model.SourceLocation
+	}
+	samples := readSamples(t)
+	checked := 0
+	for _, scenario := range []string{"05-embedded-sql", "07-dynamic-references", "09-unsupported-syntax", "10-ambiguous-references", "11-order-demo"} {
+		isSQL := func(l model.SourceLocation) bool {
+			return strings.Contains(strings.Split(samples[scenario+"/"+l.File], "\n")[l.StartLine-1], "exec sql")
+		}
+		var file struct {
+			Expected     struct{ Dependencies []dependency }
+			Dependencies []dependency
+		}
+		if scenario == "11-order-demo" {
+			readFixture(t, scenario+"/analyze.json", &file)
+		} else {
+			readFixture(t, scenario+"/expectations.json", &file)
+		}
+		want := map[dependency]bool{}
+		for _, d := range append(file.Dependencies, file.Expected.Dependencies...) {
+			if isSQL(d.Evidence) {
+				want[d] = true
+			}
+		}
+
+		schemas := map[string][]*string{} // with which a table is used
+		var references []model.Reference
+		for name, text := range samples {
+			if name, ok := strings.CutPrefix(name, scenario+"/"); ok {
+				for _, r := range Parse(sourceFile(name), text).References {
+					if isSQL(r.Location) {
+						references = append(references, r)
+					}
+					if r.TargetKind == model.TargetTable && r.Name.Qualifier != nil {
+						schemas[r.Name.Text] = append(schemas[r.Name.Text], r.Name.Qualifier)
+					}
+				}
+			}
+		}
+		got := map[dependency]bool{}
+		for _, r := range references {
+			name, _, _ := strings.Cut(path.Base(r.Location.File), ".")
+			source := model.ProgramUnit(name).ID()
+			if len(r.Scope) > 0 {
+				source = model.ProgramUnit(name).Procedure(r.Scope[0]).ID()
+			}
+			tables := r.CandidateTables
+			if r.TargetKind == model.TargetTable {
+				tables = []model.NameExpression{r.Name}
+			}
+			targets := map[string]bool{}
+			for _, table := range tables {
+				uses := []*string{table.Qualifier}
+				if table.Qualifier == nil {
+					uses = append(uses, schemas[table.Text]...)
+				}
+				for _, schema := range uses {
+					if r.TargetKind == model.TargetTable {
+						targets[model.TableID(schema, table.Text)] = true
+					} else {
+						targets[model.ColumnID(schema, table.Text, r.Name.Text)] = true
+					}
+				}
+			}
+			resolution := "EXACT"
+			if len(targets) > 1 {
+				resolution = "AMBIGUOUS"
+			}
+			for target := range targets {
+				got[dependency{source, target, string(r.Type), resolution, r.AllColumns, r.Location}] = true
+			}
+		}
+		for d := range want {
+			checked++
+			if !got[d] {
+				t.Errorf("%s: there is no reference for %+v", scenario, d)
+			}
+		}
+		for d := range got {
+			if !want[d] {
+				t.Errorf("%s: %+v is not expected", scenario, d)
+			}
+		}
+	}
+	if checked < 45 {
+		t.Errorf("only %d dependencies were compared", checked)
+	}
+}
+
 // Diagnostics of all samples. Those of files that are skipped later are here,
 // too, because the parser cannot know that.
 func TestParseSamples(t *testing.T) {
@@ -210,7 +305,8 @@ func TestParseSamples(t *testing.T) {
 		"07-dynamic-references/FILELOAD.rpgle":                 "UNSUPPORTED_NATIVE_IO@6-6",
 		"08-circular-dependencies/copybooks/address.rpgleinc":  "CONDITIONAL_COMPILATION@2-2",
 		"08-circular-dependencies/copybooks/customer.rpgleinc": "CONDITIONAL_COMPILATION@2-2",
-		"09-unsupported-syntax/INVCHECK.sqlrpgle":              "UNSUPPORTED_SYNTAX@7-7 SYNTAX_ERROR@16-16 SYNTAX_ERROR@21-21",
+		"07-dynamic-references/BATCHRUN.sqlrpgle":              "DYNAMIC_SQL@45-45 DYNAMIC_SQL@47-47",
+		"09-unsupported-syntax/INVCHECK.sqlrpgle":              "UNSUPPORTED_SYNTAX@7-7 SYNTAX_ERROR@16-16 SYNTAX_ERROR@21-21 UNSUPPORTED_SQL@24-28 UNSUPPORTED_SQL@31-34",
 		"09-unsupported-syntax/NOENDPRC.rpgle":                 "SYNTAX_ERROR@10-10",
 		"09-unsupported-syntax/PAYROLL.rpgle":                  "UNSUPPORTED_SYNTAX@2-4",
 	}

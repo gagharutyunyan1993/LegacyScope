@@ -198,7 +198,7 @@ func TestOtherStatements(t *testing.T) {
 	checkParseFree(t, []parseCase{{
 		"scopes of code", "ctl-opt main(a);\ndcl-f ORDERS workstn;\nx = 1;\ndcl-proc a;\n  dcl-f RATES printer;\n  exec sql commit;\n  y = 1;\n  on-error;\nend-proc;\nz = 1;",
 		[]string{"PROCEDURE A @5-10"}, nil,
-		[]string{": RPG@2-2 ctl-opt main ( a ) ;", ": RPG@4-4 x = 1 ;", "A: SQL@7-7 exec sql commit;",
+		[]string{": RPG@2-2 ctl-opt main ( a ) ;", ": RPG@4-4 x = 1 ;",
 			"A: RPG@8-8 y = 1 ;", "A: RPG@9-9 on-error ;", ": RPG@11-11 z = 1 ;"},
 	}, {
 		"damaged code is left out", "x = (1;\ny = 1;", nil, []string{"SYNTAX_ERROR@2-2 " + missingParenthesis}, []string{": RPG@3-3 y = 1 ;"},

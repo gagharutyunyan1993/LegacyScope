@@ -18,7 +18,8 @@ func checkPatterns(t testing.TB, text string, patterns []string) {
 		if name == "" || path.IsAbs(name) || path.Clean(name) != name || name == "." || name == ".." || strings.HasPrefix(name, "../") || strings.ContainsAny(name, "*\\") {
 			t.Fatalf("%q: wrong pattern %q", text, pattern)
 		}
-		if strings.HasPrefix(pattern, "**/") != strings.HasSuffix(pattern, ".*") {
+		isSQL := len(patterns) == 1 && strings.HasSuffix(pattern, strings.ToUpper(path.Base(pattern))) // EXEC SQL INCLUDE
+		if strings.HasPrefix(pattern, "**/") != strings.HasSuffix(pattern, ".*") && !isSQL {
 			t.Fatalf("%q: the pattern %q is mixed", text, pattern)
 		}
 		if slices.Contains(patterns[:i], pattern) {

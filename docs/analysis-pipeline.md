@@ -134,7 +134,9 @@ An argument in quotes is always a path and is used exactly as written. A path wi
 
 Patterns are matched ignoring case against all recognized files, **whether or not they could be parsed**. Files [skipped by the scanner](#1-discover-files) are not among them. A pattern that ends in `.*` matches only files in the same language as the including file.
 
-`EXEC SQL INCLUDE member` looks for `MEMBER.*` in the directory of the including file. `SQLCA` and `SQLDA` are built-in structures, not files, so including them creates no reference.
+`EXEC SQL INCLUDE member` looks for `MEMBER.*` in the directory of the including file. `SQLCA` and `SQLDA` are built-in structures, not files, so including them creates no reference. Other forms, such as a path in quotes, get `UNSUPPORTED_SQL`.
+
+SQL statements are read by the [SQL parser](sql-parser.md).
 
 ### 6. Resolve references
 

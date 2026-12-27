@@ -206,11 +206,13 @@ type faultyWriter struct {
 	err   error
 
 	accepted bytes.Buffer
+	calls    int
 	failures int
 	closed   bool
 }
 
 func (w *faultyWriter) Write(p []byte) (int, error) {
+	w.calls++
 	free := w.limit - w.accepted.Len()
 	if len(p) <= free {
 		return w.accepted.Write(p)
@@ -232,7 +234,8 @@ func nothing(int) int         { return 0 }
 func tooMuch(int) int         { return 1 << 30 }
 func negative(int) int        { return -1 }
 
-// bigResult is larger than all buffers.
+// bigResult is larger than all buffers. After more than half of the report,
+// one text alone is larger than them.
 func bigResult() model.AnalysisResult {
 	result := model.NewAnalysisResult("1.0", "0.1.0")
 	result.Dependencies = make([]model.Dependency, 2000)
@@ -251,6 +254,9 @@ func TestWriters(t *testing.T) {
 		if err := Write(healthy, &result); err != nil || healthy.accepted.String() != want || healthy.closed {
 			t.Errorf("%s: got %v, %d bytes, closed %t", size, err, healthy.accepted.Len(), healthy.closed)
 		}
+		if most := len(want)/bufferSize + 1; healthy.calls > most {
+			t.Errorf("%s: %d calls, want at most %d", size, healthy.calls, most)
+		}
 		for name, tt := range map[string]struct {
 			count     func(int) int
 			err, want error
@@ -263,7 +269,7 @@ func TestWriters(t *testing.T) {
 			"too much":            {tooMuch, nil, io.ErrShortWrite},
 			"negative":            {negative, nil, io.ErrShortWrite},
 		} {
-			for _, limit := range []int{0, 1, 100, len(want) / 2, len(want) - 1} {
+			for _, limit := range []int{0, 1, 100, len(want) / 2, len(want) * 9 / 10, len(want) - 1} {
 				w := &faultyWriter{limit: limit, count: tt.count, err: tt.err}
 				if err := Write(w, &result); !errors.Is(err, tt.want) {
 					t.Errorf("%s, %s after %d bytes: got %v, want %v", size, name, limit, err, tt.want)

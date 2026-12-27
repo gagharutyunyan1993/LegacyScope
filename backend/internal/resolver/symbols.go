@@ -1,0 +1,106 @@
+package resolver
+
+import (
+	"legacyscope/internal/model"
+)
+
+// symbolTable finds the declarations of a project by their names.
+//
+// Every file has its own scopes. The names in a copybook are not copied to the
+// files that include it.
+type symbolTable struct {
+	// scopes contains the scope inside each declaration, by the index of the
+	// file and the number of the declaration. Number 0 is the file itself. The
+	// scope is nil if the declaration contains nothing or is not used.
+	scopes [][]*scope
+
+	programs        map[string][]int     // indexes in Entities.Programs, by name
+	exports         map[string][]*symbol // procedures by external name, whose case matters
+	symbolicExports []*symbol            // procedures whose external name is in a constant or variable
+}
+
+// scope contains the names that are declared directly in a file, a procedure
+// or a data structure.
+type scope struct {
+	file   int         // index of the file
+	parent *scope      // nil for a file
+	owner  model.Owner // the entity that the scope belongs to
+	names  map[string]declared
+}
+
+// declared is what a name stands for in one scope. A procedure and its
+// prototype have the same name; in all other cases one of the two is nil.
+type declared struct {
+	entity    *symbol // procedure or variable
+	prototype *symbol
+}
+
+// symbol is a declaration that is used.
+type symbol struct {
+	*model.Declaration
+	id     string // of the entity; empty for prototypes
+	scope  *scope // where it is declared
+	inside *scope // procedures and data structures: what they contain
+}
+
+// scopeOf returns the scope that contains a reference of the given file. It is
+// nil if the reference is in a procedure that is not used.
+func (t *symbolTable) scopeOf(file int, r model.Reference) *scope {
+	return t.scopes[file][r.Owner]
+}
+
+// addExport makes a procedure visible to other modules if it is exported.
+func (t *symbolTable) addExport(s *symbol) {
+	switch name := s.LinkageName; {
+	case name == nil:
+	case name.Kind == model.NameLiteral:
+		t.exports[name.Text] = append(t.exports[name.Text], s)
+	default:
+		t.symbolicExports = append(t.symbolicExports, s)
+	}
+}
+
+// declare enters a symbol in the scope. If its name is already taken, nothing
+// changes, and the symbol that has the name is returned.
+func (s *scope) declare(added *symbol) (first *symbol) {
+	names := s.names[added.Name]
+	if added.Kind == model.DeclarationPrototype {
+		if names.prototype != nil {
+			return names.prototype
+		}
+		if names.entity != nil && !describes(added, names.entity) {
+			return names.entity
+		}
+		names.prototype = added
+	} else {
+		if names.entity != nil {
+			return names.entity
+		}
+		if names.prototype != nil && !describes(names.prototype, added) {
+			return names.prototype
+		}
+		names.entity = added
+	}
+	if s.names == nil {
+		s.names = map[string]declared{}
+	}
+	s.names[added.Name] = names
+	return nil
+}
+
+// describes reports whether a prototype can be that of the entity with the
+// same name in the same scope: a procedure, but not if the prototype stands
+// for a program.
+func describes(prototype, entity *symbol) bool {
+	return entity.Kind == model.DeclarationProcedure && *prototype.Linkage == model.LinkageProcedure
+}
+
+// setEntity sets the entity of a symbol. It returns the scope for what is
+// declared inside, or nil if that is not possible.
+func (s *symbol) setEntity(entity model.Owner) *scope {
+	s.id = entity.ID()
+	if s.Kind == model.DeclarationProcedure || *s.VariableKind == model.VariableKindDataStructure {
+		s.inside = &scope{file: s.scope.file, parent: s.scope, owner: entity}
+	}
+	return s.inside
+}

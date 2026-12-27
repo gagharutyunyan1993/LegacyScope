@@ -14,6 +14,12 @@ type Entities struct {
 	Programs   []model.Program   // in the order of the files
 	Procedures []model.Procedure // in the order of the files and of the source
 	Variables  []model.Variable  // in the same order
+
+	// Diagnostics contains only the problems found here, in the same order.
+	// They are not numbered yet.
+	Diagnostics []model.Diagnostic
+
+	symbols *symbolTable
 }
 
 // BuildEntities creates the entities for the result of ResolveIncludes, which
@@ -27,11 +33,13 @@ func BuildEntities(files *Result) (*Entities, error) {
 			}
 		}
 	}
-	e := &Entities{}
+	e := &Entities{symbols: &symbolTable{
+		scopes: make([][]*scope, len(files.Files)), programs: map[string][]int{}, exports: map[string][]*symbol{},
+	}}
 	units := e.addPrograms(files.Files)
 	for i, file := range files.Files {
 		if file.Unit != nil {
-			e.addDeclarations(file.Unit, units[i])
+			e.addDeclarations(i, file.Unit, units[i])
 		}
 	}
 	return e, nil
@@ -41,11 +49,14 @@ func BuildEntities(files *Result) (*Entities, error) {
 // at file level for each file: a program or a copybook.
 func (e *Entities) addPrograms(files []File) []model.Unit {
 	units := make([]model.Unit, len(files))
-	count := map[string]int{}
+	byName := e.symbols.programs
 	isProgram := func(file File) bool { return file.Role != nil && *file.Role == model.SourceRoleProgramSource }
+	count := 0
 	for _, file := range files {
 		if isProgram(file) {
-			count[programName(file.Path)]++
+			name := programName(file.Path)
+			byName[name] = append(byName[name], count)
+			count++
 		}
 	}
 	for i, file := range files {
@@ -55,7 +66,7 @@ func (e *Entities) addPrograms(files []File) []model.Unit {
 		}
 		name := programName(file.Path)
 		units[i] = model.ProgramUnit(name)
-		if count[name] > 1 {
+		if len(byName[name]) > 1 {
 			units[i] = model.ProgramUnitAt(name, file.Path)
 		}
 		e.Programs = append(e.Programs, model.Program{ID: units[i].ID(), Name: name, FileID: new(model.FileID(file.Path))})
@@ -71,21 +82,37 @@ func programName(path string) string {
 	return strings.ToUpper(name)
 }
 
-// addDeclarations creates the procedures and variables of a file.
-func (e *Entities) addDeclarations(parsed *model.ParsedUnit, unit model.Unit) {
-	owners := make([]model.Owner, len(parsed.Declarations)+1) // by number of the declaration
-	owners[0] = unit.Owner
-	for i, d := range parsed.Declarations {
-		outer := owners[d.Owner]
+// addDeclarations creates the procedures and variables of a file and enters all
+// its declarations in the symbol table. A declaration whose name is already
+// taken is reported and left out with everything it contains.
+func (e *Entities) addDeclarations(file int, parsed *model.ParsedUnit, unit model.Unit) {
+	scopes := make([]*scope, len(parsed.Declarations)+1)
+	scopes[0] = &scope{file: file, owner: unit.Owner}
+	e.symbols.scopes[file] = scopes
+	for i := range parsed.Declarations {
+		d := &parsed.Declarations[i]
+		outer := scopes[d.Owner]
+		if outer == nil {
+			continue // inside a declaration that was left out
+		}
+		s := &symbol{Declaration: d, scope: outer}
+		if first := outer.declare(s); first != nil {
+			// The only possible error is an unknown code.
+			diagnostic, _ := model.NewDiagnostic(model.DiagnosticDuplicateDeclaration, model.FileID(parsed.Path), new(d.Location),
+				fmt.Sprintf("\"%s\" is already declared in line %d. Only the first declaration is used.", d.Name, first.Location.StartLine))
+			e.Diagnostics = append(e.Diagnostics, diagnostic)
+			continue
+		}
 		switch d.Kind {
 		case model.DeclarationProcedure:
-			owners[i+1] = unit.Procedure(d.Name)
+			scopes[i+1] = s.setEntity(unit.Procedure(d.Name))
 			e.Procedures = append(e.Procedures, model.Procedure{
-				ID: owners[i+1].ID(), Name: d.Name, OwnerID: new(outer.ID()), ExternalName: exportedName(d), Location: new(d.Location),
+				ID: s.id, Name: d.Name, OwnerID: new(outer.owner.ID()), ExternalName: exportedName(d), Location: new(d.Location),
 			})
+			e.symbols.addExport(s)
 		case model.DeclarationVariable:
-			owners[i+1] = outer.Variable(d.Name)
-			v := model.Variable{ID: owners[i+1].ID(), Name: d.Name, Kind: *d.VariableKind, OwnerID: outer.ID(), Location: d.Location}
+			scopes[i+1] = s.setEntity(outer.owner.Variable(d.Name))
+			v := model.Variable{ID: s.id, Name: d.Name, Kind: *d.VariableKind, OwnerID: outer.owner.ID(), Location: d.Location}
 			if d.DataType != nil {
 				v.DataType = new(*d.DataType)
 			}
@@ -96,7 +123,7 @@ func (e *Entities) addDeclarations(parsed *model.ParsedUnit, unit model.Unit) {
 
 // exportedName returns the external name of a procedure. It is nil if the
 // procedure is not exported, or if a constant or variable contains the name.
-func exportedName(d model.Declaration) *string {
+func exportedName(d *model.Declaration) *string {
 	if d.LinkageName == nil || d.LinkageName.Kind != model.NameLiteral {
 		return nil
 	}

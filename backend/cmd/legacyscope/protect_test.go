@@ -2,10 +2,12 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -85,5 +87,38 @@ func TestProcessOfFailure(t *testing.T) {
 		if code != 1 || stdout.String() != `{"files": [` || !withLocation.MatchString(stderr.String()) || strings.Contains(stderr.String(), "secret") {
 			t.Errorf("%s: got %d, %q and %q", name, code, stdout.String(), stderr.String())
 		}
+	}
+}
+
+// The real program, compiled with a mistake in the command line.
+func TestProgramWithMistake(t *testing.T) {
+	if os.Getenv("LEGACYSCOPE_BINARY") != "" {
+		t.Skip("the program was not built by the tests")
+	}
+	dir := t.TempDir()
+	original, err := filepath.Abs("../../internal/cli/cli.go")
+	noError(t, err)
+	mistake := filepath.Join(dir, "cli.go")
+	noError(t, os.WriteFile(mistake, []byte(`package cli
+
+import "io"
+
+func Run(args []string, stdout, stderr io.Writer) int {
+	io.WriteString(stdout, "{")
+	panic("secret")
+}
+`), 0o666))
+	overlay, err := json.Marshal(map[string]any{"Replace": map[string]string{original: mistake}})
+	noError(t, err)
+	noError(t, os.WriteFile(filepath.Join(dir, "overlay.json"), overlay, 0o666))
+	broken := filepath.Join(dir, "broken.exe")
+	if output, err := exec.Command("go", "build", "-overlay", filepath.Join(dir, "overlay.json"), "-o", broken, ".").CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, output)
+	}
+	var stdout, stderr bytes.Buffer
+	command := exec.Command(broken, "analyze", ".")
+	command.Stdout, command.Stderr = &stdout, &stderr
+	if code := exitCode(t, command.Run()); code != 1 || stdout.String() != "{" || stderr.String() != startMessage+"Location: cli/cli.go:7\n" {
+		t.Errorf("got %d, %q and %q", code, stdout.String(), stderr.String())
 	}
 }

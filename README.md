@@ -2,7 +2,7 @@
 
 An open, local-first analyzer for understanding and modernizing legacy enterprise codebases.
 
-> **Status:** early development. The command line exists, and so do all parts of the analysis: they find and parse the RPGLE sources of a project, resolve them into entities and dependencies, build the dependency graph, analyze the impact of a change and write the JSON report without risk for the analyzed files. The first steps, up to the parsed sources, are connected; the others and the command line are not yet.
+> **Status:** early development. The command line exists, and so do all parts of the analysis: they find and parse the RPGLE sources of a project, resolve them into entities and dependencies, build the dependency graph, analyze the impact of a change and write the JSON report without risk for the analyzed files. One function runs the complete analysis. The command line does not use it yet.
 
 ## What it will do
 

@@ -1,6 +1,6 @@
 # Analysis Pipeline
 
-This document describes what happens during one analysis run, from source files to the JSON report. Component contracts are in [Architecture](architecture.md); entities, fields and diagnostic codes are in the [data model](data-model.md).
+This document describes what happens during one analysis run, from source files to the JSON report. [`pipeline.Analyze`](architecture.md#analysis-pipeline) carries out the stages 1 to 8 and returns the result; its caller writes the report. Component contracts are in [Architecture](architecture.md); entities, fields and diagnostic codes are in the [data model](data-model.md).
 
 ## Overview
 
@@ -249,6 +249,22 @@ The report is [written](json-report.md) in the [canonical JSON format](data-mode
 
 A report file is first written under a temporary name and gets its final name when it is complete, so an error never leaves a damaged report. An existing file is replaced only if this was [requested](mvp-scope.md#output-file). The output path must not be one of the files in the report, whatever way leads to it. The rules are in [Report files](json-report.md#report-files).
 
+## Notices
+
+The report must be [the same on every computer](#determinism), so its diagnostics do not say why the system could not read a file, or where a parser failed. The caller can get these details through the callback `OnNotice`:
+
+| Code | `Detail` |
+|---|---|
+| `UNREADABLE_FILE` | Reason given by the operating system, without the path |
+| `INVALID_ENCODING` | Whether the text is not valid UTF-8 or contains a NUL byte |
+| `PARSER_FAILURE` | Line of LegacyScope where the parser failed, such as `rpgle/parser.go:142`; empty if it is not known |
+
+- There is exactly one notice for each diagnostic with one of these codes, and none for any other.
+- `Path` is relative to the project directory, as in the report.
+- The callback is called while the files are processed, in their order, and the analysis waits for it. If a fatal error follows, there can have been notices before.
+- It has no influence on the result. If it panics, the panic reaches the caller of `Analyze`.
+- A notice never contains source text, the value of a panic, a stack trace or an absolute path.
+
 ## Special cases
 
 | Case | Dependency | Diagnostic |
@@ -304,7 +320,7 @@ An include directive proves the dependency by itself. If a matching file exists,
 - **Unreadable or undecodable:** the file is marked `FAILED`. Files containing NUL bytes count as undecodable.
 - **Malformed statement:** the parser reports one `SYNTAX_ERROR`, skips to the first semicolon after the error and continues with the next statement. If the semicolon is missing, it stops earlier, [where another statement clearly starts](rpgle-parser.md#recovery-after-errors).
 - **Missing `end-proc`:** the procedure gets `SYNTAX_ERROR` and ends with its last statement before the next `dcl-proc` or the end of the file. Other declarations without their end keyword are treated [in a similar way](rpgle-parser.md#missing-end-keywords).
-- **Parser exception:** the pipeline catches it, reports `PARSER_FAILURE`, marks the file `FAILED` and discards its partial result.
+- **Parser panic:** the pipeline catches it, reports `PARSER_FAILURE`, marks the file `FAILED` and discards its partial result.
 
 ### Cyclic dependencies
 
@@ -348,6 +364,7 @@ Only these conditions stop a run:
 - the files of the project [cannot be listed completely](#1-discover-files)
 - the impact target does not exist, except for the [columns described above](#8-analyze-impact), or has an unsupported type
 - the report cannot be written, the output file exists and may not be replaced, or the output path is one of the analyzed files
+- the project name, impact target or analyzer version is not valid UTF-8, or a given name or target is empty
 - an internal error occurs outside the parsing of a single file
 
 A project without supported files is not an error. Its report still lists every recognized file. For a project that contains only `PAYMENT.cbl`:
@@ -382,6 +399,6 @@ Rules that follow:
 
 - Files are processed, and lists sorted, by Unicode code point, not by locale.
 - The report contains no timestamps, durations, absolute paths, or user and host names.
-- Diagnostic messages contain no text from the operating system or from exceptions, because it varies between platforms and languages. Such details go to standard error, together with timing and progress messages.
+- Diagnostic messages contain no text from the operating system or from exceptions, because it varies between platforms and languages. Such details are only available as [notices](#notices), which the command line writes to standard error.
 - If files are ever parsed in parallel, results are put back in path order before stage 6.
 - The report is written in the [canonical JSON format](data-model.md#json-format), so equal results are also equal bytes.

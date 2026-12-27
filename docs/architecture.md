@@ -37,7 +37,7 @@ flowchart TD
     IMPACT --> REPORT[/JSON Report/]
 ```
 
-An **analysis pipeline** service runs the components in this order. It passes data between them and collects diagnostics. Components do not call each other.
+The [analysis pipeline](#analysis-pipeline) runs the components in this order. It passes data between them and collects diagnostics. Components do not call each other.
 
 ## Components
 
@@ -166,12 +166,47 @@ The contract and the algorithm are described in [Impact Analysis](impact-analysi
 
 The contract is described in [JSON Report](json-report.md).
 
+### Analysis Pipeline
+
+| | |
+|---|---|
+| **Purpose** | Run a complete analysis with one call |
+| **Input** | Project root directory and options |
+| **Output** | `AnalysisResult`, ready for the JSON report |
+| **Depends on** | All components above except the JSON report |
+| **Error handling** | Turns failures of single files into diagnostics. Every fatal error names its stage and keeps its reason; there is no result then |
+| **Boundaries** | Writes nothing: no report, no file and no message. The caller decides where the report goes |
+
+```go
+func Analyze(root string, options Options) (*model.AnalysisResult, error)
+
+type Options struct {
+	ProjectName     *string      // appears in the report; nil if there is none
+	Target          *string      // identifier of the entity whose impact is analyzed; nil if there is none
+	AnalyzerVersion string       // appears in the report; the version of LegacyScope if empty
+	OnNotice        func(Notice) // receives details that do not belong in the report; can be nil
+}
+
+type Notice struct {
+	Code   model.DiagnosticCode
+	Path   string
+	Detail string
+}
+```
+
+- **Input.** The root, and the name and target if they are given, must not be empty. All texts must be valid UTF-8. They are used exactly as given. This is checked before the project is opened.
+- **Notices.** They are described in [Analysis pipeline: notices](analysis-pipeline.md#notices).
+- **Ownership.** The result belongs to the caller. It shares no data with the options or with other results and does not need the project any more. It contains no source text, intermediate representation or graph.
+- **Concurrency.** Several analyses can run at the same time. One analysis processes its files one after the other.
+
 ## Error policy
 
 There are two kinds of errors:
 
 - **Diagnostics** describe problems in the analyzed code. They are part of the report, and the analysis continues.
 - **Fatal errors** mean that no meaningful report can be produced. They stop the run with a message and a non-zero exit code.
+
+A panic of a parser is a diagnostic, because it concerns only one file. Any other panic is a mistake in LegacyScope or in the callback of the caller, and is not caught.
 
 ## Code layout
 
@@ -191,7 +226,7 @@ The core is written in Go; [ADR-001](adr/001-go-implementation.md) explains why.
 | `internal/resolver/` | Symbol Resolver; see [Symbol Resolver](symbol-resolver.md) |
 | `internal/graph/` | Dependency Graph; see [Dependency Graph](dependency-graph.md) |
 | `internal/impact/` | Impact Analyzer; see [Impact Analysis](impact-analysis.md) |
-| `internal/pipeline/` | Analysis pipeline: runs the components and collects diagnostics. So far it covers the [stages 1 to 5](analysis-pipeline.md#result-of-stages-1-to-5) |
+| `internal/pipeline/` | Analysis pipeline: runs the components and collects diagnostics. See [above](#analysis-pipeline) |
 | `internal/report/` | JSON Report; see [JSON Report](json-report.md) |
 | `tests/fixtures/expected/` | Expected results of the [reference samples](../samples/rpgle/README.md) |
 

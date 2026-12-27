@@ -3,6 +3,7 @@ package report
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -17,12 +18,27 @@ import (
 type fileSystem interface {
 	Stat(path string) (fs.FileInfo, error)
 	Lstat(path string) (fs.FileInfo, error)
+	CreateTemp(dir, pattern string) (tempFile, error)
+	Rename(from, to string) error
+	Remove(path string) error
+}
+
+// tempFile is the part of os.File that this package needs.
+type tempFile interface {
+	io.WriteCloser
+	Name() string
+	Stat() (fs.FileInfo, error)
+	Chmod(mode fs.FileMode) error
+	Sync() error
 }
 
 type osFiles struct{}
 
-func (osFiles) Stat(path string) (fs.FileInfo, error)  { return os.Stat(path) }
-func (osFiles) Lstat(path string) (fs.FileInfo, error) { return os.Lstat(path) }
+func (osFiles) Stat(path string) (fs.FileInfo, error)            { return os.Stat(path) }
+func (osFiles) Lstat(path string) (fs.FileInfo, error)           { return os.Lstat(path) }
+func (osFiles) CreateTemp(dir, pattern string) (tempFile, error) { return os.CreateTemp(dir, pattern) }
+func (osFiles) Rename(from, to string) error                     { return os.Rename(from, to) }
+func (osFiles) Remove(path string) error                         { return os.Remove(path) }
 
 // destination is the place of a report file. Paths are never cleaned, because
 // "link/.." is not always the directory that contains the link.

@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"legacyscope/internal/model"
 )
@@ -21,11 +22,31 @@ var sourceFiles = []model.SourceFile{
 	{Path: "src/BROKEN.rpgle", Status: model.SourceStatusFailed}, {Path: "copybooks/invoice.rpgleinc", Status: model.SourceStatusParsed}, {Path: "legacy/old.cbl", Status: model.SourceStatusSkipped},
 }
 
+// tempDir returns a new directory. On Windows, other programs such as a virus
+// scanner can hold a new file for some milliseconds. Unlike t.TempDir, the
+// cleanup waits for them, but not forever: a file that this package leaves open
+// is an error.
+func tempDir(t testing.TB) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "legacyscope")
+	noError(t, err)
+	t.Cleanup(func() {
+		err := os.RemoveAll(dir)
+		for start := time.Now(); err != nil && time.Since(start) < 5*time.Second; err = os.RemoveAll(dir) {
+			time.Sleep(5 * time.Millisecond)
+		}
+		if err != nil {
+			t.Error(err)
+		}
+	})
+	return dir
+}
+
 // newProject creates the directory "project" with the source files and an old
 // report in a new current directory, which it returns.
 func newProject(t testing.TB) string {
 	t.Helper()
-	base := t.TempDir()
+	base := tempDir(t)
 	t.Chdir(base)
 	for _, dir := range []string{"project/reports", "project/src", "project/copybooks", "project/legacy", "outside"} {
 		noError(t, os.MkdirAll(dir, 0o777))

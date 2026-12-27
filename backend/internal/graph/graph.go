@@ -52,6 +52,12 @@ type Graph struct {
 	nodeIndex map[string]int     // by identifier
 	edges     []model.Dependency // sorted by number
 	edgeIndex map[string]int     // by identifier
+
+	// The following fields contain positions in nodes and edges.
+	outgoing groups // edges by source
+	incoming groups // edges by target
+	owners   []int  // owner of each node, or none
+	members  groups // procedures and columns by owner
 }
 
 // Build returns the graph of a project. The order of the lists has no
@@ -67,7 +73,8 @@ func Build(input Input) (*Graph, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := checkParents(entities, nodeIndex); err != nil {
+	owners, err := findOwners(entities, nodeIndex)
+	if err != nil {
 		return nil, err
 	}
 	edges := sortDependencies(input.Dependencies)
@@ -82,7 +89,9 @@ func Build(input Input) (*Graph, error) {
 	if err := checkDependencies(edges, nodes, nodeIndex, paths); err != nil {
 		return nil, err
 	}
-	return &Graph{nodes: nodes, nodeIndex: nodeIndex, edges: edges, edgeIndex: edgeIndex}, nil
+	g := &Graph{nodes: nodes, nodeIndex: nodeIndex, edges: edges, edgeIndex: edgeIndex, owners: owners}
+	g.addGroups()
+	return g, nil
 }
 
 // NodeCount returns the number of entities.

@@ -43,7 +43,7 @@ func collectEntities(in Input) []entity {
 	return all
 }
 
-// indexEntities returns the number of each entity by its identifier.
+// indexEntities returns the position of each entity by its identifier.
 func indexEntities(entities []entity) (map[string]int, error) {
 	index := make(map[string]int, len(entities))
 	for i, e := range entities {
@@ -74,27 +74,33 @@ func filePaths(entities []entity) (map[string]bool, error) {
 	return paths, nil
 }
 
-// checkParents checks that the entities belong to each other in the way that
-// docs/data-model.md describes.
-func checkParents(entities []entity, index map[string]int) error {
-	for _, e := range entities {
+// findOwners returns the position of the owner of each entity, or none. It
+// checks that the entities belong to each other in the way that
+// docs/data-model.md describes. The file of a program is not its owner.
+func findOwners(entities []entity, index map[string]int) ([]int, error) {
+	owners := make([]int, len(entities))
+	for i, e := range entities {
+		owners[i] = none
 		if e.parent == nil {
 			if !e.External && e.Kind != KindFile && e.Kind != KindTable {
-				return fmt.Errorf("%s %q is not external, but belongs to no other entity", e.Kind, e.ID)
+				return nil, fmt.Errorf("%s %q is not external, but belongs to no other entity", e.Kind, e.ID)
 			}
 			continue
 		}
 		parent, ok := index[*e.parent]
 		switch {
 		case e.External:
-			return fmt.Errorf("%s %q is external, but belongs to %q", e.Kind, e.ID, *e.parent)
+			return nil, fmt.Errorf("%s %q is external, but belongs to %q", e.Kind, e.ID, *e.parent)
 		case !ok:
-			return fmt.Errorf("%s %q belongs to %q, which does not exist", e.Kind, e.ID, *e.parent)
+			return nil, fmt.Errorf("%s %q belongs to %q, which does not exist", e.Kind, e.ID, *e.parent)
 		case !canContain(entities[parent].Node, e.Kind):
-			return fmt.Errorf("%s %q cannot belong to %q", e.Kind, e.ID, *e.parent)
+			return nil, fmt.Errorf("%s %q cannot belong to %q", e.Kind, e.ID, *e.parent)
+		}
+		if e.Kind != KindProgram {
+			owners[i] = parent
 		}
 	}
-	return checkNesting(entities, index)
+	return owners, checkNesting(entities, owners)
 }
 
 // canContain reports whether an entity of the given kind can belong to parent.
@@ -112,13 +118,13 @@ func canContain(parent Node, kind Kind) bool {
 
 // checkNesting looks for variables that contain themselves. Only variables can
 // contain entities of their own kind.
-func checkNesting(entities []entity, index map[string]int) error {
-	seenFrom := make([]int, len(entities)) // number of the first variable below it, plus 1
+func checkNesting(entities []entity, owners []int) error {
+	seenFrom := make([]int, len(entities)) // position of the first variable below it, plus 1
 	for i := range entities {
 		next := i
 		for entities[next].Kind == KindVariable && seenFrom[next] == 0 {
 			seenFrom[next] = i + 1
-			next = index[*entities[next].parent]
+			next = owners[next]
 		}
 		if seenFrom[next] == i+1 {
 			return fmt.Errorf("%s %q contains itself", entities[next].Kind, entities[next].ID)

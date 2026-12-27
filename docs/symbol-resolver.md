@@ -41,7 +41,7 @@ Files refer to each other by their position in `Files`.
 
 The links have no source entity yet, because programs and procedures do not exist at this point. `BuildEntities` [adds it](#owners-of-includes).
 
-An error is returned only if the input contradicts itself: a path is given twice, a unit or a diagnostic belongs to another file, the identifier does not fit the path, or the status does not fit the unit. This is a mistake of the caller, never a problem of the analyzed project.
+An error is returned only if the input contradicts itself: a path is given twice, a unit or a diagnostic belongs to another file, the identifier does not fit the path, the status does not fit the unit, or a diagnostic contradicts the [catalog of codes](data-model.md#diagnostic-codes) or has no message. This is a mistake of the caller, never a problem of the analyzed project.
 
 ## Steps
 

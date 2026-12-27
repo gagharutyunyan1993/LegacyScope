@@ -26,8 +26,9 @@ type includeResolver struct {
 }
 
 // ResolveIncludes finds the files that include directives refer to, and
-// decides the roles and the final status of all files. The order of the
-// sources has no influence on the result.
+// decides the final roles of all files. Their status takes only the problems
+// into account that the parsers found; Resolve decides the final one. The
+// order of the sources has no influence on the result.
 //
 // Problems in the analyzed code become diagnostics. An error means that the
 // sources contradict each other, which is a mistake of the caller.
@@ -70,11 +71,32 @@ func checkSources(sources []Source) error {
 		case source.File.ID != model.FileID(path):
 			return fmt.Errorf("file %q has the identifier %q", path, source.File.ID)
 		}
-		isWrong := func(d model.Diagnostic) bool {
-			return d.FileID != source.File.ID || d.Location != nil && !isPlaceIn(path, *d.Location)
+		if err := checkDiagnostics(source.File, source.Diagnostics); err != nil {
+			return err
 		}
-		if slices.ContainsFunc(source.Diagnostics, isWrong) || source.Unit != nil && slices.ContainsFunc(source.Unit.Diagnostics, isWrong) {
-			return fmt.Errorf("file %q has a diagnostic for a place that is not in it", path)
+		if source.Unit != nil {
+			if err := checkDiagnostics(source.File, source.Unit.Diagnostics); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkDiagnostics looks for diagnostics that do not belong to the file, or
+// that contradict the catalog of codes.
+func checkDiagnostics(file model.SourceFile, diagnostics []model.Diagnostic) error {
+	for _, d := range diagnostics {
+		severity, mayHide, isKnown := model.DiagnosticMetadata(d.Code)
+		switch {
+		case d.FileID != file.ID || d.Location != nil && !isPlaceIn(file.Path, *d.Location):
+			return fmt.Errorf("file %q has a diagnostic (%s) for a place that is not in it", file.Path, d.Code)
+		case !isKnown:
+			return fmt.Errorf("file %q has a diagnostic with the unknown code %q", file.Path, d.Code)
+		case d.Severity != severity || d.MayHideDependencies != mayHide:
+			return fmt.Errorf("file %q has a diagnostic whose severity %q or influence %t does not fit its code %s", file.Path, d.Severity, d.MayHideDependencies, d.Code)
+		case strings.TrimSpace(d.Message) == "":
+			return fmt.Errorf("file %q has a diagnostic (%s) without a message", file.Path, d.Code)
 		}
 	}
 	return nil

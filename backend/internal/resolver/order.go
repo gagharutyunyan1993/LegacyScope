@@ -49,7 +49,8 @@ func compareDependencies(a, b model.Dependency) int {
 }
 
 // compareDiagnostics returns 0 only for diagnostics that are equal in all
-// fields: the code decides about those that are not compared.
+// fields: the code determines those that are not compared, which
+// checkDiagnostics makes sure of.
 func compareDiagnostics(a, b model.Diagnostic) int {
 	return cmp.Or(
 		strings.Compare(a.FileID, b.FileID), compareLines(a.Location, b.Location),

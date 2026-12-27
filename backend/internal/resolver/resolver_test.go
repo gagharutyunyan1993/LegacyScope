@@ -207,6 +207,45 @@ func TestInvalidSources(t *testing.T) {
 	}
 }
 
+// The severity and the influence on completeness follow from the code of a
+// diagnostic, so data that says something else is a mistake of the caller.
+func TestInvalidDiagnostics(t *testing.T) {
+	for name, change := range map[string]func(*model.Diagnostic){
+		"unknown code": func(d *model.Diagnostic) { d.Code = "NO_SUCH_CODE" }, "no code": func(d *model.Diagnostic) { d.Code = "" },
+		"wrong severity": func(d *model.Diagnostic) { d.Severity = model.SeverityInfo }, "no severity": func(d *model.Diagnostic) { d.Severity = "" },
+		"wrong influence": func(d *model.Diagnostic) { d.MayHideDependencies = !d.MayHideDependencies },
+		"no message":      func(d *model.Diagnostic) { d.Message = "" }, "blank message": func(d *model.Diagnostic) { d.Message = " \t" },
+	} {
+		early, late := failed("a.rpgle"), parsed("a.rpgle").found(model.DiagnosticSyntaxError)
+		change(&early.Diagnostics[0])
+		change(&late.Unit.Diagnostics[0])
+		for _, source := range []Source{early, late} {
+			if p, err := Resolve([]Source{source, parsed("b.rpgle")}, DefaultConfig()); err == nil || p != nil || !strings.Contains(err.Error(), "a.rpgle") {
+				t.Errorf("%s: got %+v and error %v", name, p, err)
+			}
+		}
+	}
+}
+
+// Diagnostics that differ only in a value that follows from the code cannot
+// both be right, whatever their order is.
+func TestContradictoryDiagnostics(t *testing.T) {
+	source := parsed("a.rpgle").found(model.DiagnosticSyntaxError)
+	right := source.Unit.Diagnostics[0]
+	wrong := right
+	wrong.MayHideDependencies = false
+	for _, diagnostics := range [][]model.Diagnostic{{right, wrong}, {wrong, right}} {
+		source.Unit.Diagnostics = diagnostics
+		if p, err := Resolve([]Source{source}, DefaultConfig()); err == nil || p != nil {
+			t.Errorf("got %+v and error %v", p, err)
+		}
+	}
+	source.Unit.Diagnostics = []model.Diagnostic{right, right}
+	if p := project(t, source); len(p.Diagnostics) != 1 {
+		t.Errorf("got %+v, want one diagnostic", p.Diagnostics)
+	}
+}
+
 func TestScopeAndLocation(t *testing.T) {
 	order := parsed("src/ORDER.sqlrpgle", "src/A.*", "src/A.*")
 	order.Unit.References[1].Scope = []string{"CALC"}

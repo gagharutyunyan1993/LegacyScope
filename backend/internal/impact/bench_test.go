@@ -32,7 +32,7 @@ func smallProject(int) (string, string) {
 func largeProject(size int) (string, string) {
 	l, programs := &lines{}, size/10
 	for i := range size {
-		l.depends(fmt.Sprintf("program:%d", i%programs), fmt.Sprintf("program:%d", i*7919%programs/(1+i/programs)))
+		l.depends(fmt.Sprintf("program:%d", i%programs), fmt.Sprintf("program:%d", int(int64(i)*7919%int64(programs))/(1+i/programs)))
 	}
 	return l.String(), "program:0"
 }

@@ -31,7 +31,7 @@ func project(nodes, edges int) Input {
 		in.Variables = append(in.Variables, model.Variable{ID: fmt.Sprintf("variable:P%d.V%d", i%programs, i), OwnerID: in.Programs[i%programs].ID})
 	}
 	for i := range edges {
-		d := dependency(1+i*7919%edges, in.Procedures[i%programs].ID, in.Programs[(i*31+1)%programs].ID)
+		d := dependency(1+int(int64(i)*7919%int64(edges)), in.Procedures[i%programs].ID, in.Programs[(i*31+1)%programs].ID)
 		switch i % 3 {
 		case 1:
 			d.Type, d.Target = model.DependencyReads, in.Tables[i%tables].ID

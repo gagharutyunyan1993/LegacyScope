@@ -25,7 +25,17 @@ func ObjectName(text string) *NameExpression {
 	return name
 }
 
-// FileName reads the name of a database file in the same way. The result is
+// ProcedureName reads the external name of a procedure. This is the whole text:
+// procedures have no library, and case and blanks count. The result is nil if
+// there are only blanks.
+func ProcedureName(text string) *NameExpression {
+	if strings.TrimSpace(text) == "" {
+		return nil
+	}
+	return &NameExpression{Kind: NameLiteral, Text: text}
+}
+
+// FileName reads the name of a database file in the same way as ObjectName. The result is
 // also nil for a member, as in FILE(MEMBER), and for a longer path.
 func FileName(text string) *NameExpression {
 	name := ObjectName(text)

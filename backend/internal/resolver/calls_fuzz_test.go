@@ -48,7 +48,7 @@ func FuzzCalls(f *testing.F) {
 			program = program[1:]
 			return int(b) % count
 		}
-		names, values := []string{"A", "B", "C", "D"}, []string{"A", "B", "x", "QCMDEXC"}
+		names, values := []string{"A", "B", "C", "D"}, []string{"A", "B", "x", "QCMDEXC", "", " ", "L/", "L/B"}
 		count := 1 + take(5)
 		files, built := make([]simpleFile, count), make([]declaring, count)
 		for i := range files {
@@ -99,6 +99,9 @@ func FuzzCalls(f *testing.F) {
 					files[i].unused = append(files[i].unused, built[i].add(0, model.Declaration{Kind: model.DeclarationProcedure, Name: d.name}))
 				}
 				continue
+			}
+			if d.kind != 'c' && (d.link == "" || strings.ContainsAny(d.link, " /")) {
+				d.link = "B" // the parser gives only valid names
 			}
 			link := &model.NameExpression{Kind: model.NameLiteral, Text: d.link}
 			if strings.IndexByte("ePQ", d.kind) >= 0 && take(3) == 0 {
@@ -289,6 +292,10 @@ func (s simpleResolver) externalName(d simpleDeclaration, at int, in string, use
 		return "", "UNKNOWN_SYMBOL"
 	case holder.kind != 'c':
 		return "", "DYNAMIC_CALL"
+	case holder.link == "" || holder.link == " " || holder.link == "L/" && d.kind == 'P':
+		return "", "UNSUPPORTED_SYNTAX"
+	case holder.link == "L/B" && d.kind == 'P':
+		return "B", ""
 	}
 	return holder.link, ""
 }

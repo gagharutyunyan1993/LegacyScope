@@ -68,20 +68,21 @@ func (p *parser) procedureName(parameters []lexer.Token, declared string) *model
 	if len(parameters) == 1 && strings.EqualFold(parameters[0].Lexeme, "*dclcase") {
 		return &model.NameExpression{Kind: model.NameLiteral, Text: strings.Clone(declared)}
 	}
-	return p.externalName(parameters)
+	name := p.externalName(parameters)
+	if name == nil || name.Kind != model.NameLiteral {
+		return name
+	}
+	return model.ProcedureName(name.Text)
 }
 
 var callingConventions = wordSet("*cl *cwiden *cnowiden")
 
 // externalName reads a character literal or the name of a variable or
 // constant, which can be a subfield: names.report. It returns nil for
-// everything else and for an empty literal.
+// everything else. A literal can be empty: the caller decides what a name is.
 func (p *parser) externalName(tokens []lexer.Token) *model.NameExpression {
 	if len(tokens) == 1 && tokens[0].Kind == lexer.TokenString {
-		if name := p.literalName(tokens[0]); name != nil && name.Text != "" {
-			return name
-		}
-		return nil
+		return p.literalName(tokens[0])
 	}
 	var name strings.Builder
 	for i, token := range tokens {

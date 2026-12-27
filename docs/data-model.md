@@ -444,7 +444,7 @@ Relations: refers to a source file and, if possible, to a place in it. A problem
 | `SYNTAX_ERROR` | ERROR | yes | A statement is malformed and was skipped, or a procedure has no `end-proc` |
 | `UNSUPPORTED_LANGUAGE` | INFO | yes | There is no parser for this language |
 | `UNSUPPORTED_FORMAT` | WARNING | yes | The program source is not fully free-form |
-| `UNSUPPORTED_SYNTAX` | WARNING | yes | A statement is not supported and was skipped, or the name of a file in it has a form that is not supported |
+| `UNSUPPORTED_SYNTAX` | WARNING | yes | A statement is not supported and was skipped, or the name of a program, procedure or file in it has a form that is not supported |
 | `UNSUPPORTED_SQL` | WARNING | yes | An SQL statement is not supported and was skipped |
 | `UNSUPPORTED_NATIVE_IO` | WARNING | yes | A database file is declared with `dcl-f`; its record operations are not analyzed |
 | `CONDITIONAL_COMPILATION` | INFO | no | Conditional directives are ignored and all branches are analyzed |

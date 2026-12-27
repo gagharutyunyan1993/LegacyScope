@@ -24,11 +24,11 @@ func TestPrototypes(t *testing.T) {
 	}, {
 		"external names that cannot be read",
 		"dcl-pr a extproc(*java:'java.lang.String':'trim') end-pr;\ndcl-pr b extpgm('A' + 'B') end-pr;\ndcl-pr c extpgm() end-pr;\ndcl-pr d extproc('') end-pr;\ndcl-pr e extpgm(x'F1') end-pr;\ndcl-pr f extpgm(*dclcase) end-pr;\n" +
-			"dcl-pr g extpgm(a(1)) end-pr;\ndcl-pr h extpgm(a b);\n  i ind;\nend-pr;\ndcl-pr j extproc('A':'B') end-pr;\ndcl-pr k extpgm(a.) end-pr;\ndcl-pr l extproc(*cl + 'x') end-pr;\ndcl-pr m extproc(*dclcase:'x') end-pr;",
+			"dcl-pr g extpgm(a(1)) end-pr;\ndcl-pr h extpgm(a b);\n  i ind;\nend-pr;\ndcl-pr j extproc('A':'B') end-pr;\ndcl-pr k extpgm(a.) end-pr;\ndcl-pr l extproc(*cl + 'x') end-pr;\ndcl-pr m extproc(*dclcase:'x') end-pr;\ndcl-pr n extproc('  ') end-pr;\ndcl-pr o extpgm('') end-pr;",
 		nil, []string{"UNSUPPORTED_SYNTAX@2-2 " + unsupportedExternalName, "UNSUPPORTED_SYNTAX@3-3 " + unsupportedExternalName, "UNSUPPORTED_SYNTAX@4-4 " + unsupportedExternalName, "UNSUPPORTED_SYNTAX@5-5 " + unsupportedExternalName,
 			"UNSUPPORTED_SYNTAX@6-6 " + unsupportedExternalName, "UNSUPPORTED_SYNTAX@7-7 " + unsupportedExternalName, "UNSUPPORTED_SYNTAX@8-8 " + unsupportedExternalName, "UNSUPPORTED_SYNTAX@9-9 " + unsupportedExternalName,
 			"UNSUPPORTED_SYNTAX@12-12 " + unsupportedExternalName, "UNSUPPORTED_SYNTAX@13-13 " + unsupportedExternalName,
-			"UNSUPPORTED_SYNTAX@14-14 " + unsupportedExternalName, "UNSUPPORTED_SYNTAX@15-15 " + unsupportedExternalName}, nil,
+			"UNSUPPORTED_SYNTAX@14-14 " + unsupportedExternalName, "UNSUPPORTED_SYNTAX@15-15 " + unsupportedExternalName, "UNSUPPORTED_SYNTAX@16-16 " + unsupportedExternalName, "UNSUPPORTED_SYNTAX@17-17 " + unsupportedExternalName}, nil,
 	}, {
 		"overloaded prototypes have no end", "dcl-pr format char(10) overload(formatDate : formatTime);\ndcl-s a ind;", []string{"VARIABLE A ind @3-3"},
 		[]string{"UNSUPPORTED_SYNTAX@2-2 Overloaded prototypes are not supported."}, nil,

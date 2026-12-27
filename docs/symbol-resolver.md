@@ -250,6 +250,7 @@ flowchart TD
     B -->|prototype| E{External name known?}
     E -->|only at run time| Y[DYNAMIC_CALL]
     E -->|symbol not declared| U
+    E -->|constant that is no name| S[UNSUPPORTED_SYNTAX]
     E -->|yes, program| P[Programs with this name]
     E -->|yes, procedure| Q[Procedures with this name]
     P --> N{How many?}
@@ -312,8 +313,9 @@ The external name of a prototype is a literal or a symbol:
 
 | Symbol | Result |
 |---|---|
-| Constant with a text | The text is used like a literal. For programs, everything up to the last `/` and blanks around the name are ignored |
-| Constant with another value, or with a program name that is empty | `DYNAMIC_CALL` |
+| Constant with a text | The text is used like a literal. For programs, everything up to the last `/` and blanks around the name are ignored. The name of a procedure is the whole text |
+| Constant with an empty text or only blanks, or for a program with nothing after the `/`, as in `'LIB/'` | `UNSUPPORTED_SYNTAX`: the text is known, but it is no name |
+| Constant that is not a character literal | `DYNAMIC_CALL` |
 | Variable, parameter, subfield (also as `names.report`) or anything else | `DYNAMIC_CALL`. Initial values and assignments are not evaluated |
 | Not declared | `UNKNOWN_SYMBOL` |
 
@@ -341,6 +343,8 @@ end-proc;
 If the copybook is included outside of the calling procedure, the constants of this procedure have no influence. If it is included at both places, the procedure comes first.
 
 A constant that only another procedure declares or includes is never used.
+
+The parser and the resolver read names with the same functions, `model.ObjectName` and `model.ProcedureName`. A literal that is no name is reported where the prototype is declared, and the prototype is left out, so its calls get `UNKNOWN_SYMBOL`. For a constant, the prototype is known, and each call gets the diagnostic. In both cases there is no `CALLS` and no external entity.
 
 Exported procedures with a symbolic name are resolved before any call, and only where they are declared: the search starts in the procedure itself. If the name cannot be found out, `externalName` stays `null` and the diagnostic is at the declaration of the procedure. It can still be called by its own name in its file.
 

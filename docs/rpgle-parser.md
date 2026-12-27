@@ -125,7 +125,7 @@ Literals keep their case. Blanks around the parts of a program name are removed.
 
 These forms get `UNSUPPORTED_SYNTAX`:
 
-- other external names, such as Java methods and expressions; the prototype is left out, and an exported procedure is kept without linkage
+- other external names, such as Java methods, expressions and literals that are empty or blank; the prototype is left out, and an exported procedure is kept without linkage
 - prototypes with `overload`
 - enumerations (`dcl-enum`), including their constants
 

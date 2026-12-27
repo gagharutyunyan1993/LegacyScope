@@ -2,6 +2,19 @@ package model
 
 import "testing"
 
+func TestProcedureNames(t *testing.T) {
+	for _, text := range []string{"calcTax", "Lib/Tax", "Lib/", " x ", "*LIBL/a", "表"} {
+		if got := ProcedureName(text); got == nil || *got != (NameExpression{Kind: NameLiteral, Text: text}) {
+			t.Errorf("%q: got %v", text, got)
+		}
+	}
+	for _, text := range []string{"", " ", "\t "} {
+		if got := ProcedureName(text); got != nil {
+			t.Errorf("%q: got %v", text, got)
+		}
+	}
+}
+
 func TestObjectAndFileNames(t *testing.T) {
 	for _, tt := range []struct{ text, object, file string }{
 		{"CUSTOMERS", "- CUSTOMERS", "- CUSTOMERS"},

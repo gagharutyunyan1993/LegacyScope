@@ -210,9 +210,6 @@ func TestDynamicCalls(t *testing.T) {
 		{"pointer to a procedure", a("dcl-s target pointer(*proc);\ndcl-pr p extproc(target) end-pr;\np();"), "A.rpgle:4 DYNAMIC_CALL"},
 		{"number", a("dcl-c TARGET 5;\n" + callIt), "A.rpgle:4 DYNAMIC_CALL"},
 		{"expression", a("dcl-c TARGET 'A' + 'B';\n" + callIt), "A.rpgle:4 DYNAMIC_CALL"},
-		{"empty text", a("dcl-c TARGET '';\n" + callIt), "A.rpgle:4 DYNAMIC_CALL"},
-		{"empty name of a procedure", a("dcl-c TARGET '';\ndcl-pr p extproc(TARGET) end-pr;\np();"), "A.rpgle:4 DYNAMIC_CALL"},
-		{"library without a program", a("dcl-c TARGET 'LIB/ ';\n" + callIt), "A.rpgle:4 DYNAMIC_CALL"},
 		{"subfield", a("dcl-ds names;\n  target char(10);\nend-ds;\n" + callIt), "A.rpgle:6 DYNAMIC_CALL"},
 		{"qualified subfield", a("dcl-ds names qualified;\n  target char(10);\nend-ds;\ndcl-pr p extpgm(names.target) end-pr;\np();"), "A.rpgle:6 DYNAMIC_CALL"},
 		{"subfield of a constant", a("dcl-c names 'A';\ndcl-pr p extpgm(names.target) end-pr;\np();"), "A.rpgle:4 DYNAMIC_CALL"},
@@ -233,6 +230,83 @@ func TestDynamicCalls(t *testing.T) {
 			t.Errorf("got %s, want %s", toJSON(t, calls.Diagnostics), tt[1])
 		}
 	}
+}
+
+// The text of a constant is known, so a call through it is not dynamic, even
+// if the text is no name.
+func TestInvalidExternalNames(t *testing.T) {
+	program := func(value string) []Source {
+		return a("dcl-c TARGET " + value + ";\ndcl-pr p extpgm(TARGET) end-pr;\np();\np();")
+	}
+	procedure := func(value string) []Source {
+		return a("dcl-c TARGET " + value + ";\ndcl-pr p extproc(TARGET) end-pr;\np();")
+	}
+	const twice = "A.rpgle:4 UNSUPPORTED_SYNTAX\nA.rpgle:5 UNSUPPORTED_SYNTAX"
+	const export = "\ndcl-proc x export; dcl-pi *n extproc(theName) end-pi; end-proc;\nx();"
+	checkCalls(t, []callCase{
+		{"empty program", program("''"), twice},
+		{"empty program in const", program("const('')"), twice},
+		{"blank program", program("'  '"), twice},
+		{"library without a program", program("'LIB/'"), twice},
+		{"library and blanks", program("'LIB/  '"), twice},
+		{"only a slash", program("'/'"), twice},
+		{"empty procedure", procedure("''"), "A.rpgle:4 UNSUPPORTED_SYNTAX"},
+		{"blank procedure", procedure("'  '"), "A.rpgle:4 UNSUPPORTED_SYNTAX"},
+
+		// Only names of programs have a library.
+		{"procedure with a slash", procedure("'Lib/'"), "A.rpgle:4 program:A -> procedure:Lib/ EXACT\nA.rpgle:4 UNKNOWN_PROCEDURE"},
+		{"procedure with blanks", procedure("' Tax '"), "A.rpgle:4 program:A -> procedure: Tax  EXACT\nA.rpgle:4 UNKNOWN_PROCEDURE"},
+
+		{"constant in a copybook", a("/copy b.rpgleinc\np();", source("b.rpgleinc", "dcl-c TARGET '';\ndcl-pr p extpgm(TARGET) end-pr;")), "A.rpgle:3 UNSUPPORTED_SYNTAX"},
+		{"constant of the including program", a("/copy b.rpgleinc\ndcl-c TARGET '';\np();", source("b.rpgleinc", "dcl-pr p extpgm(TARGET) end-pr;")), "A.rpgle:4 UNSUPPORTED_SYNTAX"},
+		{"never called", a("dcl-c TARGET '';\ndcl-pr p extpgm(TARGET) end-pr;"), ""},
+		{"empty export", a("dcl-c theName '';" + export), "A.rpgle:4 program:A -> procedure:A.X EXACT\nA.rpgle:3 UNSUPPORTED_SYNTAX"},
+		{"blank export", a("dcl-c theName ' ';" + export), "A.rpgle:4 program:A -> procedure:A.X EXACT\nA.rpgle:3 UNSUPPORTED_SYNTAX"},
+		{"export with a slash", a("dcl-c theName 'Lib/';"+export, source("B.rpgle", "dcl-pr q extproc('Lib/') end-pr;\nq();")), "A.rpgle:4 program:A -> procedure:A.X EXACT\nB.rpgle:3 program:B -> procedure:A.X EXACT"},
+	})
+	for _, tt := range [][2]string{
+		{"dcl-c TARGET 'LIB/';\ndcl-pr p extpgm(TARGET) end-pr;\np();", `"P" calls the program whose name is in "TARGET", but the text of this constant is not a supported name.`},
+		{"dcl-c TARGET '';\ndcl-proc x export; dcl-pi *n extproc(TARGET) end-pi; end-proc;", `The external name of procedure "X" is in "TARGET", but the text of this constant is not a supported name.`},
+	} {
+		if calls := call(t, a(tt[0])...); len(calls.Diagnostics) != 1 || calls.Diagnostics[0].Message != tt[1] || len(calls.Exports)+len(calls.Programs)+len(calls.Procedures) > 0 {
+			t.Errorf("got %s, want %s", toJSON(t, calls), tt[1])
+		}
+	}
+}
+
+// FuzzExternalNames checks that a text means the same program or procedure in
+// a literal and in a constant, or is not supported in both.
+func FuzzExternalNames(f *testing.F) {
+	for _, text := range []string{"PGM", "LIB/PGM", "*LIBL/pgm", " LIB / PGM ", "", " ", "/", "LIB/", "a'b", "sendMail", "größe", "A.B"} {
+		f.Add(text, true)
+		f.Add(text, false)
+	}
+	f.Fuzz(func(t *testing.T, text string, isProgram bool) {
+		if len(text) > 100 || strings.ContainsAny(text, "\r\n") {
+			return
+		}
+		quoted, keyword := "'"+strings.ReplaceAll(text, "'", "''")+"'", "extproc"
+		if isProgram {
+			keyword = "extpgm"
+		}
+		meaning := func(code string) string {
+			file := source("X.rpgle", code)
+			calls := call(t, file)
+			targets := ""
+			for _, d := range calls.Dependencies {
+				targets += d.Target
+			}
+			isUnsupported := slices.ContainsFunc(slices.Concat(file.Unit.Diagnostics, calls.Diagnostics), func(d model.Diagnostic) bool { return d.Code == model.DiagnosticUnsupportedSyntax })
+			if isUnsupported == (targets != "") {
+				t.Fatalf("%q: targets %q and diagnostics %s", code, targets, toJSON(t, calls.Diagnostics))
+			}
+			return targets
+		}
+		literal, constant := meaning("dcl-pr p "+keyword+"("+quoted+") end-pr;\np();"), meaning("dcl-pr p "+keyword+"(NAME) end-pr;\np();\ndcl-c NAME "+quoted+";")
+		if literal != constant {
+			t.Fatalf("%q: the literal means %q, the constant %q", text, literal, constant)
+		}
+	})
 }
 
 func TestCommandPrograms(t *testing.T) {

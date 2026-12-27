@@ -137,20 +137,18 @@ func (r *callResolver) externalName(s *symbol, from *scope, start string) (strin
 	if holder == nil {
 		return "", &problem{model.DiagnosticUnknownSymbol, fmt.Sprintf("%s is in \"%s\", but \"%s\" is not declared.", start, s.LinkageName.Text, first)}
 	}
-	name := ""
-	if s.LinkageName.Text == first && holder.Value != nil {
-		name = holder.Value.Text
-		if *s.Linkage == model.LinkageProgram {
-			name = "" // without the library, and only if there is a name
-			if program := model.ObjectName(holder.Value.Text); program != nil {
-				name = program.Text
-			}
-		}
-	}
-	if name == "" {
+	if s.LinkageName.Text != first || holder.Value == nil {
 		return "", &problem{model.DiagnosticDynamicCall, fmt.Sprintf("%s is in \"%s\". This name is known only at run time.", start, s.LinkageName.Text)}
 	}
-	return name, nil
+	read := model.ProcedureName
+	if *s.Linkage == model.LinkageProgram {
+		read = model.ObjectName // the library is not used
+	}
+	name := read(holder.Value.Text)
+	if name == nil {
+		return "", &problem{model.DiagnosticUnsupportedSyntax, fmt.Sprintf("%s is in \"%s\", but the text of this constant is not a supported name.", start, first)}
+	}
+	return name.Text, nil
 }
 
 // resolveExports finds the external names of exported procedures that are

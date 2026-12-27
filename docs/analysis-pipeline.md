@@ -263,7 +263,7 @@ The report must be [the same on every computer](#determinism), so its diagnostic
 - `Path` is relative to the project directory, as in the report.
 - The callback is called while the files are processed, in their order, and the analysis waits for it. If a fatal error follows, there can have been notices before.
 - It cannot change the settings of the analysis, which are [copied before the first call](architecture.md#analysis-pipeline), or the data of the analysis. It can still change the world outside: if it changes files that have not been read yet, the analysis reads the changed files.
-- If it panics, the panic reaches the caller of `Analyze`.
+- If it panics, the panic reaches the caller of `Analyze`, like every panic outside of a parser.
 - A notice never contains source text, the value of a panic, a stack trace or an absolute path.
 
 ### Safe reasons
@@ -375,7 +375,7 @@ Only these conditions stop a run:
 - the impact target does not exist, except for the [columns described above](#8-analyze-impact), or has an unsupported type
 - the report cannot be written, the output file exists and may not be replaced, or the output path is one of the analyzed files
 - the project name, impact target or analyzer version is not valid UTF-8, or a given name or target is empty
-- an internal error occurs outside the parsing of a single file
+- an internal error occurs outside the parsing of a single file; `Analyze` then panics, and the program ends as described in [Internal errors](cli.md#internal-errors)
 
 A project without supported files is not an error. Its report still lists every recognized file. For a project that contains only `PAYMENT.cbl`:
 

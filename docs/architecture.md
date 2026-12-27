@@ -207,7 +207,9 @@ There are two kinds of errors:
 - **Diagnostics** describe problems in the analyzed code. They are part of the report, and the analysis continues.
 - **Fatal errors** mean that no meaningful report can be produced. They stop the run with a message and a non-zero exit code.
 
-A panic of a parser is a diagnostic, because it concerns only one file. Any other panic is a mistake in LegacyScope or in the callback of the caller, and is not caught.
+A panic of a parser is a diagnostic, because it concerns only one file. Any other panic is a mistake in LegacyScope or in the callback of the caller. No package under `internal/` catches it, neither `pipeline.Analyze` nor `cli.Run`, so tests and other callers see it. Only the program in `cmd/legacyscope` does: it ends with [exit code 1](cli.md#internal-errors) and shows the line that failed, but never the value of the panic or a stack trace.
+
+This protects one goroutine, so code that starts goroutines must handle their panics itself. Fatal errors of the Go runtime, such as a stack overflow, cannot be caught.
 
 ## Code layout
 
@@ -215,9 +217,10 @@ The core is written in Go; [ADR-001](adr/001-go-implementation.md) explains why.
 
 | Directory in `backend/` | Contents |
 |---|---|
-| `cmd/legacyscope/` | Entry point; only passes arguments and streams to `cli`, and turns a closed pipe into an ordinary error |
+| `cmd/legacyscope/` | Entry point; only passes arguments and streams to `cli`, and turns a closed pipe and a [panic](#error-policy) into ordinary errors |
 | `internal/cli/` | Command line: arguments, help, messages and exit codes. It calls `pipeline` and then `report`, and does nothing with files itself. See [Command line](cli.md) |
 | `internal/version/` | Application and schema versions |
+| `internal/failure/` | Finds the line of LegacyScope that led to a panic |
 | `internal/model/` | Entities and intermediate representation |
 | `internal/scanner/` | Source Scanner |
 | `internal/lexer/` | Splits source text into tokens for the parsers; see [Lexer](lexer.md) |
@@ -233,11 +236,12 @@ The core is written in Go; [ADR-001](adr/001-go-implementation.md) explains why.
 
 Import rules:
 
-- `model` and `version` import no other package of the project.
+- `model`, `version` and `failure` import no other package of the project.
 - `scanner`, `lexer`, `parser`, `resolver`, `graph` and `report` import `model` if they need it, but not each other. There are two exceptions inside the parser: `parser/rpgle` imports `lexer` and `parser/sql`, and `parser/sql` imports `lexer`.
 - `impact` imports `model` and `graph`.
 - `pipeline` connects the components. Only `cli` imports `pipeline`.
 - `cli` imports only `pipeline`, `report`, `model` and `version`.
+- `cmd/legacyscope` imports only `cli`, `failure` and `version`.
 - `os.Exit` is called only in `cmd/legacyscope`. All other code returns errors or exit codes.
 
 ## Adding a language

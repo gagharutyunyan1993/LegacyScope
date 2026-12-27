@@ -111,7 +111,7 @@ After the first failure, the writer is not called again. It is never closed.
 
 | Mode | Existing file | Last step |
 |---|---|---|
-| `CreateOnly`, the zero value | Error `fs.ErrExist`; the file is not changed | Hard link, then the temporary name is removed |
+| `CreateOnly`, the zero value | Error; the file is not changed | Hard link, then the temporary name is removed |
 | `Overwrite` | Replaced | Rename |
 
 An unknown mode is an error.
@@ -144,6 +144,17 @@ A check followed by a rename is not enough for `CreateOnly`: a file that appears
 - **File systems without hard links**, such as FAT, do not support `CreateOnly`. This is an error, and no report is created. `WriteFile` never falls back to a rename. `Overwrite` works there.
 - **If the temporary name cannot be removed after the link**, the report stays, because it is complete. The error is then `ErrTemporaryFileLeft` and contains the reason, so a caller can tell this case from a missing report. The temporary name can be deleted by hand; the report is not affected.
 
+### Existing files
+
+In the mode `CreateOnly`, `errors.Is(err, fs.ErrExist)` is true whenever the name is taken. There are two cases:
+
+| Error | Meaning |
+|---|---|
+| `ErrWouldOverwrite`, which is also an `fs.ErrExist` | A check has seen an ordinary file that `Overwrite` would replace. Only the mode forbids it |
+| `fs.ErrExist` alone | The hard link failed because something took the name after the last check. It can be a file, a directory, a link or a source file |
+
+A caller may recommend to overwrite only for `ErrWouldOverwrite`. A directory, a link, a read-only file or a source file that a check has seen gives its own error, which is no `fs.ErrExist`.
+
 ### Output path
 
 A relative path begins at the current directory, not at the project. The report can be inside or outside of the project and needs no particular extension.
@@ -151,7 +162,7 @@ A relative path begins at the current directory, not at the project. The report 
 | Path | Result |
 |---|---|
 | New file in an existing directory | Created |
-| Existing regular file that is no source file | `CreateOnly`: error. `Overwrite`: replaced |
+| Existing regular file that is no source file | `CreateOnly`: error `ErrWouldOverwrite`. `Overwrite`: replaced |
 | Report in a directory that is reached through a link | Written there |
 | Path that is not valid UTF-8 | Error on every platform |
 | Empty path, directory, or path that ends with a separator | Error |

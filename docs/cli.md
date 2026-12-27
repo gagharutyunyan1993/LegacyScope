@@ -82,6 +82,7 @@ Help, the version and invalid arguments never start an analysis or create a file
 | Report with `--output` | Empty | Empty, or [warnings](#warnings) | 0 |
 | Help, version | The text | Empty | 0 |
 | [Fatal error](#errors) | Empty | Warnings, then the error | 1 |
+| [Internal error](#internal-errors) | Usually empty | Warnings, then the error | 1 |
 | Standard output cannot be written | Possibly the beginning of the text | The error | 1 |
 | Invalid arguments | Empty | The error | 2 |
 
@@ -96,14 +97,14 @@ If standard output cannot be written, for example because its reader has ended, 
 | Exit code | Meaning |
 |---|---|
 | 0 | The report, the help or the version was written |
-| 1 | [Fatal error](analysis-pipeline.md#fatal-errors): there is no complete report |
+| 1 | [Fatal error](analysis-pipeline.md#fatal-errors) or [internal error](#internal-errors): the command was not completed |
 | 2 | Invalid command-line arguments; nothing was analyzed |
 
-A defect of LegacyScope that stops the whole program shows a Go stack trace, which starts with `panic:` or `fatal error:`. The Go runtime then ends the process with exit code 2.
+If a parser fails in one file, the analysis of the other files continues. The report then contains `PARSER_FAILURE`, and the exit code is 0.
 
 ## Messages
 
-Every warning and every reason of an error is one line. Control characters, line separators, characters for the text direction and invalid bytes are shown as in `\n`, `\x1b` and `\u202e`, so that the name of a file cannot imitate a message or control the terminal. All other characters are kept.
+Every warning and every reason of an error is one line; advice or details can follow in lines of their own. Control characters, line separators, characters for the text direction and invalid bytes are shown as in `\n`, `\x1b` and `\u202e`, so that the name of a file cannot imitate a message or control the terminal. All other characters are kept.
 
 Messages can contain text of the operating system, in its language. Programs should use the exit code and the report instead.
 
@@ -148,6 +149,23 @@ legacyscope analyze: missing argument <project>
 Run 'legacyscope analyze --help' for usage.
 ```
 
+### Internal errors
+
+A defect of LegacyScope can stop the whole program. The exit code is 1, and the message contains what is needed to report the defect:
+
+```text
+legacyscope: internal error: unexpected failure
+LegacyScope version: 0.1.0-dev
+Location: resolver/project.go:42
+```
+
+`Location` is the line of LegacyScope that failed. It is missing if it is not known. The message contains no stack trace and not the value of the failure, because these can contain local paths and parts of the analyzed sources.
+
+- Standard output can already contain a part of a report, but never the message.
+- An existing report file is not damaged. A [temporary file](json-report.md#temporary-files) can stay.
+
+Go does not allow a program to catch every failure. After a stack overflow, a lack of memory, another fatal error of the Go runtime or a failure in another goroutine, the runtime itself ends the process. It prints a stack trace that starts with `fatal error:` or `panic:`, and the exit code is usually 2. LegacyScope starts no goroutines of its own.
+
 ## Report files
 
 `--output` creates a new file. An existing file is only replaced with `--overwrite`, and only after the new report is complete, so a failed run never damages it:
@@ -161,11 +179,18 @@ Run 'legacyscope analyze --help' for usage.
 | Link, read-only file or directory | Error | Error |
 | File in a directory that does not exist | Error | Error |
 
-If `--overwrite` would help, the error says so:
+If only `--overwrite` is missing, the error says so. All other rules have then been checked:
 
 ```text
 legacyscope: report file "analysis.json" already exists.
 Use --overwrite to replace it.
+```
+
+Something can also take the name while the report is written, directly before the report gets it. It is then not known whether it is a file, a directory or a source file, so the error gives other advice:
+
+```text
+legacyscope: report file "analysis.json" already exists.
+Check the destination and try again.
 ```
 
 LegacyScope does not look into an existing file to find out whether it is a report. Redirecting with `>` has no such protection: the shell empties the file before LegacyScope starts, even if it is a source file. All rules are in [Report files](json-report.md#report-files).

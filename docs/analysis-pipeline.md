@@ -225,6 +225,8 @@ The result shows what **may** be affected. It does not check whether a particula
 
 The report is [written](json-report.md) in the [canonical JSON format](data-model.md#json-format). The order of the lists and the numbers of dependencies and diagnostics come from [stage 6](#6-resolve-references) and are not changed.
 
+A report file is first written under a temporary name and then replaces the old one, so an error never leaves a damaged report. The output path must not be one of the files in the report, whatever way leads to it. The rules are in [Report files](json-report.md#report-files).
+
 ## Special cases
 
 | Case | Dependency | Diagnostic |

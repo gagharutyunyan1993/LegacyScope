@@ -54,7 +54,7 @@ legacyscope --help
 legacyscope --version
 ```
 
-`analyze` and `impact` write the same report. `impact` also fills the `impact` field. `--name` sets the project name in the report; without it the name is `null`. Without `--output` the report goes to standard output; messages always go to standard error.
+`analyze` and `impact` write the same report. `impact` also fills the `impact` field. `--name` sets the project name in the report; without it the name is `null`. Without `--output` the report goes to standard output; messages always go to standard error. With `--output`, an existing file is replaced only after the new report is complete, and the analyzed files are [protected](json-report.md#protected-source-files).
 
 - Options can be given before or after the project. A value follows its option as the next argument or after `=`. A value that starts with `--` needs the form with `=`.
 - After `--`, the next argument is the project even if it starts with a dash.

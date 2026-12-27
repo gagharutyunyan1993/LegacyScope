@@ -2,7 +2,7 @@
 
 An open, local-first analyzer for understanding and modernizing legacy enterprise codebases.
 
-> **Status:** early development. The command line exists, and so do the parts that parse RPGLE sources, resolve them into entities and dependencies, build the dependency graph, analyze the impact of a change and write the JSON report. They are not connected to each other or to the command line yet.
+> **Status:** early development. The command line exists, and so do the parts that parse RPGLE sources, resolve them into entities and dependencies, build the dependency graph, analyze the impact of a change and write the JSON report without risk for the analyzed files. They are not connected to each other or to the command line yet.
 
 ## What it will do
 
@@ -50,7 +50,7 @@ This creates the executable `legacyscope` (`legacyscope.exe` on Windows) in `bac
 - [Symbol resolver](docs/symbol-resolver.md): included files, roles of files, programs, procedures, variables, the symbol table, calls, tables and the resolved project
 - [Dependency graph](docs/dependency-graph.md): nodes, edges, ownership, queries and checks
 - [Impact analysis](docs/impact-analysis.md): targets, reverse search, choice of the path and completeness
-- [JSON report](docs/json-report.md): canonical format, text, errors and performance
+- [JSON report](docs/json-report.md): canonical format, errors, and safe replacement of report files
 - [MVP scope](docs/mvp-scope.md): what the first version supports
 - [Architecture decisions](docs/adr/): why the project is built the way it is
 - [Reference samples](samples/rpgle/README.md): RPGLE projects with expected analysis results

@@ -28,7 +28,7 @@ func noError(t testing.TB, err error) {
 
 func registry(t testing.TB) *parser.Registry {
 	t.Helper()
-	r, err := newRegistry()
+	r, err := parser.NewRegistry(languages()...)
 	noError(t, err)
 	return r
 }

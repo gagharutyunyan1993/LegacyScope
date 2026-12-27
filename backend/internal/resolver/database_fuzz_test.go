@@ -124,6 +124,10 @@ func FuzzDatabase(f *testing.F) {
 					from := take(3)
 					to := from + 1 + take(3-from)
 					reference.TargetKind, reference.CandidateTables = model.TargetColumn, shared[from:to]
+					if take(2) == 1 { // the same tables, but another list
+						reference.CandidateTables = slices.Clone(shared[from:to])
+						slices.Reverse(reference.CandidateTables)
+					}
 					use.column, use.tables = []string{"C", "D"}[take(2)], pool[from:to]
 					reference.Name = literal("", use.column)
 				case 4: // a structure with a table, which can be a duplicate

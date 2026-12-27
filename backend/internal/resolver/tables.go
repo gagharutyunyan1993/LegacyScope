@@ -18,6 +18,8 @@ type table struct {
 	outcome *outcome // of a reference to the table; nil if there was none yet
 }
 
+func byID(a, b *table) int { return cmp.Compare(a.id, b.id) }
+
 // tableIndex contains all tables of the project.
 type tableIndex struct {
 	byID map[string]*table
@@ -46,7 +48,7 @@ func (x *tableIndex) add(name *model.NameExpression) *table {
 // name and all tables that have the name in a schema: the code does not say
 // where the name leads to at run time.
 func (x *tableIndex) complete() {
-	slices.SortFunc(x.all, func(a, b *table) int { return cmp.Compare(a.id, b.id) })
+	slices.SortFunc(x.all, byID)
 	inSchemas := map[string][]*table{}
 	for _, t := range x.all {
 		if t.schema != nil {
@@ -57,7 +59,7 @@ func (x *tableIndex) complete() {
 		t.matches = []*table{t}
 		if t.schema == nil && len(inSchemas[t.name]) > 0 {
 			t.matches = append(t.matches, inSchemas[t.name]...)
-			slices.SortFunc(t.matches, func(a, b *table) int { return cmp.Compare(a.id, b.id) })
+			slices.SortFunc(t.matches, byID)
 		}
 	}
 }

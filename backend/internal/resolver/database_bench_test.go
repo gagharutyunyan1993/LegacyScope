@@ -140,10 +140,22 @@ func listOf(count int, separator string, part func(i int) string) string {
 	return strings.Join(parts, separator)
 }
 
+// inSchemas deletes from the table T in the given number of schemas.
+func inSchemas(count int) string {
+	return listOf(count, "\n", func(i int) string { return fmt.Sprintf("exec sql delete from S%d.T;", i) })
+}
+
 // repeatedColumn names one column as often as there are tables.
 func repeatedColumn(count int) []Source {
 	return []Source{source("ORDER.rpgle", "exec sql select "+listOf(count, ", ", func(int) string { return "STATUS" })+
 		" into :r from "+listOf(count, ", ", func(i int) string { return fmt.Sprintf("T%d", i) })+";")}
+}
+
+// manyAliases reads a column of one table through many aliases. The table is
+// also used in as many schemas.
+func manyAliases(count int) []Source {
+	return []Source{source("ORDER.rpgle", "exec sql select "+listOf(count, ", ", func(i int) string { return fmt.Sprintf("A%d.STATUS", i) })+
+		" into :r from "+listOf(count, ", ", func(i int) string { return fmt.Sprintf("T A%d", i) })+";\n"+inSchemas(count))}
 }
 
 var databaseProjects = []struct {
@@ -153,7 +165,7 @@ var databaseProjects = []struct {
 }{
 	{"Small", 1, smallDatabase}, {"ManyTables", 10000, manyTables}, {"RepeatedReferences", 100000, repeatedReferences}, {"ManySchemas", 10000, manySchemas},
 	{"NativeFiles", 10000, nativeFiles}, {"ManyColumns", 100000, manyColumns}, {"AmbiguousColumns", 100, ambiguousColumns}, {"SharedCandidates", 100000, sharedCandidates},
-	{"RepeatedColumn", 10000, repeatedColumn},
+	{"RepeatedColumn", 10000, repeatedColumn}, {"ManyAliases", 1000, manyAliases},
 }
 
 func BenchmarkDatabase(b *testing.B) {

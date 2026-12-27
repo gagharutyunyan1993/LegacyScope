@@ -1,6 +1,7 @@
 package resolver
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -43,6 +44,23 @@ func TestColumns(t *testing.T) {
 		// Another statement that names the column with one of the tables proves nothing.
 		{"known from another statement", a("exec sql select A.X into :x from A;\nexec sql select X into :x from A join B on 1 = 1;"),
 			lines("2 READS column:A.X EXACT\n2 READS table:A EXACT\n3 READS column:A.X AMBIGUOUS\n3 READS column:B.X AMBIGUOUS\n3 READS table:A EXACT\n3 READS table:B EXACT\n3 AMBIGUOUS_REFERENCE")},
+	})
+}
+
+// Lists with the same tables share one result, but only if nothing else differs.
+func TestAliases(t *testing.T) {
+	checkDatabase(t, []databaseCase{
+		{"one table", a("exec sql select A.X, B.X, C.X into :r from T A, T B, T C;"), lines("2 READS column:T.X EXACT\n2 READS table:T EXACT")},
+		{"names of columns", a("exec sql select A.X, B.\"x\", C.Y into :r from T A, T B, T C;"), lines("2 READS column:T.X EXACT\n2 READS column:T.x EXACT\n2 READS column:T.Y EXACT\n2 READS table:T EXACT")},
+		{"case and schema", a("exec sql select A.X, B.X, C.X into :r from S.T A, \"s\".T B, S.\"t\" C;"),
+			lines("2 READS column:S.T.X EXACT\n2 READS column:s.T.X EXACT\n2 READS column:S.t.X EXACT\n2 READS table:S.T EXACT\n2 READS table:s.T EXACT\n2 READS table:S.t EXACT")},
+		{"names with dots", a("exec sql select A.X, B.X into :r from \"A.B\".C A, A.\"B.C\" B;"), lines("2 READS column:A%2EB.C.X EXACT\n2 READS column:A.B%2EC.X EXACT\n2 READS table:A%2EB.C EXACT\n2 READS table:A.B%2EC EXACT")},
+		{"with and without a schema", a("exec sql select A.X, B.X into :r from S.T A, T B;"),
+			lines("2 READS column:S.T.X EXACT\n2 READS column:T.X AMBIGUOUS\n2 READS table:S.T EXACT\n2 READS table:T AMBIGUOUS\n2 AMBIGUOUS_REFERENCE\n2 AMBIGUOUS_REFERENCE")},
+		{"places and types", a("exec sql select A.X into :r from T A, T B where B.X = 1;\nexec sql select B.X into :r from T A, T B;"),
+			lines("2 READS column:T.X EXACT\n2 READS table:T EXACT\n2 REFERENCES column:T.X EXACT\n3 READS column:T.X EXACT\n3 READS table:T EXACT")},
+		{"other order of tables", a("exec sql select X into :r from T, U;\nexec sql select X into :r from U, T, U;"),
+			lines("2 READS column:T.X AMBIGUOUS\n2 READS column:U.X AMBIGUOUS\n2 READS table:T EXACT\n2 READS table:U EXACT\n3 READS column:T.X AMBIGUOUS\n3 READS column:U.X AMBIGUOUS\n3 READS table:U EXACT\n3 READS table:T EXACT\n2 AMBIGUOUS_REFERENCE\n3 AMBIGUOUS_REFERENCE")},
 	})
 }
 
@@ -117,5 +135,51 @@ func TestSharedCandidates(t *testing.T) {
 5 AMBIGUOUS_REFERENCE`)
 	if got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// Different lists of the same tables have one value, and no others do.
+func TestOwners(t *testing.T) {
+	index, columns := newTableIndex(), newColumnIndex()
+	ownersOf := func(names ...model.NameExpression) *owners {
+		var named []*table
+		for i := range names {
+			named = append(named, index.add(&names[i]))
+		}
+		return columns.ownersOf(named)
+	}
+	T, U, V := literal("", "T"), literal("", "U"), literal("", "V")
+	different := []*owners{
+		ownersOf(T), ownersOf(U), ownersOf(T, U), ownersOf(T, V), ownersOf(U, V), ownersOf(T, U, V),
+		ownersOf(literal("", "t")), ownersOf(literal("S", "T")), ownersOf(literal("s", "T")), ownersOf(literal("", "S.T")),
+		ownersOf(literal("A.B", "C")), ownersOf(literal("A", "B.C")), ownersOf(literal("", "T,U")), ownersOf(T, literal("S", "T")),
+	}
+	for i, o := range different {
+		if slices.Index(different, o) != i {
+			t.Errorf("%d and %d are the same", slices.Index(different, o), i)
+		}
+	}
+	for i, o := range []*owners{ownersOf(T, T), ownersOf(U), ownersOf(U, T), ownersOf(V, T), ownersOf(V, U, V), ownersOf(U, V, T, U)} {
+		if o != different[i] {
+			t.Errorf("%d: the same tables have another value", i)
+		}
+	}
+}
+
+func TestManyAliases(t *testing.T) {
+	for _, n := range []int{1, 2, 30, 1000} {
+		files, entities := builtEntities(t, manyAliases(n))
+		result := ResolveDatabase(files, entities)
+		got := map[string]int{"tables": len(result.Tables), "columns": len(result.Columns), "dependencies": len(result.Dependencies)}
+		for _, d := range result.Dependencies {
+			got[string(d.Type)+" "+string(d.Resolution)]++
+		}
+		for _, d := range result.Diagnostics {
+			got[string(d.Code)]++
+		}
+		want := map[string]int{"tables": n + 1, "columns": n + 1, "dependencies": 3*n + 2, "READS AMBIGUOUS": 2 * (n + 1), "DELETES EXACT": n, "AMBIGUOUS_REFERENCE": 2}
+		if !maps.Equal(got, want) {
+			t.Errorf("%d aliases: got %v, want %v", n, got, want)
+		}
 	}
 }

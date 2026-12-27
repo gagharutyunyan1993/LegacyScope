@@ -9,17 +9,25 @@ import (
 	"legacyscope/internal/model"
 )
 
-// owners are the tables that can own some columns of a statement.
+// owners are the tables that can own a column. There is only one value for the
+// same tables, however many lists name them: a statement can contain hundreds
+// of aliases of one table.
 type owners struct {
-	named  []*table // as the code names them
-	tables []*table // all that the names can mean, sorted by identifier; nil if this is not known yet
+	named  []*table // as the code names them, sorted by identifier
+	tables []*table // all that the names can mean, sorted in the same way; nil if this is not known yet
 }
 
-// ownersKey identifies a list of candidate tables. Many columns share one
+// candidateList identifies a list of candidate tables. Many columns share one
 // list, so its content is read only once.
-type ownersKey struct {
+type candidateList struct {
 	first *model.NameExpression
 	count int
+}
+
+// oneMore leads from some tables to these tables and one more.
+type oneMore struct {
+	before *owners // nil if there is no other table
+	table  *table
 }
 
 type columnOf struct {
@@ -29,29 +37,51 @@ type columnOf struct {
 
 // columnIndex contains all columns of the project.
 type columnIndex struct {
-	owners   map[ownersKey]*owners
+	lists    map[candidateList]*owners
+	owners   map[oneMore]*owners
 	outcomes map[columnOf]*outcome
 	known    map[string]bool // identifiers
 	all      []model.DatabaseColumn
 }
 
 func newColumnIndex() *columnIndex {
-	return &columnIndex{owners: map[ownersKey]*owners{}, outcomes: map[columnOf]*outcome{}, known: map[string]bool{}}
+	return &columnIndex{lists: map[candidateList]*owners{}, owners: map[oneMore]*owners{}, outcomes: map[columnOf]*outcome{}, known: map[string]bool{}}
 }
 
 // readColumn finds the candidate tables of a reference to a column.
 func (r *databaseResolver) readColumn(from *scope, reference *model.Reference) databaseUse {
 	candidates := reference.CandidateTables
-	key := ownersKey{&candidates[0], len(candidates)}
-	o := r.columns.owners[key]
+	key := candidateList{&candidates[0], len(candidates)}
+	o := r.columns.lists[key]
 	if o == nil {
-		o = &owners{}
+		named := make([]*table, len(candidates))
 		for i := range candidates {
-			o.named = append(o.named, r.tables.add(&candidates[i]))
+			named[i] = r.tables.add(&candidates[i])
 		}
-		r.columns.owners[key] = o
+		o = r.columns.ownersOf(named)
+		r.columns.lists[key] = o
 	}
 	return databaseUse{Reference: reference, from: from, owners: o}
+}
+
+// ownersOf returns the only value for the given tables. Their order and
+// repetitions do not matter. The list is changed.
+//
+// The tables are compared one after the other, and not by a text with all
+// their names, which could be equal for different tables.
+func (x *columnIndex) ownersOf(named []*table) *owners {
+	slices.SortFunc(named, byID)
+	named = slices.Compact(named)
+	var o *owners
+	for i, t := range named {
+		key := oneMore{o, t}
+		o = x.owners[key]
+		if o == nil {
+			o = &owners{named: named[:i+1]}
+			x.owners[key] = o
+		}
+	}
+	return o
 }
 
 // meaning returns the outcome of a reference to a column. Every table that
@@ -100,7 +130,7 @@ func matchesOf(named []*table) []*table {
 			}
 		}
 	}
-	slices.SortFunc(tables, func(a, b *table) int { return cmp.Compare(a.id, b.id) })
+	slices.SortFunc(tables, byID)
 	return tables
 }
 

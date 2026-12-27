@@ -13,10 +13,9 @@ type Database struct {
 	Diagnostics  []model.Diagnostic // in the same order
 }
 
-// ResolveDatabase finds out which tables and columns the references in
-// the files mean. The
-// arguments are the results of ResolveIncludes and of BuildEntities for the
-// same project. They are not changed.
+// ResolveDatabase finds out which tables and columns the references in the
+// files mean. The arguments are the results of ResolveIncludes and of
+// BuildEntities for the same project. They are not changed.
 func ResolveDatabase(files *Result, entities *Entities) *Database {
 	r := &databaseResolver{lookup: newLookup(files, entities.symbols), tables: newTableIndex(), columns: newColumnIndex(), found: &findings{}, repeated: map[repetition]bool{}}
 	// A name without a schema can mean a table in a later file, so all tables

@@ -457,7 +457,7 @@ Within one source, two references of the same type to the same target with the s
 
 ### Performance of tables and columns
 
-Time and memory grow in proportion to the number of references and of dependencies. All tables with a name are found with one map lookup. A list of candidates that many columns share is read once, and the same column with the same candidates is worked out once. The result itself can be large: 100 columns with 100 candidates each are 10,000 dependencies. This is checked by `TestTimeOfDatabase` and `BenchmarkDatabase`.
+Time and memory grow in proportion to the number of references and of dependencies. All tables with a name are found with one map lookup. A list of candidates that many columns share is read once. Lists with the same tables, as for the aliases in `FROM T A, T B`, count as one, and the same column with the same candidates is worked out once. The result itself can be large: 100 columns with 100 candidates each are 10,000 dependencies. This is checked by `TestTimeOfDatabase` and `BenchmarkDatabase`.
 
 ## Limitations
 

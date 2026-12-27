@@ -158,6 +158,58 @@ func BenchmarkOutgoing(b *testing.B) {
 	benchmarkLookup(b, proceduresOf, func(g *Graph, id string) int { return len(g.Outgoing(id)) })
 }
 
+// manyMembers has a program with procedures and a table with columns.
+func manyMembers(count int) Input {
+	in := project(1, 0)
+	in.Procedures, in.Columns = nil, nil
+	for i := range count {
+		in.Procedures = append(in.Procedures, model.Procedure{ID: fmt.Sprintf("procedure:%d", i), OwnerID: new(in.Programs[0].ID)})
+		in.Columns = append(in.Columns, model.DatabaseColumn{ID: fmt.Sprintf("column:%d", i), TableID: in.Tables[0].ID})
+	}
+	return in
+}
+
+// BenchmarkOtherMembers asks for members that such an owner cannot have.
+func BenchmarkOtherMembers(b *testing.B) {
+	for _, count := range []int{1000, 10000, 100000} {
+		in := manyMembers(count)
+		g := build(b, in)
+		b.Run(fmt.Sprintf("Columns/members=%d", count), func(b *testing.B) {
+			for b.Loop() {
+				g.Columns(in.Programs[0].ID)
+			}
+		})
+		b.Run(fmt.Sprintf("Procedures/members=%d", count), func(b *testing.B) {
+			for b.Loop() {
+				g.Procedures(in.Tables[0].ID)
+			}
+		})
+	}
+}
+
+// The time of an empty answer must not depend on the number of other members.
+// Going through all of them takes hundreds of milliseconds here.
+func TestTimeOfOtherMembers(t *testing.T) {
+	in := manyMembers(100000)
+	g := build(t, in)
+	if len(g.Procedures(in.Programs[0].ID)) != 100000 || len(g.Columns(in.Tables[0].ID)) != 100000 {
+		t.Fatal("the members are missing")
+	}
+	best := time.Hour
+	for range 5 {
+		start := time.Now()
+		for range 1000 {
+			if len(g.Columns(in.Programs[0].ID))+len(g.Procedures(in.Tables[0].ID)) != 0 {
+				t.Fatal("got members of another kind")
+			}
+		}
+		best = min(best, time.Since(start))
+	}
+	if best > 50*time.Millisecond {
+		t.Errorf("1000 empty answers of each kind take %s", best)
+	}
+}
+
 // TestTimeOfBuild finds projects whose time grows faster than their size.
 func TestTimeOfBuild(t *testing.T) {
 	const factor = 8

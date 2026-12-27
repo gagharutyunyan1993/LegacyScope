@@ -54,7 +54,7 @@ func (g *Graph) addGroups() {
 	owners := slices.Clone(g.owners)
 	for i, node := range g.nodes {
 		if node.Kind == KindVariable {
-			owners[i] = none // nobody asks for the variables of an entity
+			owners[i] = none // so that all members of an entity have the same kind
 		}
 	}
 	g.members = newGroups(len(g.nodes), owners)
@@ -98,23 +98,29 @@ func (g *Graph) Owner(id string) (string, bool) {
 // Procedures returns the procedures of a program or copybook, sorted by
 // identifier. The list is empty if there are none.
 func (g *Graph) Procedures(ownerID string) []string {
-	return g.membersOf(ownerID, KindProcedure)
+	if owner, _ := g.Node(ownerID); owner.Kind != KindProgram && owner.Role != model.SourceRoleCopybook {
+		return []string{}
+	}
+	return g.membersOf(ownerID)
 }
 
 // Columns returns the known columns of a table, sorted by identifier. The list
 // is empty if there are none.
 func (g *Graph) Columns(tableID string) []string {
-	return g.membersOf(tableID, KindColumn)
+	if owner, _ := g.Node(tableID); owner.Kind != KindTable {
+		return []string{}
+	}
+	return g.membersOf(tableID)
 }
 
-func (g *Graph) membersOf(id string, kind Kind) []string {
-	found := []string{}
-	if owner, ok := g.nodeIndex[id]; ok {
-		for _, member := range g.members.of(owner) {
-			if g.nodes[member].Kind == kind {
-				found = append(found, g.nodes[member].ID)
-			}
-		}
+// membersOf returns the members of an existing entity. They all have the same
+// kind: only tables have columns, and only programs and copybooks have
+// procedures.
+func (g *Graph) membersOf(id string) []string {
+	positions := g.members.of(g.nodeIndex[id])
+	found := make([]string, len(positions))
+	for i, position := range positions {
+		found[i] = g.nodes[position].ID
 	}
 	return found
 }

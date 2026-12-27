@@ -118,12 +118,12 @@ Its structure is described in [Data model: intermediate representation](data-mod
 |---|---|
 | **Purpose** | Answer "what does X depend on" and "what depends on X" |
 | **Input** | Entities and dependencies |
-| **Output** | Directed multigraph with lookup in both directions |
+| **Output** | Directed multigraph with lookup in both directions, and the owner and members of each entity |
 | **Depends on** | Data model |
-| **Error handling** | A dependency whose endpoint does not exist is a programming error and is fatal |
+| **Error handling** | Input that contradicts the data model, such as a dependency whose endpoint does not exist, is a programming error and is fatal |
 | **Boundaries** | In-memory index only. Does not add, merge or drop dependencies. Cycles are valid |
 
-It is a multigraph because one program can depend on the same target in several places, each with its own evidence.
+It is a multigraph because one program can depend on the same target in several places, each with its own evidence. The contract is described in [Dependency Graph](dependency-graph.md).
 
 ### Impact Analyzer
 
@@ -172,7 +172,7 @@ The core is written in Go; [ADR-001](adr/001-go-implementation.md) explains why.
 | `internal/parser/rpgle/` | RPGLE Parser; see [RPGLE Parser](rpgle-parser.md) |
 | `internal/parser/sql/` | Embedded SQL, shared by all languages that contain it; see [SQL Parser](sql-parser.md) |
 | `internal/resolver/` | Symbol Resolver; see [Symbol Resolver](symbol-resolver.md) |
-| `internal/graph/` | Dependency Graph |
+| `internal/graph/` | Dependency Graph; see [Dependency Graph](dependency-graph.md) |
 | `internal/impact/` | Impact Analyzer |
 | `internal/pipeline/` | Analysis pipeline: runs the components and collects diagnostics |
 | `internal/report/` | JSON Report |

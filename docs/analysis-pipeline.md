@@ -191,7 +191,7 @@ If an external name is a named constant, its literal value is used. If this valu
 
 ### 7. Build dependency graph
 
-Entities become nodes and dependencies become edges from `source` to `target`. The graph indexes them in both directions.
+Entities become nodes and dependencies become edges from `source` to `target`. The graph indexes them in both directions. It also knows which procedures belong to a program or copybook and which columns to a table; this is needed for the start set of the next stage and creates no edges. The details are in [Dependency Graph](dependency-graph.md).
 
 ### 8. Analyze impact
 

@@ -41,7 +41,7 @@ type Declaration struct {
 	VariableKind *VariableKind   // variables only
 	DataType     *string         // variables only
 	Qualified    bool            // data structures only: subfields can only be used together with its name
-	Value        *NameExpression // constants only: the literal, if it can be used as a name
+	Value        *NameExpression // constants only: the text of a character literal, which can be empty; nil for any other value
 	Linkage      *Linkage        // prototypes and exported procedures only
 	LinkageName  *NameExpression // external name
 }

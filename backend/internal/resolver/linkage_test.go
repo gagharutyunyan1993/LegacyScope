@@ -210,6 +210,8 @@ func TestDynamicCalls(t *testing.T) {
 		{"pointer to a procedure", a("dcl-s target pointer(*proc);\ndcl-pr p extproc(target) end-pr;\np();"), "A.rpgle:4 DYNAMIC_CALL"},
 		{"number", a("dcl-c TARGET 5;\n" + callIt), "A.rpgle:4 DYNAMIC_CALL"},
 		{"expression", a("dcl-c TARGET 'A' + 'B';\n" + callIt), "A.rpgle:4 DYNAMIC_CALL"},
+		{"empty text", a("dcl-c TARGET '';\n" + callIt), "A.rpgle:4 DYNAMIC_CALL"},
+		{"empty name of a procedure", a("dcl-c TARGET '';\ndcl-pr p extproc(TARGET) end-pr;\np();"), "A.rpgle:4 DYNAMIC_CALL"},
 		{"library without a program", a("dcl-c TARGET 'LIB/ ';\n" + callIt), "A.rpgle:4 DYNAMIC_CALL"},
 		{"subfield", a("dcl-ds names;\n  target char(10);\nend-ds;\n" + callIt), "A.rpgle:6 DYNAMIC_CALL"},
 		{"qualified subfield", a("dcl-ds names qualified;\n  target char(10);\nend-ds;\ndcl-pr p extpgm(names.target) end-pr;\np();"), "A.rpgle:6 DYNAMIC_CALL"},

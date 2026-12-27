@@ -37,7 +37,7 @@ func TestConstants(t *testing.T) {
 		"forms of a value",
 		"dcl-c A const('it''s');\ndcl-c B const(-1);\ndcl-c C\n  'AB-\n  CD';\ndcl-c D *blanks;\ndcl-c E x'F1';\ndcl-c F 'A' + 'B';\ndcl-c G %size(row : *all);\ndcl-c H '';\ndcl-c I ('A');\ndcl-c J 'LIB/PGM';\ndcl-c K\n  const('A');\ndcl-c L 1 +\n  X;\ndcl-c M;\ndcl-c N\n %len(x);",
 		[]string{"CONSTANT A = LITERAL(it's) @2-2", "CONSTANT B @3-3", "CONSTANT C = LITERAL(AB  CD) @4-6", "CONSTANT D @7-7", "CONSTANT E @8-8", "CONSTANT F @9-9", "CONSTANT G @10-10",
-			"CONSTANT H @11-11", "CONSTANT I @12-12", "CONSTANT J = LITERAL(LIB/PGM) @13-13", "CONSTANT K = LITERAL(A) @14-15", "CONSTANT L @16-17", "CONSTANT M @18-18", "CONSTANT N @19-20"}, nil, nil,
+			"CONSTANT H = LITERAL() @11-11", "CONSTANT I @12-12", "CONSTANT J = LITERAL(LIB/PGM) @13-13", "CONSTANT K = LITERAL(A) @14-15", "CONSTANT L @16-17", "CONSTANT M @18-18", "CONSTANT N @19-20"}, nil, nil,
 	}, {
 		"missing semicolon",
 		"dcl-c A 1\nrealCall();\ndcl-c B\nx = 1;\ndcl-c C\nrealCall();\ndcl-c D\nreturn;\ndcl-c E 'A'\n*inlr = *on;",

@@ -37,7 +37,8 @@ func (p *parser) addConstant(s statement) (rest []lexer.Token) {
 }
 
 // constantName returns the value of a constant if it is a character literal,
-// because only that can be used as a name.
+// because only that can be used as a name. An empty text is kept: it is no
+// name, but it is known, unlike the value of an expression.
 func (p *parser) constantName(value []lexer.Token) *model.NameExpression {
 	if parameters, ok := findKeyword(value, "const"); ok {
 		value = parameters
@@ -48,11 +49,11 @@ func (p *parser) constantName(value []lexer.Token) *model.NameExpression {
 	return p.literalName(value[0])
 }
 
-// literalName returns the text of a character literal, or nil for another
-// token and for an empty text.
+// literalName returns the text of a character literal, which can be empty, or
+// nil for another token.
 func (p *parser) literalName(token lexer.Token) *model.NameExpression {
 	prefix, text := p.source.Literal(token)
-	if prefix != "" || text == "" {
+	if token.Kind != lexer.TokenString || prefix != "" {
 		return nil
 	}
 	return &model.NameExpression{Kind: model.NameLiteral, Text: strings.Clone(text)}

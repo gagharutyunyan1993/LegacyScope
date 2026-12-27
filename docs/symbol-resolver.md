@@ -444,8 +444,8 @@ A constant in `extfile`, `extdesc` or `extname` is read like a literal: `FILE`, 
 | Symbol | Result |
 |---|---|
 | Constant with the name of a file | The table |
-| Constant with another text, such as `'LIB/FILE(MEMBER)'` | `UNSUPPORTED_SYNTAX` |
-| Constant that is not a text or is empty | `DYNAMIC_FILE` |
+| Constant with another text, such as `'LIB/FILE(MEMBER)'` or an empty one | `UNSUPPORTED_SYNTAX`, as for a literal |
+| Constant that is not a character literal | `DYNAMIC_FILE` |
 | Variable, parameter, subfield (also as `names.file`) or anything else | `DYNAMIC_FILE`. Initial values and assignments are not evaluated |
 | Not declared | `UNKNOWN_SYMBOL` |
 
@@ -468,6 +468,7 @@ Time and memory grow in proportion to the number of references and of dependenci
 - A procedure whose name cannot be read has no scope. Its calls are not analyzed, and what it includes is visible nowhere. The `SYNTAX_ERROR` for its name says that dependencies may be missing.
 - A directive inside a data structure adds no subfields to it. The names of the copybook are visible in the procedure or file around the structure.
 - A constant for the name of a file in a copybook is not searched in the programs that include it, unlike the [external name](#external-names) of a prototype. The dependency belongs to the copybook, and each program could have another value. The declaration gets `UNKNOWN_SYMBOL`.
+- Two `dcl-f` declarations with the same name in one scope are not recognized as duplicates, because files are no declarations in the intermediate representation. Both create dependencies.
 - Values of variables are never followed, so a call is dynamic even if the program sets the name only once.
 - A program that includes itself, or that another file includes, becomes a copybook and defines no program.
 - Paths are compared character by character. `é` as one character and as `e` with an accent are different. Letters without a simple counterpart are different, too, such as `ß` and `SS`.

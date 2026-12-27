@@ -75,10 +75,13 @@ var callingConventions = wordSet("*cl *cwiden *cnowiden")
 
 // externalName reads a character literal or the name of a variable or
 // constant, which can be a subfield: names.report. It returns nil for
-// everything else.
+// everything else and for an empty literal.
 func (p *parser) externalName(tokens []lexer.Token) *model.NameExpression {
 	if len(tokens) == 1 && tokens[0].Kind == lexer.TokenString {
-		return p.literalName(tokens[0])
+		if name := p.literalName(tokens[0]); name != nil && name.Text != "" {
+			return name
+		}
+		return nil
 	}
 	var name strings.Builder
 	for i, token := range tokens {

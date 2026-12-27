@@ -151,10 +151,11 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 		if d.DataType != nil && (*d.DataType == "" || strings.Contains(*d.DataType, "\n")) {
 			t.Fatalf("%q: %s has a wrong type", text, what)
 		}
-		for _, name := range []*model.NameExpression{d.Value, d.LinkageName} {
-			if name != nil && (name.Text == "" || name.Qualifier != nil && (name.Kind != model.NameLiteral || *name.Qualifier == "")) {
-				t.Fatalf("%q: %s has a wrong name expression", text, what)
-			}
+		if d.Value != nil && (d.Value.Kind != model.NameLiteral || d.Value.Qualifier != nil) {
+			t.Fatalf("%q: %s has a wrong value", text, what)
+		}
+		if name := d.LinkageName; name != nil && (name.Text == "" || name.Qualifier != nil && (name.Kind != model.NameLiteral || *name.Qualifier == "")) {
+			t.Fatalf("%q: %s has a wrong name expression", text, what)
 		}
 		if d.Kind == model.DeclarationProcedure || isVariable && *d.VariableKind == model.VariableKindDataStructure {
 			owners[strings.Join(append(append([]string{}, d.Scope...), d.Name), "/")] = true

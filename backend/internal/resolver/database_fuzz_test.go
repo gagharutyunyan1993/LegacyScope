@@ -241,8 +241,8 @@ func simpleDatabase(uses []simpleUse) []string {
 	return sorted
 }
 
-// FuzzFileNames checks that a text means the same table in a literal and in a
-// constant.
+// FuzzFileNames checks that a text means the same table, or gives the same
+// diagnostic, in a literal and in a constant.
 func FuzzFileNames(f *testing.F) {
 	for _, text := range []string{"T", "LIB/T", "*libl/T", " LIB / T ", "", " ", "/", "A/B/C", "/T", "LIB/T(M)", "a'b", "größe/表", "*CURLIB/T", "A.B"} {
 		f.Add(text)
@@ -252,8 +252,16 @@ func FuzzFileNames(f *testing.F) {
 			return
 		}
 		quoted := "'" + strings.ReplaceAll(text, "'", "''") + "'"
-		tables := func(code string) string { return toJSON(t, database(t, source("A.rpgle", code)).Tables) }
-		literal, constant := tables("dcl-ds r extname("+quoted+") end-ds;"), tables("dcl-ds r extname(NAME) end-ds;\ndcl-c NAME "+quoted+";")
+		meaning := func(code string) string {
+			file := source("A.rpgle", code)
+			result := database(t, file)
+			text := toJSON(t, result.Tables)
+			for _, d := range slices.Concat(file.Unit.Diagnostics, result.Diagnostics) {
+				text += " " + string(d.Code)
+			}
+			return text
+		}
+		literal, constant := meaning("dcl-ds r extname("+quoted+") end-ds;"), meaning("dcl-ds r extname(NAME) end-ds;\ndcl-c NAME "+quoted+";")
 		if literal != constant {
 			t.Fatalf("%q: the literal means %s, the constant %s", text, literal, constant)
 		}

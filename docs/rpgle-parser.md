@@ -345,6 +345,16 @@ A declaration also gets `SYNTAX_ERROR` if it has no name, contains anything but 
 | `dcl-proc`<br>`dcl-pi *n end-pi;`<br>`end-proc;` | `SYNTAX_ERROR` for line 1; everything inside is left out |
 | `dcl-proc total end-proc;` | `SYNTAX_ERROR` for the missing semicolon; `TOTAL` is kept and ends here |
 
+**A name in an expression is not the name of the declaration.** The name can stand on the next line. If it is followed there by an opening parenthesis, an assignment or a dot, it belongs to a call or an assignment, and the declaration has no name. Blanks, comments, line breaks and unexpected characters in between do not matter.
+
+| Source | Result |
+|---|---|
+| `dcl-proc`<br>`  helper();`<br>`end-proc;` | `SYNTAX_ERROR` for lines 1–2; no procedure `HELPER`, so a real one with this name is kept; everything inside is left out |
+| `dcl-proc`<br>`  helper export;`<br>`end-proc;` | Procedure `HELPER` |
+| `dcl-proc helper();`<br>`end-proc;` | `SYNTAX_ERROR`; the name on the line of the keyword is kept |
+
+Other statements cannot be told apart from a name: `return;` after `dcl-proc` declares a procedure `RETURN`.
+
 On one line, a declaration or damaged text ends before `end-proc`, and before a keyword that directly follows its own. Any other keyword on the same line, as in `dcl-pr total end-ds;`, makes the declaration malformed.
 
 ### Missing semicolons

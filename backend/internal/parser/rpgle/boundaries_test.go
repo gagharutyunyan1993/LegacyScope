@@ -157,3 +157,66 @@ func TestReferencesAfterDamagedHeaders(t *testing.T) {
 			[]string{"SYNTAX_ERROR@2-2 " + missingSemicolon, "UNSUPPORTED_NATIVE_IO@7-7 " + nativeFile}},
 	})
 }
+
+// ISSUE-036: a name on the next line that is used in an expression belongs to
+// another statement. The declaration has no name then.
+func TestExpressionsAfterDamagedHeaders(t *testing.T) {
+	expressions := []string{
+		"helper()", "helper (1)", "helper = 1", "helper += 1", "helper -= 1", "helper *= 1", "helper /= 1", "helper **= 1",
+		"helper.a = 1", "helper .a = 1", "helper(1).x = 1", "helper(1", "helper\n  (1)", "helper // a\n\n  = 1",
+		"hel...\n  per()", "HELPER ? (1)",
+	}
+	for _, start := range []string{"dcl-proc", "dcl-ds"} {
+		for _, expression := range expressions {
+			for _, between := range []string{"\n", "\n\n", " // a;\n  ", "\n// a = 1;\n\n  // b\n"} {
+				text := freeLine + start + between + expression + ";\n/copy A\nend-" + start[len("dcl-"):] + ";\na();\n"
+				line := strings.Count(text, "\n") + 1
+				text += "dcl-proc helper;\n  b();\nend-proc;"
+				unit := Parse(sourceFile("a.rpgle"), text)
+				checkUnit(t, text, unit)
+				if got, want := describeDeclarations(unit.Declarations), fmt.Sprintf("PROCEDURE HELPER @%d-%d", line, line+2); got != want {
+					t.Errorf("%q: got\n%s\nwant\n%s", text, got, want)
+				}
+				want := fmt.Sprintf("INCLUDES A @%d-%[1]d\nCALLS A @%d-%[2]d\nHELPER: CALLS B @%d-%[3]d", line-3, line-1, line+1)
+				if start == "dcl-proc" {
+					want = "?: " + want
+				}
+				if got := describeReferences(unit.References); got != want {
+					t.Errorf("%q: got\n%s\nwant\n%s", text, got, want)
+				}
+				if len(unit.Diagnostics) != 1 || unit.Diagnostics[0].Code != model.DiagnosticSyntaxError || unit.Diagnostics[0].Location.StartLine != 2 {
+					t.Errorf("%q: got\n%s", text, describeDiagnostics(unit.Diagnostics))
+				}
+			}
+		}
+	}
+
+	noName := []string{"SYNTAX_ERROR@2-3 " + missingName}
+	checkParseFree(t, []parseCase{
+		{"constant and a call", "dcl-c\n  helper();\na();", nil, noName, []string{": RPG@4-4 a ( ) ;"}},
+		{"constant and an assignment", "dcl-c\n  helper = 1;\na();", nil, noName, []string{": RPG@4-4 a ( ) ;"}},
+		{"variable", "dcl-s\n  helper = 1;\na();", nil, noName, []string{": RPG@4-4 a ( ) ;"}},
+		{"prototype", "dcl-pr\n  helper();\nend-pr;\na();", nil, noName, []string{": RPG@5-5 a ( ) ;"}},
+		{"structure in a procedure", "dcl-proc p;\n  dcl-ds\n    helper = 1;\n  end-ds;\n  a();\nend-proc;", []string{"PROCEDURE P @2-7"}, []string{"SYNTAX_ERROR@3-4 " + missingName}, []string{"P: RPG@6-6 a ( ) ;"}},
+		{"nested structure", "dcl-ds row qualified;\n  dcl-ds\n    helper(1);\n    b ind;\n  end-ds;\n  c ind;\nend-ds;", []string{"DATA_STRUCTURE ROW @2-2", "SUBFIELD ROW/C ind @7-7"}, []string{"SYNTAX_ERROR@3-4 " + missingName}, nil},
+	})
+	checkParse(t, []parseCase{{"column-limited source", "       dcl-ds\n         helper = 1;\n       end-ds;\n       dcl-s helper ind;", []string{"VARIABLE HELPER ind @4-4"}, []string{"SYNTAX_ERROR@1-2 " + missingName}, nil}})
+}
+
+func TestNamesOnTheNextLine(t *testing.T) {
+	exported := "PROCEDURE HELPER -> PROCEDURE LITERAL(HELPER) "
+	malformed := func(lines string) []string { return []string{"SYNTAX_ERROR@" + lines + " " + malformedDeclaration} }
+	checkParseFree(t, []parseCase{
+		{"procedures", "dcl-proc\n  helper;\nend-proc;\ndcl-proc // a\n\n  helper2 export;\nend-proc;\ndcl-proc\n  hel...\n  per3;\nend-proc;",
+			[]string{"PROCEDURE HELPER @2-4", "PROCEDURE HELPER2 -> PROCEDURE LITERAL(HELPER2) @5-8", "PROCEDURE HELPER3 @9-12"}, nil, nil},
+		{"structures", "dcl-ds\n  customer qualified;\n  id int(10);\nend-ds;\ndcl-ds\n  other likeds(template);\ndcl-ds\n  third\n  dim(5) qualified;\nend-ds;",
+			[]string{"DATA_STRUCTURE CUSTOMER @2-3", "SUBFIELD CUSTOMER/ID int(10) @4-4", "DATA_STRUCTURE OTHER @6-7", "DATA_STRUCTURE THIRD @8-10"}, nil, nil},
+		{"constants", "dcl-c\n  A 5;\ndcl-c\n  B const(5);\ndcl-c\n  C\n  const('x');\ndcl-c\n  D -5;", []string{"CONSTANT A @2-3", "CONSTANT B @4-5", "CONSTANT C = LITERAL(x) @6-8", "CONSTANT D @9-10"}, nil, nil},
+		{"damaged attribute", "dcl-proc\n  helper export wrong;\nend-proc;", []string{exported + "@2-4"}, malformed("2-3"), nil},
+		{"damaged attribute with parentheses", "dcl-ds\n  helper wrong(1) = 2;\nend-ds;", []string{"DATA_STRUCTURE HELPER @2-3"}, malformed("2-3"), nil},
+		{"unexpected character", "dcl-proc\n  helper ? export;\nend-proc;", []string{exported + "@2-4"}, []string{"SYNTAX_ERROR@2-3 The statement contains characters that are not allowed here."}, nil},
+		{"next statement after a missing semicolon", "dcl-proc\n  helper\nx = 1;\nend-proc;", []string{"PROCEDURE HELPER @2-5"}, []string{"SYNTAX_ERROR@2-3 " + missingSemicolon}, []string{"HELPER: RPG@4-4 x = 1 ;"}},
+		{"name on the line of the keyword", "dcl-proc helper();\n  a();\nend-proc;\ndcl-ds other = 1;\nend-ds;", []string{"PROCEDURE HELPER @2-4", "DATA_STRUCTURE OTHER @5-5"},
+			append(malformed("2-2"), malformed("5-5")...), []string{"HELPER: RPG@3-3 a ( ) ;"}},
+	})
+}

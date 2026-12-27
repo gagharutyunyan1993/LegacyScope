@@ -41,7 +41,7 @@ func (p *parser) define(s statement, first int, rule nameRule) (d definition, re
 	unnamed := false
 	if first < len(tokens) {
 		switch name := tokens[first]; {
-		case name.Kind == lexer.TokenIdentifier && !isTorn(tokens, first):
+		case name.Kind == lexer.TokenIdentifier && !isTorn(tokens, first) && !startsExpression(tokens, first):
 			d.name = name.Lexeme
 		case name.Kind == lexer.TokenSpecialValue:
 			unnamed = bool(rule) && strings.EqualFold(name.Lexeme, "*n")
@@ -145,6 +145,19 @@ func startsLine(tokens []lexer.Token, i int) bool {
 func isTorn(tokens []lexer.Token, i int) bool {
 	return i+1 < len(tokens) && tokens[i+1].Start.Offset == tokens[i].End.Offset &&
 		(tokens[i+1].Kind == lexer.TokenInvalid || tokens[i+1].Kind == lexer.TokenDot)
+}
+
+// startsExpression reports whether token i stands where the name of a
+// declaration is expected, but is the start of a call or an assignment on the
+// next line: the name is missing.
+func startsExpression(tokens []lexer.Token, i int) bool {
+	if i == 0 || !startsLine(tokens, i) {
+		return false
+	}
+	for i++; i < len(tokens) && tokens[i].Kind == lexer.TokenInvalid; {
+		i++
+	}
+	return i < len(tokens) && (tokens[i].Kind == lexer.TokenLParen || isAssignment(tokens[i]))
 }
 
 // isAssignment reports whether a token shows that the name before it is used

@@ -1,6 +1,7 @@
 package resolver
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -164,5 +165,28 @@ func TestProcedureEndAfterDamagedHeader(t *testing.T) {
 	}
 	if len(entities.Procedures) != 1 || entities.Procedures[0].Location.StartLine != 8 || len(entities.Variables) != 1 || entities.Variables[0].ID != "variable:APP.X" {
 		t.Errorf("got\n%s", describeEntities(entities))
+	}
+}
+
+// ISSUE-036: the name in a call or an assignment after a damaged header does
+// not hide the real procedure.
+func TestProcedureAfterDamagedHeader(t *testing.T) {
+	for damaged, line := range map[string]int{
+		"dcl-proc\n  helper();\n  /copy api.rpgleinc\nend-proc;\n": 5, "dcl-ds\n  helper = 1;\n/copy api.rpgleinc\nend-ds;\n": 5, "dcl-c\n  helper();\n/copy api.rpgleinc\n\n": 5,
+	} {
+		sources := appWith(alphaPrototype+damaged+"dcl-proc helper;\n  doWork();\nend-proc;", "api.rpgleinc", "dcl-s v ind;")
+		if got, want := describeCalls(call(t, sources...)), "APP.sqlrpgle:8 procedure:APP.HELPER -> program:ALPHA EXACT"; got != want {
+			t.Errorf("%q: got\n%s\nwant\n%s", damaged, got, want)
+		}
+		files, entities := builtEntities(t, sources)
+		if got, want := describeDependencies(entities.Includes), fmt.Sprintf("APP.sqlrpgle:%d program:APP -> file:api.rpgleinc EXACT", line); got != want {
+			t.Errorf("%q: got\n%s\nwant\n%s", damaged, got, want)
+		}
+		if got, want := describeDiagnostics(files), "APP.sqlrpgle:3 SYNTAX_ERROR"; got != want || len(entities.Diagnostics) > 0 {
+			t.Errorf("%q: got %s and %s", damaged, got, toJSON(t, entities.Diagnostics))
+		}
+		if app := slices.IndexFunc(files.Files, func(f File) bool { return f.Path == "APP.sqlrpgle" }); files.Includes[0].File != app || files.Includes[0].UnknownOwner != strings.HasPrefix(damaged, "dcl-proc") {
+			t.Errorf("%q: got %+v", damaged, files.Includes[0])
+		}
 	}
 }

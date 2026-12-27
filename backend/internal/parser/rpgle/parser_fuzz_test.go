@@ -20,7 +20,7 @@ func FuzzDeclarationParser(f *testing.F) {
 	for _, code := range []string{
 		"dcl-s a packed(11:2)\nrealCall();", "dcl-ds a qualified;\ndcl-ds b;\nc ind;\nend-ds;", "dcl-proc a export;\ndcl-pi *n extproc(*dclcase) end-pi;", "dcl-pr a extpgm('B/C');\nd ind;",
 		"dcl-c a const('b');", "dcl-c a\n'b'\n*inlr = *on;", "dcl-proc;\ndcl-s a ind;\nend-proc\nb();", "dcl-enum a;\nb 1;", "dcl-pr a overload(b);", "dcl-ds a len(5 end-ds;\nend-ds;", "dcl-s a char(b...\n  c\n:d);",
-		"dcl-pi *n\nvalue int(10);", "dcl-subf a ind;", "dcl-pr a extproc(*java:'b':'c') end-pr;", "dcl-ds a;\n5 ind;\n*n ind;", "dcl-s", "end-proc)", "dcl-s a ind\n*b", "dcl-c a\n*b\n*c d", "dcl-s a? ind;",
+		"dcl-pi *n\nvalue int(10);", "dcl-subf a ind;", "dcl-pr a extproc(*java:'b':'c') end-pr;", "dcl-ds a;\n5 ind;\n*n ind;", "dcl-s", "end-proc)", "dcl-s a ind\n*b", "dcl-c a\n*b\n*c d", "dcl-s a? ind;", "dcl-proc\na();\nend-proc;\ndcl-proc a;", "dcl-ds\na ?= 1;", "dcl-c\na.b = 1;",
 	} {
 		f.Add(freeLine + code)
 		f.Add("       " + strings.ReplaceAll(code, "\n", "\n       "))
@@ -70,7 +70,7 @@ func FuzzScopeTracking(f *testing.F) {
 	}
 	const damagedProcedure = "dcl-proc p# export);"
 	statements = append(statements, damagedProcedure,
-		"dcl-proc\nend-proc;", "dcl-proc p# end-proc;", "dcl-proc\ndcl-pi *n end-pi;", "dcl-ds\nend-ds;", "dcl-pr end-pr;", "end-ds\nend-proc;", "dcl-s x# ind end-proc;", "end-proc\ndcl-ds *n;", "end-proc end#;", "? end-proc;")
+		"dcl-proc\nend-proc;", "dcl-proc p# end-proc;", "dcl-proc\ndcl-pi *n end-pi;", "dcl-ds\nend-ds;", "dcl-pr end-pr;", "end-ds\nend-proc;", "dcl-s x# ind end-proc;", "end-proc\ndcl-ds *n;", "end-proc end#;", "? end-proc;", "dcl-proc\nother#();", "dcl-ds\nq# = 1;")
 	f.Add([]byte{0, 2, 1, 2, 3})
 	f.Add([]byte{0, 3, 0, 3, 1, 3})
 	f.Add([]byte{0, 6, 10, 0, 4, 10, 2, 1, 2})
@@ -80,7 +80,7 @@ func FuzzScopeTracking(f *testing.F) {
 	f.Add(slices.Repeat([]byte{4}, 40))
 	f.Add([]byte{8, 10, 11, 1, 18, 10, 2, 9, 19})
 	f.Add([]byte{30, 3, 2, 31, 3, 32, 2, 3, 1, 3, 33, 34, 3})
-	f.Add([]byte{0, 4, 10, 35, 3, 0, 36, 3, 0, 37, 10, 5, 3, 0, 38, 2, 0, 39, 3})
+	f.Add([]byte{0, 4, 10, 35, 3, 0, 36, 3, 0, 37, 10, 5, 3, 0, 38, 2, 0, 39, 3, 0, 40, 3, 23, 1, 3, 0, 41, 3})
 	f.Fuzz(func(t *testing.T, program []byte) {
 		if len(program) > 200 {
 			return

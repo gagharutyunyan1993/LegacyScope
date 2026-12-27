@@ -6,17 +6,19 @@ import (
 
 // Database is the result of ResolveDatabase. Nothing in it is numbered yet.
 type Database struct {
-	Tables []model.DatabaseTable // sorted by identifier
+	Tables  []model.DatabaseTable  // sorted by identifier
+	Columns []model.DatabaseColumn // sorted by identifier
 
 	Dependencies []model.Dependency // in the order of the files and of the source
 	Diagnostics  []model.Diagnostic // in the same order
 }
 
-// ResolveDatabase finds out which tables the references in the files mean. The
+// ResolveDatabase finds out which tables and columns the references in
+// the files mean. The
 // arguments are the results of ResolveIncludes and of BuildEntities for the
 // same project. They are not changed.
 func ResolveDatabase(files *Result, entities *Entities) *Database {
-	r := &databaseResolver{lookup: newLookup(files, entities.symbols), tables: newTableIndex(), found: &findings{}}
+	r := &databaseResolver{lookup: newLookup(files, entities.symbols), tables: newTableIndex(), columns: newColumnIndex(), found: &findings{}, repeated: map[repetition]bool{}}
 	// A name without a schema can mean a table in a later file, so all tables
 	// must be known before the first reference is resolved.
 	var uses []databaseUse
@@ -26,8 +28,13 @@ func ResolveDatabase(files *Result, entities *Entities) *Database {
 		}
 		for n := range file.Unit.References {
 			reference := &file.Unit.References[n]
-			if from := entities.symbols.scopeOf(i, *reference); from != nil && reference.TargetKind == model.TargetTable {
+			from := entities.symbols.scopeOf(i, *reference)
+			switch {
+			case from == nil: // in a declaration that is not used
+			case reference.TargetKind == model.TargetTable:
 				uses = append(uses, r.readTable(from, reference))
+			case reference.TargetKind == model.TargetColumn:
+				uses = append(uses, r.readColumn(from, reference))
 			}
 		}
 	}
@@ -35,21 +42,34 @@ func ResolveDatabase(files *Result, entities *Entities) *Database {
 	for _, use := range uses {
 		r.resolve(use)
 	}
-	return &Database{Tables: r.tables.entities(), Dependencies: r.found.dependencies, Diagnostics: r.found.diagnostics}
+	return &Database{Tables: r.tables.entities(), Columns: r.columns.entities(), Dependencies: r.found.dependencies, Diagnostics: r.found.diagnostics}
 }
 
 type databaseResolver struct {
 	*lookup
-	tables *tableIndex
-	found  *findings
+	tables  *tableIndex
+	columns *columnIndex
+	found   *findings
+
+	repeated map[repetition]bool
 }
 
 // databaseUse is a reference whose names have been read.
 type databaseUse struct {
 	*model.Reference
 	from    *scope
-	table   *table   // nil if there is a problem
+	owners  *owners  // columns only
+	table   *table   // tables only; nil if there is a problem
 	problem *problem // the name of the table cannot be found out
+}
+
+// repetition is what references have in common if the second one adds nothing.
+type repetition struct {
+	from       *scope
+	use        model.DependencyType
+	allColumns bool
+	place      model.SourceLocation
+	outcome    *outcome
 }
 
 // readTable finds the name of the table that a reference contains.
@@ -71,7 +91,20 @@ func (r *databaseResolver) resolve(use databaseUse) {
 		r.found.report(*use.problem, use.Location)
 		return
 	}
-	outcome := use.table.meaning()
+	var outcome *outcome
+	if use.owners != nil {
+		outcome = r.columns.meaning(use.owners, use.Name.Text)
+	} else {
+		outcome = use.table.meaning()
+	}
+	if len(outcome.targets) > 1 {
+		// A statement can name the same column very often.
+		this := repetition{use.from, use.Type, use.AllColumns, use.Location, outcome}
+		if r.repeated[this] {
+			return
+		}
+		r.repeated[this] = true
+	}
 	for _, target := range outcome.targets {
 		r.found.add(model.Dependency{
 			Source: use.from.owner.ID(), Target: target, Type: use.Type, Resolution: outcome.resolution, AllColumns: use.AllColumns, Evidence: use.Location,

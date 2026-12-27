@@ -181,7 +181,7 @@ func checkUnit(unit *model.ParsedUnit) error {
 	for i, r := range unit.References {
 		if r.Owner < 0 || r.Owner > len(unit.Declarations) || !hasScope(unit, r.Owner, r.Scope) ||
 			r.Owner > 0 && unit.Declarations[r.Owner-1].Kind != model.DeclarationProcedure ||
-			r.UnknownOwner && (r.Owner > 0 || r.Type != model.DependencyIncludes) || !belongsToStructure(unit, r) {
+			r.UnknownOwner && (r.Owner > 0 || r.Type != model.DependencyIncludes) || !belongsToStructure(unit, r) || !hasCandidates(r) {
 			return fmt.Errorf("file %q: reference %d (%s %q) is not valid", unit.Path, i+1, r.Type, r.Name.Text)
 		}
 	}
@@ -199,6 +199,13 @@ func belongsToStructure(unit *model.ParsedUnit, r model.Reference) bool {
 	}
 	kind := unit.Declarations[r.Declaration-1].VariableKind
 	return kind != nil && *kind == model.VariableKindDataStructure
+}
+
+// hasCandidates reports whether a reference to a column contains the names of
+// the tables that can own it.
+func hasCandidates(r model.Reference) bool {
+	isSymbol := func(name model.NameExpression) bool { return name.Kind != model.NameLiteral }
+	return r.TargetKind != model.TargetColumn || !isSymbol(r.Name) && len(r.CandidateTables) > 0 && !slices.ContainsFunc(r.CandidateTables, isSymbol)
 }
 
 // hasScope reports whether the scope is that of the declarations inside the

@@ -145,7 +145,7 @@ The resolver works in this order:
 1. **Includes and roles.** Each include directive takes the first pattern that matches at least one file. The source of `INCLUDES` is the procedure that contains the directive, otherwise the program or copybook. All directives count for roles and cycles, but the place of a directive decides [where the names of the copybook are visible](symbol-resolver.md#visible-names). The [roles](data-model.md#sourcefile) of files are set as described below.
 2. **Entities.** Programs, procedures and variables get their identifiers. If a name is declared twice in one scope, the first declaration is used and the resolver reports `DUPLICATE_DECLARATION`. A prototype and the procedure it describes are not duplicates, and neither are declarations in different files. A prototype with `extpgm` describes a program, so it cannot share its name with a procedure. What a duplicate contains is [not used](symbol-resolver.md#duplicate-declarations).
 3. **Calls.** Names are looked up as described below.
-4. **Database objects.** Tables and columns are created from SQL references, `extname` and `dcl-f`. The details are in [Symbol Resolver](symbol-resolver.md#tables).
+4. **Database objects.** Tables and columns are created from SQL references, `extname` and `dcl-f`. The details are in [Symbol Resolver](symbol-resolver.md#tables-and-columns).
 
 **Roles** are found by following include directives:
 

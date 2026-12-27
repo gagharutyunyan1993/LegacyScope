@@ -7,8 +7,8 @@ The package `internal/resolver` decides what the names in the parsed files of a 
 | Includes, roles and status of files: `ResolveIncludes` | Done, described here |
 | Programs, procedures, variables and the symbol table: `BuildEntities` | Done, described [below](#entities) |
 | Calls, external programs and external procedures: `ResolveCalls` | Done, described [below](#calls) |
-| Tables and native files: `ResolveDatabase` | Done, described [below](#tables) |
-| Columns | Not implemented |
+| Tables, native files and columns: `ResolveDatabase` | Done, described [below](#tables-and-columns) |
+| Merging and numbering of the results | Not implemented |
 
 The package works only on the [intermediate representation](data-model.md#intermediate-representation). It opens no files, calls no parser and does not change its input.
 
@@ -375,7 +375,7 @@ Names are compared with their case. The name of a procedure without `extproc` is
 
 This is checked by `TestTimeOfCalls` and `BenchmarkCalls`.
 
-## Tables
+## Tables and columns
 
 ```go
 func ResolveDatabase(files *Result, entities *Entities) *Database
@@ -386,6 +386,7 @@ func ResolveDatabase(files *Result, entities *Entities) *Database
 | Field | Content |
 |---|---|
 | `Tables` | Every table that the code names, once for the project, sorted by identifier |
+| `Columns` | Every column that the code names, for each table that can own it, once and sorted in the same way |
 | `Dependencies` | `READS`, `WRITES`, `UPDATES`, `DELETES` and `REFERENCES`, not numbered yet |
 | `Diagnostics` | Problems with names of files and tables, not numbered yet. Diagnostics of the parser, such as `UNSUPPORTED_NATIVE_IO`, are not repeated |
 
@@ -419,6 +420,23 @@ The code does not say in which schema a table without one is found at run time. 
 
 Without the first statement, the other two are not ambiguous, and there is no table `ORDERS`. Names are compared as the parser stored them, so `"Orders"` is another table than `ORDERS`.
 
+### Columns
+
+The parser gives every column the [tables that can own it](sql-parser.md#tables-of-a-column). Each of them can again stand for several tables, if it has no schema. All of these tables are candidates, without repetitions:
+
+| Tables of the query | Other tables in the project | `STATUS` |
+|---|---|---|
+| `CUSTOMERS` | | `CUSTOMERS.STATUS`, `EXACT` |
+| `CUSTOMERS A JOIN CUSTOMERS B` | | `CUSTOMERS.STATUS`, `EXACT` |
+| `CUSTOMERS C JOIN INVOICES I` | | `CUSTOMERS.STATUS` and `INVOICES.STATUS`, `AMBIGUOUS` |
+| `CUSTOMERS` | `SALES.CUSTOMERS` | `CUSTOMERS.STATUS` and `SALES.CUSTOMERS.STATUS`, `AMBIGUOUS` |
+
+- A column that another statement uses with one of the tables stays ambiguous. This would only show that this table has the column, and not that the others do not have it.
+- An ambiguous column exists in `Columns` once for each candidate.
+- `SELECT *` creates no columns. The dependency on the table has `allColumns` instead.
+- The same column can be read, changed and referred to in one statement. These are different dependencies.
+- Each ambiguous column of a statement gets one `AMBIGUOUS_REFERENCE`, however often it is used and however many candidates it has. The message names up to three of them. An ambiguous table gets one of its own.
+
 ### Names of files
 
 A constant in `extfile`, `extdesc` or `extname` is read like a literal: `FILE`, `LIBRARY/FILE` or `*LIBL/FILE`. The parser and the resolver use the same function, `model.FileName`. The constant is looked up like [any other name](#visible-names) in the procedure or file with the declaration.
@@ -437,9 +455,9 @@ Other names in the same declaration are not affected.
 
 Within one source, two references of the same type to the same target with the same location are one dependency. It is `EXACT` if one of them is exact, and has `allColumns` if one of them has it. A problem is reported once for each location.
 
-### Performance of tables
+### Performance of tables and columns
 
-Time and memory grow in proportion to the number of references and of dependencies. All tables with a name are found with one map lookup. This is checked by `TestTimeOfDatabase` and `BenchmarkDatabase`.
+Time and memory grow in proportion to the number of references and of dependencies. All tables with a name are found with one map lookup. A list of candidates that many columns share is read once, and the same column with the same candidates is worked out once. The result itself can be large: 100 columns with 100 candidates each are 10,000 dependencies. This is checked by `TestTimeOfDatabase` and `BenchmarkDatabase`.
 
 ## Limitations
 

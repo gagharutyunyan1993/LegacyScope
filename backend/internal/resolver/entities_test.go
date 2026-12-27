@@ -264,6 +264,15 @@ func TestInvalidUnits(t *testing.T) {
 		"no known owner of a call": func(u *model.ParsedUnit) {
 			u.References[0].Owner, u.References[0].Scope, u.References[0].UnknownOwner = 0, nil, true
 		},
+		"column without tables": func(u *model.ParsedUnit) {
+			u.References[1].Declaration, u.References[1].TargetKind = 0, model.TargetColumn
+		},
+		"column in a symbol": func(u *model.ParsedUnit) {
+			u.References[1].Declaration, u.References[1].TargetKind, u.References[1].CandidateTables, u.References[1].Name.Kind = 0, model.TargetColumn, []model.NameExpression{{Kind: model.NameLiteral, Text: "T"}}, model.NameSymbol
+		},
+		"table of a column in a symbol": func(u *model.ParsedUnit) {
+			u.References[1].Declaration, u.References[1].TargetKind, u.References[1].CandidateTables = 0, model.TargetColumn, []model.NameExpression{{Kind: model.NameLiteral, Text: "T"}, {Kind: model.NameSymbol, Text: "T"}}
+		},
 		"call of a structure":      func(u *model.ParsedUnit) { u.References[0].Declaration = 5 },
 		"negative declaration":     func(u *model.ParsedUnit) { u.References[1].Declaration = -1 },
 		"unknown declaration":      func(u *model.ParsedUnit) { u.References[1].Declaration = 7 },

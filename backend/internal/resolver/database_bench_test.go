@@ -91,13 +91,52 @@ func nativeFiles(count int) []Source {
 	}), copybook.Source)
 }
 
+func (f declaring) column(use model.DependencyType, name string, tables []model.NameExpression) {
+	f.refer(model.Reference{Type: use, TargetKind: model.TargetColumn, Name: literal("", name), CandidateTables: tables})
+}
+
+func manyColumns(count int) []Source {
+	return perFile(count, func(f declaring, i int) {
+		table := []model.NameExpression{literal("SALES", fmt.Sprintf("TABLE%d", i/100))}
+		f.column(model.DependencyReads, fmt.Sprintf("COLUMN%d", i), table)
+	})
+}
+
+func namedTables(count int) []model.NameExpression {
+	var tables []model.NameExpression
+	for i := range count {
+		tables = append(tables, literal("", fmt.Sprintf("TABLE%d", i)))
+	}
+	return tables
+}
+
+// ambiguousColumns has columns that can belong to 100 tables each.
+func ambiguousColumns(count int) []Source {
+	f, tables := newFile("ORDER.rpgle"), namedTables(100)
+	for i := range count {
+		f.column(model.DependencyReads, fmt.Sprintf("COLUMN%d", i), tables)
+	}
+	return []Source{f.Source}
+}
+
+// sharedCandidates has a statement that names ten columns of 100 tables again
+// and again.
+func sharedCandidates(count int) []Source {
+	f, tables := newFile("ORDER.rpgle"), namedTables(100)
+	for i := range count {
+		f.column(model.DependencyReads, fmt.Sprintf("COLUMN%d", i%10), tables)
+		f.Unit.References[i].Location = model.SourceLocation{File: f.Unit.Path, StartLine: 1, EndLine: 9}
+	}
+	return []Source{f.Source}
+}
+
 var databaseProjects = []struct {
 	name  string
 	count int
 	build func(count int) []Source
 }{
 	{"Small", 1, smallDatabase}, {"ManyTables", 10000, manyTables}, {"RepeatedReferences", 100000, repeatedReferences}, {"ManySchemas", 10000, manySchemas},
-	{"NativeFiles", 10000, nativeFiles},
+	{"NativeFiles", 10000, nativeFiles}, {"ManyColumns", 100000, manyColumns}, {"AmbiguousColumns", 100, ambiguousColumns}, {"SharedCandidates", 100000, sharedCandidates},
 }
 
 func BenchmarkDatabase(b *testing.B) {
@@ -111,6 +150,7 @@ func BenchmarkDatabase(b *testing.B) {
 			}
 			b.ReportMetric(float64(len(result.Dependencies)), "dependencies")
 			b.ReportMetric(float64(len(result.Tables)), "tables")
+			b.ReportMetric(float64(len(result.Columns)), "columns")
 		})
 	}
 }

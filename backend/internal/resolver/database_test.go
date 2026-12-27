@@ -69,12 +69,19 @@ func database(t testing.TB, sources ...Source) *Database {
 		tables[table.ID] = table
 	}
 	columns := map[string]bool{}
+	for i, column := range result.Columns {
+		table, found := tables[column.TableID]
+		if !found || column.ID != model.ColumnID(table.Schema, table.Name, column.Name) || i > 0 && result.Columns[i-1].ID >= column.ID {
+			t.Fatalf("wrong column %s", toJSON(t, column))
+		}
+		columns[column.ID], used[column.TableID] = true, true
+	}
 	seen := map[model.Dependency]bool{}
 	for _, d := range result.Dependencies {
 		key := d
 		key.Resolution, key.AllColumns = "", false
 		_, isTable := tables[d.Target]
-		if seen[key] || !known[d.Source] || !isTable && !columns[d.Target] || d.ID != "" || d.AllColumns && !isTable ||
+		if seen[key] || !known[d.Source] || !isTable && !columns[d.Target] || d.ID != "" || d.AllColumns && !isTable || columns[d.Target] && d.Type == model.DependencyDeletes ||
 			d.Type == model.DependencyCalls || d.Type == model.DependencyIncludes || d.Resolution != model.ResolutionExact && d.Resolution != model.ResolutionAmbiguous {
 			t.Fatalf("wrong dependency %+v\n%s", d, describeDatabase(result))
 		}
@@ -198,6 +205,16 @@ A.rpgle:3 program:A DELETES table:L.T EXACT
 A.rpgle:4 program:A DELETES table:L.U EXACT
 A.rpgle:2 AMBIGUOUS_REFERENCE
 A.rpgle:2 AMBIGUOUS_REFERENCE`},
+
+		// The same location, but not the same reference.
+		{"two sources in one line", a("dcl-proc p; exec sql delete from T; end-proc; exec sql delete from T;\nexec sql delete from L.T;"), `A.rpgle:2 procedure:A.P DELETES table:L.T AMBIGUOUS
+A.rpgle:2 procedure:A.P DELETES table:T AMBIGUOUS
+A.rpgle:2 program:A DELETES table:L.T AMBIGUOUS
+A.rpgle:2 program:A DELETES table:T AMBIGUOUS
+A.rpgle:3 program:A DELETES table:L.T EXACT
+A.rpgle:2 AMBIGUOUS_REFERENCE`},
+		{"some and all columns in one line", a("exec sql select count(*) into :n from T; exec sql select * into :r from T;\nexec sql delete from L.T;"),
+			"A.rpgle:2 program:A READS table:L.T AMBIGUOUS *\nA.rpgle:2 program:A READS table:T AMBIGUOUS *\nA.rpgle:3 program:A DELETES table:L.T EXACT\nA.rpgle:2 AMBIGUOUS_REFERENCE"},
 
 		// What is not used has no influence.
 		{"schema in unused code", a("exec sql delete from T;\ndcl-ds r extname('T') end-ds;\ndcl-ds r extname('LIB/T') end-ds;\ndcl-proc p;\nend-proc;\ndcl-proc p;\nexec sql delete from X.T;\nend-proc;", limited("OLD.rpgle").refersTo("Y", "T")), "A.rpgle:2 program:A DELETES table:T EXACT\nA.rpgle:3 program:A REFERENCES table:T EXACT *"},

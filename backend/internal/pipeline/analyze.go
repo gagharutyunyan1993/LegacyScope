@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"legacyscope/internal/graph"
+	"legacyscope/internal/impact"
 	"legacyscope/internal/model"
 	"legacyscope/internal/parser"
 	"legacyscope/internal/resolver"
@@ -46,7 +47,7 @@ func analyze(root string, options Options, languages []parser.Registration) (*mo
 func finish(p *resolver.ResolvedProject, options Options) (*model.AnalysisResult, error) {
 	// The graph is also built without a target, because it checks the project
 	// for contradictions.
-	_, err := graph.Build(graph.Input{
+	g, err := graph.Build(graph.Input{
 		Files: p.Files, Programs: p.Programs, Procedures: p.Procedures, Variables: p.Variables,
 		Tables: p.Tables, Columns: p.Columns, Dependencies: p.Dependencies,
 	})
@@ -59,5 +60,11 @@ func finish(p *resolver.ResolvedProject, options Options) (*model.AnalysisResult
 	}
 	result.Files, result.Programs, result.Procedures, result.Variables = p.Files, p.Programs, p.Procedures, p.Variables
 	result.Tables, result.Columns, result.Dependencies, result.Diagnostics = p.Tables, p.Columns, p.Dependencies, p.Diagnostics
+	if options.Target != nil {
+		result.Impact, err = impact.Analyze(g, p.Diagnostics, *options.Target)
+		if err != nil {
+			return nil, fmt.Errorf("cannot analyze the impact: %w", err)
+		}
+	}
 	return &result, nil
 }

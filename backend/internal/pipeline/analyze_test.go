@@ -3,6 +3,7 @@ package pipeline
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -255,5 +256,70 @@ func spoil(v reflect.Value) {
 		v.SetBool(!v.Bool())
 	case reflect.Int:
 		v.SetInt(-1)
+	}
+}
+
+func TestImpact(t *testing.T) {
+	root := writeProject(t, map[string]string{
+		"ORDER.sqlrpgle":   "**FREE\n/copy common.rpgleinc\ndcl-pr total extproc('TOTAL');\nend-pr;\ndcl-pr pay extpgm('PAYMENT');\nend-pr;\npay();\ntotal();\nexec sql select NAME into :x from CUSTOMERS where ID = 1;\n",
+		"REPORT.sqlrpgle":  "**FREE\ndcl-pr order extpgm('ORDER');\nend-pr;\norder();\nexec sql delete from LOG;\nexec sql select * into :y from CUSTOMERS;\n",
+		"TOTALS.rpgle":     "**FREE\nctl-opt nomain;\ndcl-proc total export;\nend-proc;\n",
+		"common.rpgleinc":  "**FREE\ndcl-s x char(1);\ndcl-s y char(1);\n",
+		"PAYMENT.rpgle":    valid,
+		"unrelated.txt":    "x",
+		"dir/UNUSED.rpgle": valid,
+		"unused.rpgleinc":  "**FREE\n",
+	})
+	for target, want := range map[string]string{
+		"program:PAYMENT":            "program:ORDER 1, program:REPORT 2",
+		"procedure:TOTALS.TOTAL":     "program:TOTALS 0, program:ORDER 1, program:REPORT 2",
+		"table:LOG":                  "program:REPORT 1",
+		"column:CUSTOMERS.NAME":      "program:ORDER 1, program:REPORT 1",
+		"file:common.rpgleinc":       "program:ORDER 1, program:REPORT 2",
+		"column:CUSTOMERS.NOT_THERE": "program:REPORT 1",
+		"program:UNUSED":             "",
+		"file:unused.rpgleinc":       "",
+	} {
+		result, err := Analyze(root, Options{Target: &target})
+		if err != nil {
+			t.Errorf("%s: %v", target, err)
+			continue
+		}
+		var got []string
+		for _, item := range result.Impact.Items {
+			got = append(got, fmt.Sprintf("%s %d", item.EntityID, item.Distance))
+		}
+		if strings.Join(got, ", ") != want || result.Impact.Target != target || result.Impact.Items == nil || !result.Impact.Complete {
+			t.Errorf("%s: got %q, %+v, want %s", target, got, result.Impact, want)
+		}
+		// Everything else is the same as without a target.
+		result.Impact = nil
+		without, err := Analyze(root, Options{})
+		noError(t, err)
+		if !reflect.DeepEqual(result, without) {
+			t.Errorf("%s: the target changed the rest of the result", target)
+		}
+	}
+	for target, reason := range map[string]string{
+		"program:MISSING":      "does not exist",
+		"column:LOG.NOT_THERE": "does not exist",
+		"variable:PAYMENT.X":   "is a variable",
+		"file:PAYMENT.rpgle":   "is the source of a program",
+		"file:unrelated.txt":   "does not exist",
+		"program:payment":      "does not exist",
+		" program:PAYMENT":     "does not exist",
+	} {
+		result, err := Analyze(root, Options{Target: &target})
+		if result != nil || err == nil || !strings.HasPrefix(err.Error(), "cannot analyze the impact: the target ") || !strings.Contains(err.Error(), reason) {
+			t.Errorf("%s: got %v, %v, want %s", target, result, err, reason)
+		}
+	}
+}
+
+// Missing knowledge about the project makes the impact incomplete.
+func TestIncompleteImpact(t *testing.T) {
+	result := analyzeFiles(t, mixed, Options{Target: new("program:PAYMENT")})
+	if result.Impact == nil || result.Impact.Complete || len(result.Impact.Items) != 1 {
+		t.Errorf("got %+v", result.Impact)
 	}
 }

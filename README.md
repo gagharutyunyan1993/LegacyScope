@@ -2,7 +2,7 @@
 
 An open, local-first analyzer for understanding and modernizing legacy enterprise codebases.
 
-> **Status:** early development. The repository currently contains only the project structure; none of the features below are implemented yet.
+> **Status:** early development. The repository currently contains the project structure and design documents; none of the features below are implemented yet.
 
 ## What it will do
 
@@ -20,6 +20,13 @@ The first version will support a defined subset of RPGLE. COBOL is planned for l
 
 - **Verifiable results.** Every reported dependency points to a specific file and line of code.
 - **Local-first.** The product can run entirely inside your infrastructure, so source code does not have to leave it. AI providers are pluggable, including local models.
+
+## Documentation
+
+- [Architecture](docs/architecture.md): principles, components and their contracts
+- [Data model](docs/data-model.md): entities, identifiers and JSON report format
+- [Analysis pipeline](docs/analysis-pipeline.md): stages of an analysis run and special cases
+- [MVP scope](docs/mvp-scope.md): what the first version supports
 
 ## Repository layout
 

@@ -1,0 +1,222 @@
+# Analysis Pipeline
+
+This document describes what happens during one analysis run, from source files to the JSON report. Component contracts are in [Architecture](architecture.md); entities, fields and diagnostic codes are in the [data model](data-model.md).
+
+## Overview
+
+```mermaid
+flowchart TD
+    S1[1. Discover files] --> S2[2. Detect language]
+    S2 -->|parser available| S3[3. Read source]
+    S2 -.->|no parser| D[(Diagnostics)]
+    S3 --> S4[4. Parse]
+    S3 -.->|unreadable| D
+    S4 --> S5[5. Build intermediate representation]
+    S4 -.->|syntax problems| D
+    S5 --> S6[6. Resolve references]
+    S6 --> S7[7. Build dependency graph]
+    S6 -.->|unknown, dynamic, ambiguous| D
+    S7 --> Q{Impact target given?}
+    Q -->|yes| S8[8. Analyze impact]
+    Q -->|no| S9[9. Write JSON report]
+    S8 --> S9
+    D -.-> S9
+```
+
+| Stage | Component | Works on |
+|---|---|---|
+| 1. Discover files | Source Scanner | Project |
+| 2. Detect language | Parser Registry | One file |
+| 3. Read source | Source Scanner | One file |
+| 4. Parse | Parser | One file |
+| 5. Build intermediate representation | Parser | One file |
+| 6. Resolve references | Symbol Resolver | Project |
+| 7. Build dependency graph | Dependency Graph | Project |
+| 8. Analyze impact | Impact Analyzer | Project |
+| 9. Write JSON report | JSON Report | Project |
+
+Stages 2 to 5 handle each file independently, so a failure affects only that file. Stage 6 starts when all files have been processed.
+
+## Stages
+
+### 1. Discover files
+
+The scanner walks the project root recursively and sorts the files by relative path. Directories whose names start with a dot and symbolic links are skipped.
+
+### 2. Detect language
+
+The registry decides by file extension, ignoring case:
+
+| Extensions | Language | MVP |
+|---|---|---|
+| `.rpgle`, `.sqlrpgle`, `.rpgleinc` | RPGLE | Parsed |
+| `.rpg` | RPG | Skipped |
+| `.cbl`, `.cob`, `.cblle`, `.sqlcblle` | COBOL | Skipped |
+| `.clp`, `.clle` | CL | Skipped |
+| `.pf`, `.lf`, `.dspf`, `.prtf` | DDS | Skipped |
+| `.sql` | SQL | Skipped |
+
+Skipped files appear in the report with `UNSUPPORTED_LANGUAGE`, so the user can see what was not analyzed. Files with other extensions are ignored and do not appear.
+
+### 3. Read source
+
+The file is read as bytes, hashed and decoded as UTF-8, with or without a byte order mark. CRLF, LF and CR line endings are accepted.
+
+### 4. Parse
+
+The RPGLE parser first checks the source format. A source is fully free-form only if `**FREE` starts in column 1 of the first line and the rest of that line is blank. Any other source is column-limited: it gets `UNSUPPORTED_FORMAT` and is marked `SKIPPED`.
+
+This check applies to every file separately. [In RPGLE](https://www.ibm.com/docs/en/i/7.5?topic=statements-fully-free-form) `**FREE` does not carry over to included files, so a copybook needs its own.
+
+The parser then splits the text into statements and recognizes the constructs listed in [MVP scope](mvp-scope.md#supported-constructs). Statements that cannot create a dependency are searched for calls and otherwise ignored.
+
+Conditional directives such as `/if` are not evaluated. All branches are analyzed, and the file gets one `CONDITIONAL_COMPILATION` diagnostic.
+
+### 5. Build intermediate representation
+
+The parser returns a `ParsedUnit` with declarations, unresolved references and diagnostics. Two details matter for later stages:
+
+- In RPGLE, `name(x)` can be a call or an array element. The parser cannot always tell, because `name` may be declared in a copybook. It records a reference for every such name except built-in functions, and stage 6 decides.
+- Include directives are converted to file patterns:
+
+| Directive | Patterns |
+|---|---|
+| `/copy LIB/SRCFILE,MEMBER` | `**/LIB/SRCFILE/MEMBER.*`, then `**/SRCFILE/MEMBER.*` |
+| `/copy SRCFILE,MEMBER` | `**/SRCFILE/MEMBER.*` |
+| `/copy MEMBER` | `**/QRPGLESRC/MEMBER.*` |
+| `/copy dir/file.rpgleinc` | `dir/file.rpgleinc` from the project root, then from the directory of the including file |
+
+A path without a suffix is also tried with `.rpgle` and `.rpgleinc`. Patterns are matched ignoring case, against files parsed as RPGLE. An absolute path is treated as relative to the project root.
+
+`EXEC SQL INCLUDE member` looks for `MEMBER.*` in the directory of the including file. `SQLCA` and `SQLDA` are built-in structures, not files, so including them creates no reference.
+
+### 6. Resolve references
+
+The resolver works in this order:
+
+1. **Includes.** Each reference takes the first pattern that matches at least one file. This also determines which files are copybooks.
+2. **Entities.** Programs, procedures and variables get their identifiers. If a name is declared twice in one scope, the first declaration is used and the resolver reports `DUPLICATE_DECLARATION`.
+3. **Calls.** Names are looked up as described below.
+4. **Database objects.** Tables and columns are created from SQL references and `extname`.
+
+Copybooks are not pasted into programs. Each is parsed once, and its declarations are visible to every file that includes it, directly or through another copybook.
+
+**Calls** are looked up in the enclosing procedure, then in the file and everything it includes. The first declaration found decides:
+
+| Declaration | Result |
+|---|---|
+| Variable | Array element, not a call: the reference is dropped |
+| Procedure | `CALLS` to that procedure |
+| Prototype with `extpgm` | `CALLS` to the program with that name. A library qualifier is ignored, because source files do not say which library they are compiled into |
+| Any other prototype | `CALLS` to the procedure with that name in the same file or, failing that, to an exported procedure with that `externalName` anywhere in the project |
+| None | `UNKNOWN_SYMBOL` |
+
+If the external name is a named constant, its literal value is used. If it is a variable, the call is dynamic.
+
+**Tables** are identified by the name written in the code. `SALES.CUSTOMERS` and `SALES/CUSTOMERS` are the same table.
+
+**Columns** belong to the table given by their qualifier or, without one, to the only table in the statement. The parser replaces table aliases with the table names they stand for.
+
+### 7. Build dependency graph
+
+Entities become nodes and dependencies become edges from `source` to `target`. The graph indexes them in both directions.
+
+### 8. Analyze impact
+
+This stage runs only if the user gives a target. Supported targets are programs, procedures, tables, columns and copybook files. Variables are rejected, because their uses are not tracked and an empty result would be misleading.
+
+The analysis starts from the target and everything that is part of it:
+
+| Target | Start set |
+|---|---|
+| Program | The program and its procedures |
+| Copybook | The file and its procedures |
+| Procedure | The procedure |
+| Table | The table and its columns |
+| Column | The column, plus dependencies on its table with `allColumns` |
+
+It then searches the graph breadth-first against the direction of the dependencies:
+
+1. Every entity that depends on an affected entity is affected, one step further away.
+2. If a procedure is affected, its owner is affected at the same distance and with the same path.
+3. An entity is visited once, by its shortest path. Among equally short paths, the one with the lowest dependency numbers, compared in order from the target, is used.
+
+Entities in the start set are not listed. If the target is a procedure, its owner is listed with distance 0 and an empty path; this is the only item without evidence of its own.
+
+The result shows what **may** be affected. It does not check whether a particular change would really break the code.
+
+### 9. Write JSON report
+
+The lists are sorted, dependencies and diagnostics are numbered, and the report is written as UTF-8 JSON. Numbering uses the final sort order and happens before stage 8, because impact paths refer to dependency numbers.
+
+## Special cases
+
+| Case | Dependency | Diagnostic |
+|---|---|---|
+| Unsupported syntax | None for that statement | `UNSUPPORTED_SYNTAX`, `UNSUPPORTED_SQL`, `UNSUPPORTED_NATIVE_IO` or `UNSUPPORTED_FORMAT` |
+| Damaged file | None, or only from readable statements | `UNREADABLE_FILE`, `INVALID_ENCODING`, `SYNTAX_ERROR` or `PARSER_FAILURE` |
+| Circular calls | All, as usual | None |
+| Circular includes | All, as usual | `CIRCULAR_INCLUDE` |
+| Unknown program | To an external program | `UNKNOWN_PROGRAM` |
+| Dynamic call | None | `DYNAMIC_CALL` |
+| Ambiguous reference | One for each candidate | `AMBIGUOUS_REFERENCE` |
+
+### Unsupported syntax
+
+The parser skips the statement up to its closing semicolon and continues. The file is marked `PARTIAL`. A statement is never skipped without a diagnostic.
+
+### Damaged files
+
+- **Unreadable or undecodable:** the file is marked `FAILED`. Files containing NUL bytes count as undecodable.
+- **Malformed statement:** the parser reports `SYNTAX_ERROR` and resumes after the next semicolon. A procedure without `end-proc` ends at the next `dcl-proc` or at the end of the file.
+- **Parser exception:** the pipeline catches it, reports `PARSER_FAILURE`, marks the file `FAILED` and discards its partial result.
+
+### Cyclic dependencies
+
+Programs that call each other, and recursive procedures, are valid code and get no diagnostic. Impact analysis visits each entity once, so it always finishes.
+
+Circular includes usually rely on conditional directives, which are not evaluated. The resolver follows each included file once and reports the cycle.
+
+### Unknown programs
+
+If the name is known but the source is not in the project, the resolver creates a `Program` with `external: true` and an ordinary dependency with evidence. The external program can be used as an impact target. Unknown procedures are handled the same way, with `UNKNOWN_PROCEDURE`.
+
+An include that matches no file creates only `UNRESOLVED_INCLUDE`, because there is no file to point to.
+
+### Dynamic calls
+
+```text
+dcl-pr runReport extpgm(programName);
+end-pr;
+```
+
+Here the program name is in a variable. There is no provable target, so no dependency is created, and `DYNAMIC_CALL` marks the place. Programs that run a command passed as text can start any other program, so calls to them also get `DYNAMIC_CALL`, in addition to the ordinary dependency. The resolver takes their names from a configured list, which contains `QCMDEXC` in the MVP. `PREPARE` and `EXECUTE IMMEDIATE` get `DYNAMIC_SQL`.
+
+### Ambiguous references
+
+The resolver creates one dependency for each candidate, all with `resolution: "AMBIGUOUS"` and the same evidence. This happens when:
+
+- several programs or exported procedures have the called name
+- an include pattern matches several files
+- a column without a qualifier is used in a statement with several tables
+- a table is used both with and without a schema: an unqualified reference then gets a dependency on the unqualified table and on every qualified table with that name
+
+## Fatal errors
+
+Only these conditions stop a run:
+
+- the project root does not exist or cannot be read
+- the impact target does not exist in the result or has an unsupported type
+- the report cannot be written, or the output path is one of the analyzed files
+- an internal error occurs outside the parsing of a single file
+
+A project without supported files is not an error. It produces a report with empty lists.
+
+## Determinism
+
+The same files and the same LegacyScope version must produce byte-identical reports on any machine. Therefore:
+
+- files are processed, and lists sorted, by Unicode code point, not by locale
+- the report contains no timestamps, durations, absolute paths, or user and host names
+- timing and progress messages go to standard error
+- if files are ever parsed in parallel, results are put back in path order before stage 6

@@ -1,0 +1,181 @@
+# Architecture
+
+LegacyScope reads legacy source code and produces a graph of dependencies in which every edge points to the lines of code that prove it. This document defines the components of the analysis core and the contracts between them.
+
+Related documents:
+
+- [Data model](data-model.md): entities, identifiers and JSON format
+- [Analysis pipeline](analysis-pipeline.md): what happens at each stage, including failures
+- [MVP scope](mvp-scope.md): what the first version supports
+
+## Principles
+
+| Principle | Meaning | How the design enforces it |
+|---|---|---|
+| Deterministic | The same input always gives the same result | Reports are sorted and contain no timestamps, durations or absolute paths |
+| Local-first | Analysis works without an internet connection | No component makes network calls |
+| Evidence-based | Dependencies are confirmed by source code | `Dependency.evidence` is mandatory; anything that cannot be proven becomes a diagnostic |
+| Language-agnostic core | Other languages can be added | Only parsers know a language; everything after them works on the intermediate representation |
+| Fault-tolerant | An error in one file does not stop the analysis | Failures are contained per file and reported as diagnostics |
+| Read-only | Analyzed files are never modified | Only the Source Scanner opens project files, and only for reading |
+| AI-independent | Basic analysis works without language models | No core component depends on a model; AI features may only consume the report |
+
+## Overview
+
+```mermaid
+flowchart TD
+    SRC[/Source files/] --> SCAN[Source Scanner]
+    SCAN --> REG[Parser Registry]
+    REG --> RPG[RPGLE Parser]
+    REG -.-> FUT[Future Parsers]
+    RPG --> IR[Intermediate Representation]
+    FUT -.-> IR
+    IR --> RES[Symbol Resolver]
+    RES --> GRAPH[Dependency Graph]
+    GRAPH --> IMPACT[Impact Analyzer]
+    IMPACT --> REPORT[/JSON Report/]
+```
+
+An **analysis pipeline** service runs the components in this order. It passes data between them and collects diagnostics. Components do not call each other.
+
+## Components
+
+Entity names such as `SourceFile` and `Dependency` are defined in the [data model](data-model.md). Diagnostic codes are listed [there as well](data-model.md#diagnostic-codes).
+
+### Source Scanner
+
+| | |
+|---|---|
+| **Purpose** | Find the source files of a project and read their text |
+| **Input** | Project root directory |
+| **Output** | Sorted relative paths of all files; hash and decoded text of a file on request |
+| **Depends on** | File system |
+| **Error handling** | Missing or unreadable root: fatal. Unreadable file: `UNREADABLE_FILE`. Undecodable file: `INVALID_ENCODING`. In both file cases the file is marked `FAILED` and the scan continues |
+| **Boundaries** | Does not interpret file content. Does not follow symbolic links or leave the project root |
+
+### Parser Registry
+
+| | |
+|---|---|
+| **Purpose** | Map a file to its language and to the parser for that language |
+| **Input** | File path |
+| **Output** | Language and parser, or "language known, no parser", or "not a source file" |
+| **Depends on** | The set of parsers registered at startup |
+| **Error handling** | Known language without a parser: `UNSUPPORTED_LANGUAGE`, file marked `SKIPPED`. Two parsers claiming one language or extension: fatal at startup |
+| **Boundaries** | Decides by extension only. Does not read or parse files |
+
+### Parsers
+
+Every parser implements the same contract:
+
+```text
+language:   the language it handles
+extensions: the file extensions it claims
+parse(file: SourceFile, text: string) -> ParsedUnit
+```
+
+| | |
+|---|---|
+| **Purpose** | Turn the text of one file into the intermediate representation |
+| **Input** | One `SourceFile` and its text |
+| **Output** | One `ParsedUnit` |
+| **Depends on** | Intermediate representation types only |
+| **Error handling** | Reports `SYNTAX_ERROR` or an `UNSUPPORTED_*` diagnostic, skips to the next statement and continues. An unexpected exception is caught by the pipeline and becomes `PARSER_FAILURE` |
+| **Boundaries** | Sees one file at a time. Does not open other files, follow includes, or decide what a name refers to |
+
+All language-specific rules live here: statement syntax, name case, built-in functions, comments, embedded SQL extraction and include path conventions.
+
+**RPGLE Parser** is the only parser in the MVP. It accepts fully free-form sources. Embedded SQL is handled by a separate SQL component inside `parsers/`, so that a future COBOL parser can reuse it.
+
+### Intermediate Representation
+
+| | |
+|---|---|
+| **Purpose** | Describe the content of a file independently of its language |
+| **Input** | Produced by parsers |
+| **Output** | Consumed by the Symbol Resolver |
+| **Depends on** | `SourceLocation`, `Diagnostic` |
+| **Error handling** | None: it is plain data. A unit parsed with errors holds everything that was recognized plus the diagnostics |
+| **Boundaries** | Holds unresolved names, not entity identifiers. Internal: never part of the JSON report |
+
+Its structure is described in [Data model: intermediate representation](data-model.md#intermediate-representation).
+
+### Symbol Resolver
+
+| | |
+|---|---|
+| **Purpose** | Create entities and decide what every name refers to |
+| **Input** | All `ParsedUnit` objects of the project |
+| **Output** | Entities, `Dependency` list, diagnostics |
+| **Depends on** | Intermediate representation, data model |
+| **Error handling** | Names that cannot be resolved never stop the stage. See [special cases](analysis-pipeline.md#special-cases) |
+| **Boundaries** | The only component that assigns entity identifiers and creates dependencies. Never guesses: if several targets fit, all are reported as `AMBIGUOUS` |
+
+### Dependency Graph
+
+| | |
+|---|---|
+| **Purpose** | Answer "what does X depend on" and "what depends on X" |
+| **Input** | Entities and dependencies |
+| **Output** | Directed multigraph with lookup in both directions |
+| **Depends on** | Data model |
+| **Error handling** | A dependency whose endpoint does not exist is a programming error and is fatal |
+| **Boundaries** | In-memory index only. Does not add, merge or drop dependencies. Cycles are valid |
+
+It is a multigraph because one program can depend on the same target in several places, each with its own evidence.
+
+### Impact Analyzer
+
+| | |
+|---|---|
+| **Purpose** | Find everything that may be affected by a change to one entity |
+| **Input** | Dependency graph, diagnostics, target entity identifier |
+| **Output** | `ImpactResult` |
+| **Depends on** | Dependency graph, data model |
+| **Error handling** | Unknown or unsupported target: fatal, with the reason. An empty result is never returned in place of an error |
+| **Boundaries** | Runs only when a target is given. Reports possible impact, not certainty. Does not calculate a risk level |
+
+The algorithm is described in [Analysis pipeline: stage 8](analysis-pipeline.md#8-analyze-impact).
+
+### JSON Report
+
+| | |
+|---|---|
+| **Purpose** | Serialize the result |
+| **Input** | `AnalysisResult` |
+| **Output** | UTF-8 JSON document |
+| **Depends on** | Data model |
+| **Error handling** | Output cannot be written: fatal. An output path that is one of the analyzed source files is rejected |
+| **Boundaries** | Does no analysis. Contains paths and line numbers but no source text |
+
+## Error policy
+
+There are two kinds of errors:
+
+- **Diagnostics** describe problems in the analyzed code. They are part of the report, and the analysis continues.
+- **Fatal errors** mean that no meaningful report can be produced. They stop the run with a message and a non-zero exit code.
+
+## Code layout
+
+| Directory | Contents |
+|---|---|
+| `backend/app/models/` | Entities and intermediate representation |
+| `backend/app/parsers/` | Parser Registry, RPGLE Parser, embedded SQL |
+| `backend/app/analyzers/` | Symbol Resolver, Dependency Graph, Impact Analyzer |
+| `backend/app/services/` | Source Scanner, analysis pipeline, JSON Report |
+| `backend/app/core/` | Shared configuration and fatal error types |
+| `backend/app/api/` | Reserved for the web API; not used in the MVP |
+
+Import rules:
+
+- `models` imports no other package.
+- `parsers` and `analyzers` import `models` but never each other.
+- `services` connects them.
+
+## Adding a language
+
+1. Implement the parser contract in `parsers/`.
+2. Register the parser.
+3. Add sample sources and tests.
+
+If a new language needs changes in `analyzers/`, the intermediate representation is missing a concept. Extend the representation rather than adding a language check to the core.

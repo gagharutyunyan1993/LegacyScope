@@ -444,7 +444,7 @@ Relations: refers to a source file and, if possible, to a place in it. A problem
 | `SYNTAX_ERROR` | ERROR | yes | A statement is malformed and was skipped, or a procedure has no `end-proc` |
 | `UNSUPPORTED_LANGUAGE` | INFO | yes | There is no parser for this language |
 | `UNSUPPORTED_FORMAT` | WARNING | yes | The program source is not fully free-form |
-| `UNSUPPORTED_SYNTAX` | WARNING | yes | A statement is not supported and was skipped |
+| `UNSUPPORTED_SYNTAX` | WARNING | yes | A statement is not supported and was skipped, or the name of a file in it has a form that is not supported |
 | `UNSUPPORTED_SQL` | WARNING | yes | An SQL statement is not supported and was skipped |
 | `UNSUPPORTED_NATIVE_IO` | WARNING | yes | A database file is declared with `dcl-f`; its record operations are not analyzed |
 | `CONDITIONAL_COMPILATION` | INFO | no | Conditional directives are ignored and all branches are analyzed |
@@ -453,9 +453,9 @@ Relations: refers to a source file and, if possible, to a place in it. A problem
 | `UNRESOLVED_INCLUDE` | WARNING | yes | No recognized file matches the include directive |
 | `UNKNOWN_PROGRAM` | WARNING | yes | No analyzed file defines the called program |
 | `UNKNOWN_PROCEDURE` | WARNING | yes | No analyzed file defines the called procedure |
-| `UNKNOWN_SYMBOL` | WARNING | yes | No declaration of a name used like a call is visible |
+| `UNKNOWN_SYMBOL` | WARNING | yes | No declaration is visible of a name that is used like a call or that should contain the name of a program, procedure or file |
 | `DYNAMIC_CALL` | WARNING | yes | The called program or procedure is known only at run time |
-| `DYNAMIC_FILE` | WARNING | yes | The file opened by a `dcl-f` declaration is known only at run time |
+| `DYNAMIC_FILE` | WARNING | yes | The name of a file in `dcl-f` or `extname` is in a variable, so it is known only at run time |
 | `DYNAMIC_SQL` | WARNING | yes | The SQL text is known only at run time |
 | `AMBIGUOUS_REFERENCE` | WARNING | no | Several targets fit; all are reported |
 

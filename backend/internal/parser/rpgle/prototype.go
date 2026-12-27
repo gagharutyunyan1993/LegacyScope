@@ -56,18 +56,7 @@ func (p *parser) objectName(parameter []lexer.Token) *model.NameExpression {
 	if name == nil || name.Kind != model.NameLiteral {
 		return name
 	}
-	if i := strings.LastIndexByte(name.Text, '/'); i >= 0 {
-		library := strings.TrimSpace(name.Text[:i])
-		name.Text = name.Text[i+1:]
-		if library != "" && !strings.EqualFold(library, "*LIBL") {
-			name.Qualifier = &library
-		}
-	}
-	name.Text = strings.TrimSpace(name.Text) // names are often padded to 10 characters
-	if name.Text == "" {
-		return nil
-	}
-	return name
+	return model.ObjectName(name.Text)
 }
 
 // procedureName reads the parameters of extproc: a name, which can follow a

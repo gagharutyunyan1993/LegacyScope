@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"reflect"
 	"slices"
-	"strings"
 
 	"legacyscope/internal/lexer"
 	"legacyscope/internal/model"
@@ -62,11 +61,11 @@ func (p *parser) referToTables(at lexer.Token, location model.SourceLocation, de
 // as 'FILE', 'LIBRARY/FILE' or '*LIBL/FILE', or the name of a variable or
 // constant. It returns nil for everything else.
 func (p *parser) tableName(parameter []lexer.Token) *model.NameExpression {
-	name := p.objectName(parameter)
-	if name != nil && (strings.ContainsAny(name.Text, "()") || name.Qualifier != nil && strings.Contains(*name.Qualifier, "/")) {
-		return nil // a member or a path
+	name := p.externalName(parameter)
+	if name == nil || name.Kind != model.NameLiteral {
+		return name
 	}
-	return name
+	return model.FileName(name.Text)
 }
 
 // sortedReferences returns the references in the order of their names in the

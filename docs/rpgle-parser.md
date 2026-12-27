@@ -276,7 +276,7 @@ Every `DISK` declaration gets one `UNSUPPORTED_NATIVE_IO`. Files on `WORKSTN` an
 **Names** are read in the same way in `extfile`, `extdesc` and `extname`:
 
 - A literal keeps its case. It can contain a library; `*LIBL` means that there is none.
-- Any other name is a `SYMBOL`: a variable or a constant. The parser does not look it up, because it may be declared in a copybook. The resolver takes the value of a constant, and reports `DYNAMIC_FILE` for a variable.
+- Any other name is a `SYMBOL`: a variable or a constant. The parser does not look it up, because it may be declared in a copybook. The resolver [takes the value of a constant](symbol-resolver.md#names-of-files), and reports `DYNAMIC_FILE` for a variable.
 - Everything else, such as an expression or `'LIB/FILE(MEMBER)'`, gets `UNSUPPORTED_SYNTAX`. Names of the same declaration that can be read are kept.
 
 ### SQL

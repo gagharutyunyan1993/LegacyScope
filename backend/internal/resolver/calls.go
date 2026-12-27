@@ -51,6 +51,7 @@ func ResolveCalls(files *Result, entities *Entities, config Config) *Calls {
 			r.resolveCalls(i, file.Unit.References)
 		}
 	}
+	r.result.Dependencies, r.result.Diagnostics = r.found.dependencies, r.found.diagnostics
 	return r.result
 }
 
@@ -74,12 +75,10 @@ type callResolver struct {
 	holders map[*symbol]*symbol
 
 	external map[string]bool // identifiers of the external entities in the result
+	found    *findings
 	result   *Calls
 
-	// About the file whose calls are being resolved:
-	prototypes map[use]outcome          // earlier results
-	written    map[model.Dependency]int // indexes in the result, by dependency without its resolution
-	reported   map[problemAt]bool
+	prototypes map[use]outcome // earlier results for the file whose calls are being resolved
 }
 
 type procedures struct {
@@ -102,16 +101,6 @@ type outcome struct {
 	problems   []problem
 }
 
-type problem struct {
-	code    model.DiagnosticCode
-	message string
-}
-
-type problemAt struct {
-	problem
-	place model.SourceLocation
-}
-
 func newCallResolver(files *Result, entities *Entities, config Config) *callResolver {
 	r := &callResolver{
 		lookup:     newLookup(files, entities.symbols),
@@ -122,6 +111,7 @@ func newCallResolver(files *Result, entities *Entities, config Config) *callReso
 		unanalyzed: map[string][]string{},
 		external:   map[string]bool{},
 		holders:    map[*symbol]*symbol{},
+		found:      &findings{},
 		result:     &Calls{},
 	}
 	for _, name := range config.CommandPrograms {
@@ -170,7 +160,7 @@ func byFile(a, b *symbol) int { return cmp.Compare(a.scope.file, b.scope.file) }
 // resolveCalls creates the dependencies and diagnostics for the calls in one
 // file.
 func (r *callResolver) resolveCalls(file int, references []model.Reference) {
-	r.prototypes, r.written, r.reported = map[use]outcome{}, map[model.Dependency]int{}, map[problemAt]bool{}
+	r.prototypes = map[use]outcome{}
 	for _, reference := range references {
 		if reference.Type != model.DependencyCalls {
 			continue
@@ -181,13 +171,10 @@ func (r *callResolver) resolveCalls(file int, references []model.Reference) {
 		}
 		found := r.resolveCall(from, reference.Name.Text)
 		for _, target := range found.targets {
-			r.addDependency(model.Dependency{Source: from.owner.ID(), Target: target, Type: model.DependencyCalls, Evidence: reference.Location}, found.resolution)
+			r.found.add(model.Dependency{Source: from.owner.ID(), Target: target, Type: model.DependencyCalls, Resolution: found.resolution, Evidence: reference.Location})
 		}
 		for _, p := range found.problems {
-			if at := (problemAt{p, reference.Location}); !r.reported[at] {
-				r.reported[at] = true
-				r.report(p, reference.Location)
-			}
+			r.found.report(p, reference.Location)
 		}
 	}
 }
@@ -256,24 +243,4 @@ func candidates(name, kind string, ids []string) outcome {
 // failure returns an outcome with one problem and no target.
 func failure(code model.DiagnosticCode, format string, values ...any) outcome {
 	return outcome{problems: []problem{{code, fmt.Sprintf(format, values...)}}}
-}
-
-// addDependency adds a dependency unless there is the same one already. If
-// only one of them is exact, that is what counts.
-func (r *callResolver) addDependency(d model.Dependency, resolution model.Resolution) {
-	i, isKnown := r.written[d]
-	if !isKnown {
-		i = len(r.result.Dependencies)
-		r.written[d] = i
-		r.result.Dependencies = append(r.result.Dependencies, d)
-	}
-	if !isKnown || resolution == model.ResolutionExact {
-		r.result.Dependencies[i].Resolution = resolution
-	}
-}
-
-func (r *callResolver) report(p problem, location model.SourceLocation) {
-	// The only possible error is an unknown code, and all codes here are constants.
-	diagnostic, _ := model.NewDiagnostic(p.code, model.FileID(location.File), &location, p.message)
-	r.result.Diagnostics = append(r.result.Diagnostics, diagnostic)
 }

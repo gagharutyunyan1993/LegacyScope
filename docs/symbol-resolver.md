@@ -7,7 +7,8 @@ The package `internal/resolver` decides what the names in the parsed files of a 
 | Includes, roles and status of files: `ResolveIncludes` | Done, described here |
 | Programs, procedures, variables and the symbol table: `BuildEntities` | Done, described [below](#entities) |
 | Calls, external programs and external procedures: `ResolveCalls` | Done, described [below](#calls) |
-| Tables and columns | Not implemented |
+| Tables and native files: `ResolveDatabase` | Done, described [below](#tables) |
+| Columns | Not implemented |
 
 The package works only on the [intermediate representation](data-model.md#intermediate-representation). It opens no files, calls no parser and does not change its input.
 
@@ -374,6 +375,72 @@ Names are compared with their case. The name of a procedure without `extproc` is
 
 This is checked by `TestTimeOfCalls` and `BenchmarkCalls`.
 
+## Tables
+
+```go
+func ResolveDatabase(files *Result, entities *Entities) *Database
+```
+
+`ResolveDatabase` takes the results of `ResolveIncludes` and `BuildEntities` and does not change them. It does not depend on `ResolveCalls`.
+
+| Field | Content |
+|---|---|
+| `Tables` | Every table that the code names, once for the project, sorted by identifier |
+| `Dependencies` | `READS`, `WRITES`, `UPDATES`, `DELETES` and `REFERENCES`, not numbered yet |
+| `Diagnostics` | Problems with names of files and tables, not numbered yet. Diagnostics of the parser, such as `UNSUPPORTED_NATIVE_IO`, are not repeated |
+
+It works in two passes, because a name can depend on a table in a later file:
+
+```mermaid
+flowchart TD
+    A[Reference that counts] --> B{Name given by}
+    B -->|literal| T[Index of all tables]
+    B -->|constant| K{Name of a file?}
+    K -->|yes| T
+    K -->|no| N[UNSUPPORTED_SYNTAX]
+    B -->|variable| Y[DYNAMIC_FILE]
+    B -->|not declared| U[UNKNOWN_SYMBOL]
+    T -.->|all tables are known| C{Schema given, or no other table with this name?}
+    C -->|yes| X[EXACT]
+    C -->|no| M[AMBIGUOUS for each table, and AMBIGUOUS_REFERENCE]
+```
+
+References in procedures and structures that are [duplicates](#duplicate-declarations) are left out before the first pass, so they do not make other names ambiguous.
+
+### Tables with the same name
+
+The code does not say in which schema a table without one is found at run time. If the project also uses tables with this name in a schema, all of them are candidates:
+
+| Statements of the project | Dependencies |
+|---|---|
+| `DELETE FROM ORDERS` | `ORDERS`, `SALES.ORDERS` and `ARCHIVE.ORDERS`, each `AMBIGUOUS` |
+| `DELETE FROM SALES.ORDERS` | `SALES.ORDERS`, `EXACT` |
+| `DELETE FROM ARCHIVE.ORDERS` | `ARCHIVE.ORDERS`, `EXACT` |
+
+Without the first statement, the other two are not ambiguous, and there is no table `ORDERS`. Names are compared as the parser stored them, so `"Orders"` is another table than `ORDERS`.
+
+### Names of files
+
+A constant in `extfile`, `extdesc` or `extname` is read like a literal: `FILE`, `LIBRARY/FILE` or `*LIBL/FILE`. The parser and the resolver use the same function, `model.FileName`. The constant is looked up like [any other name](#visible-names) in the procedure or file with the declaration.
+
+| Symbol | Result |
+|---|---|
+| Constant with the name of a file | The table |
+| Constant with another text, such as `'LIB/FILE(MEMBER)'` | `UNSUPPORTED_SYNTAX` |
+| Constant that is not a text or is empty | `DYNAMIC_FILE` |
+| Variable, parameter, subfield (also as `names.file`) or anything else | `DYNAMIC_FILE`. Initial values and assignments are not evaluated |
+| Not declared | `UNKNOWN_SYMBOL` |
+
+Other names in the same declaration are not affected.
+
+### Repeated references
+
+Within one source, two references of the same type to the same target with the same location are one dependency. It is `EXACT` if one of them is exact, and has `allColumns` if one of them has it. A problem is reported once for each location.
+
+### Performance of tables
+
+Time and memory grow in proportion to the number of references and of dependencies. All tables with a name are found with one map lookup. This is checked by `TestTimeOfDatabase` and `BenchmarkDatabase`.
+
 ## Limitations
 
 - Conditional directives are [not evaluated](analysis-pipeline.md#4-parse), so a cycle that a compiler never sees is reported, too.
@@ -382,6 +449,7 @@ This is checked by `TestTimeOfCalls` and `BenchmarkCalls`.
 - A conflict between a variable and a subfield that can be used without the name of its structure is not reported. The variable is used.
 - A procedure whose name cannot be read has no scope. Its calls are not analyzed, and what it includes is visible nowhere. The `SYNTAX_ERROR` for its name says that dependencies may be missing.
 - A directive inside a data structure adds no subfields to it. The names of the copybook are visible in the procedure or file around the structure.
+- A constant for the name of a file in a copybook is not searched in the programs that include it, unlike the [external name](#external-names) of a prototype. The dependency belongs to the copybook, and each program could have another value. The declaration gets `UNKNOWN_SYMBOL`.
 - Values of variables are never followed, so a call is dynamic even if the program sets the name only once.
 - A program that includes itself, or that another file includes, becomes a copybook and defines no program.
 - Paths are compared character by character. `é` as one character and as `e` with an accent are different. Letters without a simple counterpart are different, too, such as `ß` and `SS`.

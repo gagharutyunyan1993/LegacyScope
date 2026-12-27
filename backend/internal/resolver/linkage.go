@@ -141,7 +141,10 @@ func (r *callResolver) externalName(s *symbol, from *scope, start string) (strin
 	if s.LinkageName.Text == first && holder.Value != nil {
 		name = holder.Value.Text
 		if *s.Linkage == model.LinkageProgram {
-			name = strings.TrimSpace(name[strings.LastIndexByte(name, '/')+1:]) // without the library
+			name = "" // without the library, and only if there is a name
+			if program := model.ObjectName(holder.Value.Text); program != nil {
+				name = program.Text
+			}
 		}
 	}
 	if name == "" {
@@ -162,7 +165,7 @@ func (r *callResolver) resolveExports() {
 	for _, s := range symbolic {
 		name, unknown := r.externalName(s, s.scope, fmt.Sprintf("The external name of procedure \"%s\"", s.Name))
 		if unknown != nil {
-			r.report(*unknown, s.Location)
+			r.found.report(*unknown, s.Location)
 			continue
 		}
 		r.result.Exports = append(r.result.Exports, ResolvedExport{ProcedureID: s.id, ExternalName: name})

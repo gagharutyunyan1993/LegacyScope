@@ -59,6 +59,7 @@ func (l *lexer) run() {
 				l.scanToken()
 			}
 		case lineDirective:
+			l.skipBlanks()
 			l.scanDirective()
 		case lineFixed:
 			l.take(TokenFixedLine, len(trimRight(l.rest())))
@@ -255,6 +256,22 @@ func isDeclarationStart(text string) bool {
 	return keywordLength(text) > 0 && (hasPrefixFold(text, "dcl-") || hasPrefixFold(text, "end-"))
 }
 
+// isNamedDeclaration reports whether text starts with a dcl keyword and a name.
+// The keyword is then never a subtraction, because only an operator could
+// follow that: dcl-s total int(10);
+func isNamedDeclaration(text string) bool {
+	if !hasPrefixFold(text, "dcl-") {
+		return false
+	}
+	text = trimLeft(text[keywordLength(text):])
+	name := text[:identifierLength(text)]
+	switch strings.ToLower(name) {
+	case "", "and", "or", "to", "downto", "by":
+		return false
+	}
+	return true
+}
+
 // expectsKeyword reports whether the keyword at the start of text is really a
 // keyword here, and not a subtraction such as x = end-ds.
 func (l *lexer) expectsKeyword(text string) bool {
@@ -262,7 +279,7 @@ func (l *lexer) expectsKeyword(text string) bool {
 	if !ok {
 		return true
 	}
-	if l.damagedBefore() {
+	if l.damagedBefore() || previous.End.Line < l.pos.Line && isNamedDeclaration(text) {
 		return true
 	}
 	if !endsOperand(previous) {

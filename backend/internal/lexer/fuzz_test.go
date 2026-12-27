@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func addSeeds(f *testing.F) {
@@ -83,6 +84,78 @@ func FuzzTokenPositions(f *testing.F) {
 			if token != original {
 				t.Fatalf("%q: got %+v, want %+v", source, token, original)
 			}
+		}
+	})
+}
+
+// FuzzLogicalValues writes a value as a literal that continues on another
+// line, and checks that the lexer reads the same value back.
+func FuzzLogicalValues(f *testing.F) {
+	for _, value := range []string{"", "IBM", "O'Brien", "''", "a + b", "a  b-", "Größe 日本", "http://a", "/copy b", "dcl-s x", "a...b", "\xff'"} {
+		for layout := range uint8(8) {
+			f.Add(value, uint8(len(value)/2), layout)
+		}
+	}
+	f.Fuzz(func(t *testing.T, value string, position, layout uint8) {
+		value = strings.ReplaceAll(value, "\n", " ")
+		at := int(position) % (len(value) + 1)
+		for at < len(value) && !utf8.RuneStart(value[at]) {
+			at++
+		}
+		first, second := value[:at], value[at:]
+		sign, between := "+", "\n"
+		if layout&1 != 0 {
+			sign = "-"
+		} else if second != trimLeft(second) {
+			t.Skip("blanks after + are not part of the value")
+		}
+		if strings.HasPrefix(trimLeft(second), "//") {
+			t.Skip("this line would be a comment")
+		}
+		source, indent, limited := freeLine, "", layout&4 != 0
+		if layout&2 != 0 {
+			between = "\n\n  // it's; +\n\n"
+		}
+		if limited {
+			source, indent = "", "12345  "
+			between = strings.ReplaceAll(between, "\n  ", "\n12345  ")
+		}
+		if sign == "+" {
+			indent += "   "
+		}
+		escape := func(s string) string { return strings.ReplaceAll(s, "'", "''") }
+		start, end := "       '"+escape(first)+sign, indent+escape(second)+"'"
+		if limited {
+			if utf8.RuneCountInString(start) > 80 || utf8.RuneCountInString(end) > 80 {
+				t.Skip("the line is too long")
+			}
+			if isDirective(trimLeft(end[len("12345  "):])) {
+				t.Skip("a directive ends the literal")
+			}
+			start += strings.Repeat(" ", 80-utf8.RuneCountInString(start)) + "'ignored"
+		} else if isDataMarker(end) {
+			t.Skip("this line would end the code")
+		}
+		source += start + between + end + ";"
+
+		result := Tokenize(source)
+		checkInvariants(t, source, result)
+		if len(result.Errors) != 0 {
+			t.Fatalf("%q: %s", source, describeErrors(result.Errors))
+		}
+		prefix, got := result.Literal(firstToken(t, result, TokenString))
+		if prefix != "" || got != value {
+			t.Fatalf("%q: got %q, %q, want %q", source, prefix, got, value)
+		}
+
+		// The same text as a name, split wherever a name can be split.
+		if identifierLength(value) != len(value) || identifierLength(second) == 0 || first == "" || limited && len(value) > 60 {
+			return
+		}
+		source = strings.TrimSuffix(freeLine, strings.Repeat(freeLine, int(layout&4/4))) + "       " + first + "..." + between + "         " + second + ";"
+		result = Tokenize(source)
+		if token := result.Tokens[len(result.Tokens)-3]; result.Name(token) != value {
+			t.Fatalf("%q: got %q, want %q", source, result.Name(token), value)
 		}
 	})
 }

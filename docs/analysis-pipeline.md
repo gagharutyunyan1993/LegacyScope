@@ -257,7 +257,7 @@ An include directive proves the dependency by itself. If a matching file exists,
 ### Damaged files
 
 - **Unreadable or undecodable:** the file is marked `FAILED`. Files containing NUL bytes count as undecodable.
-- **Malformed statement:** the parser reports `SYNTAX_ERROR`, skips to the first semicolon after the error and continues with the next statement.
+- **Malformed statement:** the parser reports one `SYNTAX_ERROR`, skips to the first semicolon after the error and continues with the next statement. If the semicolon is missing, it stops earlier, [where another statement clearly starts](rpgle-parser.md#recovery-after-errors).
 - **Missing `end-proc`:** the procedure gets `SYNTAX_ERROR` and ends with its last statement before the next `dcl-proc` or the end of the file.
 - **Parser exception:** the pipeline catches it, reports `PARSER_FAILURE`, marks the file `FAILED` and discards its partial result.
 

@@ -7,6 +7,9 @@ The package `internal/lexer` splits RPGLE source text into tokens with exact pos
 ```go
 func Tokenize(source string) Result
 func DetectFormat(source string) Format
+
+func (r Result) Name(token Token) string
+func (r Result) Literal(token Token) (prefix, text string)
 ```
 
 | Field of `Result` | Description |
@@ -56,7 +59,7 @@ There are no tokens for line breaks. `Start.Line` and `End.Line` show where a li
 
 Comments (`//`) produce no tokens.
 
-Lexemes keep their original spelling. Upper case, removing quotes and joining continued text are up to the parser.
+Lexemes keep their original spelling. Upper case, removing quotes and joining continued text are not part of tokenizing. `Name` and `Literal` do the last two on request.
 
 ### Keywords
 
@@ -67,7 +70,7 @@ Only words with a hyphen are keywords, because without a rule they would look li
 | Declarations | `ctl-opt`, `dcl-s`, `dcl-c`, `dcl-ds`, `dcl-pr`, `dcl-pi`, `dcl-f`, `dcl-proc`, `dcl-subf`, `dcl-parm`, `dcl-enum`, `end-ds`, `end-pr`, `end-pi`, `end-proc`, `end-enum` |
 | Operation codes | `on-error`, `on-excp`, `on-exit`, `eval-corr`, `for-each`, `data-into`, `data-gen`, `xml-into`, `xml-sax`, `snd-msg` |
 
-They are recognized where a statement starts, at the start of a line if the statement before has no semicolon, and, for `end-*`, at the end of a declaration such as `dcl-pi *n end-pi;`. Everywhere else, as in `x = end-ds;`, the result is a subtraction.
+They are recognized where a statement starts, at the start of a line if the statement before has no semicolon, and, for `end-*`, at the end of a declaration such as `dcl-pi *n end-pi;`. After an operator or an opening parenthesis, only a `dcl-*` word that is followed by a name shows that a new statement starts. Everywhere else, as in `x = end-ds;`, the result is a subtraction.
 
 ### Special values
 
@@ -85,7 +88,7 @@ An asterisk that is followed directly by a name is a special value if an operand
 
 A literal continues on a later line after `+` or `-` at the end of a line, and a name after `...`. This follows the [continuation rules](https://www.ibm.com/docs/en/i/7.5.0?topic=entries-continuation-rules) of RPGLE. Only blank lines and comments can stand between the two parts.
 
-The result is one token whose lexeme contains everything from the first part to the last one, including line breaks, blank lines and comments. To get the value, the parser removes them. After `+`, the value goes on with the first nonblank character of the line, and after `-` with its first character. In a column-limited source, that is column 8.
+The result is one token whose lexeme contains everything from the first part to the last one, including line breaks, blank lines and comments. `Result.Name` and `Result.Literal` return the value [without them](rpgle-parser.md#names-and-literals). After `+`, the value goes on with the first nonblank character of the line, and after `-` with its first character. In a column-limited source, that is column 8.
 
 IBM does not say what `//` at the start of a line means between two parts of a literal. These rules apply in both formats:
 
@@ -157,7 +160,9 @@ These are the IBM rules for [continuation](https://www.ibm.com/docs/en/ssw_ibm_i
 
 Errors are not diagnostics yet: the parser turns them into `SYNTAX_ERROR`, one for each damaged statement. If an `INVALID` literal is not followed by a semicolon on its line, the statement ends there, and the parser continues with the next line.
 
-Damage never changes how valid code after it is read, however much of it there is. In particular, a comment that has its `*/` is always recognized, so its text cannot look like calls. To do this in linear time, the lexer creates an index of all SQL comments when it finds the first one without an end.
+The amount of damage does not matter: the thousandth damaged statement is handled like the first one. In particular, an SQL comment that has its `*/` is recognized however many comments before it have none, so its text cannot look like calls. How far a single error reaches is limited by the recovery rules above and by the [limitations](#limitations).
+
+To avoid searching the same text again for every comment without an end, the lexer creates an index of the comments when it finds the first one. With n comment marks, this takes O(n log n) time.
 
 Unbalanced parentheses and missing `end-proc` are not lexical errors. The parser checks them.
 

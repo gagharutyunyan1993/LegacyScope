@@ -59,9 +59,8 @@ func (l *lexer) nextLine() bool {
 		l.kind = lineData
 	case l.format == FormatFree:
 		l.kind = lineCode
-		if text := trimLeft(line); isDirective(text) {
-			l.kind = lineDirective
-			l.skipBlanks()
+		if isDirective(trimLeft(line)) {
+			l.kind = lineDirective // blanks before it can belong to a continued literal
 		}
 	default:
 		l.classifyColumns(line)

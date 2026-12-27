@@ -54,6 +54,7 @@ func TestColumnLimited(t *testing.T) {
 		{"keyword after a fixed-format line", "     D a\n       dcl-s b ind;", "FIXED_LINE=D a KEYWORD=dcl-s IDENTIFIER=b IDENTIFIER=ind SEMICOLON=;", ""},
 		{"continued literal", "       dcl-c A 'x +\n12345    y';", "KEYWORD=dcl-c IDENTIFIER=A STRING='x +\n12345    y' SEMICOLON=;", ""},
 		{"continued literal starts in column 8", "       dcl-c A 'x -\n1234567y';", "KEYWORD=dcl-c IDENTIFIER=A INVALID='x - FIXED_LINE=67y';", "UNTERMINATED_STRING@1:16-1:20"},
+		{"fixed-format line ends a statement", "       x =\n     D b\n       end-ds;\n       x\n     D b\n       *inlr = *on;", "IDENTIFIER=x EQUAL== FIXED_LINE=D b KEYWORD=end-ds SEMICOLON=; IDENTIFIER=x FIXED_LINE=D b SPECIAL_VALUE=*inlr EQUAL== SPECIAL_VALUE=*on SEMICOLON=;", ""},
 		{"literal continued after comments", "       dcl-c A 'x +\n      * it's\n\n12345 // no'\n         y';", "KEYWORD=dcl-c IDENTIFIER=A STRING='x +\n      * it's\n\n12345 // no'\n         y' SEMICOLON=;", ""},
 		{"name continued after comments", "       dcl-s quite...\n      * comment\n12345\n         Long ind;", "KEYWORD=dcl-s IDENTIFIER=quite...\n      * comment\n12345\n         Long IDENTIFIER=ind SEMICOLON=;", ""},
 		{"name is not continued by a fixed-format line", "       a...\n\n     D b\n       c;", "IDENTIFIER=a DOT=. DOT=. DOT=. FIXED_LINE=D b IDENTIFIER=c SEMICOLON=;", ""},

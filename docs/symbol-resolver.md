@@ -118,7 +118,7 @@ Only files that count are looked at.
 - Only direct includes are stored. A list of everything that a file includes through others would need far too much memory for long chains.
 - No step uses recursion, so chains and cycles can have any length.
 
-This is checked by `TestTimeOfLargeProjects` and `BenchmarkResolver`.
+This is checked by [`TestPerformanceIncludes`](testing.md#performance) and `BenchmarkResolver`.
 
 ## Entities
 
@@ -225,7 +225,7 @@ The place of the directive also decides [where the names are visible](#visible-n
 
 ### Performance
 
-Time and memory grow in proportion to the number of declarations and references. Finding a name does not depend on how many there are. All fields of the intermediate representation are checked, but a list of candidate tables that many columns share is read only once. This is checked by `TestTimeOfEntities`, `BenchmarkEntities` and `BenchmarkLookup`.
+Time and memory grow in proportion to the number of declarations and references. Finding a name does not depend on how many there are. All fields of the intermediate representation are checked, but a list of candidate tables that many columns share is read only once. This is checked by [`TestPerformanceEntities`](testing.md#performance), `BenchmarkEntities` and `BenchmarkLookup`.
 
 ## Calls
 
@@ -378,7 +378,7 @@ Names are compared with their case. The name of a procedure without `extproc` is
 - A search goes through all visible files if a name is declared in the project, but not in these files. It also goes through all files in front of the declaration. If many programs or procedures each include a different copybook, and all of these lead to the same large tree, the time therefore grows with their number multiplied by the size of the tree, whether the name is missing in the tree or declared at its end. With 8,000 procedures and 8,000 files, this takes about a second. An improvement is [planned](mvp-scope.md#planned-for-v020).
 - No step uses recursion.
 
-This is checked by `TestTimeOfCalls` and `BenchmarkCalls`.
+This is checked by [`TestPerformanceCalls`](testing.md#performance) and `BenchmarkCalls`.
 
 ## Tables and columns
 
@@ -462,7 +462,7 @@ Within one source, two references of the same type to the same target with the s
 
 ### Performance of tables and columns
 
-Time and memory grow in proportion to the number of references and of dependencies. All tables with a name are found with one map lookup. A list of candidates that many columns share is read once. Lists with the same tables, as for the aliases in `FROM T A, T B`, count as one, and the same column with the same candidates is worked out once. The result itself can be large: 100 columns with 100 candidates each are 10,000 dependencies. This is checked by `TestTimeOfDatabase` and `BenchmarkDatabase`.
+Time and memory grow in proportion to the number of references and of dependencies. All tables with a name are found with one map lookup. A list of candidates that many columns share is read once. Lists with the same tables, as for the aliases in `FROM T A, T B`, count as one, and the same column with the same candidates is worked out once. The result itself can be large: 100 columns with 100 candidates each are 10,000 dependencies. This is checked by [`TestPerformanceDatabase`](testing.md#performance) and `BenchmarkDatabase`.
 
 There is one exception. If hundreds of statements stand in the same line, each reads another list of tables, all lists contain the same table without a schema, and hundreds of schemas have a table with this name, the time grows with the square of their number, although the result does not: `... from T, U1; ... from T, U2;` and so on. With 1,000 statements and 1,000 schemas, this takes about half a second. An improvement is [planned](mvp-scope.md#planned-for-v020).
 
@@ -516,7 +516,7 @@ dcl-ds row extname(NAME) end-ds;   // UNSUPPORTED_SYNTAX, so the file is PARTIAL
 
 ### Performance of Resolve
 
-Merging is linear and sorting takes O(n log n). This is checked by `TestTimeOfResolve` and the benchmarks `BenchmarkResolve...`; `BenchmarkMerge` measures only what is added to the steps.
+Merging is linear and sorting takes O(n log n). This is checked by [`TestPerformanceResolve`](testing.md#performance) and the benchmarks `BenchmarkResolve...`; `BenchmarkMerge` measures only what is added to the steps.
 
 ## Limitations
 

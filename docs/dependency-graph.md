@@ -133,4 +133,4 @@ V is the number of entities, E the number of dependencies and k the size of the 
 | `Node`, `Dependency`, `Owner` | O(1) on average |
 | `Outgoing`, `Incoming`, `Procedures`, `Columns` | O(k). If the entity cannot have such members, for example for the columns of a program, the answer is empty at once |
 
-The graph needs O(V + E) memory. Each dependency is stored once; the indexes contain only positions in the list of dependencies. `TestTimeOfBuild` finds time that grows faster than the size, and the benchmarks measure up to 100,000 nodes and 500,000 edges.
+The graph needs O(V + E) memory. Each dependency is stored once; the indexes contain only positions in the list of dependencies. [`TestPerformanceBuild`](testing.md#performance) finds time that grows faster than the size, and the benchmarks measure up to 100,000 nodes and 500,000 edges.

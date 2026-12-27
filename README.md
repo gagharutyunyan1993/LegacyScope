@@ -52,6 +52,14 @@ This creates the executable `legacyscope` (`legacyscope.exe` on Windows) in `bac
 ./legacyscope impact ../samples/rpgle/11-order-demo --target column:CUSTOMERS.CUSTOMER_ID
 ```
 
+The performance checks run separately:
+
+```bash
+go test -tags=performance -p 1 -count=1 -run '^TestPerformance' ./...
+```
+
+[Testing](docs/testing.md) describes all kinds of checks.
+
 ## Documentation
 
 - [Command line](docs/cli.md): commands, arguments, exit codes, messages and examples
@@ -65,6 +73,7 @@ This creates the executable `legacyscope` (`legacyscope.exe` on Windows) in `bac
 - [Dependency graph](docs/dependency-graph.md): nodes, edges, ownership, queries and checks
 - [Impact analysis](docs/impact-analysis.md): targets, reverse search, choice of the path and completeness
 - [JSON report](docs/json-report.md): canonical format, errors, and safe replacement of report files
+- [Testing](docs/testing.md): functional, memory and performance checks, fuzzing, race detector and rules for new tests
 - [MVP scope](docs/mvp-scope.md): what the first version supports
 - [Architecture decisions](docs/adr/): why the project is built the way it is
 - [Reference samples](samples/rpgle/README.md): RPGLE projects with expected analysis results

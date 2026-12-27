@@ -1,0 +1,144 @@
+# Testing
+
+This document describes the checks of the analysis core, how to run them, and the rules for new ones. All commands run in `backend/` and need nothing but Go, apart from the [race detector](#race-detector).
+
+## Kinds of checks
+
+| Kind | What it checks | Where | When it runs |
+|---|---|---|---|
+| Functional | Results, diagnostics, positions, owners, order, damaged sources, safety of files | `Test...` | Always |
+| Memory | Allocated memory, its growth with the input, texts that are kept too long | `TestMemory...`, `TestAllocations...`, `TestTextsAreNotKept` | Always |
+| Performance | Time, and its growth with the input | `TestPerformance...` in `performance_test.go` | Only with the build tag `performance` |
+| Benchmarks | Exact figures for comparisons; they never fail | `Benchmark...` | Only with `-bench` |
+| Fuzzing | Rules that hold for any input | `Fuzz...` | The seeds always, new inputs only with `-fuzz` |
+
+The default suite has no limit for the time of LegacyScope, so its result does not depend on the speed of the computer or on other work. Packages can be tested in parallel, in any order.
+
+## Default suite
+
+```bash
+go test -count=1 ./...
+go test -count=1 -shuffle=on ./...     # another order of the tests; the output contains the seed
+go test ./internal/cli -run TestRun    # some tests of one package
+```
+
+`-count=1` prevents Go from showing a kept result of an earlier run. To repeat an order, pass the seed: `-shuffle=1766870000000000000`.
+
+Tests of symbolic links and permissions are skipped if the computer does not allow them, for example on Windows without special rights. Run the tests on Linux, too.
+
+### Memory
+
+Unlike the time, the size and number of allocations hardly change between two runs, whatever else the computer does. Therefore, these checks are part of the default suite. They use the package `internal/measure`, which only tests import:
+
+- `Allocated` returns the bytes and the number of all objects that a function allocates. It is the smallest result of three runs, because work of the Go runtime in the background can only add something.
+- `MemoryGrowth` compares an input with one that is larger by a factor. The memory may grow by twice the factor, because lists and maps grow in steps. Quadratic growth with a factor of 8 means 64 times the memory, and the limit is 16.
+
+The counters belong to the whole process. `go test` starts a process for each package, so packages do not disturb each other, but a package with such a check must not use `t.Parallel`.
+
+## Performance
+
+```bash
+go test -tags=performance -p 1 -count=1 -run '^TestPerformance' ./...
+```
+
+`-p 1` tests one package after the other. **Do not leave it out**, and do not run anything else that needs the processor at the same time. A run takes about one and a half minutes. Add `-v` to see all times.
+
+| Test | Package | Finds |
+|---|---|---|
+| `TestPerformanceDamagedCode` | `lexer` | Repeated search in damaged code, for example for the end of a comment |
+| `TestPerformanceLongNames` | `lexer` | Repeated reading of a name with many parts |
+| `TestPerformanceDamagedCode` | `parser/rpgle` | Repeated search for the end of a damaged statement |
+| `TestPerformanceDamagedBlocks` | `parser/rpgle` | Repeated search for the end of a damaged procedure |
+| `TestPerformanceLongNames` | `parser/rpgle` | Repeated reading of a name with many parts |
+| `TestPerformanceRepetitions` | `parser/sql` | Any part of an SQL statement that is repeated many times |
+| `TestPerformanceIncludes`, `...Entities`, `...Calls`, `...Database`, `...Resolve` | `resolver` | Steps of the resolver that grow faster than the project |
+| `TestPerformanceBuild` | `graph` | The same for the graph |
+| `TestPerformanceOtherMembers` | `graph` | A search through all members where the answer is empty at once |
+| `TestPerformanceSearch` | `impact` | A search that grows faster than the project |
+| `TestPerformanceReport` | `report` | Writing that grows faster than the report |
+
+### How the time is measured
+
+- A first run of both inputs fills the caches. It is not counted.
+- The small and the large input take turns, so that a change of the speed of the computer concerns both. The garbage collector runs before each measurement.
+- A function that takes less than 5 ms is called several times, because the clock of Windows moves in steps of about half a millisecond.
+- The median of three runs counts. If it is above the limit, there are up to nine runs, and the median of all must be above the limit. The check ends earlier if even the shortest time is more than twice the limit.
+
+### Limits
+
+The time may grow by three times the factor. For a factor of 8 this is 24, while quadratic growth means 64. Times up to 100 ms are always accepted, because they depend too much on other work. A few tests also have a fixed limit, which is far above the normal time. `TestPerformanceReport` accepts a factor of 30 and one more millisecond instead.
+
+The checks find a wrong order of growth. They do not find:
+
+- code that becomes slower by a constant factor: compare benchmarks for this;
+- quadratic growth with a factor of 2 or 4, which is not far enough from the limit. `TestPerformanceDamagedBlocks` measures 2,000 and 4,000 blocks as well, but only 8,000 blocks give a safe answer;
+- quadratic growth that is still faster than 100 ms for the sizes that are measured.
+
+### After a failure
+
+Run the test again alone, with `-v`. If it fails only sometimes, look for other work on the computer. If it always fails, the code has become slower. **Never raise a limit only to make a test pass**: find the cause, for example with `-cpuprofile`.
+
+## Benchmarks
+
+```bash
+go test ./internal/parser/rpgle -run '^$' -bench BenchmarkDamagedBlocks -benchmem -count 6
+```
+
+Benchmarks need no build tag. Compare only results of the same computer, for example of the commits before and after a change.
+
+## Fuzzing
+
+```bash
+go test ./internal/lexer -run '^$' -fuzz '^FuzzLexer$' -fuzztime 60s
+```
+
+Go runs one fuzz target at a time. When it finds an error, it saves the input in `testdata/fuzz/`. Fix the error and add the case to an ordinary test. Many targets compare the result with a second, simpler implementation. After a change of the resolver or the graph, run `FuzzResolvedProject` in `internal/graph`: the graph must accept everything that the resolver returns.
+
+## Race detector
+
+```bash
+go test -race -count=1 ./...
+```
+
+All tests run, and none has to be left out. The race detector needs cgo and a C compiler, and is not available for 32-bit systems. It makes the code many times slower, so never use it with the tag `performance`.
+
+Without a C compiler for the computer itself, the tests can be built for another system and run there, each from the directory of its package:
+
+```bash
+CGO_ENABLED=1 GOOS=linux GOARCH=amd64 CC="zig cc -target x86_64-linux-gnu" go test -race -c -o lexer.test ./internal/lexer
+```
+
+## Coverage
+
+```bash
+go test -count=1 -cover ./...
+```
+
+Every package under `internal/` has 100%, also without the tag `performance`: that code runs only in performance checks is a mistake. `cmd/legacyscope` has 80%, because its tests start the program as a process, which is not counted. Full coverage does not prove that a test finds an error. For important rules, damage the code in a copy of the repository and make sure that a test fails.
+
+## Tests of the program
+
+`cmd/legacyscope/main_test.go` builds the program and runs it: arguments, streams, exit codes, closed pipes and panics. On a computer without Go, build the tests and the program elsewhere and name the program:
+
+```bash
+LEGACYSCOPE_BINARY=/path/to/legacyscope ./cmd.test
+```
+
+The race detector then checks only the tests, not the program that they start.
+
+## 32-bit systems
+
+```bash
+GOARCH=386 go test -count=1 ./...
+```
+
+In PowerShell, set the variable first: `$env:GOARCH = '386'`. This works on 64-bit Windows and Linux. It finds numbers that do not fit into 32 bits and shows whether memory limits depend on the size of a pointer.
+
+## Rules for new tests
+
+1. Work the expected result out from the documents, not from the output of the program.
+2. Never compare a time in the default suite. A test that waits for something can have a generous limit after which it gives up, but the speed must not decide about the result.
+3. Put a check of the time into `performance_test.go` of the package, with `//go:build performance`, and call it `TestPerformance...`. Use `internal/measure` instead of an own measurement.
+4. A performance check contains nothing that is not also checked without the tag. Add a test with a small input for the result of the same code.
+5. If a defect needs too much memory, add a check of the memory: it is exact and always runs.
+6. Bring the old defect back in a copy and make sure that the new check finds it.

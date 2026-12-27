@@ -149,7 +149,7 @@ These parts of otherwise supported statements get `UNSUPPORTED_SQL`:
 3. **Expressions.** Operands and operators take turns. Open parentheses, functions and `CASE` are kept in a list and not on the call stack, so no nesting is too deep.
 4. **Columns.** At the end of a query its tables are known, and every column gets its candidates. Columns with the same candidates share one list. Treat it as read-only.
 
-The time grows in proportion to the length of the text and the number of references. This is checked by `TestTimeOfRepetitions` and, for the tokens alone, by `BenchmarkSQLManyQuotedTokens`.
+The time grows in proportion to the length of the text and the number of references. This is checked by [`TestPerformanceRepetitions`](testing.md#performance) and, for the tokens alone, by `BenchmarkSQLManyQuotedTokens`.
 
 ## Limitations
 

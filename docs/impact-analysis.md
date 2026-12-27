@@ -159,4 +159,4 @@ V is the number of entities that are found, E the number of dependencies on them
 | Search | O(E + V log V) comparisons | O(V), and for a moment the dependencies on one entity |
 | Result | O(P + V log V) | O(P) |
 
-P can be much larger than V. In a chain of 2,000 programs that call each other, the paths contain two million identifiers together. This is the price of a result in which every item has its complete path. `TestTimeOfSearch` finds a search that grows faster than the project; the benchmarks measure the search and the result separately.
+P can be much larger than V. In a chain of 2,000 programs that call each other, the paths contain two million identifiers together. This is the price of a result in which every item has its complete path. [`TestPerformanceSearch`](testing.md#performance) finds a search that grows faster than the project; the benchmarks measure the search and the result separately.

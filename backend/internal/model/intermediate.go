@@ -1,0 +1,82 @@
+package model
+
+// The types in this file are the intermediate representation: parsers produce
+// it and the symbol resolver reads it. It is never part of the JSON report.
+// Pointers are nil where the data model document says "null" or restricts a
+// field to other kinds of declarations.
+
+// ParsedUnit is the result of parsing one file.
+type ParsedUnit struct {
+	Path         string
+	Declarations []Declaration
+	References   []Reference
+	Diagnostics  []Diagnostic // not numbered yet
+	CopybookOnly bool         // the source format is supported only for copybooks
+}
+
+// DeclarationKind is the kind of a declaration.
+type DeclarationKind string
+
+const (
+	DeclarationProcedure DeclarationKind = "PROCEDURE"
+	DeclarationPrototype DeclarationKind = "PROTOTYPE"
+	DeclarationVariable  DeclarationKind = "VARIABLE"
+)
+
+// Linkage says what an external name refers to.
+type Linkage string
+
+const (
+	LinkageProgram   Linkage = "PROGRAM"
+	LinkageProcedure Linkage = "PROCEDURE"
+)
+
+// Declaration is a declared procedure, prototype or variable.
+type Declaration struct {
+	Kind         DeclarationKind
+	Name         string   // normalized
+	Scope        []string // names of the enclosing declarations; empty at file level
+	Location     SourceLocation
+	VariableKind *VariableKind   // variables only
+	DataType     *string         // variables only
+	Value        *NameExpression // constants only: the literal, if it can be used as a name
+	Linkage      *Linkage        // prototypes and exported procedures only
+	LinkageName  *NameExpression // external name
+}
+
+// TargetKind says what kind of entity a reference looks for.
+type TargetKind string
+
+const (
+	TargetCallable TargetKind = "CALLABLE"
+	TargetTable    TargetKind = "TABLE"
+	TargetColumn   TargetKind = "COLUMN"
+	TargetFile     TargetKind = "FILE"
+)
+
+// Reference is a place in the code that may become a dependency.
+type Reference struct {
+	Type            DependencyType
+	Scope           []string       // names of the enclosing declarations; empty at file level
+	Location        SourceLocation // the whole statement; becomes the evidence
+	Name            NameExpression
+	TargetKind      TargetKind
+	CandidateTables []NameExpression // columns only: tables that can own the column
+	PathPatterns    []string         // includes only: file patterns in order of preference
+	AllColumns      bool             // tables only
+}
+
+// NameExpressionKind says how a name is given.
+type NameExpressionKind string
+
+const (
+	NameLiteral NameExpressionKind = "LITERAL"
+	NameSymbol  NameExpressionKind = "SYMBOL" // name of a variable or constant that holds the name
+)
+
+// NameExpression is a literal name, or a variable or constant that holds it.
+type NameExpression struct {
+	Kind      NameExpressionKind
+	Text      string
+	Qualifier *string // schema or library of a literal name; nil if there is none
+}

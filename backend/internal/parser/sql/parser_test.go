@@ -310,6 +310,101 @@ func TestSequences(t *testing.T) {
 	})
 }
 
+// In SUBSTRING and OVERLAY, FOR also stands before the length. If the length
+// has a FOR of its own, a short form means the same as the full one.
+func TestSequencesBeforeLength(t *testing.T) {
+	forms := []struct{ short, full string }{{"nextval", "next value"}, {"prevval", "previous value"}}
+	for _, function := range []string{"substring(A from ", "overlay(A placing 'x' from "} {
+		for _, form := range forms {
+			for _, sequence := range []string{"SEQ", "LIB.SEQ", "LIB/SEQ", `"MySchema"."S"`} {
+				for _, length := range []struct{ text, want string }{{"2", ""}, {"N", "READS T.N\n"}} {
+					for _, words := range []string{form.short, form.full} {
+						checkQuery(t, "select "+function+words+" for "+sequence+" for "+length.text+") from T", "READS T.A\n"+length.want+"READS T")
+					}
+				}
+			}
+		}
+	}
+
+	// $ is the short or the full form.
+	for _, tt := range []struct{ expression, columns string }{
+		{"substring(A from $ for S + B for C)", "A B C"}, {"substring(A from B + $ for S for 2)", "A B"}, {"substring(A from $ for S + $ for LIB.S for 2)", "A"},
+		{"substring(A from $ for S + T.PREVVAL for 2)", "A PREVVAL"}, {"substring(A from $ for S + S2.NEXTVAL for B)", "A B"}, {"substring(A from $ for S + NEXTVAL for 2)", "A NEXTVAL"}, {"substring(A from $ for S for $ for S)", "A"}, {"substring(A from $ for S for NEXTVAL)", "A NEXTVAL"},
+		{"substring(A from $ for S + f(B) for 2)", "A B"}, {"substring(A from substring(B from $ for S for 1) + $ for S for 2)", "A B"}, {"substring(A from ($ for S) for B)", "A B"}, {"substring(A from f($ for S))", "A"},
+		{"substring(A from case when $ for S = 1 then $ for S end for 2)", "A"}, {"substring(A from $ for NEXTVAL for 2)", "A"},
+		{"$ for UPDATE", ""}, {"f($ for UPDATE)", ""}, {"$ for READ", ""},
+	} {
+		want := "READS T"
+		columns := strings.Fields(tt.columns)
+		slices.Reverse(columns)
+		for _, column := range columns {
+			want = "READS T." + column + "\n" + want
+		}
+		for _, form := range forms {
+			checkQuery(t, "select "+strings.ReplaceAll(tt.expression, "$", form.short)+" from T", want)
+			checkQuery(t, "select "+strings.ReplaceAll(tt.expression, "$", form.full)+" from T", want)
+		}
+	}
+
+	for _, form := range forms {
+		for _, words := range []string{form.short, form.full} {
+			checkQuery(t, "select A from T where B = "+words+" for READ and C = 1", "READS T.A\nREADS T\nREFERENCES T.B\nREFERENCES T.C")
+			checkQuery(t, "select A from T where B = ("+words+" for UPDATE)", "READS T.A\nREADS T\nREFERENCES T.B")
+		}
+	}
+
+	// With one FOR only, it is the one of the length.
+	for _, tt := range []struct{ expression, want string }{
+		{"substring(A from NEXTVAL for B)", "READS T.A\nREADS T.NEXTVAL\nREADS T.B\n"}, {"overlay(A placing 'x' from PREVVAL for T.B)", "READS T.A\nREADS T.PREVVAL\nREADS T.B\n"},
+		{"substring(A from NEXTVAL for nextval for S)", "READS T.A\nREADS T.NEXTVAL\n"}, {"substring(A from NEXTVAL for next value for S)", "READS T.A\nREADS T.NEXTVAL\n"}, {"substring(A from PREVVAL for previous value for LIB.FOR)", "READS T.A\nREADS T.PREVVAL\n"},
+		{"substring(A from NEXTVAL for substring(B from 1 for 2))", "READS T.A\nREADS T.NEXTVAL\nREADS T.B\n"}, {"substring(substring(A from NEXTVAL for B) from 1 for 2)", "READS T.A\nREADS T.NEXTVAL\nREADS T.B\n"},
+	} {
+		checkQuery(t, "select "+tt.expression+" from T", tt.want+"READS T")
+	}
+}
+
+// A unit of time after an operand of + or - belongs to a duration. Otherwise
+// it is the name of the result.
+func TestUnitsAsNames(t *testing.T) {
+	units := strings.Fields("YEAR YEARS MONTH MONTHS DAY DAYS HOUR HOURS MINUTE MINUTES SECOND SECONDS MICROSECOND MICROSECONDS")
+	if len(units) != len(durations) {
+		t.Errorf("got %d units, want %d", len(units), len(durations))
+	}
+	for _, unit := range units {
+		// The unit is the name of the result, with and without AS.
+		for _, tt := range []struct{ expression, columns string }{
+			{"A", "A"}, {"5", ""}, {"-A", "A"}, {":v", ""}, {"f(A)", "A"}, {"(A + B)", "A B"}, {"A * B", "A B"}, {"A + B * C", "A B C"}, {"A || B", "A B"}, {"A = B", "A B"}, {"A + B = C", "A B C"}, {"case when A = 1 then B + 1 end", "A B"},
+			{"sum(A) over(order by B)", "A B"}, {"(A + 1 DAY)", "A"}, {"current date", ""}, {unit, unit}, {"A + 1 " + unit + " - B * C", "A B C"},
+		} {
+			want := ""
+			for _, column := range strings.Fields(tt.columns) {
+				want += "READS T." + column + "\n"
+			}
+			for _, as := range []string{" ", " as "} {
+				checkQuery(t, "select "+tt.expression+as+unit+", Z into :a, :b from T order by "+unit+", T."+unit, want+"READS T.Z\nREADS T\nREFERENCES T."+unit)
+				checkQuery(t, "select Z, "+tt.expression+as+unit+" from T order by abs("+unit+")", "READS T.Z\n"+want+"READS T")
+			}
+		}
+
+		// The unit belongs to a duration, so the name in ORDER BY is a column.
+		for _, tt := range []struct{ expression, columns string }{
+			{"A + 1 $", "A"}, {"current date - 5 $", ""}, {"A + B $", "A B"}, {"A - -1 $", "A"}, {"A + (B * C) $", "A B C"}, {"A + f(B * C) $", "A B C"}, {"A - f(B - 1 $) $", "A B"}, {"A + case when B = 1 then C * 2 end $", "A B C"}, {"A + sum(B) over(partition by C) $", "A B C"}, {"A + 1 $ - B $", "A B"},
+			{"5 $ + A", "A"}, {"A + 1 $ OTHER", "A"}, {"A + 1 $ as OTHER", "A"}, {"A, $", "A " + unit}, {"$ + $ $", unit + " " + unit}, {"f(A) + (B - 1 $)", "A B"},
+		} {
+			want := ""
+			for _, column := range strings.Fields(tt.columns) {
+				want += "READS T." + column + "\n"
+			}
+			checkQuery(t, "select "+strings.ReplaceAll(tt.expression, "$", unit)+" from T where A > B - 1 "+unit+" order by "+unit, want+"READS T\nREFERENCES T.A\nREFERENCES T.B\nREFERENCES T."+unit)
+		}
+
+		// Every result has its own name.
+		checkQuery(t, "select A + 1, B "+unit+" from T order by "+unit, "READS T.A\nREADS T.B\nREADS T")
+		// Both.
+		checkQuery(t, "select A + 1 "+unit+" "+unit+" from T order by "+unit, "READS T.A\nREADS T")
+	}
+}
+
 func TestConditions(t *testing.T) {
 	tests := []struct{ condition, columns string }{
 		{"A = 1", "A"}, {"not A <> B", "A B"}, {"A = 1 and (B < 2 or C >= 3) and not (D <= 4)", "A B C D"}, {"A in (1, B, :c)", "A B"}, {"A not in ('x')", "A"}, {"A between B and C and D = 1", "A B C D"}, {"A not between 1 and 2", "A"},
@@ -433,7 +528,7 @@ func TestDiagnostics(t *testing.T) {
 			"select A B C from D", "select A from B C D", "select A as from B", "select A from B as", "select A from B as where C = 1", "select A from B group A", "select A from B group by", "select A from B group by A,", "select A from B having", "select A from B order A", "select A from B order by", "select A from B order by A desc asc", "select A from B order by A nulls", "select A.B. from A", "select A. from A",
 			"select A from B.", "select A from B/", "select A from :b", "select A from 'B'", "select A from 1", "select A from B join", "select A from B join C", "select A from B join C on", "select A from B on A = 1", "select A from B left C on A = 1", "select A from B cross join C on A = 1", "select A from (B", "select A from B)", "select A from (B join C) on A = 1", "select A from B inner", "select case A end from B", "select case when A then end from B",
 			"select case when A = 1 then 2 from B", "select case when A = 1 else 2 end from B", "select case A then 1 end from B", "select case when A = 1 when 2 end from B", "select case when A = 1 then 2 else 3 else 4 end from B", "select case when A = 1 then 2, 3 end from B", "select (case when A = 1 then 2) from B", "select A then B from C", "select cast(A) from B", "select cast(A as) from B", "select cast(A as int from B", "select cast(A as =) from B", "select f(A as B) from C", "select current A from B", "select current from B", "select current timestamp(A) from B", "select current timestamp 6) from B",
-			"select char_length(A using B) from C", "select char_length(A using \"OCTETS\") from C", "select nextval for from C", "select nextval for 1 from C", "select prevval for LIB. from C", "select sum(*) over from B", "select sum(A) over B from C", "select sum(A) over(order B) from C", "select sum(A) over(A) from C", "select sum(A) over(asc) from C", "select sum(A) over(partition A) from C", "select sum(A) over(order by B rows from C", "select sum(A) within B from C", "select * A from B", "select A * from B", "select f(* A) from B", "select f(1 *) from B", "select * + 1 from B", "select rrn() from B", "select rrn(1) from B", "select rrn(A, B) from B", "select extract(A) from B", "select next value SEQ from B", "select next value for from B",
+			"select char_length(A using B) from C", "select char_length(A using \"OCTETS\") from C", "select nextval for from C", "select substring(A from nextval for S", "select ) + substring(A from nextval for S for 2) from C", "select nextval for 1 from C", "select prevval for LIB. from C", "select sum(*) over from B", "select sum(A) over B from C", "select sum(A) over(order B) from C", "select sum(A) over(A) from C", "select sum(A) over(asc) from C", "select sum(A) over(partition A) from C", "select sum(A) over(order by B rows from C", "select sum(A) within B from C", "select * A from B", "select A * from B", "select f(* A) from B", "select f(1 *) from B", "select * + 1 from B", "select rrn() from B", "select rrn(1) from B", "select rrn(A, B) from B", "select extract(A) from B", "select next value SEQ from B", "select next value for from B",
 			"select A from B fetch first 1", "select A from B fetch 1 rows only", "select A from B fetch first 1 rows", "select A from B for", "select A from B for update of", "select A from B for update of 1", "select A from B offset rows", "select A from B limit", "select A from B with", "select A from B with X", "select A from B optimize for", "select A from B optimize 1 rows", "select A from B skip locked", "select A from B where current of c1",
 			"select A from B; select C from D", "select A from B;;", "select 'A from B", "select A from B where C = 'x", "select A /* from B", "select A [1] from B", "commit \x01", "open c1 [", "set :a = 'b", "select A from B where C is", "select A from B where C is not", "select A from B where C is distinct B", "select A from B where C and", "select A 'x' from B", "select 1 2 from B", "select A from B where A = 1 'x'", "select :a :b :c from B", "select A from B where A like",
 			"update", "update A", "update A set", "update A set B", "update A set B =", "update A set B = 1,", "update A set B = 1 C = 2", "update A set = 1", "update A set (B = 1", "update A set (B, C) 1", "update A set () = (1)", "update A set 1 = 2", "update set A = 1", "update A set B = 1 where current of", "update A set B = 1 where current c1", "update A where B = 1", "update A set B > 1",

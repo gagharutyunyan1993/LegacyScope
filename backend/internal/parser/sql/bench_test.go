@@ -141,6 +141,10 @@ func timeOfParse(text string) time.Duration {
 // repeated.
 func repetitions(size int) map[string]string {
 	fill := func(part string) string { return strings.Repeat(part, size/len(part)) }
+	nested := func(start, end string) string {
+		count := size / len(start+end)
+		return strings.Repeat(start, count) + "1" + strings.Repeat(end, count)
+	}
 	return map[string]string{
 		"name": "select " + fill("A") + " from T", "delimited name": `select "` + fill(`A""`) + `" from T`, "literal": "select '" + fill("''") + "' from T", "continued literal": "select '" + fill("a+\n//\n") + "' from T",
 		"comments": "select A " + fill("/**/") + " from T", "nested comments": "select " + fill("/*") + fill("*/") + " A from T", "open comment": "select " + fill("/*"), "open comments": "select A " + fill("/**/ /* "), "line comments": "select A " + fill("--\n") + " from T",
@@ -149,6 +153,8 @@ func repetitions(size int) map[string]string {
 		"signs": "select " + fill("-") + " A from T", "names of results": "select " + fill("A B,") + "C from T order by " + fill("B,") + "C", "sort keys": "select A as B from T order by " + fill("A,B,") + "C", "values": "insert into T values " + fill("(1,2),") + "(1,2)", "assignments": "update T set " + fill("A=B,") + "C=D", "variables": "select A into " + fill(":a.b:c,") + ":d from T",
 		"window": "select sum(A) over(order by A rows " + fill("1 ") + ") from T", "types": "select cast(A as " + fill("(") + fill(")") + ") from T", "ignored": "set " + fill("A,"), "words": fill("A "), "clauses": "select A from T " + fill("for read only "), "host variable": "select A into :" + fill("a.") + "b from T",
 		"short literals": "select " + fill("'x',") + "Z from T", "short delimited names": "select " + fill(`"X",`) + "Z from T", "literals and names": "select " + fill(`'x' "X",`) + "Z from T", "literals of two lines": "select " + fill("'a+\nb',") + "Z from T", "lines with literals": "select " + fill("'x',\n") + "Z from T",
+		"sequences before a length": "select substring(A from " + fill("nextval for S + ") + "1 for 2) from T", "sequences without a length": "select substring(A from " + fill("nextval for S + ") + "1) from T", "nested sequences": "select " + nested("substring(A from nextval for S + ", " for 2)") + " from T", "nested sequences without a length": "select " + nested("substring(A from 1 + nextval for S + ", ")") + " from T",
+		"units as names": "select " + fill("A year,") + "Z from T order by " + fill("year,") + "Z", "nested durations": "select " + nested("A + (", ") days") + " from T",
 		"comments between literals": "select " + fill("/**/'x',") + "Z from T", "numbers": "select " + fill("1.5e3,") + "Z from T", "units": "select " + fill("char_length(A, octets),") + "Z from T", "arguments": "select f(" + fill("A, ") + "A) from T", "sequences": "select " + fill("nextval for S,") + "Z from T", "registers": "select " + fill("client userid,") + "Z from T",
 	}
 }

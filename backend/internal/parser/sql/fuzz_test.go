@@ -103,7 +103,7 @@ func FuzzColumns(f *testing.F) {
 				kind %= 6
 			}
 			inner := func() string { return expression(depth + 1) }
-			switch kind % 21 {
+			switch kind % 22 {
 			case 1:
 				return "'fake1 '' from fake2'"
 			case 2:
@@ -144,12 +144,14 @@ func FuzzColumns(f *testing.F) {
 				return "char_length(" + inner() + ", octets)"
 			case 20:
 				return "nextval for fake.fake"
+			case 21:
+				return "substring(" + inner() + " from " + inner() + " for 2)"
 			}
 			return column()
 		}
 
 		use = model.DependencyReads
-		text := "select " + expression(0) + " \"USERID\", " + expression(0) + " as fakeName2 into :fake8, :fake9 from t1 \"LIMIT\" join t2"
+		text := "select " + expression(0) + " \"USERID\", " + expression(0) + " as fakeName2, (" + expression(0) + ") year into :fake8, :fake9 from t1 \"LIMIT\" join t2"
 		want = append(want, "READS T1", "READS T2")
 		use = model.DependencyReferences
 		text += " on " + expression(0) + " = 1"
@@ -159,7 +161,7 @@ func FuzzColumns(f *testing.F) {
 		if take()%2 == 0 {
 			text += " group by " + expression(0) + ", " + expression(0) + " having " + expression(0) + " like 'fake10'"
 		}
-		text += " order by " + expression(0) + " desc, userid fetch first 5 rows only"
+		text += " order by " + expression(0) + " desc, userid, year fetch first 5 rows only"
 
 		references, diagnostic := Parse(text, testLocation, []string{"SEND"})
 		checkResult(t, text, references, diagnostic)

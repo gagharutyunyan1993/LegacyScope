@@ -36,14 +36,19 @@ const (
 // open parentheses are kept in a list and not on the stack of the program, so
 // that no nesting is too deep.
 func (p *parser) expression(use model.DependencyType) {
-	p.frames = p.frames[:0]
+	p.frames, p.additive = p.frames[:0], false
 	for {
 		for !p.operand(use) {
 		}
+		p.hasUnit = false
 		more := true
 		for wantsOperand := false; !wantsOperand; {
+			operator := p.peek()
 			if wantsOperand, more = p.operator(); !more {
 				return
+			}
+			if wantsOperand && len(p.frames) == 0 {
+				p.additive = operator.isSymbol("+") || operator.isSymbol("-")
 			}
 		}
 	}
@@ -54,7 +59,7 @@ func (p *parser) open(kind frameKind, function string) {
 }
 
 func (p *parser) close() {
-	p.frames = p.frames[:len(p.frames)-1]
+	p.frames, p.hasUnit = p.frames[:len(p.frames)-1], false
 }
 
 // inside returns the innermost frame. If there is none, ok is false.
@@ -139,7 +144,7 @@ func (p *parser) wordOperand(use model.DependencyType) (complete bool) {
 		p.skip(3)
 		p.open(frameFunction, groupingSets)
 		return false
-	case p.startsShortSequence():
+	case p.startsShortSequence(use):
 		p.skip(2)
 		p.sequence()
 		return true
@@ -161,13 +166,59 @@ func (p *parser) wordOperand(use model.DependencyType) (complete bool) {
 // startsShortSequence reports whether NEXTVAL FOR or PREVVAL FOR comes next. A
 // column can have the same name and stand before FOR UPDATE, FOR READ ONLY or
 // the FOR in SUBSTRING(A FROM NEXTVAL FOR 2).
-func (p *parser) startsShortSequence() bool {
-	word, name := p.peek(), p.peekAt(2)
-	if !word.isWord("NEXTVAL") && !word.isWord("PREVVAL") || !p.peekAt(1).isWord("FOR") {
+func (p *parser) startsShortSequence(use model.DependencyType) bool {
+	if !p.isShortSequence(p.next) {
 		return false
 	}
-	f, _ := p.inside()
-	return !f.afterFrom && !name.isWord("UPDATE") && !name.isWord("FETCH") && !(name.isWord("READ") && p.peekAt(3).isWord("ONLY"))
+	f, isInside := p.inside()
+	switch name := p.peekAt(2); {
+	case f.afterFrom:
+		return p.hasLengthAfter(p.next)
+	case use == references && !isInside:
+		return !name.isWord("UPDATE") && !(name.isWord("READ") && p.peekAt(3).isWord("ONLY"))
+	}
+	return true
+}
+
+// isShortSequence reports whether the tokens at the index can be the short form
+// of a sequence. The word before is not looked at.
+func (p *parser) isShortSequence(index int) bool {
+	word := p.tokens[index]
+	return (word.isWord("NEXTVAL") || word.isWord("PREVVAL")) && p.tokens[index+1].isWord("FOR") && p.tokens[index+2].isName()
+}
+
+// hasLengthAfter reports whether a FOR that can only stand before the length of
+// SUBSTRING or OVERLAY follows in the same parentheses. The possible sequence at
+// the index then needs its own FOR.
+//
+// The answers for the whole statement are found in one pass from its end.
+// Otherwise the text would be read again for each sequence.
+func (p *parser) hasLengthAfter(index int) bool {
+	if p.sequences == nil {
+		p.sequences = map[int]bool{}
+		found := []bool{false} // for each pair of parentheses around the token
+		for i := len(p.tokens) - 1; i >= 0; i-- {
+			inner := len(found) - 1
+			switch t := p.tokens[i]; {
+			case t.isSymbol(")"):
+				found = append(found, false)
+			case t.isSymbol("(") && inner > 0:
+				found = found[:inner]
+			case t.isWord("FOR") && !p.belongsToSequence(i):
+				found[inner] = true
+			case found[inner] && p.isShortSequence(i):
+				p.sequences[i] = true
+			}
+		}
+	}
+	return p.sequences[index]
+}
+
+// belongsToSequence reports whether the FOR at the index can be a part of a
+// sequence, in the short or in the full form.
+func (p *parser) belongsToSequence(index int) bool {
+	before := func(distance int) token { return p.tokens[max(index-distance, 0)] }
+	return p.isShortSequence(max(index-1, 0)) && !before(2).isSymbol(".") || before(1).isWord("VALUE") && (before(2).isWord("NEXT") || before(2).isWord("PREVIOUS")) || before(1).isSymbol(".")
 }
 
 // sequence reads the name of a sequence.
@@ -403,8 +454,9 @@ func (p *parser) wordOperator(f frame) (wantsOperand, found bool) {
 			p.damaged()
 		}
 		return false, true
-	case p.peek().isOneOf(durations):
+	case !p.hasUnit && p.peek().isOneOf(durations):
 		p.skip(1)
+		p.hasUnit = true
 		return false, true
 	case p.accept("IGNORE", "NULLS"), p.accept("RESPECT", "NULLS"):
 		return false, true

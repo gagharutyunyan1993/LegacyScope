@@ -91,6 +91,28 @@ These words are keywords only as the given argument of the given function. Every
 
 The units of strings come from [Db2 for other systems](https://www.ibm.com/docs/en/db2/11.5.x?topic=functions-substring). [Db2 for i](https://www.ibm.com/docs/en/i/7.5.0?topic=functions-substring) does not describe them. They follow all arguments that the function has on IBM i, so they cannot hide a column there: in `SUBSTRING(A, 1, OCTETS)`, `OCTETS` is a column.
 
+### Expressions with two meanings
+
+`NEXTVAL` and `PREVVAL` can be the short form of a sequence or the name of a column. The same is true for a `FOR` after them:
+
+| Source | Meaning |
+|---|---|
+| `NEXTVAL FOR SEQ` | A sequence, as `NEXT VALUE FOR SEQ` |
+| `WHERE A = NEXTVAL FOR UPDATE`, also `ORDER BY` and `FOR READ ONLY` | A column and the next clause. Only in parentheses can the sequence have the name `UPDATE` |
+| `SUBSTRING(A FROM NEXTVAL FOR SEQ FOR 2)` | A sequence, because the length has a `FOR` of its own |
+| `SUBSTRING(A FROM NEXTVAL FOR B)` | A column, and `B` is the length |
+
+`OVERLAY` follows the same rules as `SUBSTRING`. A `FOR` counts for the length if it stands in the same parentheses and cannot belong to another sequence.
+
+A unit of time, such as `YEAR` or `DAYS`, can be a part of a [duration](https://www.ibm.com/docs/en/i/7.5.0?topic=expressions-datetime-operands-durations) or the name of a result without `AS`:
+
+| Source | Meaning |
+|---|---|
+| `SELECT HIREDATE + 1 YEAR` | A duration, because `+` or `-` stands before its number. The result has no name |
+| `SELECT A YEAR`, `SELECT (A + B) YEAR`, `SELECT A * B YEAR` | The name of the result |
+| `SELECT A + B YEAR` | A duration. The types of the columns are not known |
+| `SELECT A + 1 YEAR YEAR` | A duration and the name of the result |
+
 ## Names
 
 | Source | Schema | Name |
@@ -132,8 +154,7 @@ The time grows in proportion to the length of the text and the number of referen
 ## Limitations
 
 - Every name in an expression that is not listed [above](#what-is-not-a-column) is taken for a column. A global variable without a schema looks the same.
-- `NEXTVAL FOR UPDATE` and `PREVVAL FOR UPDATE` are a column before `FOR UPDATE`, and never a sequence with the name `UPDATE`. In `SUBSTRING(A FROM NEXTVAL FOR B)`, `FOR` stands before the length, so `NEXTVAL` is a column.
-- A unit of time as a name without `AS`, as in `SELECT A YEAR`, is not noted as the name of the result.
+- Some expressions have [two meanings](#expressions-with-two-meanings), and the rules there can choose the wrong one.
 - With system naming, `LIB/FUNCTION(A)` in an expression is read as a division, so `LIB` is taken for a column.
 - `ORDER BY A + 1` uses the result with the name `A` if there is one, and not a column of the same name.
 - Some mistakes that a compiler finds are not reported, such as a wrong order of the last clauses or `BETWEEN` without `AND`. They create no references to names that are not in the statement.

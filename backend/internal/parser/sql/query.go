@@ -57,8 +57,11 @@ func (p *parser) selectList() {
 			return
 		}
 		p.expression(reads)
-		if p.accept("AS") || p.peek().isName() {
+		switch last := p.tokens[p.next-1]; {
+		case p.accept("AS"), p.peek().isName():
 			p.results[p.name().text] = true
+		case p.hasUnit && !p.additive:
+			p.results[last.text] = true // A YEAR is no duration, but A AS YEAR
 		}
 	})
 }

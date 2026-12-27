@@ -56,6 +56,9 @@ type parser struct {
 	columns    []column             // not resolved yet
 	results    map[string]bool      // names that the select list gives to its results
 	frames     []frame              // of the current expression
+	additive   bool                 // the last operator outside of all frames was + or -
+	hasUnit    bool                 // a unit of time follows the last operand
+	sequences  map[int]bool         // see hasLengthAfter; nil if it is not known yet
 	code       model.DiagnosticCode // of the first problem; "" if there is none
 	message    string
 }

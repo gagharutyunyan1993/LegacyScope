@@ -23,14 +23,20 @@ func isDirective(text string) bool {
 }
 
 // scanDirective reads a directive up to the end of its line or to a comment.
+// Text in single or double quotes contains no comment.
 func (l *lexer) scanDirective() {
 	text := l.rest()
-	quoted := false
+	quote := byte(0) // the open one
 	for i := range len(text) {
-		if text[i] == '\'' {
-			quoted = !quoted
+		switch {
+		case quote != 0:
+			if text[i] == quote {
+				quote = 0
+			}
+		case text[i] == '\'' || text[i] == '"':
+			quote = text[i]
 		}
-		if !quoted && strings.HasPrefix(text[i:], "//") && trimRight(text[:i]) != text[:i] {
+		if quote == 0 && strings.HasPrefix(text[i:], "//") && trimRight(text[:i]) != text[:i] {
 			text = text[:i]
 			break
 		}

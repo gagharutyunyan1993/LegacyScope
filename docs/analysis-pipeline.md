@@ -130,7 +130,7 @@ The parser returns a `ParsedUnit` with declarations, unresolved references and d
 
 An argument that contains neither a comma nor `/` nor `.` is a member name. An argument without a comma but with `/` or `.` is a path.
 
-An argument in quotes is always a path. A path without a suffix is also tried with `.rpgle` and `.rpgleinc`, in this order and for each directory. Patterns that lead out of the project are left out. An absolute path is treated as relative to the project root.
+An argument in quotes is always a path and is used exactly as written. A path without a suffix is also tried with `.rpgle` and `.rpgleinc`, in this order and for each directory. Patterns that lead out of the project are left out. An absolute path is treated as relative to the project root.
 
 Patterns are matched ignoring case against all recognized files, **whether or not they could be parsed**. Files [skipped by the scanner](#1-discover-files) are not among them. A pattern that ends in `.*` matches only files in the same language as the including file.
 
@@ -140,7 +140,7 @@ Patterns are matched ignoring case against all recognized files, **whether or no
 
 The resolver works in this order:
 
-1. **Includes and roles.** Each include directive takes the first pattern that matches at least one file. The [roles](data-model.md#sourcefile) of files are set as described below.
+1. **Includes and roles.** Each include directive takes the first pattern that matches at least one file. The source of `INCLUDES` is the procedure that contains the directive, otherwise the program or copybook. The list of included files is still one for the whole file: a declaration from a copybook is visible everywhere in it, wherever the directive stands. The [roles](data-model.md#sourcefile) of files are set as described below.
 2. **Entities.** Programs, procedures and variables get their identifiers. If a name is declared twice in one scope, the first declaration is used and the resolver reports `DUPLICATE_DECLARATION`. A prototype and the procedure it describes are not duplicates, and neither are declarations in different files.
 3. **Calls.** Names are looked up as described below.
 4. **Database objects.** Tables and columns are created from SQL references, `extname` and `dcl-f`.

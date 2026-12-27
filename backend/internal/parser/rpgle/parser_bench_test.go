@@ -142,6 +142,20 @@ func TestTimeOfLongNames(t *testing.T) {
 	}
 }
 
+// BenchmarkReferenceParserSplitNames has names on several lines, each one used
+// in many comparisons.
+func BenchmarkReferenceParserSplitNames(b *testing.B) {
+	for _, kb := range []int{64, 256, 1024} {
+		b.Run(fmt.Sprintf("many/%dKB", kb), func(b *testing.B) {
+			const code = "if check...\n  A(b) an...\n  d (che...\n  // c\n  ckB());\n"
+			benchmarkParse(b, freeLine+strings.Repeat(code, kb<<10/len(code)))
+		})
+		b.Run(fmt.Sprintf("long/%dKB", kb), func(b *testing.B) {
+			benchmarkParse(b, freeLine+"fo"+strings.Repeat("...\n// c\n", kb<<10/18)+"r i = 1"+strings.Repeat(" to *a", kb<<10/12)+";")
+		})
+	}
+}
+
 func benchmarkParse(b *testing.B, text string) {
 	b.SetBytes(int64(len(text)))
 	b.ReportAllocs()

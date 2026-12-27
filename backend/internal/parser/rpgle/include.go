@@ -34,7 +34,7 @@ func (p *parser) addInclude(s statement) {
 	}
 	scope, known := p.owner()
 	if !known {
-		scope = []string{} // the source of an include is always the file
+		scope = []string{} // the next owner that is known: the program or the copybook
 	}
 	p.refer(s.Tokens[0], model.Reference{
 		Type: model.DependencyIncludes, TargetKind: model.TargetFile, Scope: scope, Location: s.Location,
@@ -44,15 +44,16 @@ func (p *parser) addInclude(s statement) {
 
 // includeName reads the name of a file from the text after a directive, and
 // says whether it is a path or a member. The name ends at a blank, everything
-// after that is a comment. A path can also be in quotes. The result is empty
-// if there is no name.
+// after that is a comment. A path can also be in quotes. It is then used as it
+// is, and only a blank can follow the closing quote. The result is empty if
+// there is no name.
 func includeName(argument string) (name string, isPath bool) {
 	if argument != "" && (argument[0] == '\'' || argument[0] == '"') {
-		text, _, closed := strings.Cut(argument[1:], argument[:1])
-		if !closed {
+		text, after, closed := strings.Cut(argument[1:], argument[:1])
+		if comment := strings.TrimLeftFunc(after, unicode.IsSpace); !closed || after != "" && comment == after {
 			return "", true
 		}
-		return strings.TrimSpace(text), true
+		return text, true
 	}
 	name, _ = cutBlank(argument)
 	return name, !strings.Contains(name, ",") && strings.ContainsAny(name, `./\`)
@@ -120,7 +121,7 @@ func pathPatterns(directory, name string) []string {
 // library. Wildcards are not allowed, because the text becomes a part of a
 // pattern.
 func isFileName(text string) bool {
-	return text != "" && text != "." && text != ".." && !strings.ContainsAny(text, `/\*`)
+	return strings.TrimSpace(text) != "" && text != "." && text != ".." && !strings.ContainsAny(text, `/\*`)
 }
 
 // cutBlank splits a text at its first blank and removes the blanks around

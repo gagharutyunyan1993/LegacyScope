@@ -152,13 +152,8 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 		}
 	}
 
-	line = 0
 	for _, r := range unit.References {
 		checkLocation(describeReference(r), r.Location)
-		if r.Location.StartLine < line {
-			t.Fatalf("%q: %s is not in the order of the source", text, describeReference(r))
-		}
-		line = r.Location.StartLine
 	}
 	checkReferences(t, text, unit)
 

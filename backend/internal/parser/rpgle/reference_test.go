@@ -76,6 +76,28 @@ func checkReferences(t testing.TB, text string, unit model.ParsedUnit) {
 	}
 }
 
+// checkOrder checks that references are sorted by the place of their names, and
+// that this is really where the names are.
+func checkOrder(t testing.TB, text string) {
+	t.Helper()
+	p := parse("a.rpgle", text)
+	p.sortedReferences()
+	names := map[int]string{}
+	for _, token := range p.source.Tokens {
+		names[token.Start.Offset] = strings.ToUpper(p.source.Name(token))
+	}
+	offset := 0
+	for _, r := range p.references {
+		if r.offset < offset {
+			t.Fatalf("%q: %s is not in the order of the source", text, describeReference(r.Reference))
+		}
+		offset = r.offset
+		if name, ok := names[offset]; !ok || r.Type == model.DependencyCalls && name != r.Name.Text {
+			t.Fatalf("%q: %s is not at offset %d", text, describeReference(r.Reference), offset)
+		}
+	}
+}
+
 type referenceCase struct {
 	name, source string
 	want         []string
@@ -91,6 +113,7 @@ func checkReferencesFree(t *testing.T, tests []referenceCase) {
 			text := freeLine + tt.source
 			unit := Parse(sourceFile("src/orders/ORDER.rpgle"), text)
 			checkUnit(t, text, unit)
+			checkOrder(t, text)
 			if got, want := describeReferences(unit.References), strings.Join(tt.want, "\n"); got != want {
 				t.Errorf("source\n%s\ngot\n%s\nwant\n%s", text, got, want)
 			}
@@ -149,6 +172,23 @@ func TestSampleReferences(t *testing.T) {
 			t.Errorf("%s does not exist", name)
 		}
 	}
+}
+
+// The order is the one of the names. The locations can overlap, because they
+// contain the whole statements.
+func TestReferencesAroundDirectives(t *testing.T) {
+	checkReferencesFree(t, []referenceCase{
+		{"between two calls", "x = first()\n/copy A\n  + second();", []string{"CALLS FIRST @2-4", "INCLUDES A @3-3", "CALLS SECOND @2-4"}, nil},
+		{"several", "x = a()\n/copy B\n/include C\n + d(\n/copy E\n f());\n/copy G", []string{"CALLS A @2-7", "INCLUDES B @3-3", "INCLUDES C @4-4", "CALLS D @2-7", "INCLUDES E @6-6", "CALLS F @2-7", "INCLUDES G @8-8"}, nil},
+		{"before the first call", "x =\n/copy A\n  first() + second();", []string{"INCLUDES A @3-3", "CALLS FIRST @2-4", "CALLS SECOND @2-4"}, nil},
+		{"in a procedure", "dcl-proc p;\n  x = first()\n/copy A\n  + second();\nend-proc;\nthird();", []string{"P: CALLS FIRST @3-5", "P: INCLUDES A @4-4", "P: CALLS SECOND @3-5", "CALLS THIRD @7-7"}, nil},
+		{"after a damaged statement", "x = first()\n/copy A\nsecond()\n/copy B\n;", []string{"INCLUDES A @3-3", "CALLS SECOND @4-6", "INCLUDES B @5-5"}, []string{"SYNTAX_ERROR@2-2 " + missingSemicolon}},
+		{"file", "dcl-f A\n/copy B\n  extfile('C') extdesc('D');", []string{"REFERENCES D @2-4", "REFERENCES C @2-4", "INCLUDES B @3-3"}, []string{"UNSUPPORTED_NATIVE_IO@2-4 " + nativeFile}},
+		{"file with its name on the next line", "dcl-f\n/copy B\n  A;", []string{"INCLUDES B @3-3", "REFERENCES A @2-4"}, []string{"UNSUPPORTED_NATIVE_IO@2-4 " + nativeFile}},
+		{"data structure", "dcl-ds a\n/copy B\n  extname('C')\n/copy D\n  end-ds;", []string{"INCLUDES B @3-3", "REFERENCES C @2-6", "INCLUDES D @5-5"}, nil},
+		{"data structure with its table on the next line", "dcl-ds a extname(\n/copy B\n  'C') end-ds;", []string{"INCLUDES B @3-3", "REFERENCES C @2-4"}, nil},
+		{"same line", "a(a()); a(); dcl-f B extfile('C'); a();", []string{"CALLS A @2-2", "CALLS A @2-2", "CALLS A @2-2", "REFERENCES B @2-2", "REFERENCES C @2-2", "CALLS A @2-2"}, []string{nativeIO}},
+	})
 }
 
 func TestReferenceOrder(t *testing.T) {

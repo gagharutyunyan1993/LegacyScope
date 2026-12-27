@@ -180,6 +180,12 @@ func TestSpecialValuesAndMultiplication(t *testing.T) {
 		{"after a call", "f(total) *rate; f(a : d) *rate; f(a)*rate;",
 			"IDENTIFIER=f LPAREN=( IDENTIFIER=total RPAREN=) MULTIPLY=* IDENTIFIER=rate SEMICOLON=; IDENTIFIER=f LPAREN=( IDENTIFIER=a COLON=: IDENTIFIER=d RPAREN=) MULTIPLY=* IDENTIFIER=rate SEMICOLON=; " +
 				"IDENTIFIER=f LPAREN=( IDENTIFIER=a RPAREN=) MULTIPLY=* IDENTIFIER=rate SEMICOLON=;", ""},
+		{"after a split operator", "if a an...\nd *in03 O... // b\n\nR *in04;", "IDENTIFIER=if IDENTIFIER=a IDENTIFIER=an...\nd SPECIAL_VALUE=*in03 IDENTIFIER=O... // b\n\nR SPECIAL_VALUE=*in04 SEMICOLON=;", ""},
+		{"in a split for", "fo...\nr i = 1 t...\no *hival;", "IDENTIFIER=fo...\nr IDENTIFIER=i EQUAL== NUMBER=1 IDENTIFIER=t...\no SPECIAL_VALUE=*hival SEMICOLON=;", ""},
+		{"in a split clear", "cle...\nar *nokey *all A;", "IDENTIFIER=cle...\nar SPECIAL_VALUE=*nokey SPECIAL_VALUE=*all IDENTIFIER=A SEMICOLON=;", ""},
+		{"in a split reset", "res...\net *nokey *all A;", "IDENTIFIER=res...\net SPECIAL_VALUE=*nokey SPECIAL_VALUE=*all IDENTIFIER=A SEMICOLON=;", ""},
+		{"after a split extender", "test(d...\ne) *iso a;", "IDENTIFIER=test LPAREN=( IDENTIFIER=d...\ne RPAREN=) SPECIAL_VALUE=*iso IDENTIFIER=a SEMICOLON=;", ""},
+		{"after a split name", "x = an...\ndy *rate;", "IDENTIFIER=x EQUAL== IDENTIFIER=an...\ndy MULTIPLY=* IDENTIFIER=rate SEMICOLON=;", ""},
 		{"after an operand and a directive", "x = a\n/if defined(B)\n*rate;", "IDENTIFIER=x EQUAL== IDENTIFIER=a DIRECTIVE=/if defined(B) MULTIPLY=* IDENTIFIER=rate SEMICOLON=;", ""},
 		{"date format before another argument", "f(*hms:x)", "IDENTIFIER=f LPAREN=( SPECIAL_VALUE=*hms COLON=: IDENTIFIER=x RPAREN=)", ""},
 		{"asterisk alone", "dim(*)", "IDENTIFIER=dim LPAREN=( MULTIPLY=* RPAREN=)", ""},

@@ -80,7 +80,7 @@ func (p *parser) addDataStructure(s statement) (rest []lexer.Token) {
 		}
 	}
 	if !d.damaged && b.depth <= maxNesting {
-		p.addExternalStructure(s.Tokens[0], d)
+		p.addExternalStructure(d)
 	}
 	if b.depth > maxNesting {
 		b.skipping, b.unknown = true, true

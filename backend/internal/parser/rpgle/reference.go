@@ -67,10 +67,12 @@ func (p *parser) tableName(parameter []lexer.Token) *model.NameExpression {
 	return name
 }
 
-// sortedReferences returns the references in the order of the source.
+// sortedReferences returns the references in the order of their names in the
+// text. Their locations do not decide, because a location is a whole statement
+// and can contain a directive with a reference of its own.
 func (p *parser) sortedReferences() []model.Reference {
 	slices.SortStableFunc(p.references, func(a, b foundReference) int {
-		return cmp.Or(cmp.Compare(a.Location.StartLine, b.Location.StartLine), cmp.Compare(a.offset, b.offset))
+		return cmp.Compare(a.offset, b.offset)
 	})
 	references := make([]model.Reference, len(p.references))
 	for i, r := range p.references {

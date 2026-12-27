@@ -33,7 +33,7 @@ func (p *parser) dataType(attributes []lexer.Token) *string {
 		if i > 0 && !startsLine(tokens, i) {
 			text.WriteString(p.text[tokens[i-1].End.Offset:token.Start.Offset])
 		}
-		text.WriteString(p.source.Name(token))
+		text.WriteString(token.Lexeme)
 	}
 	result := text.String()
 	return &result

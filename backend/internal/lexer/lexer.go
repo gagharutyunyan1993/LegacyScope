@@ -13,6 +13,8 @@ type Result struct {
 	Format Format
 	Tokens []Token // ends with exactly one TokenEOF
 	Errors []Error // sorted by position
+
+	names map[int]string // see lexer.names
 }
 
 // Tokenize splits a source into tokens. The text must use "\n" as line break,
@@ -29,7 +31,7 @@ func Tokenize(source string) Result {
 	slices.SortStableFunc(l.errors, func(a, b Error) int {
 		return cmp.Compare(a.Start.Offset, b.Start.Offset)
 	})
-	return Result{Format: l.format, Tokens: l.tokens, Errors: l.errors}
+	return Result{Format: l.format, Tokens: l.tokens, Errors: l.errors, names: l.names}
 }
 
 // cursor is the reading position. Saving and restoring it undoes reading.
@@ -47,6 +49,8 @@ type lexer struct {
 	tokens    []Token
 	errors    []Error
 	statement int // index of the first token of the current statement
+
+	names map[int]string // joined names that are split with "...", by the offset of their tokens
 
 	comments commentIndex // of the damaged SQL that was read last
 }
@@ -121,8 +125,18 @@ func (l *lexer) scanWord() {
 	}
 	start := l.pos
 	l.advance(identifierLength(rest))
-	for l.continueName() {
-		l.advance(identifierLength(l.rest()))
+	if l.continueName() {
+		var name strings.Builder
+		name.WriteString(l.source[start.Offset:][:identifierLength(rest)])
+		for more := true; more; more = l.continueName() {
+			part := l.rest()[:identifierLength(l.rest())]
+			name.WriteString(part)
+			l.advance(len(part))
+		}
+		if l.names == nil {
+			l.names = map[int]string{}
+		}
+		l.names[start.Offset] = name.String()
 	}
 	l.emit(TokenIdentifier, start, l.pos)
 }
@@ -333,23 +347,28 @@ func (l *lexer) expectsSpecialValue() bool {
 	separated := previous.End.Offset < l.pos.Offset
 	switch previous.Kind {
 	case TokenIdentifier:
-		switch strings.ToLower(previous.Lexeme) {
+		switch strings.ToLower(l.name(previous)) {
 		case "and", "or", "not":
 			return true
 		case "to", "downto", "by":
-			return strings.EqualFold(first.Lexeme, "for")
+			return strings.EqualFold(l.name(first), "for")
 		}
 		// return *on; and dcl-c LOWEST *loval;
 		return separated && (len(statement) == 1 || len(statement) == 2 && first.Kind == TokenKeyword)
 	case TokenRParen:
 		// test(de) *iso orderDate;
 		return separated && len(statement) == 4 && statement[1].Kind == TokenLParen &&
-			first.End == statement[1].Start && strings.Trim(strings.ToLower(statement[2].Lexeme), "adehkmnprtz") == ""
+			first.End == statement[1].Start && strings.Trim(strings.ToLower(l.name(statement[2])), "adehkmnprtz") == ""
 	case TokenSpecialValue:
 		// clear *nokey *all REC;
-		return separated && (strings.EqualFold(first.Lexeme, "clear") || strings.EqualFold(first.Lexeme, "reset"))
+		return separated && (strings.EqualFold(l.name(first), "clear") || strings.EqualFold(l.name(first), "reset"))
 	}
 	return false
+}
+
+// name returns the logical name of a token that was read before.
+func (l *lexer) name(token Token) string {
+	return Result{names: l.names}.Name(token)
 }
 
 // previous returns the last token of the current statement that has a meaning

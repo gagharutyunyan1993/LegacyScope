@@ -41,8 +41,8 @@ func Parse(file model.SourceFile, text string) model.ParsedUnit {
 type parser struct {
 	file    string
 	text    string
-	source  lexer.Result
-	limited bool // column-limited source, in which only some declarations are supported
+	source  lexer.Result // with the original spelling; the statements contain logical names
+	limited bool         // column-limited source, in which only some declarations are supported
 
 	problems []model.Diagnostic // of the damaged and fixed-format statements that are still to come
 	blocks   []block            // open blocks, the innermost last
@@ -64,7 +64,7 @@ type scopedStatement struct {
 
 func parse(file, text string) *parser {
 	source := lexer.Tokenize(text)
-	statements, diagnostics := split(file, source)
+	statements, diagnostics := split(file, withLogicalNames(source))
 	p := &parser{
 		file: file, text: text, source: source, limited: source.Format == lexer.FormatColumnLimited,
 		declarations: []model.Declaration{}, diagnostics: []model.Diagnostic{},

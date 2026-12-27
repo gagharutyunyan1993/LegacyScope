@@ -21,7 +21,7 @@ func (p *parser) addCalls(s scopedStatement) {
 		}
 		p.refer(token, model.Reference{
 			Type: model.DependencyCalls, TargetKind: model.TargetCallable, Scope: slices.Clone(s.Scope), Location: s.Location,
-			Name: model.NameExpression{Kind: model.NameLiteral, Text: normalize(p.source.Name(token))},
+			Name: model.NameExpression{Kind: model.NameLiteral, Text: normalize(token.Lexeme)},
 		})
 	}
 }

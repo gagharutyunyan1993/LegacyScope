@@ -381,7 +381,7 @@ One place in the code where the source entity depends on the target entity.
 
 Relations and rules:
 
-- The source is the innermost entity that contains the code: the procedure, otherwise the program, otherwise the copybook file.
+- The source is the innermost entity that contains the code: the procedure, otherwise the program, otherwise the copybook file. This also applies to `INCLUDES`. If the name of a procedure cannot be read, its includes belong to the program or the copybook file.
 - The combination of `source`, `type`, `target` and `evidence` is unique. Two identical calls on one line are one dependency.
 - `allColumns` is `true` for `SELECT *`, for `INSERT` without a column list, for `extname` and for `dcl-f`. It is always `false` for targets other than tables.
 - A dependency without a known target is not created. It becomes a [diagnostic](#diagnostic) instead.
@@ -735,7 +735,7 @@ Parsers produce these types and only the Symbol Resolver reads them. They are in
 |---|---|---|
 | `path` | string | Parsed file |
 | `declarations` | Declaration[] | Procedures, prototypes and variables |
-| `references` | Reference[] | Everything that may become a dependency |
+| `references` | Reference[] | Everything that may become a dependency, in the order of the names in the source |
 | `diagnostics` | Diagnostic[] | Problems found while parsing, not yet numbered |
 | `copybookOnly` | boolean | `true` if the source format is supported only for copybooks |
 

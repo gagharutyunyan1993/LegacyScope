@@ -96,7 +96,7 @@ func (p *parser) externalName(tokens []lexer.Token) *model.NameExpression {
 		if want := []lexer.TokenKind{lexer.TokenIdentifier, lexer.TokenDot}[i%2]; token.Kind != want {
 			return nil
 		}
-		name.WriteString(p.source.Name(token))
+		name.WriteString(token.Lexeme)
 	}
 	if len(tokens)%2 == 0 {
 		return nil

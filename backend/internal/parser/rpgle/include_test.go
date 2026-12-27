@@ -60,6 +60,12 @@ func TestIncludePatterns(t *testing.T) {
 		{file, `/copy "it's a.rpgle" comment`, "it's a.rpgle", []string{"it's a.rpgle", "src/orders/it's a.rpgle"}},
 		{file, "/copy 'a,b.rpgle'", "a,b.rpgle", []string{"a,b.rpgle", "src/orders/a,b.rpgle"}},
 		{"ORDER.rpgle", "/copy 'MEMBER'", "MEMBER", []string{"MEMBER", "MEMBER.rpgle", "MEMBER.rpgleinc"}},
+		{file, "/copy \"team //docs/a.rpgleinc\"", "team //docs/a.rpgleinc", []string{"team /docs/a.rpgleinc", "src/orders/team /docs/a.rpgleinc"}},
+		{file, "/copy 'team //docs/a.rpgleinc' // it's", "team //docs/a.rpgleinc", []string{"team /docs/a.rpgleinc", "src/orders/team /docs/a.rpgleinc"}},
+		{file, "/copy \"a.rpgle\" // 5\"", "a.rpgle", []string{"a.rpgle", "src/orders/a.rpgle"}},
+		{file, "/copy 'a.rpgle' comment", "a.rpgle", []string{"a.rpgle", "src/orders/a.rpgle"}},
+		{file, "/copy ' Sales/a.rpgleinc'", " Sales/a.rpgleinc", []string{" Sales/a.rpgleinc", "src/orders/ Sales/a.rpgleinc"}},
+		{"ORDER.rpgle", "/copy \"a.rpgle \"", "a.rpgle ", []string{"a.rpgle "}},
 		// Everything after a blank is a comment.
 		{file, "/copy SRCFILE,MEMBER // prices, a/b", "SRCFILE,MEMBER", []string{"**/SRCFILE/MEMBER.*"}},
 		{file, "/copy \t MEMBER\tprices, a/b", "MEMBER", []string{"**/QRPGLESRC/MEMBER.*"}},
@@ -94,9 +100,9 @@ func TestIncludes(t *testing.T) {
 		{"no owner is needed", "dcl-proc;\n/copy A\nend-proc;", []string{"INCLUDES A @3-3"}, []string{"SYNTAX_ERROR@2-2 " + missingName}},
 		{"other directives", "/free\n/title copy A\n/end-free", nil, nil},
 		{"in compile-time data", "x = 1;\n**CTDATA A\n/copy B", nil, nil},
-		{"no file", "/copy\n/include // A\n/copy ,A\n/copy A,\n/copy A/,B\n/copy /A,B\n/copy A/B/C,D\n/copy A,B,C\n/copy A,B/C\n/copy ''\n/copy ' '\n/copy 'A\n/copy A/\n/copy .\n/copy ..\n/copy A/..\n/copy /\n/copy A/*.rpgle\n/copy A,*\n/copy *LIBL,A\n/copy ../A,B\n/copy A,..\nreal();",
-			[]string{"CALLS REAL @24-24"}, func() (diagnostics []string) {
-				for line := 2; line <= 23; line++ {
+		{"no file", "/copy\n/include // A\n/copy ,A\n/copy A,\n/copy A/,B\n/copy /A,B\n/copy A/B/C,D\n/copy A,B,C\n/copy A,B/C\n/copy ''\n/copy ' '\n/copy 'A\n/copy A/\n/copy .\n/copy ..\n/copy A/..\n/copy /\n/copy A/*.rpgle\n/copy A,*\n/copy *LIBL,A\n/copy ../A,B\n/copy A,..\n/copy 'a.rpgle'.old\n/copy \"a.rpgle\"other\n/copy 'it''s.rpgle'\n/copy 'a.rpgle'// b\n/copy \"a.rpgle'\n/copy 'A/ '\nreal();",
+			[]string{"CALLS REAL @30-30"}, func() (diagnostics []string) {
+				for line := 2; line <= 29; line++ {
 					diagnostics = append(diagnostics, strings.ReplaceAll("SYNTAX_ERROR@#-# ", "#", strconv.Itoa(line))+noFile)
 				}
 				return diagnostics

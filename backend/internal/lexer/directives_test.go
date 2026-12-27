@@ -13,12 +13,13 @@ func TestDirectives(t *testing.T) {
 		"/copy QRPGLEREF,CUSTPR", "/include copybooks/pricing.rpgleinc", "/if defined(CUSTOMER_TYPES)", "/elseif not defined(A)", "/else", "/endif",
 		"/define CUSTOMER_TYPES", "/undefine X", "/eof", "/COPY A,B", "/Include 'my dir/a.rpgleinc'", "/free", "/end-free",
 		"/title Customer's list", "/eject", "/space 3", "/set ccsid(*char : *utf8)", "/restore ccsid(*char)", "/overload detail", "/charcount natural",
-		"/copy dir//file.rpgleinc", "/copy 'a // b'",
+		"/copy dir//file.rpgleinc", "/copy 'a // b'", `/copy "a // b"`, `/copy "it's // b"`, `/copy 'a " // b'`,
 	} {
 		tests = append(tests, lexCase{directive, "  " + directive + "  \nx;", "DIRECTIVE=" + directive + " IDENTIFIER=x SEMICOLON=;", ""})
 	}
 	tests = append(tests,
 		lexCase{"comment", "/copy A,B // don't", "DIRECTIVE=/copy A,B", ""},
+		lexCase{"comment after quotes", "/copy \"a // b\" // it's\n/copy 'a' // \"", "DIRECTIVE=/copy \"a // b\" DIRECTIVE=/copy 'a'", ""},
 		lexCase{"inside a declaration", "dcl-ds a;\n/copy B\nend-ds;", "KEYWORD=dcl-ds IDENTIFIER=a SEMICOLON=; DIRECTIVE=/copy B KEYWORD=end-ds SEMICOLON=;", ""},
 		lexCase{"inside a statement", "x = a *\n/if defined(B)\n*day;", "IDENTIFIER=x EQUAL== IDENTIFIER=a MULTIPLY=* DIRECTIVE=/if defined(B) SPECIAL_VALUE=*day SEMICOLON=;", ""},
 		lexCase{"not at the start of a line", "x /copy", "IDENTIFIER=x DIVIDE=/ IDENTIFIER=copy", ""},

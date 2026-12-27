@@ -61,6 +61,8 @@ Comments (`//`) produce no tokens.
 
 Lexemes keep their original spelling. Upper case, removing quotes and joining continued text are not part of tokenizing. `Name` and `Literal` do the last two on request.
 
+A name that is split with `...` means the same as the joined name. This also holds for the words of the language: `an...` and `d` on the next line are the operator `and`. The lexer joins such a name once, while reading it, and uses the joined name for its own decisions, such as whether `*` starts a special value. The lexeme and the positions stay those of the source. This is a rule of LegacyScope; it is not verified that the compiler accepts every such split.
+
 ### Keywords
 
 Only words with a hyphen are keywords, because without a rule they would look like subtractions:
@@ -132,7 +134,7 @@ The parser reports `UNSUPPORTED_SYNTAX` for the fixed-format lines. Lines with c
 
 A directive takes a whole line and needs no semicolon. A line is a directive if its first word is one of these: `/copy`, `/include`, `/if`, `/elseif`, `/else`, `/endif`, `/define`, `/undefine`, `/eof`, `/free`, `/end-free`, `/set`, `/restore`, `/overload`, `/charcount`, `/title`, `/eject`, `/space`. The word ends at a blank or at the end of the line. Other lines that start with `/` continue a division.
 
-A comment after a directive is not part of the token if there is a blank before `//`. Conditional directives are not evaluated.
+A comment after a directive is not part of the token if there is a blank before `//`. Text in single or double quotes contains no comment: `/copy "team //docs/a.rpgleinc"` is one token. A quote that is not closed reaches to the end of the line. Conditional directives are not evaluated.
 
 **Compile-time data.** A line that starts in column 1 with `**CTDATA`, `**FTRANS`, `**ALTSEQ` or `**` and a blank ends the code. It becomes the last `DIRECTIVE`. The text after it is data and produces no tokens.
 

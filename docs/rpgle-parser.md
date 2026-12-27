@@ -20,7 +20,7 @@ func Parse(file model.SourceFile, text string) model.ParsedUnit
 - `Parse` reads one file. The text must be [normalized](analysis-pipeline.md#3-read-source). Any text is accepted.
 - It opens no files, resolves no names and assigns no identifiers. The same input always gives the same result.
 - `Declarations` have the order of the source. Declarations with the same name are all kept; the resolver reports duplicates.
-- `References` have the order of the source, and repeated ones are all kept. The resolver finds out what they refer to.
+- `References` have the [order](#order) of their names in the source, and repeated ones are all kept. The resolver finds out what they refer to.
 - `Diagnostics` are sorted by their first line and not numbered.
 - `CopybookOnly` is `true` for column-limited sources.
 
@@ -44,10 +44,10 @@ type statement struct {
 | `statementFixed` | `FIXED_LINE` tokens on consecutive lines |
 | `statementInvalid` | Tokens of a damaged statement. They are kept, but must not be interpreted |
 
-- Every token except `EOF` belongs to exactly one statement, and the tokens are not changed.
+- Every token except `EOF` belongs to exactly one statement. The lexeme of a name that is split with `...` is replaced with the [joined name](lexer.md#tokens), so the parser compares split words of the language like all others. Positions and the lexer result are not changed.
 - Statements are sorted by their first token.
 - `Location` has the physical lines of the first and last token. The exact range in the text is from the start of the first token to the end of the last one.
-- `Tokens` is a part of the lexer result, not a copy. The only exception is a statement with a directive inside.
+- `Tokens` is a part of one shared list, not a copy. The only exception is a statement with a directive inside. The list is the one of the lexer, or one copy of it if the source has split names.
 
 Comments, blank lines and the end of the file create no statements. A single semicolon is a statement without content.
 
@@ -175,6 +175,25 @@ A reference is a place in the code that may become a [dependency](data-model.md#
 
 The parser only reports what a file contains. Looking up names, declarations in copybooks, the values of constants, and `UNKNOWN_SYMBOL` and similar diagnostics are the work of the [resolver](analysis-pipeline.md#6-resolve-references).
 
+### Order
+
+References have the order in which their names stand in the source, not the order of their locations. A location is evidence and covers the whole statement, so it can start before a directive that stands between two calls:
+
+```rpgle
+x = first()
+/copy A
+  + second();
+```
+
+| Order | Reference | Lines |
+|---|---|---|
+| 1 | `CALLS FIRST` | 1–3 |
+| 2 | `INCLUDES A` | 2 |
+| 3 | `CALLS SECOND` | 1–3 |
+
+- A call stands at its name, an include at its directive, and `extname` at its first parameter.
+- Both tables of a `dcl-f` stand at the name of the file. The one used at compile time comes first.
+
 ### Calls
 
 Every name before an opening parenthesis in an executable statement is a candidate for a call. Candidates have the type `CALLS`, the target kind `CALLABLE` and the name in upper case.
@@ -212,12 +231,22 @@ In other places such words are ordinary names: `callp open(a);` calls `OPEN`, an
 
 - The [forms of the argument](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/cdcopy.htm) are told apart by a comma, a slash or a dot. An argument in single or double quotes is always a path.
 - The argument ends at a blank, and everything after it is a comment. A path with blanks needs quotes.
+- Everything between the quotes belongs to the path, including `//`, the other kind of quote and blanks at both ends. Only a blank can follow the closing quote. A doubled quote does not stand for a quote.
 - `**/` at the start and `.*` at the end are the only wildcards. All other characters stand for themselves.
 - The case is kept. Paths use `/`, and `\` is read as `/`. The parts `.` and `..` are resolved without looking at the file system.
 - Patterns that lead out of the project are left out. If none is left, the list is empty and the reference is kept: the resolver reports it like any other missing file.
-- A directive without a usable name, such as `/copy LIB/,MEMBER`, gets `SYNTAX_ERROR`.
+- A directive without a usable name gets `SYNTAX_ERROR` and creates no reference. Examples are `/copy LIB/,MEMBER`, `/copy ' '`, `/copy 'a.rpgle'.old`, `/copy 'it''s.rpgle'` and a missing closing quote.
 
-A directive with an owner that is not known still creates a reference, because the source of an include is the file.
+The source of an include follows the [common rule](data-model.md#dependency): it is the innermost entity that contains the directive.
+
+| Directive | Source | `scope` |
+|---|---|---|
+| In a program, outside of procedures | Program | Empty |
+| In a procedure, also inside its data structures | Procedure | The procedure |
+| In a copybook, outside of procedures | Source file | Empty |
+| In a procedure whose name cannot be read | Program or source file | Empty |
+
+Other references in a procedure with an unreadable name are left out, because they would get a wrong source.
 
 ### Tables
 

@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode"
 
 	"legacyscope/internal/lexer"
 )
@@ -18,7 +19,7 @@ func FuzzReferenceExtraction(f *testing.F) {
 	}
 	for _, code := range []string{
 		"a(b(c)) = d(1).e(2);", "x = a()\nb();", "read F\n*in(5) = *on;", "if (a) and (b);", "callp(e) a...\n  b(c);", "ctl-opt main(a)\nb();", "dcl-proc;\na();", "dcl-proc a\nb()\nend-proc c();",
-		"for i = a() to (b) by\nc(1);", "return\nendif", "eval(h)\nx = a()\n/copy b\nc();", "x = a(\n/if defined(b)\n1);\n/endif\n", "*", "a.", "a.b(", "else\n*", "a\n%b(1)", "a\n*in", "select\n;", "on-error\na()", "dcl-f A extdesc('B/C') extfile(d)\nb();", "dcl-f A disk(8) extfile(*extdesc);", "dcl-ds a extname('*LIBL/B' : c) end-ds;", "/copy", "/copy a,b\n/include 'c d' e", "dcl-ds a;\n/copy b/c\nend-ds;", "x = a()\n/copy b\nc();",
+		"for i = a() to (b) by\nc(1);", "return\nendif", "eval(h)\nx = a()\n/copy b\nc();", "x = a(\n/if defined(b)\n1);\n/endif\n", "*", "a.", "a.b(", "else\n*", "a\n%b(1)", "a\n*in", "select\n;", "on-error\na()", "x = a()\n/copy b\n + c();", "if a() an...\n  d (b());", "fo...\nr i = 1 t...\no *hival;", "dcl-f A ext...\n// b\n\nfile('C');", "dcl-f A extdesc('B/C') extfile(d)\nb();", "dcl-f A disk(8) extfile(*extdesc);", "dcl-ds a extname('*LIBL/B' : c) end-ds;", "/copy", "/copy a,b\n/include 'c d' e", "dcl-ds a;\n/copy b/c\nend-ds;", "x = a()\n/copy b\nc();",
 	} {
 		f.Add(freeLine + code)
 		f.Add("       " + strings.ReplaceAll(code, "\n", "\n       "))
@@ -26,6 +27,7 @@ func FuzzReferenceExtraction(f *testing.F) {
 	f.Fuzz(func(t *testing.T, text string) {
 		unit := Parse(sourceFile("src/a.rpgle"), text)
 		checkUnit(t, text, unit)
+		checkOrder(t, text)
 		if again := Parse(sourceFile("src/a.rpgle"), text); !reflect.DeepEqual(unit, again) {
 			t.Fatalf("%q: two results are different", text)
 		}
@@ -50,7 +52,7 @@ func FuzzReferenceExtraction(f *testing.F) {
 // FuzzIncludePatterns checks the patterns of any argument in any directory.
 func FuzzIncludePatterns(f *testing.F) {
 	for _, argument := range []string{
-		"QRPGLESRC,MEMBER", "LIB/SRC,MEMBER comment", "MEMBER", "a/b.rpgleinc", "'a b/c.rpgle' // d", "\"it's\"", "../../../a", "/a/../../b.rpgle", "..", "./a//b/", "a\\b.rpgle", "Ä/ß.rpgle", "'a", "*LIBL/A,B", "a*", "a,b,c", ",", "//", "a/../b/./c",
+		"QRPGLESRC,MEMBER", "LIB/SRC,MEMBER comment", "MEMBER", "a/b.rpgleinc", "'a b/c.rpgle' // d", "\"it's\"", "../../../a", "/a/../../b.rpgle", "..", "./a//b/", "a\\b.rpgle", "Ä/ß.rpgle", "'a", "*LIBL/A,B", "'a.rpgle'.old", "\"a //b.rpgle\"", "' a/b '", "' '", "'it''s'", "a'b // c", "a*", "a,b,c", ",", "//", "a/../b/./c",
 	} {
 		f.Add("src/orders", argument)
 	}
@@ -72,6 +74,13 @@ func FuzzIncludePatterns(f *testing.F) {
 		if len(unit.References) == 2 && !strings.Contains(argument, unit.References[0].Name.Text) {
 			t.Fatalf("%q: got the name %q", text, unit.References[0].Name.Text)
 		}
+		// The name is everything between the quotes, and a blank must follow.
+		if argument = strings.TrimSpace(argument); len(unit.References) == 2 && (argument[0] == '\'' || argument[0] == '"') {
+			rest, isWhole := strings.CutPrefix(argument, argument[:1]+unit.References[0].Name.Text+argument[:1])
+			if !isWhole || rest != "" && strings.TrimSpace(rest[:1]) != "" && !unicode.IsSpace([]rune(rest)[0]) {
+				t.Fatalf("%q: got the name %q", text, unit.References[0].Name.Text)
+			}
+		}
 	})
 }
 
@@ -82,6 +91,7 @@ func FuzzCallExtraction(f *testing.F) {
 	f.Add([]byte{1, 0, 0, 0, 0, 0, 0, 0, 0})
 	f.Add([]byte{2, 1, 0, 3, 1, 0, 3, 255, 4, 5, 1, 6, 255, 5, 0, 2, 255, 6, 2, 2})
 	f.Add([]byte{0, 8, 3, 5, 255})
+	f.Add([]byte{0, 8, 6, 8, 7, 2, 8, 7, 7, 6, 3, 1, 4, 7, 255, 12, 8, 6, 8, 255})
 	f.Add([]byte{7, 255, 8, 255, 9, 255, 10, 0, 255, 11, 0, 3, 5})
 	f.Fuzz(func(t *testing.T, program []byte) {
 		if len(program) > 2000 {
@@ -98,7 +108,7 @@ func FuzzCallExtraction(f *testing.F) {
 		for len(program) > 0 {
 			start := program[0]
 			program = program[1:]
-			switch start % 12 {
+			switch start % 13 {
 			case 0, 1:
 				text.WriteString("\nx = ")
 			case 2:
@@ -123,6 +133,8 @@ func FuzzCallExtraction(f *testing.F) {
 				text.WriteString("\nx = fakeMissing(1)\nchain (1) ")
 			case 11:
 				text.WriteString("\ny = 1 ? fakeInvalid(2);\ndow ")
+			case 12:
+				text.WriteString("\nCA...\n\n  // fakeComment(6)\n  llp(e) ")
 			}
 			depth, needsOperand := 0, true
 			for len(program) > 0 && program[0] != 255 {
@@ -156,7 +168,7 @@ func FuzzCallExtraction(f *testing.F) {
 					}
 					continue
 				}
-				switch part % 6 {
+				switch part % 8 {
 				case 0, 1:
 					if depth > 0 {
 						text.WriteString(")")
@@ -175,6 +187,13 @@ func FuzzCallExtraction(f *testing.F) {
 					}
 				case 5:
 					text.WriteString(" // fakeComment(5);\n")
+				case 6:
+					text.WriteString("\n o... // fakeComment(7)\n  R ")
+					needsOperand = true
+				case 7:
+					name := fmt.Sprintf("I%d", len(want))
+					want = append(want, name)
+					text.WriteString("\n/copy " + name + "\n")
 				}
 			}
 			if len(program) > 0 {

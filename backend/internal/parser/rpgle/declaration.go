@@ -42,7 +42,7 @@ func (p *parser) define(s statement, first int, rule nameRule) (d definition, re
 	if first < len(tokens) {
 		switch name := tokens[first]; {
 		case name.Kind == lexer.TokenIdentifier && !isTorn(tokens, first):
-			d.name = p.source.Name(name)
+			d.name = name.Lexeme
 		case name.Kind == lexer.TokenSpecialValue:
 			unnamed = bool(rule) && strings.EqualFold(name.Lexeme, "*n")
 		}

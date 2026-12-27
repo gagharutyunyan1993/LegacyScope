@@ -136,3 +136,31 @@ func TestSettlement(t *testing.T) {
 		}
 	}
 }
+
+// A file that cannot be read makes the result incomplete, but nothing that was
+// found before is lost or changed.
+func TestDamagedSettlement(t *testing.T) {
+	const n = 32
+	for _, libraries := range variants {
+		k := len(libraries)
+		t.Run(fmt.Sprintf("%d libraries", k), func(t *testing.T) {
+			intact, files := settlement(n, libraries...), settlement(n, libraries...).damaged()
+			before := expectSettlement(n, intact, true, libraries...).check(t, create(t, intact))
+			e := expectSettlement(n, files, true, libraries...)
+			for i, report := range e.check(t, create(t, files)) {
+				old, now := parse(t, before[i]), parse(t, report)
+				if len(now.Files) != n+3+k || len(now.Dependencies) != 69+5*(k-1) || len(now.Diagnostics) != k {
+					t.Errorf("got %+v", countsOf(now))
+				}
+				compareLists(t, "programs", now.Programs, old.Programs)
+				compareLists(t, "dependencies", now.Dependencies, old.Dependencies)
+				if now.Impact != nil {
+					compareLists(t, "items", now.Impact.Items, old.Impact.Items)
+					if now.Impact.Complete || !old.Impact.Complete {
+						t.Errorf("complete: %t before, %t with the damaged file", old.Impact.Complete, now.Impact.Complete)
+					}
+				}
+			}
+		})
+	}
+}

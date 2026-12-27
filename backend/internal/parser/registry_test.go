@@ -80,6 +80,8 @@ func TestLookup(t *testing.T) {
 		checkLookup(t, r, tt.path, tt.language, tt.hasParser)
 	}
 	checkLookup(t, newRegistry(t), "ORDER.rpgle", "", false)
+	all := newRegistry(t, Registration{Language: "ALL", Extensions: []string{".abcdefghijklmnopqrstuvwxyz0123456789"}, Parse: parserOf("ALL")})
+	checkLookup(t, all, "x.ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "ALL", true)
 }
 
 func TestInvalidRegistrations(t *testing.T) {

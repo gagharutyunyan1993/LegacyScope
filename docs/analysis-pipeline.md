@@ -209,11 +209,13 @@ The analysis starts from the target and everything that is part of it:
 
 A column that the code never names is also accepted as a target if its table has at least one dependency with `allColumns`. Otherwise columns that are used only through `dcl-f` or `SELECT *` could not be analyzed. Such a column is not added to `columns`.
 
-It then searches the graph breadth-first against the direction of the dependencies:
+It then searches the graph by distance, against the direction of the dependencies:
 
 1. Every entity that depends on an affected entity is affected, one step further away.
 2. If a procedure is affected, its owner is affected at the same distance and with the same path.
 3. An entity is visited once, by its shortest path. Among equally short paths, the one with the lowest dependency numbers, compared in order from the target, is used.
+
+The details, with examples, are in [Impact Analysis](impact-analysis.md).
 
 Entities in the start set are not listed. If the target is a procedure, its owner is listed with distance 0 and an empty path; this is the only item without evidence of its own.
 

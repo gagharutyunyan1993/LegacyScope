@@ -136,7 +136,7 @@ It is a multigraph because one program can depend on the same target in several 
 | **Error handling** | Unknown or unsupported target: fatal, with the reason. An empty result is never returned in place of an error |
 | **Boundaries** | Runs only when a target is given. Reports possible impact, not certainty. Does not calculate a risk level |
 
-The algorithm is described in [Analysis pipeline: stage 8](analysis-pipeline.md#8-analyze-impact).
+The contract and the algorithm are described in [Impact Analysis](impact-analysis.md).
 
 ### JSON Report
 
@@ -173,7 +173,7 @@ The core is written in Go; [ADR-001](adr/001-go-implementation.md) explains why.
 | `internal/parser/sql/` | Embedded SQL, shared by all languages that contain it; see [SQL Parser](sql-parser.md) |
 | `internal/resolver/` | Symbol Resolver; see [Symbol Resolver](symbol-resolver.md) |
 | `internal/graph/` | Dependency Graph; see [Dependency Graph](dependency-graph.md) |
-| `internal/impact/` | Impact Analyzer |
+| `internal/impact/` | Impact Analyzer; see [Impact Analysis](impact-analysis.md) |
 | `internal/pipeline/` | Analysis pipeline: runs the components and collects diagnostics |
 | `internal/report/` | JSON Report |
 | `tests/fixtures/expected/` | Expected results of the [reference samples](../samples/rpgle/README.md) |

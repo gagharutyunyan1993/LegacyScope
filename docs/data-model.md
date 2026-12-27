@@ -491,7 +491,7 @@ Lists can be empty but not `null`. Sort order, by Unicode code point for strings
 
 | ImpactResult field | Type | Required | Description |
 |---|---|---|---|
-| `target` | string | yes | Identifier of the changed entity. A column can be [missing from `columns`](analysis-pipeline.md#8-analyze-impact) |
+| `target` | string | yes | Identifier of the changed entity. A column can be [missing from `columns`](impact-analysis.md#all-columns) |
 | `complete` | boolean | yes | `false` if any diagnostic in the report has `mayHideDependencies` |
 | `items` | ImpactItem[] | yes | Affected entities sorted by `distance`, then `entityId` |
 
@@ -499,7 +499,7 @@ Lists can be empty but not `null`. Sort order, by Unicode code point for strings
 |---|---|---|---|
 | `entityId` | string | yes | Affected `Program`, `Procedure` or copybook `SourceFile` |
 | `distance` | integer | yes | Number of dependencies in `path` |
-| `path` | string[] | yes | `Dependency` identifiers leading from the target to the entity |
+| `path` | string[] | yes | `Dependency` identifiers leading from the target to the entity; how the path is [chosen](impact-analysis.md#choice-of-the-path) |
 
 Complete report for the example project, named `order-demo`, with `column:CUSTOMERS.CUSTOMER_ID` as the impact target:
 

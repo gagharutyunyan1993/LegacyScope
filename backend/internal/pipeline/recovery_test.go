@@ -45,13 +45,13 @@ func TestPanicOfTheParser(t *testing.T) {
 				return unit
 			})
 			root := writeProject(t, files)
-			sources, err := collectSources(root, r)
+			sources, err := collectSources(root, r, nil)
 			noError(t, err)
 			check(t, sources, map[string]string{"a.rpgle": parsed, "b.rpgle": failed, "c.rpgle": parsed})
 			if calls != 3 {
 				t.Errorf("the parser was called %d times", calls)
 			}
-			want, err := collectSources(root, registry(t))
+			want, err := collectSources(root, registry(t), nil)
 			noError(t, err)
 			if !reflect.DeepEqual(sources[0], want[0]) || !reflect.DeepEqual(sources[2], want[2]) || *sources[1].File.SHA256 != *want[1].File.SHA256 {
 				t.Error("the failure changed something else")
@@ -94,7 +94,7 @@ func TestParserCannotChangeTheFile(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			kept = nil
 			root := writeProject(t, map[string]string{"a.rpgle": valid, "b.rpgle": valid + "// b", "c.rpgle": valid + "// c"})
-			original, err := collectSources(root, registry(t))
+			original, err := collectSources(root, registry(t), nil)
 			noError(t, err)
 			sources, err := collectSources(root, testRegistry(t, func(file model.SourceFile, text string) model.ParsedUnit {
 				unit := rpgle.Parse(file, text)
@@ -102,7 +102,7 @@ func TestParserCannotChangeTheFile(t *testing.T) {
 					tt.change(&file)
 				}
 				return unit
-			}))
+			}), nil)
 			noError(t, err)
 			if kept != nil {
 				*kept = "altered"
@@ -129,7 +129,7 @@ func TestFileForTheParser(t *testing.T) {
 	sources, err := collectSources(writeProject(t, map[string]string{"dir/a.rpgle": valid, "b.rpgle": ""}), testRegistry(t, func(file model.SourceFile, text string) model.ParsedUnit {
 		got = append(got, file)
 		return rpgle.Parse(file, text)
-	}))
+	}), nil)
 	noError(t, err)
 	if len(got) != 2 || !reflect.DeepEqual(got, []model.SourceFile{sources[0].File, sources[1].File}) || got[1].Path != "dir/a.rpgle" || got[1].Status != model.SourceStatusParsed {
 		t.Errorf("got %+v, want the files of %+v", got, sources)
@@ -144,7 +144,7 @@ func TestOtherPanicsAreVisible(t *testing.T) {
 			t.Errorf("got the panic %v, closed %d times", got, files.closed)
 		}
 	}()
-	sources, err := collect(files, registry(t))
+	sources, err := collect(files, registry(t), nil)
 	t.Errorf("no panic: %v, %v", sources, err)
 }
 

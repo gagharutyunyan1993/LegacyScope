@@ -29,7 +29,7 @@ func TestSamples(t *testing.T) {
 		}
 		root := filepath.Join(samplesDir, entry.Name())
 		files := &fakeProject{project: open(t, root), onListed: func(paths []string) { total["files of all kinds"] += len(paths) }}
-		sources, err := collect(files, registry(t))
+		sources, err := collect(files, registry(t), nil)
 		noError(t, err)
 		total["reads"] += len(files.reads)
 		var got counts

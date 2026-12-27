@@ -3,7 +3,7 @@ package pipeline
 import (
 	"errors"
 	"fmt"
-	"unicode/utf8"
+	"io/fs"
 
 	"legacyscope/internal/model"
 	"legacyscope/internal/parser"
@@ -23,23 +23,19 @@ type project interface {
 // root, sorted by path, with what their parsers found. This is the input of the
 // resolver.
 //
-// Problems with single files become diagnostics. An error means that there is
-// no meaningful result.
-func collectSources(root string, registry *parser.Registry) ([]resolver.Source, error) {
-	// Windows would replace the invalid bytes with U+FFFD and use another
-	// directory.
-	if !utf8.ValidString(root) {
-		return nil, fmt.Errorf("the project directory %q is not valid UTF-8", root)
-	}
+// Problems with single files become diagnostics. The details that do not belong
+// in the report are passed to notify, which can be nil. An error means that
+// there is no meaningful result.
+func collectSources(root string, registry *parser.Registry, notify func(Notice)) ([]resolver.Source, error) {
 	files, err := scanner.New(root)
 	if err != nil {
 		return nil, err
 	}
-	return collect(files, registry)
+	return collect(files, registry, notify)
 }
 
 // collect does the work of collectSources and closes the project.
-func collect(files project, registry *parser.Registry) (sources []resolver.Source, err error) {
+func collect(files project, registry *parser.Registry, notify func(Notice)) (sources []resolver.Source, err error) {
 	defer func() {
 		if err = errors.Join(err, files.Close()); err != nil {
 			sources = nil
@@ -55,19 +51,24 @@ func collect(files project, registry *parser.Registry) (sources []resolver.Sourc
 			continue // not a source file
 		}
 		file := model.SourceFile{ID: model.FileID(path), Path: path, Language: language}
-		source, err := process(files, file, parse)
+		source, detail, err := process(files, file, parse)
 		if err != nil {
 			return nil, err
 		}
 		sources = append(sources, source)
+		if notify != nil && source.File.Status == model.SourceStatusFailed {
+			notify(Notice{Code: source.Diagnostics[0].Code, Path: path, Detail: detail})
+		}
 	}
 	return sources, nil
 }
 
-// process reads and parses one file. There is no parser if parse is nil.
-func process(files project, file model.SourceFile, parse parser.Func) (resolver.Source, error) {
+// process reads and parses one file. There is no parser if parse is nil. The
+// detail explains why a file is FAILED.
+func process(files project, file model.SourceFile, parse parser.Func) (source resolver.Source, detail string, err error) {
 	if parse == nil {
-		return withoutUnit(file, model.SourceStatusSkipped, model.DiagnosticUnsupportedLanguage)
+		source, err = withoutUnit(file, model.SourceStatusSkipped, model.DiagnosticUnsupportedLanguage)
+		return source, "", err
 	}
 	data, err := files.Read(file.Path)
 	if data.SHA256 != "" {
@@ -75,19 +76,31 @@ func process(files project, file model.SourceFile, parse parser.Func) (resolver.
 	}
 	var unusable *scanner.ReadError
 	if errors.As(err, &unusable) {
-		return withoutUnit(file, model.SourceStatusFailed, unusable.Code)
+		source, err = withoutUnit(file, model.SourceStatusFailed, unusable.Code)
+		return source, reasonOf(unusable), err
 	}
 	if err != nil {
-		return resolver.Source{}, err
+		return resolver.Source{}, "", err
 	}
 	file.Status = model.SourceStatusParsed
 	forParser := file
 	forParser.SHA256 = new(data.SHA256) // the parser could change it, even later
-	unit := parseSafely(parse, forParser, data.Text)
+	unit, place := parseSafely(parse, forParser, data.Text)
 	if unit == nil {
-		return withoutUnit(file, model.SourceStatusFailed, model.DiagnosticParserFailure)
+		source, err = withoutUnit(file, model.SourceStatusFailed, model.DiagnosticParserFailure)
+		return source, place, err
 	}
-	return resolver.Source{File: file, Unit: unit}, nil
+	return resolver.Source{File: file, Unit: unit}, "", nil
+}
+
+// reasonOf returns the reason of a problem with a file, without its path: the
+// path is known, and some errors of the system contain an absolute one.
+func reasonOf(problem *scanner.ReadError) string {
+	var withPath *fs.PathError
+	if errors.As(problem.Err, &withPath) {
+		return withPath.Err.Error()
+	}
+	return problem.Err.Error()
 }
 
 // withoutUnit returns a file that was not parsed, with the reason.

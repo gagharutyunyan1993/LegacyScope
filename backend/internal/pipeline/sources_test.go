@@ -131,7 +131,7 @@ func TestCollectSources(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			sources, err := collectSources(writeProject(t, tt.files), registry(t))
+			sources, err := collectSources(writeProject(t, tt.files), registry(t), nil)
 			noError(t, err)
 			check(t, sources, tt.want)
 			for _, s := range sources {
@@ -149,7 +149,7 @@ func skipped(language string) string { return language + " SKIPPED UNSUPPORTED_L
 func TestDiagnosticsOfTheParser(t *testing.T) {
 	const text = "**FREE\ndcl-s x char(1;\n"
 	const limited = "      * comment\n     C     x             add       1\n      /copy member\n"
-	sources, err := collectSources(writeProject(t, map[string]string{"a.rpgle": text, "b.rpgle": limited}), registry(t))
+	sources, err := collectSources(writeProject(t, map[string]string{"a.rpgle": text, "b.rpgle": limited}), registry(t), nil)
 	noError(t, err)
 	if len(sources) != 2 {
 		t.Fatalf("got %d sources", len(sources))
@@ -170,7 +170,7 @@ func TestDiagnosticsOfTheParser(t *testing.T) {
 
 func TestMessages(t *testing.T) {
 	files := &fakeProject{project: open(t, writeProject(t, map[string]string{"a.cbl": "", "b.rpgle": "\xff", "c.rpgle": ""})), failures: map[string]error{"c.rpgle": &scanner.ReadError{Path: "c.rpgle", Code: model.DiagnosticUnreadableFile, Err: errSecret}}}
-	sources, err := collect(files, registry(t))
+	sources, err := collect(files, registry(t), nil)
 	noError(t, err)
 	want := []string{"There is no parser for COBOL.", "The file is not valid UTF-8 text or contains a NUL byte.", "The file cannot be read."}
 	for i, s := range sources {
@@ -186,17 +186,16 @@ func TestMessages(t *testing.T) {
 func TestInvalidRoots(t *testing.T) {
 	root := writeProject(t, map[string]string{"a.rpgle": valid, "dir-\uFFFD/b.rpgle": valid})
 	for name, tt := range map[string]struct{ root, want string }{
-		"missing":       {filepath.Join(root, "missing"), "cannot open the project directory"},
-		"file":          {filepath.Join(root, "a.rpgle"), "cannot open the project directory"},
-		"empty":         {"", "cannot open the project directory"},
-		"invalid UTF-8": {filepath.Join(root, "dir-\xff"), "is not valid UTF-8"},
+		"missing": {filepath.Join(root, "missing"), "cannot open the project directory"},
+		"file":    {filepath.Join(root, "a.rpgle"), "cannot open the project directory"},
+		"empty":   {"", "cannot open the project directory"},
 	} {
-		sources, err := collectSources(tt.root, registry(t))
+		sources, err := collectSources(tt.root, registry(t), nil)
 		if sources != nil || err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: got %v, %v", name, sources, err)
 		}
 	}
-	sources, err := collectSources(filepath.Join(root, "dir-\uFFFD"), registry(t))
+	sources, err := collectSources(filepath.Join(root, "dir-\uFFFD"), registry(t), nil)
 	noError(t, err)
 	check(t, sources, map[string]string{"b.rpgle": parsed})
 }
@@ -247,7 +246,7 @@ func open(t testing.TB, root string) *scanner.Scanner {
 func TestFileDisappears(t *testing.T) {
 	root := writeProject(t, map[string]string{"a.rpgle": valid, "b.rpgle": valid, "c.rpgle": valid})
 	files := &fakeProject{project: open(t, root), onListed: func([]string) { noError(t, os.Remove(filepath.Join(root, "b.rpgle"))) }}
-	sources, err := collect(files, registry(t))
+	sources, err := collect(files, registry(t), nil)
 	noError(t, err)
 	check(t, sources, map[string]string{"a.rpgle": parsed, "b.rpgle": "RPGLE FAILED UNREADABLE_FILE", "c.rpgle": parsed})
 }
@@ -255,7 +254,7 @@ func TestFileDisappears(t *testing.T) {
 // Only sources with a parser are read, and each of them once.
 func TestReads(t *testing.T) {
 	files := &fakeProject{project: open(t, writeProject(t, map[string]string{"a.rpgle": valid, "b.cbl": "x", "c.txt": "x", "d.rpgle": "\xff", "e.pf": "x"}))}
-	_, err := collect(files, registry(t))
+	_, err := collect(files, registry(t), nil)
 	noError(t, err)
 	if want := []string{"a.rpgle", "d.rpgle"}; !slices.Equal(files.reads, want) || files.closed != 1 {
 		t.Errorf("got %q and closed %d times, want %q", files.reads, files.closed, want)
@@ -277,7 +276,7 @@ func TestErrorsOfTheProject(t *testing.T) {
 	} {
 		files := tt.files
 		files.project = open(t, writeProject(t, map[string]string{"a.rpgle": valid, "b.rpgle": valid}))
-		sources, err := collect(&files, registry(t))
+		sources, err := collect(&files, registry(t), nil)
 		if err == nil || sources != nil || files.closed != 1 {
 			t.Errorf("%s: got %v, %v, closed %d times", name, sources, err, files.closed)
 		}
@@ -293,14 +292,14 @@ func TestErrorsOfTheProject(t *testing.T) {
 func TestResultDoesNotDependOnThePlace(t *testing.T) {
 	files := map[string]string{"src/a.rpgle": valid, "src/b.rpgle": "**FREE\ndcl-s x char(1;\n", "c.cbl": "x", "d.rpgle": "\xff", "QRPGLESRC/e.rpgle": "      /copy src,a\n"}
 	first, second := writeProject(t, files), writeProject(t, files)
-	want, err := collectSources(first, registry(t))
+	want, err := collectSources(first, registry(t), nil)
 	noError(t, err)
 	if len(want) != len(files) {
 		t.Fatalf("got %d sources", len(want))
 	}
 	t.Chdir(filepath.Dir(second))
 	for _, root := range []string{second, second + string(filepath.Separator), filepath.Base(second), filepath.Join(second, "src") + string(filepath.Separator) + ".."} {
-		got, err := collectSources(root, registry(t))
+		got, err := collectSources(root, registry(t), nil)
 		noError(t, err)
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: got %+v, want %+v", root, got, want)

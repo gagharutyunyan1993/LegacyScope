@@ -13,7 +13,7 @@ func benchmark(b *testing.B, root string, size int) {
 	b.SetBytes(int64(size))
 	b.ReportAllocs()
 	for b.Loop() {
-		_, err := collectSources(root, r)
+		_, err := collectSources(root, r, nil)
 		noError(b, err)
 	}
 }
@@ -70,7 +70,7 @@ func TestTextsAreNotKept(t *testing.T) {
 		return stats.HeapAlloc
 	}
 	before := memory()
-	sources, err := collectSources(root, r)
+	sources, err := collectSources(root, r, nil)
 	noError(t, err)
 	if after := memory(); after > before+uint64(len(text)) {
 		t.Errorf("the result keeps %d bytes of %d files with %d bytes each", after-before, len(sources), len(text))

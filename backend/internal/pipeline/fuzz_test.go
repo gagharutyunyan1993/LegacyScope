@@ -46,9 +46,9 @@ func FuzzCollectSources(f *testing.F) {
 			registry, isParsed = unstable, extension == ".rpgle"
 		}
 		language, _ := registry.Lookup(name)
-		sources, err := collectSources(root, registry)
+		sources, err := collectSources(root, registry, nil)
 		noError(t, err)
-		again, err := collectSources(root, registry)
+		again, err := collectSources(root, registry, nil)
 		noError(t, err)
 		if !reflect.DeepEqual(sources, again) {
 			t.Error("the result is different every time")

@@ -18,11 +18,11 @@ The default suite has no limit for the time of LegacyScope, so its result does n
 
 ```bash
 go test -count=1 ./...
-go test -count=1 -shuffle=on ./...     # another order of the tests; the output contains the seed
+go test -count=1 -shuffle=on ./...     # another order of the tests
 go test ./internal/cli -run TestRun    # some tests of one package
 ```
 
-`-count=1` prevents Go from showing a kept result of an earlier run. To repeat an order, pass the seed: `-shuffle=1766870000000000000`.
+`-count=1` prevents Go from showing a kept result of an earlier run. With `-shuffle=on`, a package that fails also prints the seed of the order (`-test.shuffle`), and with `-v` every package does. To repeat the order, pass the seed: `-shuffle=1766870000000000000`.
 
 Tests of symbolic links and permissions are skipped if the computer does not allow them, for example on Windows without special rights. Run the tests on Linux, too.
 

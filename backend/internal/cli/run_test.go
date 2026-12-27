@@ -234,3 +234,22 @@ func TestErrorOfStandardError(t *testing.T) {
 		t.Errorf("got %d", code)
 	}
 }
+
+// Only the program itself catches a panic, so mistakes stay visible in tests
+// and for other callers.
+func TestPanicLeavesRun(t *testing.T) {
+	for _, o := range []operations{
+		{analyze: func(string, pipeline.Options) (*model.AnalysisResult, error) { panic("mistake") }},
+		{analyze: fake(new(call), nil, nil, nil).analyze, writeFile: func(string, string, *model.AnalysisResult, report.WriteMode) error { panic("mistake") }},
+	} {
+		func() {
+			var stdout, stderr bytes.Buffer
+			defer func() {
+				if r := recover(); r != "mistake" || stdout.Len()+stderr.Len() != 0 {
+					t.Errorf("got %v, %q and %q", r, stdout.String(), stderr.String())
+				}
+			}()
+			run([]string{"analyze", ".", "--output", "x"}, &stdout, &stderr, o)
+		}()
+	}
+}

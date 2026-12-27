@@ -1,6 +1,9 @@
 package model
 
 import (
+	"cmp"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -44,9 +47,37 @@ func ColumnID(schema *string, table, name string) string {
 	return "column:" + tableKey(schema, table) + "." + escapeName(name)
 }
 
+// TableOfColumn returns the identifier of the table of a column that is not
+// in the project. Other columns know their table. ok is false if the text is
+// not exactly what ColumnID returns for names that are not empty.
+func TableOfColumn(columnID string) (tableID string, ok bool) {
+	key, ok := strings.CutPrefix(columnID, "column:")
+	end := strings.LastIndexByte(key, '.')
+	if !ok || end < 0 {
+		return "", false
+	}
+	names := strings.Split(key, ".")
+	if len(names) > 3 || slices.ContainsFunc(names, func(name string) bool { return !isEscapedName(name) }) {
+		return "", false
+	}
+	return "table:" + key[:end], true
+}
+
+// isEscapedName reports whether escapeName returns the text for some name.
+func isEscapedName(text string) bool {
+	name, err := url.PathUnescape(text)
+	return err == nil && name != "" && escapeName(name) == text
+}
+
 // DependencyID returns the identifier of the dependency with the given number.
 func DependencyID(number int) string {
 	return "dep:" + strconv.Itoa(number)
+}
+
+// CompareDependencyIDs compares the numbers of two dependencies. They are
+// compared as texts, because they can have any size.
+func CompareDependencyIDs(a, b string) int {
+	return cmp.Or(cmp.Compare(len(a), len(b)), strings.Compare(a, b))
 }
 
 // DiagnosticID returns the identifier of the diagnostic with the given number.

@@ -1,7 +1,6 @@
 package graph
 
 import (
-	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -9,12 +8,11 @@ import (
 	"legacyscope/internal/model"
 )
 
-// sortDependencies returns a copy of the dependencies, sorted by number. The
-// numbers are compared as texts, because they can have any size.
+// sortDependencies returns a copy of the dependencies, sorted by number.
 func sortDependencies(dependencies []model.Dependency) []model.Dependency {
 	sorted := slices.Clone(dependencies)
 	slices.SortFunc(sorted, func(a, b model.Dependency) int {
-		return cmp.Or(cmp.Compare(len(a.ID), len(b.ID)), strings.Compare(a.ID, b.ID))
+		return model.CompareDependencyIDs(a.ID, b.ID)
 	})
 	return sorted
 }

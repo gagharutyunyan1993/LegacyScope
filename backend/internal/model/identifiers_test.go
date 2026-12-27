@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"fmt"
 	"net/url"
 	"strings"
@@ -242,4 +243,48 @@ func FuzzIdentifiersDoNotCollide(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestTableOfColumn(t *testing.T) {
+	for id, want := range map[string]string{
+		"column:CUSTOMERS.NAME": "table:CUSTOMERS", "column:SALES.CUSTOMERS.NAME": "table:SALES.CUSTOMERS", "column:SALES%2EORDERS.NET%2ETOTAL": "table:SALES%2EORDERS",
+		"column:customers.Name": "table:customers", "column:A B.Ж": "table:A B", "column:%25%3A%40.%0A": "table:%25%3A%40", "column:A/B.C+D": "table:A/B",
+
+		"": "", "column:": "", "column:NAME": "", "column:.": "", "column:.NAME": "", "column:CUSTOMERS.": "", "column:A..B": "", "column:.A.B": "", "column:A.B.": "", "column:A.B.C.D": "",
+		"table:CUSTOMERS": "", "CUSTOMERS.NAME": "", "COLUMN:CUSTOMERS.NAME": "", " column:A.B": "", "column:column:A.B": "",
+		"column:A%2eB.C": "", "column:A%.C": "", "column:A%2.C": "", "column:A%ZZ.C": "", "column:%41.C": "", "column:A.%42": "", "column:A.B:C": "", "column:A@B.C": "", "column:A\n.C": "", "column:A.C\x7f": "",
+	} {
+		if got, ok := TableOfColumn(id); got != want || ok != (want != "") {
+			t.Errorf("%q: got %q, %t, want %q", id, got, ok, want)
+		}
+	}
+}
+
+// FuzzTableOfColumn checks that exactly the results of ColumnID are accepted.
+func FuzzTableOfColumn(f *testing.F) {
+	f.Add("S", "T", "C", "column:S.T.C")
+	f.Add("a.b", "%2E", ":@\x00", "column:a%2Eb.%252E.%2f")
+	f.Fuzz(func(t *testing.T, schema, table, name, id string) {
+		if schema != "" && table != "" && name != "" {
+			for _, s := range []*string{nil, &schema} {
+				if got, ok := TableOfColumn(ColumnID(s, table, name)); !ok || got != TableID(s, table) {
+					t.Fatalf("got %q, %t, want %q", got, ok, TableID(s, table))
+				}
+			}
+		}
+		if got, ok := TableOfColumn(id); ok && (!strings.HasPrefix(id, "column:"+strings.TrimPrefix(got, "table:")+".") || !strings.HasPrefix(got, "table:")) {
+			t.Fatalf("%q: got %q", id, got)
+		}
+	})
+}
+
+func TestCompareDependencyIDs(t *testing.T) {
+	sorted := []string{"dep:1", "dep:2", "dep:9", "dep:10", "dep:11", "dep:100", "dep:18446744073709551615", "dep:18446744073709551616", "dep:99999999999999999999999"}
+	for i, a := range sorted {
+		for j, b := range sorted {
+			if got := CompareDependencyIDs(a, b); got != cmp.Compare(i, j) {
+				t.Errorf("%s and %s: got %d", a, b, got)
+			}
+		}
+	}
 }

@@ -1,6 +1,7 @@
 package lexer
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -139,6 +140,26 @@ exec sql
     where C.CUSTOMER_ID = :customerId and STATUS = 'A';
 `
 	benchmark(b, freeLine+statement, 1<<20)
+}
+
+// BenchmarkLexerDamagedSQL shows that the time grows in proportion to the size
+// of the text, however many comments have no end.
+func BenchmarkLexerDamagedSQL(b *testing.B) {
+	for _, damage := range []struct{ name, text string }{
+		{"open", "exec sql /*;\n"},
+		{"shifted", "exec sql '/*' */* ;\n"},
+	} {
+		for _, kilobytes := range []int{256, 512, 1024, 2048} {
+			source := freeLine + strings.Repeat(damage.text, kilobytes<<10/len(damage.text))
+			b.Run(fmt.Sprintf("%s/%dKB", damage.name, kilobytes), func(b *testing.B) {
+				b.SetBytes(int64(len(source)))
+				b.ReportAllocs()
+				for b.Loop() {
+					Tokenize(source)
+				}
+			})
+		}
+	}
 }
 
 // benchmark repeats everything after the first line of source until the text

@@ -1,14 +1,6 @@
 package lexer
 
-import (
-	"slices"
-	"strings"
-)
-
-// maxWastedSearch limits how many bytes are searched in vain for the end of
-// comments. Real sources stay far below it; it only stops damaged text from
-// taking quadratic time. After that, comments are treated as unterminated.
-const maxWastedSearch = 32 << 20
+import "strings"
 
 // execSQLLength returns the length of EXEC SQL at the start of text, or 0. Both
 // words must be on one line.
@@ -84,44 +76,6 @@ func (l *lexer) skipSQLQuoted(continuations string) {
 	if !l.skipQuoted(continuations) {
 		l.fail(ErrorUnterminatedString, l.pos, l.after(len(trimRight(l.rest()))))
 		l.advance(1)
-	}
-}
-
-// skipSQLComment moves over a comment in /* and */, which can span lines and
-// contain other comments. Quotes and hyphens have no meaning in it. If the
-// comment has no end, skipSQLComment returns false and moves nowhere.
-func (l *lexer) skipSQLComment() bool {
-	start := l.pos.Offset
-	if _, open := slices.BinarySearch(l.openComments, start); open || l.wastedSearch > maxWastedSearch {
-		return false
-	}
-	saved := l.cursor
-	open := make([]int, 0, 8) // offsets of the comments that have no end yet
-	for {
-		rest := l.rest()
-		for i := 0; i+1 < len(rest); i++ {
-			switch rest[i : i+2] {
-			case "/*":
-				open = append(open, l.pos.Offset+i)
-				i++
-			case "*/":
-				open = open[:len(open)-1]
-				i++
-				if len(open) == 0 {
-					l.advance(i + 1)
-					return true
-				}
-			}
-		}
-		if !l.nextSQLLine() {
-			// The comments inside this one are read again as part of the damaged
-			// statement or of later ones. Remember which of them have no end, so that
-			// the rest of the text is not searched for each of them.
-			l.openComments = slices.Clone(open)
-			l.wastedSearch += l.end - start
-			l.cursor = saved
-			return false
-		}
 	}
 }
 

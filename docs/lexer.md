@@ -157,6 +157,8 @@ These are the IBM rules for [continuation](https://www.ibm.com/docs/en/ssw_ibm_i
 
 Errors are not diagnostics yet: the parser turns them into `SYNTAX_ERROR`, one for each damaged statement. If an `INVALID` literal is not followed by a semicolon on its line, the statement ends there, and the parser continues with the next line.
 
+Damage never changes how valid code after it is read, however much of it there is. In particular, a comment that has its `*/` is always recognized, so its text cannot look like calls. To do this in linear time, the lexer creates an index of all SQL comments when it finds the first one without an end.
+
 Unbalanced parentheses and missing `end-proc` are not lexical errors. The parser checks them.
 
 ## Limitations

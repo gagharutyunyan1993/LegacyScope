@@ -128,6 +128,44 @@ func TestValidCommentAfterManyDamagedOnes(t *testing.T) {
 	}
 }
 
+// No amount of damage may change how the valid code behind it is read. Else
+// text of a comment would look like calls.
+func TestValidCodeAfterDamagedComments(t *testing.T) {
+	const rest = " IDENTIFIER=realCall LPAREN=( RPAREN=) SEMICOLON=;"
+	for _, count := range []int{1, 1000, 2000, 5000} {
+		for _, damage := range []string{"exec sql '/*' */* ;\n", "exec sql /*;\n", "exec sql '/*/*/*' */*/*/ /*/ ;\n"} {
+			for _, block := range []string{
+				"exec sql select /* ; fakeCall(); */ A from T;",
+				"exec sql select\n/* ; /* fakeCall();\n/* ; */ */ fakeCall(); */ A from T;",
+			} {
+				damaged := Tokenize(freeLine + strings.Repeat(damage, count))
+				result := Tokenize(freeLine + strings.Repeat(damage, count) + block + "\nrealCall();")
+				if len(result.Errors) != len(damaged.Errors) || len(result.Errors) < count {
+					t.Errorf("%d times %q: got %d errors, want %d", count, damage, len(result.Errors), len(damaged.Errors))
+				}
+				last := result.Tokens[max(0, len(result.Tokens)-6):]
+				if got, want := describe(t, last), "SQL_BLOCK="+block+rest; got != want {
+					t.Errorf("%d times %q:\ngot  %s\nwant %s", count, damage, got, want)
+				}
+			}
+		}
+	}
+}
+
+// Damaged SQL at the end of the text is still reported after a lot of damage.
+func TestDamagedSQLAtEndAfterDamagedComments(t *testing.T) {
+	const count, last = 3000, "exec sql select /* ; fakeCall()"
+	result := Tokenize(freeLine + strings.Repeat("exec sql '/*' */* ;\n", count) + last)
+	line := count + 2
+	want := fmt.Sprintf("UNTERMINATED_COMMENT@%d:17-%d:19", line, line)
+	if got := describeErrors(result.Errors[count:]); got != want {
+		t.Errorf("got errors %s, want %s", got, want)
+	}
+	if got := result.Tokens[count+1].Lexeme; got != "exec sql select /* ;" {
+		t.Errorf("got block %q", got)
+	}
+}
+
 // Damaged code must not be searched again and again. The limit is far above
 // the normal time of a few milliseconds.
 func TestDamagedCodeIsFast(t *testing.T) {

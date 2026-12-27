@@ -48,8 +48,7 @@ type lexer struct {
 	errors    []Error
 	statement int // index of the first token of the current statement
 
-	openComments []int // sorted offsets of SQL comments that are known to have no end
-	wastedSearch int   // see maxWastedSearch
+	comments commentIndex // of the damaged SQL that was read last
 }
 
 func (l *lexer) run() {

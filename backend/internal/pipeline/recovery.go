@@ -1,11 +1,7 @@
 package pipeline
 
 import (
-	"fmt"
-	"path"
-	"runtime"
-	"strings"
-
+	"legacyscope/internal/failure"
 	"legacyscope/internal/model"
 	"legacyscope/internal/parser"
 )
@@ -21,29 +17,8 @@ import (
 func parseSafely(parse parser.Func, file model.SourceFile, text string) (unit *model.ParsedUnit, place string) {
 	defer func() {
 		if recover() != nil {
-			unit, place = nil, placeOfPanic()
+			unit, place = nil, failure.Place("legacyscope/internal/pipeline.parseSafely")
 		}
 	}()
 	return new(parse(file, text)), ""
-}
-
-// placeOfPanic returns the innermost line of LegacyScope that led to the panic.
-// It must be called by the deferred function in parseSafely.
-func placeOfPanic() string {
-	const module, end = "legacyscope/", "legacyscope/internal/pipeline.parseSafely"
-	callers := make([]uintptr, 100)
-	callers = callers[:runtime.Callers(3, callers)] // without this function and the deferred one
-	frames := runtime.CallersFrames(callers)
-	for more := true; more; {
-		var frame runtime.Frame
-		frame, more = frames.Next()
-		if frame.Function == end {
-			break
-		}
-		if strings.HasPrefix(frame.Function, module) {
-			// The directory of the build must stay private.
-			return fmt.Sprintf("%s/%s:%d", path.Base(path.Dir(frame.File)), path.Base(frame.File), frame.Line)
-		}
-	}
-	return ""
 }

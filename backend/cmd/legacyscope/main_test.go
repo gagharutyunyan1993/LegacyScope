@@ -20,6 +20,12 @@ var binary string
 func TestMain(m *testing.M) { os.Exit(testMain(m)) }
 
 func testMain(m *testing.M) int {
+	if fail := failures[os.Getenv(failureVariable)]; fail != nil {
+		return protect(os.Stderr, func() int {
+			fmt.Print(`{"files": [`)
+			return fail()
+		})
+	}
 	binary = os.Getenv("LEGACYSCOPE_BINARY")
 	if binary == "" {
 		dir, err := os.MkdirTemp("", "legacyscope-binary-")

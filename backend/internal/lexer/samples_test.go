@@ -142,6 +142,12 @@ exec sql
 	benchmark(b, freeLine+statement, 1<<20)
 }
 
+// BenchmarkLexerLongName has a long name before many words that could end a
+// declaration. The time must not grow with the product of both.
+func BenchmarkLexerLongName(b *testing.B) {
+	benchmark(b, freeLine+strings.Repeat("a", 1<<17)+strings.Repeat(" end-ds", 1<<17/7)+";", 1)
+}
+
 // BenchmarkLexerDamagedSQL shows that the time grows in proportion to the size
 // of the text, however many comments have no end.
 func BenchmarkLexerDamagedSQL(b *testing.B) {

@@ -3,6 +3,7 @@ package rpgle
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -65,6 +66,7 @@ func FuzzScopeTracking(f *testing.F) {
 	statements := []string{
 		"dcl-proc p#;", "end-proc;", "dcl-s v#\n ind;", "call#();", "dcl-ds d# qualified;", "end-ds;", "dcl-pi *n;", "end-pi;", "dcl-pr r#;", "end-pr;", "m# int(10);", "exec sql commit;",
 		"dcl-ds e# likeds(x);", "dcl-s x# int(10;", "dcl-ds g# len(5;", "dcl-pi *n int(5;", "dcl-pr h# extpgm);", "m# int(10;", "dcl-enum n#;", "end-enum;", "dcl-s x# ind\nother#();", "dcl-ds *n;", "end-proc\nother#();", "/copy a", ";", "end-ds);",
+		"?m# int(10);", "5 int(10);", "m#. int(10);",
 	}
 	const damagedProcedure = "dcl-proc p# export);"
 	statements = append(statements, damagedProcedure)
@@ -72,7 +74,9 @@ func FuzzScopeTracking(f *testing.F) {
 	f.Add([]byte{0, 3, 0, 3, 1, 3})
 	f.Add([]byte{0, 6, 10, 0, 4, 10, 2, 1, 2})
 	f.Add([]byte{0, 4, 4, 10, 1, 5, 5, 2})
-	f.Add([]byte{26, 14, 10, 3, 22, 3})
+	f.Add([]byte{29, 14, 10, 3, 22, 3})
+	f.Add([]byte{4, 26, 10, 27, 10, 28, 10, 5, 3})
+	f.Add(slices.Repeat([]byte{4}, 40))
 	f.Add([]byte{8, 10, 11, 1, 18, 10, 2, 9, 19})
 	f.Fuzz(func(t *testing.T, program []byte) {
 		if len(program) > 200 {
@@ -82,6 +86,7 @@ func FuzzScopeTracking(f *testing.F) {
 		text.WriteString("**FREE")
 		var variables, calls, procedures []string
 		owner := ""
+		inBlock, members := false, map[string]bool{} // subfields and parameters that must not be taken as code
 		line, procedureStart, lastLine := 1, 0, 0
 		endProcedure := func() {
 			if owner != "" {
@@ -94,6 +99,15 @@ func FuzzScopeTracking(f *testing.F) {
 			numbered := strings.ReplaceAll(statement, "#", fmt.Sprint(i))
 			text.WriteString("\n" + numbered)
 			line++
+			switch statement {
+			case "dcl-ds d# qualified;", "dcl-ds *n;", "dcl-ds g# len(5;", "dcl-pi *n;", "dcl-pi *n int(5;", "dcl-pr r#;", "dcl-pr h# extpgm);":
+				inBlock = true
+			case "m# int(10);":
+				members[fmt.Sprintf("m%d", i)] = inBlock
+			case "m# int(10;", "?m# int(10);", "5 int(10);", "m#. int(10);", "/copy a", ";":
+			default:
+				inBlock = false
+			}
 			switch {
 			case strings.HasPrefix(statement, "dcl-proc"):
 				endProcedure()
@@ -127,7 +141,11 @@ func FuzzScopeTracking(f *testing.F) {
 			}
 		}
 		for _, c := range p.code {
-			if name := c.Tokens[0].Lexeme; strings.HasPrefix(name, "call") || strings.HasPrefix(name, "other") {
+			name := c.Tokens[0].Lexeme
+			if members[name] {
+				t.Fatalf("%s\n%s is taken as code", text.String(), name)
+			}
+			if strings.HasPrefix(name, "call") || strings.HasPrefix(name, "other") {
 				gotCalls = append(gotCalls, strings.Join(c.Scope, "/")+":"+name+"();")
 			}
 		}

@@ -41,12 +41,15 @@ type block struct {
 	procedure int                  // procedures: index of the declaration; -1 if it has none
 	name      string               // procedures: name as written
 	canNest   bool                 // data structures: another one can be inside
+	depth     int                  // data structures: 1 for the outermost, 2 for one inside it, and so on
+	skipping  bool                 // data structures: nested too deep, so the content is skipped
+	skipped   int                  // open data structures inside one that is skipped; they have no block
 	reported  bool                 // the start is damaged and already has a diagnostic
 }
 
-// maxNesting is the number of blocks inside each other from which on a data
-// structure ends before the next one. Real code never comes close to it. If
-// many end-ds are missing, it keeps the scopes short.
+// maxNesting is the number of data structures that can be nested in each
+// other. Real code does not come close to it. If many end-ds are missing, it
+// keeps the scopes short.
 const maxNesting = 30
 
 // open starts a block. If name is not empty, it is added to the scope of the
@@ -69,7 +72,10 @@ func (p *parser) scope() (scope []string, known bool) {
 		return []string{}, true
 	}
 	b := p.blocks[len(p.blocks)-1]
-	return append([]string{}, b.scope...), !b.unknown
+	if b.unknown {
+		return nil, false
+	}
+	return append([]string{}, b.scope...), true
 }
 
 // declare adds a declaration to the current scope and returns its index, or -1
@@ -84,24 +90,24 @@ func (p *parser) declare(d model.Declaration) int {
 	return len(p.declarations) - 1
 }
 
-// closeBefore closes the blocks that cannot contain the statement that starts
-// with the given keyword, or with another token if word is empty. An end
-// keyword closes its blocks itself.
-func (p *parser) closeBefore(word string, tokens []lexer.Token) {
+// closeBefore closes the blocks that cannot contain the statement s, which
+// starts with the given keyword, or with another token if word is empty. An
+// end keyword closes its blocks itself.
+func (p *parser) closeBefore(word string, s statement) {
 	if strings.HasPrefix(word, "end-") {
 		return
 	}
-	for len(p.blocks) > 0 && !p.blocks[len(p.blocks)-1].canContain(word, tokens) {
+	for len(p.blocks) > 0 && !p.blocks[len(p.blocks)-1].canContain(word, s) {
 		p.closeUnfinished()
 	}
 }
 
-func (b block) canContain(word string, tokens []lexer.Token) bool {
+func (b block) canContain(word string, s statement) bool {
 	if b.kind == blockProcedure {
 		return word != "dcl-proc"
 	}
 	if word == "" {
-		return canBeMember(tokens)
+		return canBeMember(s)
 	}
 	switch b.kind {
 	case blockDataStructure:
@@ -113,21 +119,37 @@ func (b block) canContain(word string, tokens []lexer.Token) bool {
 	}
 }
 
-// canBeMember reports whether a statement can declare a subfield, a parameter
-// or a constant of an enumeration. It is only false for statements that are
-// clearly something else, so a damaged subfield does not end its structure.
-func canBeMember(tokens []lexer.Token) bool {
-	switch tokens[0].Kind {
-	case lexer.TokenIdentifier:
-		if operationCodes[strings.ToLower(tokens[0].Lexeme)] {
-			return false // such names need dcl-subf or dcl-parm
-		}
-	case lexer.TokenSpecialValue:
-		// *n
-	default:
+// canBeMember reports whether a statement without a keyword can be a subfield,
+// a parameter or a constant of an enumeration, even a damaged one. It is only
+// false if the statement is clearly something else: SQL, a fixed-format line,
+// an operation code, a call or an assignment. Otherwise a damaged subfield
+// would end its structure, and those after it would be lost.
+func canBeMember(s statement) bool {
+	tokens := s.Tokens
+	switch {
+	case tokens[0].Kind == lexer.TokenSQLBlock, tokens[0].Kind == lexer.TokenFixedLine:
 		return false
+	case s.Kind == statementInvalid:
+		return true // nothing is clear in it
+	case operationCodes[strings.ToLower(tokens[0].Lexeme)]:
+		return false // such names need dcl-subf or dcl-parm
 	}
-	return len(tokens) == 1 || tokens[1].Kind != lexer.TokenLParen && !isAssignment(tokens[1])
+	next := 1
+	switch tokens[0].Kind {
+	case lexer.TokenIdentifier, lexer.TokenSpecialValue, lexer.TokenBuiltin:
+	case lexer.TokenMultiply: // *inlr = *on; after a missing semicolon
+		if tokens[1].Kind == lexer.TokenIdentifier {
+			next = 2
+		}
+	default:
+		return true // no statement starts like this
+	}
+	// Skip the rest of a qualified name. In "id. int(10);" the dot is an error.
+	for tokens[next].Kind == lexer.TokenDot && tokens[next+1].Kind == lexer.TokenIdentifier &&
+		(tokens[next].End == tokens[next+1].Start || !isDataType(tokens[next+1])) {
+		next += 2
+	}
+	return tokens[next].Kind == lexer.TokenDot || tokens[next].Kind != lexer.TokenLParen && !isAssignment(tokens[next])
 }
 
 // addEnd processes an end-* statement. It ends the innermost block of its kind
@@ -159,6 +181,10 @@ func (p *parser) addEnd(s statement, kind blockKind) (rest []lexer.Token) {
 	}
 	for p.blocks[len(p.blocks)-1].kind != kind {
 		p.closeUnfinished()
+	}
+	if last := &p.blocks[len(p.blocks)-1]; last.skipped > 0 {
+		last.skipped--
+		return rest
 	}
 	p.lastLine = s.Location.EndLine
 	p.closeLast()

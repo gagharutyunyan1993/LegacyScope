@@ -127,6 +127,8 @@ These forms get `UNSUPPORTED_SYNTAX`:
 - prototypes with `overload`
 - enumerations (`dcl-enum`), including their constants
 
+Data structures that are [nested too deep](#scopes) get it, too.
+
 ## Scopes
 
 `Scope` contains the names of the enclosing declarations. Procedures and named data structures add their name; `dcl-pi` and `dcl-ds *n` do not.
@@ -159,6 +161,7 @@ After its members, a declaration returns to the scope that contains it.
 
 - A data structure needs `end-ds` unless it has `likeds` or `likerec`. Prototypes and interfaces always need their end keyword. It can also stand in the first statement: `dcl-pi *n end-pi;`.
 - A data structure can only contain another one if it is `qualified` or nested itself, [as documented](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/freesubfield.htm).
+- Up to 30 data structures can be nested in each other. The file and the procedure do not count. The first structure that is too deep gets one `UNSUPPORTED_SYNTAX` and is skipped with everything inside it, up to its `end-ds`. After that, the structure around it continues. No declaration gets a wrong owner. If the `end-ds` is missing, the [usual rules](#missing-end-keywords) apply.
 - Members with the name of an operation code need `dcl-subf` or `dcl-parm`. This is how a statement such as `return;` shows that an end keyword is missing.
 
 ## Column-limited sources
@@ -220,19 +223,20 @@ A declaration also gets `SYNTAX_ERROR` if it has no name, contains anything but 
 - The procedure ends with its last statement. Directives and comments after that do not count.
 - An end keyword also ends the blocks inside its own. `end-proc` therefore ends an open `dcl-ds` of the procedure.
 - An end keyword without an open block of its kind gets `SYNTAX_ERROR` and ends nothing. `dcl-subf` and `dcl-parm` in the wrong place also get one.
-- A damaged subfield or parameter does not end its block.
+- A damaged subfield or parameter does not end its block. A statement with a lexical error, unbalanced parentheses or no semicolon proves nothing, so it only ends a block if it is SQL or starts with a keyword with a hyphen. A statement that starts like no other one, such as `5 int(10);`, is a damaged member, too.
 
 | Source | Result |
 |---|---|
 | `dcl-s amount packed(11:2)`<br>`realCall();` | `SYNTAX_ERROR` for line 1; the call is kept |
 | `dcl-proc first;`<br>`realCall();`<br>`dcl-proc second;`<br>`end-proc;` | `FIRST` has lines 1–2 and a `SYNTAX_ERROR`; `SECOND` has lines 3–4 |
+| `dcl-ds row;`<br>`  ?bad int(10);`<br>`  good char(9);`<br>`end-ds;` | `SYNTAX_ERROR` for line 2; `GOOD` belongs to `ROW` |
 | `dcl-ds row;`<br>`  id int(10);`<br>`dcl-s total int(10);` | `SYNTAX_ERROR` for line 1; `ID` belongs to `ROW` and `TOTAL` to the file |
 
 ## Limitations
 
 - **A missing semicolon is not always noticed.** `x = 1` followed by the line `y = 2;` becomes one statement without a diagnostic, because names can follow each other in valid statements, such as `dsply text reply;`. For the [declarations above](#damaged-declarations) it is noticed. The next step has to report it for all other statements, including `dcl-f` and `ctl-opt`.
 - **Conditional branches with their own blocks.** If two branches both contain a `dcl-proc` or `dcl-pr` that is closed after `/endif`, the first one gets a `SYNTAX_ERROR` although the code is valid.
-- **Missing `end-ds` of a qualified structure.** A `dcl-ds` after it is taken as nested, so its scope contains the name of the open structure, up to the next statement that ends both. Not more than 30 blocks can be open inside each other.
+- **Missing `end-ds` of a qualified structure.** A `dcl-ds` after it is taken as nested, so its scope contains the name of the open structure, up to the next statement that ends both.
 - **Keywords are not checked further.** Combinations that a compiler rejects, and invalid parameters, are accepted.
 - **`*inlr` after a missing semicolon.** The lexer reads the asterisk as a multiplication, so the statement contains `*` and `inlr` as two tokens.
 - **Conditional branches with their own parentheses.** If two branches of one statement each contain its closing parenthesis, the statement gets a `SYNTAX_ERROR` although it is valid.

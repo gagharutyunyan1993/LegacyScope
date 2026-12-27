@@ -1,6 +1,7 @@
 package rpgle
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -59,6 +60,33 @@ end-ds;
 end-proc
 `
 	benchmarkParse(b, freeLine+strings.Repeat(damage, 1<<20/len(damage)))
+}
+
+// BenchmarkDeclarationLongMember has a long name before many keywords. The
+// memory must grow with the size of the source and not with its square.
+func BenchmarkDeclarationLongMember(b *testing.B) {
+	for _, letter := range []string{"a", "A"} {
+		for _, kb := range []int{4, 8, 16, 32, 64} {
+			b.Run(fmt.Sprintf("%s/%dKB", letter, kb), func(b *testing.B) {
+				benchmarkParse(b, longMember(letter, kb<<10))
+			})
+		}
+	}
+}
+
+func longMember(letter string, size int) string {
+	return freeLine + "dcl-ds test qualified;\n" + strings.Repeat(letter, size/2) + " " + strings.Repeat(letter+" ", size/4) + ";\nend-ds;\ndcl-s outside ind;\n"
+}
+
+// TestMemoryOfLongMembers checks the total size of all allocations.
+func TestMemoryOfLongMembers(t *testing.T) {
+	for _, letter := range []string{"a", "A"} {
+		text := longMember(letter, 16<<10)
+		result := testing.Benchmark(func(b *testing.B) { benchmarkParse(b, text) })
+		if got := result.AllocedBytesPerOp(); got > 1<<20 {
+			t.Errorf("%s: parsing %d bytes allocates %d bytes", letter, len(text), got)
+		}
+	}
 }
 
 func benchmarkParse(b *testing.B, text string) {

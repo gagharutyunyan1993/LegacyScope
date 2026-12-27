@@ -51,8 +51,12 @@ func (p *parser) define(s statement, first int, rule nameRule) (d definition, re
 	if n := len(d.attributes); n > 0 && d.attributes[n-1].Kind == lexer.TokenSemicolon {
 		d.attributes = d.attributes[:n-1]
 	}
+	endKeyword := "" // members have none
+	if first > 0 {
+		endKeyword = "end-" + strings.ToLower(s.Tokens[0].Lexeme[len("dcl-"):])
+	}
 	for i, token := range d.attributes {
-		if endKeyword := "end-" + strings.TrimPrefix(strings.ToLower(s.Tokens[0].Lexeme), "dcl-"); token.Kind == lexer.TokenKeyword && strings.EqualFold(token.Lexeme, endKeyword) {
+		if token.Kind == lexer.TokenKeyword && strings.EqualFold(token.Lexeme, endKeyword) {
 			d.complete = true
 			if i == len(d.attributes)-1 {
 				d.attributes = d.attributes[:i]

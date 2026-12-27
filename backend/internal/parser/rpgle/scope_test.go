@@ -1,6 +1,7 @@
 package rpgle
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -147,14 +148,199 @@ func TestScopesAreIndependent(t *testing.T) {
 	}
 }
 
-func TestNestingIsLimited(t *testing.T) {
-	const count = 100
-	unit := Parse(sourceFile("a.rpgle"), freeLine+strings.Repeat("dcl-ds a qualified;\n", count)+"dcl-s b ind;")
-	deepest := 0
-	for _, d := range unit.Declarations {
-		deepest = max(deepest, len(d.Scope))
+// A damaged subfield or parameter does not end its block, so nothing after it
+// is lost or taken as code.
+func TestDamagedMembers(t *testing.T) {
+	const characters = "The statement contains characters that are not allowed here."
+	blocks := []struct{ before, start, end, declared, scope, kind string }{
+		{"", "dcl-ds row qualified;", "end-ds;", "DATA_STRUCTURE ROW", "ROW/", "SUBFIELD"},
+		{"", "dcl-ds *n;", "end-ds;", "", "", "SUBFIELD"},
+		{"", "dcl-pi *n;", "end-pi;", "", "", "PARAMETER"},
+		{"", "dcl-pr send;", "end-pr;", "PROTOTYPE SEND -> PROCEDURE LITERAL(SEND)", "", ""},
+		{"dcl-proc p; ", "dcl-pi *n;", "end-pi; end-proc;", "", "P/", "PARAMETER"},
+		{"dcl-proc p; ", "dcl-ds row;", "end-ds; end-proc;", "DATA_STRUCTURE P/ROW", "P/ROW/", "SUBFIELD"},
+		{"dcl-ds a qualified; ", "dcl-ds b;", "end-ds; end-ds;", "DATA_STRUCTURE A/B", "A/B/", "SUBFIELD"},
 	}
-	if len(unit.Declarations) != count+1 || len(unit.Diagnostics) != count || deepest != maxNesting || len(unit.Declarations[count].Scope) != 0 {
-		t.Errorf("got %d declarations, %d diagnostics and a scope of %d names", len(unit.Declarations), len(unit.Diagnostics), deepest)
+	damages := []struct{ text, problem string }{
+		{"?bad int(10);", characters}, {"bad? int(10);", characters}, {"? int(10);", characters}, {"b?ad int(10);", characters}, {"?bad(5);", characters}, {"?bad = 5;", characters}, {"?;", characters}, {"?? ??;", characters},
+		{"read? int(10);", characters}, {"?read int(10);", characters}, {"bad ? = 1;", characters},
+		{"bad int(10));", missingOpening}, {"bad( int(10);", missingParenthesis}, {"bad char('5);", "A closing quote is missing."}, {"'bad' int(10;", missingParenthesis},
+		{"5 int(10);", missingName}, {"5bad int(10);", missingName}, {"'bad' int(10);", missingName}, {"-bad int(10);", missingName}, {"(bad) int(10);", missingName}, {"%bad int(10);", missingName}, {"*bad int(10);", missingName},
+		{"bad. int(10);", missingName}, {"bad... int(10);", missingName}, {"bad.part int(10);", missingName}, {", bad int(10);", missingName}, {"bad..(5);", missingName}, {"* ;", missingName}, {"* 5;", missingName}, {"5 = 1;", missingName}, {"'bad'(1);", missingName},
+		{"bad 5 int(10);", malformedDeclaration}, {"bad - part int(10);", malformedDeclaration}, {"bad: int(10);", malformedDeclaration}, {"bad intt(10);", malformedDeclaration},
+	}
+	for _, b := range blocks {
+		for _, d := range damages {
+			for _, repeat := range []int{1, 3} {
+				text := b.before + b.start + "\n  first ind;\n" + strings.Repeat("  "+d.text+"\n", repeat) + "  good char(9);\n" + b.end + "\nrealCall();"
+				var want, diagnostics []string
+				switch b.before {
+				case "dcl-proc p; ":
+					want = append(want, fmt.Sprintf("PROCEDURE P @2-%d", 5+repeat))
+				case "dcl-ds a qualified; ":
+					want = append(want, "DATA_STRUCTURE A @2-2")
+				}
+				if b.declared != "" {
+					want = append(want, b.declared+" @2-2")
+				}
+				if b.kind != "" {
+					want = append(want, b.kind+" "+b.scope+"FIRST ind @3-3", fmt.Sprintf("%s %sGOOD char(9) @%d-%d", b.kind, b.scope, 4+repeat, 4+repeat))
+				}
+				for i := range repeat {
+					diagnostics = append(diagnostics, fmt.Sprintf("SYNTAX_ERROR@%d-%d %s", 4+i, 4+i, d.problem))
+				}
+				checkParseFree(t, []parseCase{{b.before + b.start + " " + d.text, text, want, diagnostics, []string{fmt.Sprintf(": RPG@%d-%d realCall ( ) ;", 6+repeat, 6+repeat)}}})
+			}
+		}
+	}
+}
+
+// A damaged statement does not hide that an end keyword is missing.
+func TestDamagedStatementsAfterUnclosedDeclarations(t *testing.T) {
+	const characters = "The statement contains characters that are not allowed here."
+	checkParseFree(t, []parseCase{{
+		"damaged call", "dcl-ds a;\n  b ind;\nrealCall(1;\nx = 1;", []string{"DATA_STRUCTURE A @2-2", "SUBFIELD A/B ind @3-3"},
+		[]string{"SYNTAX_ERROR@2-2 " + noEndDS, "SYNTAX_ERROR@4-4 " + missingParenthesis}, []string{": RPG@5-5 x = 1 ;"},
+	}, {
+		"damaged code before a declaration", "dcl-pi *n;\n  b ind;\n?x = 1;\ndcl-s c ind;", []string{"PARAMETER B ind @3-3", "VARIABLE C ind @5-5"},
+		[]string{"SYNTAX_ERROR@2-2 " + noEndPI, "SYNTAX_ERROR@4-4 " + characters}, []string{""},
+	}, {
+		"damaged SQL", "dcl-ds a;\n  b ind;\nexec sql select 'a;\nc int(10);", []string{"DATA_STRUCTURE A @2-2", "SUBFIELD A/B ind @3-3"},
+		[]string{"SYNTAX_ERROR@2-2 " + noEndDS, "SYNTAX_ERROR@4-4 A closing quote is missing."}, []string{": RPG@5-5 c int ( 10 ) ;"},
+	}, {
+		"other code", "dcl-ds a;\nb.c = 1;\ndcl-ds a;\nb.c.d(1) = 1;\ndcl-ds a;\nb.\nc = 1;\ndcl-ds a;\n  b ind\n*inlr = *on;\ndcl-ds a;\n%subst(b:1) = c;\ndcl-ds a;\nb.date = 1;",
+		[]string{"DATA_STRUCTURE A @2-2", "DATA_STRUCTURE A @4-4", "DATA_STRUCTURE A @6-6", "DATA_STRUCTURE A @9-9", "DATA_STRUCTURE A @12-12", "DATA_STRUCTURE A @14-14"},
+		[]string{"SYNTAX_ERROR@2-2 " + noEndDS, "SYNTAX_ERROR@4-4 " + noEndDS, "SYNTAX_ERROR@6-6 " + noEndDS, "SYNTAX_ERROR@9-9 " + noEndDS, "SYNTAX_ERROR@10-10 " + missingSemicolon, "SYNTAX_ERROR@12-12 " + noEndDS, "SYNTAX_ERROR@14-14 " + noEndDS},
+		[]string{": RPG@3-3 b . c = 1 ;", ": RPG@5-5 b . c . d ( 1 ) = 1 ;", ": RPG@7-8 b . c = 1 ;", ": RPG@11-11 * inlr = *on ;", ": RPG@13-13 %subst ( b : 1 ) = c ;", ": RPG@15-15 b . date = 1 ;"},
+	}})
+}
+
+// nested returns count structures inside each other. The innermost contains
+// the subfield deep, and all contain a subfield after the one inside.
+func nested(count int) string {
+	var text strings.Builder
+	for i := 1; i <= count; i++ {
+		fmt.Fprintf(&text, "dcl-ds s%d qualified;\n", i)
+	}
+	text.WriteString("deep ind;\n")
+	for i := count; i >= 1; i-- {
+		fmt.Fprintf(&text, "end-ds s%d;\n", i)
+		if i > 1 {
+			fmt.Fprintf(&text, "after%d ind;\n", i-1)
+		}
+	}
+	return text.String()
+}
+
+func TestNestingLimit(t *testing.T) {
+	for _, inProcedure := range []bool{false, true} {
+		for _, count := range []int{1, 2, 29, 30, 31, 32, 100, 1000} {
+			text, scope, line := freeLine+nested(count), []string{}, 2
+			var want []string
+			if inProcedure {
+				text, scope, line = freeLine+"dcl-proc p;\n"+nested(count)+"end-proc;\n", []string{"P"}, 3
+				want = append(want, fmt.Sprintf("PROCEDURE P @2-%d", 3+3*count))
+			}
+			lines := strings.Count(text, "\n") + 1
+			text += "dcl-s outside ind;\nrealCall();"
+
+			known := min(count, 30)
+			name := func(depth int, last string) string {
+				path := append([]string{}, scope...)
+				for i := 1; i <= depth; i++ {
+					path = append(path, fmt.Sprintf("S%d", i))
+				}
+				if last != "" {
+					path = append(path, last)
+				}
+				return strings.Join(path, "/")
+			}
+			for i := 1; i <= known; i++ {
+				want = append(want, fmt.Sprintf("DATA_STRUCTURE %s @%d-%d", name(i, ""), line+i-1, line+i-1))
+			}
+			if count <= 30 {
+				want = append(want, fmt.Sprintf("SUBFIELD %s ind @%d-%d", name(count, "DEEP"), line+count, line+count))
+			}
+			for i := count - 1; i >= 1; i-- {
+				if after := line + count + 2*(count-i); i <= 30 {
+					want = append(want, fmt.Sprintf("SUBFIELD %s ind @%d-%d", name(i, fmt.Sprintf("AFTER%d", i)), after, after))
+				}
+			}
+			want = append(want, fmt.Sprintf("VARIABLE OUTSIDE ind @%d-%d", lines, lines))
+			var diagnostics []string
+			if count > 30 {
+				diagnostics = append(diagnostics, fmt.Sprintf("UNSUPPORTED_SYNTAX@%d-%d %s", line+30, line+30, unsupportedNesting))
+			}
+
+			unit := Parse(sourceFile("a.rpgle"), text)
+			checkUnit(t, text, unit)
+			if got, want := describeDeclarations(unit.Declarations), strings.Join(want, "\n"); got != want {
+				t.Errorf("%d structures, in a procedure %t: got\n%.3000s\nwant\n%.3000s", count, inProcedure, got, want)
+			}
+			if got, want := describeDiagnostics(unit.Diagnostics), strings.Join(diagnostics, "\n"); got != want {
+				t.Errorf("%d structures, in a procedure %t: got\n%.3000s\nwant\n%.3000s", count, inProcedure, got, want)
+			}
+			if got, want := describeCode(parse("a.rpgle", text).code), fmt.Sprintf(": RPG@%d-%d realCall ( ) ;", lines+1, lines+1); got != want {
+				t.Errorf("%d structures, in a procedure %t: got code\n%.3000s\nwant\n%s", count, inProcedure, got, want)
+			}
+		}
+	}
+}
+
+// open30 opens as many structures as are supported, on lines 2 to 31.
+var open30 = strings.Repeat("dcl-ds s qualified;\n", 30)
+
+func TestSkippedStructures(t *testing.T) {
+	const unsupported = "UNSUPPORTED_SYNTAX@32-32 " + unsupportedNesting
+	close30 := strings.Repeat("end-ds;\n", 30)
+	scope := strings.TrimSuffix(strings.Repeat("S/", 30), "/")
+	tests := []struct {
+		name, source string
+		want         []string // after the 30 structures
+		diagnostics  []string // without those of the 30 structures
+		unclosed     bool     // the 30 structures
+	}{
+		{"content", "dcl-ds x;\n a ind;\n dcl-ds y;\n  b ind;\n end-ds;\n dcl-subf c ind;\n dcl-ds z likeds(t);\n dcl-ds v len(5) end-ds;\n d ind;\nend-ds;\ngood ind;\n" + close30 + "dcl-s last ind;",
+			[]string{"SUBFIELD " + scope + "/GOOD ind @42-42", "VARIABLE LAST ind @73-73"}, []string{unsupported}, false},
+		{"structures without a block", "dcl-ds x likeds(t);\ngood ind;\ndcl-ds y len(5) end-ds;\ndcl-ds *n;\n a ind;\nend-ds;\nbetter ind;\n" + close30,
+			[]string{"SUBFIELD " + scope + "/GOOD ind @33-33", "SUBFIELD " + scope + "/BETTER ind @38-38"},
+			[]string{unsupported, "UNSUPPORTED_SYNTAX@34-34 " + unsupportedNesting, "UNSUPPORTED_SYNTAX@35-35 " + unsupportedNesting}, false},
+		{"damaged content", "dcl-ds x;\n ?a ind;\n b ind\n dcl-ds y;\n c ind d;\n end-ds;\nend-ds;\ngood ind;\n" + close30,
+			[]string{"SUBFIELD " + scope + "/GOOD ind @39-39"},
+			[]string{unsupported, "SYNTAX_ERROR@33-33 The statement contains characters that are not allowed here.", "SYNTAX_ERROR@34-34 " + missingSemicolon, "SYNTAX_ERROR@36-36 " + malformedDeclaration}, false},
+		{"damaged start", "dcl-ds x);\n a ind;\nend-ds;\ndcl-ds\n;\n b ind;\nend-ds;\ngood ind;\n" + close30, []string{"SUBFIELD " + scope + "/GOOD ind @39-39"},
+			[]string{"SYNTAX_ERROR@32-32 " + missingOpening, "SYNTAX_ERROR@35-36 " + missingName}, false},
+		{"missing end before a procedure", "dcl-ds x;\n dcl-ds y;\n  a ind;\ndcl-proc p;\n dcl-s b ind;\nend-proc;", []string{"PROCEDURE P @35-37", "VARIABLE P/B ind @36-36"}, []string{unsupported, "SYNTAX_ERROR@32-32 " + noEndDS}, true},
+		{"missing end before a variable", "dcl-ds x;\n dcl-ds y;\n  a ind;\n end-ds;\ndcl-s b ind;", []string{"VARIABLE B ind @36-36"}, []string{unsupported, "SYNTAX_ERROR@32-32 " + noEndDS}, true},
+		{"missing semicolon before other code", "dcl-ds x;\n a ind\nrealCall();\ndcl-s b ind;", []string{"VARIABLE B ind @35-35"}, []string{unsupported, "SYNTAX_ERROR@32-32 " + noEndDS, "SYNTAX_ERROR@33-33 " + missingSemicolon}, true},
+		{"end of the file", "dcl-ds x;\n dcl-ds y;", nil, []string{unsupported, "SYNTAX_ERROR@32-32 " + noEndDS}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			text := freeLine + open30 + tt.source
+			unit := Parse(sourceFile("a.rpgle"), text)
+			checkUnit(t, text, unit)
+			if got, want := describeDeclarations(unit.Declarations[30:]), strings.Join(tt.want, "\n"); got != want {
+				t.Errorf("got\n%s\nwant\n%s", got, want)
+			}
+			diagnostics := unit.Diagnostics
+			if tt.unclosed {
+				if got := describeDiagnostics(diagnostics[:30]); strings.Count(got, noEndDS) != 30 {
+					t.Errorf("got\n%s\nfor the outer structures", got)
+				}
+				diagnostics = diagnostics[30:]
+			}
+			if got, want := describeDiagnostics(diagnostics), strings.Join(tt.diagnostics, "\n"); got != want {
+				t.Errorf("got diagnostics\n%s\nwant\n%s", got, want)
+			}
+		})
+	}
+
+	// The same in a procedure: its end also ends what is skipped.
+	text := freeLine + "dcl-proc p;\n" + open30 + "dcl-ds x;\n dcl-ds y;\nend-proc;\ndcl-s a ind;"
+	unit := Parse(sourceFile("a.rpgle"), text)
+	checkUnit(t, text, unit)
+	if got, want := describeDeclarations(unit.Declarations[31:]), "VARIABLE A ind @36-36"; got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }

@@ -16,6 +16,7 @@ const (
 
 	unsupportedFreeForm     = "Only declarations in free form are supported in column-limited files."
 	unsupportedEnumeration  = "Enumerations are not supported."
+	unsupportedNesting      = "Data structures nested deeper than 30 levels are not supported."
 	unsupportedOverload     = "Overloaded prototypes are not supported."
 	unsupportedExternalName = "The external name has a form that is not supported."
 )
@@ -101,7 +102,7 @@ func (p *parser) add(s statement) {
 			s.Tokens = p.addRPG(s, problem)
 		}
 	default: // SQL and fixed-format lines
-		p.closeBefore("", s.Tokens)
+		p.closeBefore("", s)
 		if p.limited {
 			p.addUnsupported(s)
 		} else {
@@ -122,7 +123,7 @@ func (p *parser) addRPG(s statement, problem []model.Diagnostic) (rest []lexer.T
 	if first.Kind == lexer.TokenKeyword {
 		word = strings.ToLower(first.Lexeme)
 	}
-	p.closeBefore(word, s.Tokens)
+	p.closeBefore(word, s)
 	inside := blockNone
 	if len(p.blocks) > 0 {
 		inside = p.blocks[len(p.blocks)-1].kind

@@ -253,7 +253,7 @@ func keywordLength(text string) int {
 // isDeclarationStart reports whether text starts with a keyword that begins or
 // ends a declaration.
 func isDeclarationStart(text string) bool {
-	return keywordLength(text) > 0 && (hasPrefixFold(text, "dcl-") || hasPrefixFold(text, "end-"))
+	return (hasPrefixFold(text, "dcl-") || hasPrefixFold(text, "end-")) && keywordLength(text) > 0
 }
 
 // startsNamedDeclaration reports whether a dcl keyword and a name start here,

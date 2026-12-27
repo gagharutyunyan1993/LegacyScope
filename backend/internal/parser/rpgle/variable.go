@@ -63,18 +63,33 @@ func (p *parser) addDataStructure(s statement) (rest []lexer.Token) {
 	_, likeDS := findKeyword(d.attributes, "likeds")
 	_, likeRecord := findKeyword(d.attributes, "likerec")
 	hasSubfields := !d.complete && !likeDS && !likeRecord
-	// A damaged structure is still declared if it owns subfields.
-	if d.name != "" && (!d.damaged || hasSubfields) {
+	b := block{
+		kind: blockDataStructure, start: d.location, reported: d.damaged, depth: 1,
+		unknown: d.damaged && d.name == "",
+	}
+	_, b.canNest = findKeyword(d.attributes, "qualified")
+	if len(p.blocks) > 0 {
+		if parent := &p.blocks[len(p.blocks)-1]; parent.skipping {
+			if hasSubfields {
+				parent.skipped++
+			}
+			return rest
+		} else if parent.kind == blockDataStructure {
+			b.depth = parent.depth + 1
+			b.canNest = true // a nested structure is always qualified
+		}
+	}
+	if b.depth > maxNesting {
+		b.skipping, b.unknown = true, true
+		if !d.damaged {
+			p.report(model.DiagnosticUnsupportedSyntax, d.location, unsupportedNesting)
+		}
+	} else if d.name != "" && (!d.damaged || hasSubfields) {
+		// A damaged structure is still declared if it owns subfields.
 		p.declareVariable(d, model.VariableKindDataStructure, nil, nil)
 	}
 	if hasSubfields {
-		_, qualified := findKeyword(d.attributes, "qualified")
-		nested := len(p.blocks) > 0 && p.blocks[len(p.blocks)-1].kind == blockDataStructure
-		p.open(block{
-			kind: blockDataStructure, start: d.location, reported: d.damaged,
-			unknown: d.damaged && d.name == "",
-			canNest: (qualified || nested) && len(p.blocks) < maxNesting, // a nested structure is always qualified
-		}, normalize(d.name))
+		p.open(b, normalize(d.name))
 	}
 	return rest
 }

@@ -87,11 +87,12 @@ type procedures struct {
 	files   []int // of each symbol
 }
 
-// use is a prototype in a place where it is used. The place is the calling
-// procedure if the external name can depend on it, otherwise nil.
+// use is a prototype with the place where it is used: the calling procedure if
+// it includes files itself, because the external name and the procedure behind
+// it can depend on them, otherwise the file.
 type use struct {
 	prototype *symbol
-	procedure *scope
+	place     *scope
 }
 
 // outcome is what a call leads to.
@@ -141,7 +142,7 @@ func newCallResolver(files *Result, entities *Entities, config Config) *callReso
 			}
 		}
 	}
-	r.findHolders()
+	r.findHolders(files.Files)
 	r.resolveExports()
 	for name, exports := range r.exports {
 		for _, s := range exports {
@@ -194,45 +195,52 @@ func (r *callResolver) resolveCalls(file int, references []model.Reference) {
 // resolveCall finds out what name(...) in the given scope is. An array has no
 // outcome.
 func (r *callResolver) resolveCall(from *scope, name string) outcome {
-	s := r.find(from, name)
+	s, at := r.find(from, name)
 	switch {
 	case s == nil:
-		return failure(model.DiagnosticUnknownSymbol, "\"%s\" is used like a call, but it is not declared in this file or in the files it includes.", name)
+		return failure(model.DiagnosticUnknownSymbol, "\"%s\" is used like a call, but no declaration of it is visible here.", name)
 	case s.Kind == model.DeclarationProcedure:
 		return outcome{targets: []string{s.id}, resolution: model.ResolutionExact}
 	case s.Kind == model.DeclarationVariable:
 		return outcome{}
 	}
-	used := use{prototype: s}
-	if s.LinkageName.Kind == model.NameSymbol && r.holders[s] == nil && s.scope.file != from.file && len(r.included[from]) > 0 {
-		used.procedure = from
+	file := r.scopes[from.file][0]
+	used := use{s, from}
+	if len(from.included) == 0 {
+		used.place = file
 	}
 	found, isKnown := r.prototypes[used]
 	if !isKnown {
-		found = r.resolvePrototype(from.file, used)
+		if s.scope.file == from.file {
+			at = file // the prototype does not belong to what a procedure includes
+		}
+		found = r.resolvePrototype(used, at)
 		r.prototypes[used] = found
 	}
 	return found
 }
 
 // proceduresFor returns the procedures that a prototype with the given
-// external name can mean in a file. A procedure in the file itself or in a
-// file that it includes is part of the same module, so it need not be exported.
-func (r *callResolver) proceduresFor(file int, name string) []*symbol {
+// external name can mean in a scope. A procedure in the file itself or in a
+// file whose names are visible is part of the same module, so it need not be
+// exported.
+func (r *callResolver) proceduresFor(from *scope, name string) []*symbol {
 	p := r.procedures[name]
 	if p == nil {
 		return nil
 	}
-	r.enter(&r.file, []int{file})
-	first := r.file.nearest(p.files)
-	if first < 0 {
-		return r.exports[name]
+	for at := from; at != nil; at = at.parent {
+		first := r.nearest(at, p.files)
+		if first < 0 {
+			continue
+		}
+		end := first + 1
+		for end < len(p.files) && p.files[end] == p.files[first] {
+			end++
+		}
+		return p.symbols[first:end]
 	}
-	end := first + 1
-	for end < len(p.files) && p.files[end] == p.files[first] {
-		end++
-	}
-	return p.symbols[first:end]
+	return r.exports[name]
 }
 
 // candidates returns the outcome for a name that fits the given entities.

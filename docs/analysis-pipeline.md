@@ -142,7 +142,7 @@ SQL statements are read by the [SQL parser](sql-parser.md).
 
 The resolver works in this order:
 
-1. **Includes and roles.** Each include directive takes the first pattern that matches at least one file. The source of `INCLUDES` is the procedure that contains the directive, otherwise the program or copybook. The list of included files is still one for the whole file: a declaration from a copybook is visible everywhere in it, wherever the directive stands. The [roles](data-model.md#sourcefile) of files are set as described below.
+1. **Includes and roles.** Each include directive takes the first pattern that matches at least one file. The source of `INCLUDES` is the procedure that contains the directive, otherwise the program or copybook. All directives count for roles and cycles, but the place of a directive decides [where the names of the copybook are visible](symbol-resolver.md#visible-names). The [roles](data-model.md#sourcefile) of files are set as described below.
 2. **Entities.** Programs, procedures and variables get their identifiers. If a name is declared twice in one scope, the first declaration is used and the resolver reports `DUPLICATE_DECLARATION`. A prototype and the procedure it describes are not duplicates, and neither are declarations in different files. A prototype with `extpgm` describes a program, so it cannot share its name with a procedure. What a duplicate contains is [not used](symbol-resolver.md#duplicate-declarations).
 3. **Calls.** Names are looked up as described below.
 4. **Database objects.** Tables and columns are created from SQL references, `extname` and `dcl-f`.
@@ -155,17 +155,30 @@ The resolver works in this order:
 
 Directives in a skipped program are therefore ignored: they create no dependencies and do not change the roles of other files. The roles do not depend on the order in which files are processed.
 
-Copybooks are not pasted into programs. Each is parsed once, and its declarations are visible to every file that includes it, directly or through another copybook.
+Copybooks are not pasted into programs. Each is parsed once, and its declarations are visible where it is included, directly or through another copybook.
 
-**Calls** are looked up in the enclosing procedure, then in the file, then in the files it includes. Included files are searched in the order of the directives, each one followed by its own includes; if a directive matches several files, they are taken in path order. The first declaration found decides:
+**Names** are looked up in this order. The first declaration found decides:
+
+| Step | In a procedure | Outside of procedures |
+|---|---|---|
+| 1 | Declarations of the procedure | |
+| 2 | Copybooks that the procedure includes | |
+| 3 | Declarations of the file | Declarations of the file |
+| 4 | Copybooks that the file includes outside of procedures | The same |
+
+A copybook also brings what it includes outside of its own procedures, directly or through others. Copybooks are searched in the order of the directives, each one followed by its own includes; if a directive matches several files, they are taken in path order.
+
+A name that only another procedure includes is therefore not visible. Directives in a procedure that is a duplicate make no names visible, but they still create `INCLUDES`.
+
+**Calls** depend on what the name stands for:
 
 | Declaration | Result |
 |---|---|
 | Variable, constant, parameter or data structure | Array element, not a call: the reference is dropped. This includes subfields of a structure that is not qualified |
 | Procedure | `CALLS` to that procedure |
 | Prototype with `extpgm` | `CALLS` to the program with that name. A library qualifier is ignored, because source files do not say which library they are compiled into |
-| Any other prototype | `CALLS` to the procedure with that name in the same file or in the files it includes. Failing that, to an exported procedure with that `externalName` anywhere in the project |
-| None | `UNKNOWN_SYMBOL` |
+| Any other prototype | `CALLS` to the procedure with that name in the visible copybooks or in the same file, in the order of the names. Failing that, to an exported procedure with that `externalName` anywhere in the project |
+| None is visible | `UNKNOWN_SYMBOL` |
 
 The details are in [Symbol Resolver](symbol-resolver.md#calls).
 

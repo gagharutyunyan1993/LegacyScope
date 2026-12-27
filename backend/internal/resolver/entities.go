@@ -126,14 +126,17 @@ func (e *Entities) addDeclarations(file int, parsed *model.ParsedUnit, unit mode
 	}
 }
 
-// addIncludes creates the dependencies on included files.
+// addIncludes creates the dependencies on included files and makes the names in
+// these files visible where the directive is.
 func (e *Entities) addIncludes(files *Result) {
 	for _, include := range files.Includes {
 		scopes := e.symbols.scopes[include.File]
 		source := scopes[include.Owner]
-		if source == nil {
-			// The directive is in a procedure that was left out, but it is a line of
-			// the file and has an effect on all of it.
+		if source != nil {
+			source.included = append(source.included, include.Target)
+		} else {
+			// The directive is in a procedure that was left out. The file still
+			// depends on the included one, but nobody can use the names in it.
 			source = scopes[0]
 		}
 		e.Includes = append(e.Includes, model.Dependency{

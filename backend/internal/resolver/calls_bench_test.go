@@ -227,8 +227,90 @@ func includesInProcedures(count int) []Source {
 		name := fmt.Sprintf("PROC%d", i)
 		procedure := order.procedure(name)
 		order.textConstant(procedure, "TARGET", fmt.Sprintf("PGM%d", i))
-		order.Unit.References = append(order.Unit.References, model.Reference{Type: model.DependencyIncludes, PathPatterns: []string{"C0.rpgleinc"}, Owner: procedure, Scope: []string{name}})
+		order.includeIn(procedure, "C0.rpgleinc")
 		order.call(procedure, fmt.Sprintf("CALL%d", i))
+	}
+	return sources
+}
+
+// ownCopybooks returns a program with procedures that each include a copybook
+// of their own, with the prototypes that names returns for this procedure. The
+// calls are added by the caller.
+func ownCopybooks(count int, names func(i int) []string) (order declaring, procedures []int, sources []Source) {
+	order = newFile("ORDER.rpgle")
+	sources = []Source{order.Source}
+	for i := range count {
+		f := newFile(fmt.Sprintf("OWN%d.rpgleinc", i))
+		for _, name := range names(i) {
+			f.programPrototype(name, fmt.Sprintf("PGM%d", i))
+		}
+		procedure := order.procedure(fmt.Sprintf("PROC%d", i))
+		order.includeIn(procedure, f.Unit.Path)
+		procedures, sources = append(procedures, procedure), append(sources, f.Source)
+	}
+	return order, procedures, sources
+}
+
+func (f declaring) includeIn(procedure int, path string) {
+	f.Unit.References = append(f.Unit.References, model.Reference{Type: model.DependencyIncludes, PathPatterns: []string{path}, Owner: procedure, Scope: []string{f.Unit.Declarations[procedure-1].Name}})
+}
+
+// scopedPrototypes has procedures that all call the same name, which means
+// another program in each of them.
+func scopedPrototypes(count int) []Source {
+	order, procedures, sources := ownCopybooks(count, func(int) []string { return []string{"DOWORK"} })
+	for _, procedure := range procedures {
+		order.call(procedure, "DOWORK")
+	}
+	return sources
+}
+
+// scopedShadowing has the same, but the file declares the name as well. A
+// second name is only declared for the file.
+func scopedShadowing(count int) []Source {
+	order, procedures, sources := ownCopybooks(count, func(int) []string { return []string{"DOWORK"} })
+	global := newFile("GLOBAL.rpgleinc")
+	global.programPrototype("DOWORK", "GLOBAL")
+	global.programPrototype("AUDIT", "GLOBAL")
+	order.include("GLOBAL.rpgleinc")
+	for _, procedure := range procedures {
+		order.call(procedure, "DOWORK")
+		order.call(procedure, "AUDIT")
+	}
+	return append(sources, global.Source)
+}
+
+// scopedSharedIncludes has procedures that include a common copybook besides
+// their own. It includes ten others.
+func scopedSharedIncludes(count int) []Source {
+	order, procedures, sources := ownCopybooks(count, func(i int) []string { return []string{fmt.Sprintf("OWN%d", i)} })
+	common := newFile("COMMON.rpgleinc")
+	for i := range 10 {
+		f := newFile(fmt.Sprintf("SHARED%d.rpgleinc", i))
+		f.prototype(fmt.Sprintf("WORK%d", i))
+		f.add(0, model.Declaration{Kind: model.DeclarationProcedure, Name: fmt.Sprintf("WORK%d", (i+1)%10)})
+		common.include(f.Unit.Path)
+		sources = append(sources, f.Source)
+	}
+	for i, procedure := range procedures {
+		order.includeIn(procedure, "COMMON.rpgleinc")
+		order.call(procedure, fmt.Sprintf("OWN%d", i))
+		for k := range 3 {
+			order.call(procedure, fmt.Sprintf("WORK%d", (i+k)%10))
+		}
+	}
+	return append(sources, common.Source)
+}
+
+// scopedMissingSymbols has calls of names that only another procedure
+// includes: ten in each procedure.
+func scopedMissingSymbols(count int) []Source {
+	count = max(1, count/10)
+	order, procedures, sources := ownCopybooks(count, func(i int) []string { return []string{fmt.Sprintf("OWN%d", i)} })
+	for i, procedure := range procedures {
+		for k := range 10 {
+			order.call(procedure, fmt.Sprintf("OWN%d", (i+k+1)%count))
+		}
 	}
 	return sources
 }
@@ -246,6 +328,7 @@ var callProjects = []struct {
 	{"Small", 1, smallCalls}, {"ManyCalls", 100000, manyCalls}, {"ManyPrograms", 10000, callingPrograms}, {"ManyExports", 10000, manyExports}, {"DeepIncludes", 10000, deepIncludes},
 	{"MissingSymbols", 100000, missingSymbols}, {"SharedCopybook", 10000, sharedPrototypes}, {"AmbiguousCalls", 10000, ambiguousCalls},
 	{"SameSymbolicExport", 8000, sameSymbolicExport}, {"SameLocalProcedure", 8000, sameLocalProcedure}, {"IncludesInProcedures", 2000, includesInProcedures},
+	{"ScopedPrototypes", 2000, scopedPrototypes}, {"ScopedShadowing", 2000, scopedShadowing}, {"ScopedSharedIncludes", 2000, scopedSharedIncludes}, {"ScopedMissingSymbols", 10000, scopedMissingSymbols},
 }
 
 func builtEntities(t testing.TB, sources []Source) (*Result, *Entities) {
@@ -292,7 +375,7 @@ func TestTimeOfCalls(t *testing.T) {
 			// As in TestTimeOfLargeProjects.
 			grows = after > 100*time.Millisecond && after > 3*factor*before
 		}
-		t.Logf("%-15s %s", project.name, after)
+		t.Logf("%-20s %s", project.name, after)
 		if grows {
 			t.Errorf("%s: %s, but %s for %d times the size", project.name, before, after, factor)
 		}

@@ -453,7 +453,7 @@ Relations: refers to a source file and, if possible, to a place in it. A problem
 | `UNRESOLVED_INCLUDE` | WARNING | yes | No recognized file matches the include directive |
 | `UNKNOWN_PROGRAM` | WARNING | yes | No analyzed file defines the called program |
 | `UNKNOWN_PROCEDURE` | WARNING | yes | No analyzed file defines the called procedure |
-| `UNKNOWN_SYMBOL` | WARNING | yes | A name used like a call is not declared anywhere |
+| `UNKNOWN_SYMBOL` | WARNING | yes | No declaration of a name used like a call is visible |
 | `DYNAMIC_CALL` | WARNING | yes | The called program or procedure is known only at run time |
 | `DYNAMIC_FILE` | WARNING | yes | The file opened by a `dcl-f` declaration is known only at run time |
 | `DYNAMIC_SQL` | WARNING | yes | The SQL text is known only at run time |

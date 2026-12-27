@@ -30,7 +30,7 @@ func lookupIn(t testing.TB, sources ...Source) func(procedure, name string) stri
 		if procedure != "" {
 			s = s.names[procedure].entity.inside
 		}
-		found := l.find(s, name)
+		found, _ := l.find(s, name)
 		if found == nil {
 			return "-"
 		}
@@ -147,6 +147,20 @@ func TestFileAfterOneThatIsIncludedTwice(t *testing.T) {
 		source("b.rpgleinc", ""), source("c.rpgleinc", "dcl-s x ind;"))
 	if got, want := find("", "X"), "c.rpgleinc VARIABLE @2 variable:@c.rpgleinc:X"; got != want {
 		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
+// The search starts with the file. If a copybook includes it again, the
+// directives of the file are not followed a second time.
+func TestFileThatItsCopybookIncludes(t *testing.T) {
+	find := lookupIn(t, source("order.rpgle", "/copy a.rpgleinc\n/copy b.rpgleinc\ndcl-proc p;\n  /copy a.rpgleinc\nend-proc;"), source("a.rpgleinc", "/copy order.rpgle\n/copy c.rpgleinc"),
+		source("b.rpgleinc", "dcl-s x ind;"), source("c.rpgleinc", "dcl-s x ind;"))
+	if got, want := find("", "X"), "c.rpgleinc VARIABLE @2 variable:@c.rpgleinc:X"; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	// The directive of the procedure leads to the file only through the copybook.
+	if got, want := find("P", "X"), "b.rpgleinc VARIABLE @2 variable:@b.rpgleinc:X"; got != want {
+		t.Errorf("in the procedure: got %s, want %s", got, want)
 	}
 }
 

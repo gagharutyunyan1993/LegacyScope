@@ -9,22 +9,23 @@ import (
 	"legacyscope/internal/model"
 )
 
-// resolvePrototype finds the program or procedure that a file calls through a
-// prototype.
-func (r *callResolver) resolvePrototype(file int, used use) outcome {
+// resolvePrototype finds the program or procedure that is called through a
+// prototype. A symbolic external name that is not declared at the prototype is
+// looked up from the given scope.
+func (r *callResolver) resolvePrototype(used use, names *scope) outcome {
 	prototype := used.prototype
 	kind := "procedure"
 	if *prototype.Linkage == model.LinkageProgram {
 		kind = "program"
 	}
-	name, unknown := r.externalName(prototype, used.procedure, file, fmt.Sprintf("\"%s\" calls the %s whose name", prototype.Name, kind))
+	name, unknown := r.externalName(prototype, names, fmt.Sprintf("\"%s\" calls the %s whose name", prototype.Name, kind))
 	switch {
 	case unknown != nil:
 		return outcome{problems: []problem{*unknown}}
 	case *prototype.Linkage == model.LinkageProgram:
 		return r.callProgram(prototype.Name, strings.ToUpper(name))
 	}
-	return r.callProcedure(file, prototype.Name, name)
+	return r.callProcedure(used.place, prototype.Name, name)
 }
 
 // callProgram returns the outcome of calling the program with the given name.
@@ -65,10 +66,10 @@ func (r *callResolver) unknownProgram(name string) string {
 }
 
 // callProcedure returns the outcome of calling the procedure with the given
-// external name from a file.
-func (r *callResolver) callProcedure(file int, calledAs, name string) outcome {
+// external name from a scope.
+func (r *callResolver) callProcedure(from *scope, calledAs, name string) outcome {
 	var ids []string
-	for _, s := range r.proceduresFor(file, name) {
+	for _, s := range r.proceduresFor(from, name) {
 		ids = append(ids, s.id)
 	}
 	if len(ids) > 0 {
@@ -86,8 +87,8 @@ func (r *callResolver) callProcedure(file int, calledAs, name string) outcome {
 
 // findHolders looks up the symbols that contain the external names of
 // prototypes and exported procedures, each of them where the name is given.
-func (r *callResolver) findHolders() {
-	for i, file := range r.files {
+func (r *callResolver) findHolders(files []File) {
+	for i, file := range files {
 		if file.Unit == nil {
 			continue
 		}
@@ -104,10 +105,7 @@ func (r *callResolver) findHolders() {
 			if s == nil || s.Declaration != d {
 				continue // a duplicate
 			}
-			name := holderName(s)
-			if r.holders[s] = r.findInProcedure(from, name); r.holders[s] == nil {
-				r.holders[s] = r.find(from, name)
-			}
+			r.holders[s], _ = r.find(from, holderName(s))
 		}
 	}
 }
@@ -123,24 +121,18 @@ func holderName(s *symbol) string {
 // procedure.
 //
 // A symbol that is not declared where the name is given can be declared where
-// the prototype is used, because a copybook can need a constant of the
-// program: in the given procedure if this procedure includes the copybook,
-// otherwise in the file. The procedure can be nil.
+// the copybook with the prototype is included, because a copybook can need a
+// constant of the program. This is the given scope.
 //
 // If the name cannot be found out, the result is a problem whose message
 // starts with the given text.
-func (r *callResolver) externalName(s *symbol, procedure *scope, file int, start string) (string, *problem) {
+func (r *callResolver) externalName(s *symbol, from *scope, start string) (string, *problem) {
 	if s.LinkageName.Kind == model.NameLiteral {
 		return s.LinkageName.Text, nil
 	}
 	first, holder := holderName(s), r.holders[s]
-	if holder == nil && procedure != nil {
-		if r.enter(&r.procedure, r.included[procedure]); r.procedure.position[s.scope.file] >= 0 {
-			holder = r.findInProcedure(procedure, first)
-		}
-	}
 	if holder == nil {
-		holder = r.find(r.scopes[file][0], first)
+		holder, _ = r.find(from, first)
 	}
 	if holder == nil {
 		return "", &problem{model.DiagnosticUnknownSymbol, fmt.Sprintf("%s is in \"%s\", but \"%s\" is not declared.", start, s.LinkageName.Text, first)}
@@ -168,7 +160,7 @@ func (r *callResolver) resolveExports() {
 	r.exports = maps.Clone(r.exports)
 	changed := map[string]bool{}
 	for _, s := range symbolic {
-		name, unknown := r.externalName(s, nil, s.scope.file, fmt.Sprintf("The external name of procedure \"%s\"", s.Name))
+		name, unknown := r.externalName(s, s.scope, fmt.Sprintf("The external name of procedure \"%s\"", s.Name))
 		if unknown != nil {
 			r.report(*unknown, s.Location)
 			continue

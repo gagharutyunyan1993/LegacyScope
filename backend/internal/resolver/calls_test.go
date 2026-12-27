@@ -183,6 +183,9 @@ func TestCallsOfProcedures(t *testing.T) {
 			"A.rpgle:8 procedure:A.R -> procedure:A.Q EXACT\nA.rpgle:9 procedure:A.R -> procedure:B.P EXACT"},
 		{"two procedures of one file with the same external name", a("dcl-pr q extproc('z');\nend-pr;\nq();\ndcl-proc x export;\n  dcl-pi *n extproc('z') end-pi;\nend-proc;\ndcl-proc y export;\n  dcl-pi *n extproc('z') end-pi;\nend-proc;"),
 			"A.rpgle:4 program:A -> procedure:A.X AMBIGUOUS\nA.rpgle:4 program:A -> procedure:A.Y AMBIGUOUS\nA.rpgle:4 AMBIGUOUS_REFERENCE"},
+		// The search for LAST has gone through all files before that for Z.
+		{"two procedures of a file that was searched before", a("/copy b.rpgleinc\n/copy c.rpgleinc\ndcl-pr q extproc('z') end-pr;\nx = last(1);\nq();", source("c.rpgleinc", "dcl-s last ind dim(5);"), source("b.rpgleinc", "dcl-proc x export; dcl-pi *n extproc('z') end-pi; end-proc;\ndcl-proc y export; dcl-pi *n extproc('z') end-pi; end-proc;")),
+			"A.rpgle:6 program:A -> procedure:@b.rpgleinc:X AMBIGUOUS\nA.rpgle:6 program:A -> procedure:@b.rpgleinc:Y AMBIGUOUS\nA.rpgle:6 AMBIGUOUS_REFERENCE"},
 	})
 }
 
@@ -216,7 +219,7 @@ func TestUnknownSymbols(t *testing.T) {
 	for _, d := range calls.Diagnostics {
 		got = append(got, fmt.Sprintf("%d %s", d.Location.StartLine, d.Message))
 	}
-	const message = ` is used like a call, but it is not declared in this file or in the files it includes.`
+	const message = ` is used like a call, but no declaration of it is visible here.`
 	if want := []string{`2 "ONE"` + message, `2 "TWO"` + message, `3 "ONE"` + message}; !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}

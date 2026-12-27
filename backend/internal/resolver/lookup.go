@@ -7,37 +7,35 @@ import (
 // lookup finds the meaning of names in the files of a project. It works on one
 // file after the other, so all names of a file should be looked up together.
 type lookup struct {
-	files  []File
 	scopes [][]*scope
 
 	// declaring contains the files in which a name can be used at file level,
 	// in ascending order.
 	declaring map[string][]int
 
-	// included contains the files that a procedure includes itself, in the
-	// order of the directives. The lists of files contain them as well.
-	included map[*scope][]int
-
-	file      walk // from the current file
-	procedure walk // from the files that the current procedure includes
+	numbers   []int // the indexes of all files, so that each file is also a list
+	file      walk  // from the current file
+	procedure walk  // from the files that the current procedure includes
 }
 
-// walk is a list of files in which names are searched: some files, and what
-// they include, directly or not.
+// walk goes through some files and what they include, directly or not: each
+// file is followed by the files that it includes itself, and then by the file
+// of the next directive. No file occurs twice, so cycles end. The walk goes
+// only as far as necessary.
 type walk struct {
 	start    []int
-	order    []int
-	position []int              // of each file in this list; -1 if it is not in it
-	known    map[string]*symbol // earlier answers
+	open     []int        // files that come next, the last one first
+	order    []int        // files that were reached
+	position []int        // of each file in this order; -1 if it was not reached
+	known    map[*int]int // earlier answers, by the first element of the list
 }
 
 func newLookup(files *Result, table *symbolTable) *lookup {
-	l := &lookup{files: files.Files, scopes: table.scopes, declaring: map[string][]int{}, included: map[*scope][]int{}}
-	for _, w := range []*walk{&l.file, &l.procedure} {
-		w.position = slices.Repeat([]int{-1}, len(files.Files))
-		w.known = map[string]*symbol{}
-	}
+	l := &lookup{scopes: table.scopes, declaring: map[string][]int{}}
+	l.file.position = slices.Repeat([]int{-1}, len(files.Files))
+	l.procedure.position = slices.Clone(l.file.position)
 	for i, scopes := range table.scopes {
+		l.numbers = append(l.numbers, i)
 		if scopes == nil {
 			continue
 		}
@@ -51,62 +49,59 @@ func newLookup(files *Result, table *symbolTable) *lookup {
 			}
 		}
 	}
-	for _, include := range files.Includes {
-		// A procedure that is not used has no scope.
-		if from := l.scopes[include.File][include.Owner]; include.Owner > 0 && from != nil {
-			l.included[from] = append(l.included[from], include.Target)
-		}
-	}
 	return l
 }
 
-// find returns what a name stands for in the given scope, or nil if it is not
-// declared. The search goes from the scope outwards to its file and then
-// through the included files.
-func (l *lookup) find(from *scope, name string) *symbol {
-	file := from.file
-	for ; from != nil; from = from.parent {
-		if s := from.find(name); s != nil {
-			return s
-		}
-	}
-	return l.search(&l.file, []int{file}, name)
-}
-
-// findInProcedure returns what a name stands for in a procedure and in the
-// files that it includes itself, or nil. In a file, it finds nothing.
-func (l *lookup) findInProcedure(from *scope, name string) *symbol {
-	if from.parent == nil {
-		return nil
-	}
-	if s := from.find(name); s != nil {
-		return s
-	}
-	return l.search(&l.procedure, l.included[from], name)
-}
-
-// search returns what a name stands for at the file level of the given files
-// and of those that they include, or nil.
-func (l *lookup) search(w *walk, start []int, name string) *symbol {
+// find returns what a name stands for in the given scope, or nil if no
+// declaration of it is visible there. The search goes from the scope outwards
+// to its file. In each scope, the files that are included there follow the
+// declarations of the scope itself. The second result is the scope at which
+// the search ended.
+func (l *lookup) find(from *scope, name string) (*symbol, *scope) {
 	files := l.declaring[name]
-	if len(files) == 0 {
-		return nil // whatever is included
-	}
-	l.enter(w, start)
-	s, isKnown := w.known[name]
-	if !isKnown {
-		if at := w.nearest(files); at >= 0 {
-			s = l.scopes[files[at]][0].find(name)
+	for at := from; at != nil; at = at.parent {
+		if s := at.find(name); s != nil {
+			return s, at
 		}
-		w.known[name] = s
+		if i := l.nearest(at, files); i >= 0 {
+			return l.scopes[files[i]][0].find(name), at
+		}
 	}
-	return s
+	return nil, nil
 }
 
-// nearest returns the index of the file that the walk reaches first, or -1 if
-// it reaches none of them. The files are in ascending order. If one occurs
-// several times, the index is the first of them.
-func (w *walk) nearest(files []int) int {
+// nearest returns the index of the file whose names come first in the scope of
+// a file or of a procedure. These are the file itself and what it includes, or
+// only what the procedure includes. The result is -1 if none of the given
+// files is among them. The files are in ascending order. If one occurs several
+// times, the index is the first of them.
+func (l *lookup) nearest(at *scope, files []int) int {
+	w, start := &l.file, l.numbers[at.file:at.file+1]
+	if at.parent != nil {
+		w, start = &l.procedure, at.included
+	}
+	if len(files) == 0 || len(start) == 0 {
+		return -1
+	}
+	w.enter(start)
+	i, isKnown := w.known[&files[0]]
+	if !isKnown {
+		i = w.reached(files)
+		for i < 0 && len(w.open) > 0 {
+			if next := l.advance(w); next >= 0 {
+				if found, isGiven := slices.BinarySearch(files, next); isGiven {
+					i = found
+				}
+			}
+		}
+		w.known[&files[0]] = i
+	}
+	return i
+}
+
+// reached returns the index of the file that the walk has reached first, or -1
+// if it has not reached any of them yet.
+func (w *walk) reached(files []int) int {
 	if len(files) > len(w.order) {
 		for _, file := range w.order {
 			if i, found := slices.BinarySearch(files, file); found {
@@ -124,37 +119,39 @@ func (w *walk) nearest(files []int) int {
 	return best
 }
 
-// enter finds the order of a walk, unless it is that of the last one with the
-// same start: each file is followed by the files that it includes itself, and
-// then by the file of the next directive. No file occurs twice, so cycles end.
-func (l *lookup) enter(w *walk, start []int) {
-	if slices.Equal(start, w.start) {
+// enter starts a new walk, unless the last one had the same start.
+func (w *walk) enter(start []int) {
+	if len(start) == len(w.start) && (&start[0] == &w.start[0] || slices.Equal(start, w.start)) {
 		return
 	}
-	for _, i := range w.order {
-		w.position[i] = -1
+	for _, file := range w.order {
+		w.position[file] = -1
 	}
-	w.start, w.order, w.known = append(w.start[:0], start...), w.order[:0], map[string]*symbol{}
+	w.start, w.open, w.order, w.known = start, w.open[:0], w.order[:0], map[*int]int{}
+	w.add(start)
+}
 
-	// The list of open files is not on the stack of the program, so that no
-	// chain is too long.
-	var open []int
-	add := func(files []int) {
-		for _, file := range slices.Backward(files) {
-			if w.position[file] < 0 {
-				open = append(open, file)
-			}
+// add puts files in front of those that come next.
+func (w *walk) add(files []int) {
+	for _, file := range slices.Backward(files) {
+		if w.position[file] < 0 {
+			w.open = append(w.open, file)
 		}
 	}
-	add(start)
-	for len(open) > 0 {
-		next := open[len(open)-1]
-		open = open[:len(open)-1]
-		if w.position[next] >= 0 {
-			continue
-		}
-		w.position[next] = len(w.order)
-		w.order = append(w.order, next)
-		add(l.files[next].Included)
+}
+
+// advance goes to the next file and returns it, or -1 if the walk was there
+// before.
+func (l *lookup) advance(w *walk) int {
+	next := w.open[len(w.open)-1]
+	w.open = w.open[:len(w.open)-1]
+	if w.position[next] >= 0 {
+		return -1
 	}
+	w.position[next] = len(w.order)
+	w.order = append(w.order, next)
+	if scopes := l.scopes[next]; scopes != nil {
+		w.add(scopes[0].included)
+	}
+	return next
 }

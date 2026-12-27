@@ -31,7 +31,7 @@ func ResolveIncludes(sources []Source) (*Result, error)
 |---|---|
 | `Files` | All files, sorted by path, with their final role and status |
 | `Files[i].Unit` | The `ParsedUnit` if its declarations and references count, otherwise `nil`. The next steps only look at files with a unit |
-| `Files[i].Included` | The files that this one includes directly, in the order of the directives and without repetitions. Files of the same directive are sorted by path |
+| `Files[i].Included` | The files that this one includes directly, in the order of the directives and without repetitions. Files of the same directive are sorted by path. Directives in procedures count as well, so this list does not say [which names are visible](#visible-names) |
 | `Includes` | One link for each directive and each file it matches, with resolution, scope, number of the enclosing procedure and location |
 | `Diagnostics` | All diagnostics that count, in the order of the files. They are not numbered yet |
 
@@ -185,6 +185,7 @@ Each file, procedure and data structure has a scope: its owner, the scope around
 |---|---|
 | Which scope contains a reference? | By file and number of the enclosing procedure |
 | What does a name mean in a scope? | A map lookup; the scopes around it and included files are not searched |
+| Which files are included there? | A list for each file and each procedure |
 | Which programs have a name? | Index by name |
 | Which procedures are exported with an external name? | Index by external name with its case. All candidates are kept, those in copybooks as well |
 
@@ -218,6 +219,8 @@ The status of the file does not change.
 | In a procedure | Procedure |
 | In a procedure that is a duplicate or has no readable name | Program or source file |
 
+The place of the directive also decides [where the names are visible](#visible-names).
+
 ### Performance
 
 Time and memory grow in proportion to the number of declarations. Finding a name does not depend on how many there are. This is checked by `TestTimeOfEntities`, `BenchmarkEntities` and `BenchmarkLookup`.
@@ -242,7 +245,7 @@ flowchart TD
     A[Possible call: name] --> B{What is the name?}
     B -->|variable, constant, parameter, subfield| C[Array element: dropped]
     B -->|procedure| D[CALLS to the procedure]
-    B -->|not declared| U[UNKNOWN_SYMBOL]
+    B -->|no visible declaration| U[UNKNOWN_SYMBOL]
     B -->|prototype| E{External name known?}
     E -->|only at run time| Y[DYNAMIC_CALL]
     E -->|symbol not declared| U
@@ -259,18 +262,43 @@ The target of a call always comes from a declaration. A name that is not declare
 
 ### Visible names
 
-A name is looked up in the enclosing procedure, in the file, and in the files that it includes. The first declaration decides:
+The place of a directive decides where the names of a copybook can be used:
+
+| Directive | The names are visible |
+|---|---|
+| Outside of procedures | In the whole file, and wherever this file is included |
+| In a procedure | Only in this procedure |
+| In a procedure that is a [duplicate](#duplicate-declarations) | Nowhere |
+
+A name is looked up in this order, and the first declaration decides:
+
+1. Declarations of the enclosing procedure
+2. Copybooks that this procedure includes
+3. Declarations of the file
+4. Copybooks that the file includes outside of procedures
+
+Outside of procedures, the search starts with step 3. Each copybook is followed by what it includes itself outside of its procedures.
 
 ```text
-ORDER.rpgle          /copy a, /copy b
-├── a.rpgleinc       /copy c
-│   └── c.rpgleinc
-└── b.rpgleinc
+APP.rpgle
+├── /copy global.rpgleinc
+│   └── /copy common.rpgleinc
+├── procedure FOO
+│   └── /copy alpha.rpgleinc
+│       └── /copy private.rpgleinc
+└── procedure BAR
+    └── /copy beta.rpgleinc
 
-Order: ORDER, a, c, b
+In APP:  APP, global, common
+In FOO:  FOO, alpha, private, APP, global, common
+In BAR:  BAR, beta, APP, global, common
 ```
 
-- Each file is searched once, so cycles do not matter.
+If `global`, `alpha` and `beta` all declare `doWork`, `FOO` calls that of `alpha`, `BAR` that of `beta`, and all other code that of `global`. If only `alpha` declares it, `BAR` and the code outside of procedures get `UNKNOWN_SYMBOL`.
+
+- The rule is the same for all names: procedures, prototypes, variables, parameters, constants, and subfields that can be used without the name of their structure. An array in `alpha` hides a prototype of the file in `FOO`, so `doWork(1)` is no call there.
+- The order of the statements does not matter: a directive also counts for a call in front of it.
+- Steps 2 and 4 look at each file once, so cycles do not matter.
 - A copybook does not see the names of the program that includes it. The only exception is described under [external names](#external-names).
 - If a scope has a procedure and its prototype, the procedure decides.
 - References in a procedure that is a [duplicate](#duplicate-declarations) are skipped.
@@ -286,13 +314,12 @@ The external name of a prototype is a literal or a symbol:
 | Variable, parameter, subfield (also as `names.report`) or anything else | `DYNAMIC_CALL`. Initial values and assignments are not evaluated |
 | Not declared | `UNKNOWN_SYMBOL` |
 
-The symbol is looked up in this order:
+The symbol is looked up like [any other name](#visible-names), but in two places:
 
 1. **Where the prototype is declared.** For a prototype in a copybook, this is the copybook with the files it includes.
-2. **In the calling procedure,** but only if a directive in this procedure includes the copybook, directly or through others. The files that the procedure includes are part of this step.
-3. **In the calling file** and the files it includes.
+2. **Where this copybook is included.** If the prototype was found through a directive in the calling procedure, the search starts in this procedure, otherwise in the calling file.
 
-Steps 2 and 3 exist because a prototype in a copybook can use a constant of the program. Two procedures can therefore call different programs through the same prototype:
+The second place exists because a prototype in a copybook can use a constant of the program. Two procedures can therefore call different programs through the same prototype:
 
 ```rpgle
 dcl-proc foo;
@@ -310,9 +337,9 @@ end-proc;
 
 If the copybook is included outside of the calling procedure, the constants of this procedure have no influence. If it is included at both places, the procedure comes first.
 
-If the name is given in a procedure, step 1 looks at this procedure, then at the files that it includes, and then at its file.
+A constant that only another procedure declares or includes is never used.
 
-Exported procedures with a symbolic name are resolved before any call, and only with step 1. If the name cannot be found out, `externalName` stays `null` and the diagnostic is at the declaration of the procedure. It can still be called by its own name in its file.
+Exported procedures with a symbolic name are resolved before any call, and only where they are declared: the search starts in the procedure itself. If the name cannot be found out, `externalName` stays `null` and the diagnostic is at the declaration of the procedure. It can still be called by its own name in its file.
 
 ### Programs
 
@@ -324,7 +351,7 @@ If a file that was not analyzed has the name of an unknown program, the message 
 
 The procedure for a prototype with the external name `E` is searched in this order:
 
-1. In the calling file, then in the files that it includes, in the order described above. A procedure fits if it is exported as `E`, or if it is not exported and its own name is `E`. The search ends at the first file with a procedure that fits.
+1. In the copybooks of the calling procedure, in the calling file, and in the copybooks of this file, in the [order for names](#visible-names). A procedure fits if it is exported as `E`, or if it is not exported and its own name is `E`. The search ends at the first file with a procedure that fits.
 2. In all files, but only exported procedures.
 
 Names are compared with their case. The name of a procedure without `extproc` is in upper case.
@@ -336,10 +363,11 @@ Names are compared with their case. The name of a procedure without `extproc` is
 
 ### Performance of calls
 
-- Nothing is searched for a name that no file declares. Other names are searched once for each calling file.
-- The outcome of a prototype is also found once for each calling file, or for each calling procedure if its external name can depend on it.
+- Nothing is searched for a name that no file declares. Other names are searched once for each calling file, and once for each procedure with its own directives.
+- The same applies to the outcome of a prototype. An outcome is never used for a procedure that sees other files.
 - If few files declare a name, their places in the search order are compared. The included files are not looked through one by one. The same applies to procedures with the same external name.
-- The search order is found once for each file. Procedures that include the same files share theirs if they follow one another.
+- The search order is found once for each file, and only as far as necessary. Procedures that include the same files share theirs if they follow one another.
+- A search that finds nothing has to go through all visible files. If many programs or procedures each include a different copybook, and all of these lead to the same large tree, the time grows with their number multiplied by the size of the tree.
 - No step uses recursion.
 
 This is checked by `TestTimeOfCalls` and `BenchmarkCalls`.
@@ -350,7 +378,8 @@ This is checked by `TestTimeOfCalls` and `BenchmarkCalls`.
 - `**/` can match directories that are no libraries. The resolver does not know the library list of a job, so several matches stay ambiguous.
 - For the same reason, a name that is declared in two branches of a condition is reported as a duplicate, and only the first branch is used.
 - A conflict between a variable and a subfield that can be used without the name of its structure is not reported. The variable is used.
-- The names of prototypes and procedures themselves do not depend on the place of a directive: what a file includes [is visible everywhere in it](analysis-pipeline.md#6-resolve-references). If two procedures include different copybooks that both declare `doWork`, both of them call the first one, with `EXACT`. A declaration of the file also comes before one in a copybook that only the procedure includes.
+- A procedure whose name cannot be read has no scope. What it includes is visible in the whole file.
+- A directive inside a data structure adds no subfields to it. The names of the copybook are visible in the procedure or file around the structure.
 - Values of variables are never followed, so a call is dynamic even if the program sets the name only once.
 - A program that includes itself, or that another file includes, becomes a copybook and defines no program.
 - Paths are compared character by character. `é` as one character and as `e` with an accent are different. Letters without a simple counterpart are different, too, such as `ß` and `SS`.

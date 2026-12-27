@@ -31,6 +31,11 @@ type scope struct {
 	// fields contains the subfields of the open data structures in this scope.
 	// They belong to their structure, but their names can be used here.
 	fields map[string]*symbol
+
+	// included contains the files whose names can be used here because a
+	// directive in this file or procedure includes them, in the order of the
+	// directives. What they include themselves is not in the list.
+	included []int
 }
 
 // declared is what a name stands for in one scope. A procedure and its

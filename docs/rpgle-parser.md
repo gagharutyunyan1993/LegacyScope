@@ -6,8 +6,8 @@ The package `internal/parser/rpgle` turns the tokens of the [lexer](lexer.md) in
 |---|---|
 | [Statements](#statements): group tokens, set damaged statements apart | Done |
 | [Declarations](#declarations) and [scopes](#scopes) | Done |
-| [References](#references): calls, `/copy` and `/include` | Done |
-| References: files, `extname`, SQL | Not implemented |
+| [References](#references): calls, `/copy` and `/include`, `dcl-f`, `extname` | Done |
+| References: SQL | Not implemented |
 
 The parser is not connected to the command line yet.
 
@@ -219,6 +219,32 @@ In other places such words are ordinary names: `callp open(a);` calls `OPEN`, an
 
 A directive with an owner that is not known still creates a reference, because the source of an include is the file.
 
+### Tables
+
+`dcl-f` and `extname` create references of the type `REFERENCES` with the target kind `TABLE`. `allColumns` is always `true`, because the declaration does not show which columns are used. The location is the declaration itself, for a data structure only its first statement.
+
+**Native files.** A file on the `DISK` device, which is the default, has a [compile-time and a run-time name](analysis-pipeline.md#native-files). The references have this order; if both names are the same, there is only one.
+
+| Declaration | References |
+|---|---|
+| `dcl-f CUSTOMERS;` | `CUSTOMERS` |
+| `dcl-f CUSTOMERS extfile('SALES/CUSTHIST');` | `CUSTOMERS`, `CUSTHIST` with the qualifier `SALES` |
+| `dcl-f CUST extdesc('CUSTOMERS');` | `CUSTOMERS`, `CUST` |
+| `dcl-f CUST extdesc('CUSTOMERS') extfile(*extdesc);` | `CUSTOMERS` |
+| `dcl-f REGIONS extfile(regionFile);` | `REGIONS`, symbol `REGIONFILE` |
+| `dcl-f DATA disk(80);` | `DATA` |
+| `dcl-f IMPORT disk(120) extfile(importFile);` | Symbol `IMPORTFILE` |
+
+Every `DISK` declaration gets one `UNSUPPORTED_NATIVE_IO`. Files on `WORKSTN` and `PRINTER` devices create neither references nor diagnostics. `SEQ`, `SPECIAL`, `likefile` and `template` get `UNSUPPORTED_SYNTAX`.
+
+**External data structures.** `dcl-ds row extname('SALES/CUSTOMERS');` refers to the table that describes the structure. The owner is the enclosing procedure or the program, never the structure.
+
+**Names** are read in the same way in `extfile`, `extdesc` and `extname`:
+
+- A literal keeps its case. It can contain a library; `*LIBL` means that there is none.
+- Any other name is a `SYMBOL`: a variable or a constant. The parser does not look it up, because it may be declared in a copybook. The resolver takes the value of a constant, and reports `DYNAMIC_FILE` for a variable.
+- Everything else, such as an expression or `'LIB/FILE(MEMBER)'`, gets `UNSUPPORTED_SYNTAX`. Names of the same declaration that can be read are kept.
+
 ## Column-limited sources
 
 Only `dcl-s`, `dcl-c`, `dcl-ds` and `dcl-pr` with their members, and directives, are [supported](analysis-pipeline.md#4-parse). All other statements, damaged or not, and fixed-format lines get one `UNSUPPORTED_SYNTAX` for each block of consecutive lines. Such lines also end an open declaration.
@@ -278,7 +304,7 @@ What is clear depends on the first word:
 | Assignment, call, `if`, `return` and other statements with an expression | A name or built-in function after a complete operand, except `and`, `or`, `in` and, in a `for` statement, `to`, `downto` and `by` |
 | Statements with a list of operands, such as `chain`, `read`, `dsply` and `on-error` | An operation code, the target of an assignment, or a call without arguments |
 | `else`, `endif`, `monitor` and others without operands | Anything |
-| `ctl-opt` | Anything but a [keyword](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/cskw.htm) of this statement |
+| `ctl-opt` | Anything but a [keyword](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/cskw.htm) of this statement. `dcl-f` follows the same rule with [its own keywords](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/fdkw.htm) |
 
 The first operand can always stand on the next line. An assignment to an indicator, such as `*inlr = *on;`, ends every statement.
 
@@ -317,7 +343,7 @@ The first operand can always stand on the next line. An assignment to an indicat
   - the operation code `in` after an expression
   - statements on the same line
 - **Calls without parentheses.** [Free-form calls need them](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/zzcallp.htm), so `callp process;` is not found.
-- **Procedures that are passed on.** `%paddr(process)` and `%handler(process : area)` are not calls, so they create no reference.
+- **Procedures that are passed on.** `%paddr(process)` and `%handler(process : area)` are not calls, so they create no reference. The same applies to `handler` and `pgmname` of `dcl-f`.
 - **Conditional branches with their own blocks.** If two branches both contain a `dcl-proc` or `dcl-pr` that is closed after `/endif`, the first one gets a `SYNTAX_ERROR` although the code is valid.
 - **Missing `end-ds` of a qualified structure.** A `dcl-ds` after it is taken as nested, so its scope contains the name of the open structure, up to the next statement that ends both.
 - **Keywords are not checked further.** Combinations that a compiler rejects, and invalid parameters, are accepted.

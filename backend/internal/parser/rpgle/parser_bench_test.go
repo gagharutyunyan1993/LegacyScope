@@ -115,6 +115,10 @@ func BenchmarkReferenceParserIncludes(b *testing.B) {
 	benchmarkParse(b, freeLine+strings.Repeat("/copy QRPGLEREF,CUSTPR\n/include copybooks/pricing.rpgleinc // prices\n", 5000))
 }
 
+func BenchmarkReferenceParserNativeFiles(b *testing.B) {
+	benchmarkParse(b, freeLine+strings.Repeat("dcl-f ORDERHIST usage(*input) extfile('ARCHIVE/ORDHIST25') usropn;\ndcl-f PRICES disk usage(*update) extdesc('PRICEMST') keyed;\n", 5000))
+}
+
 func BenchmarkReferenceParserDamaged(b *testing.B) {
 	const damage = `
 x = calculateTotal(a : b)

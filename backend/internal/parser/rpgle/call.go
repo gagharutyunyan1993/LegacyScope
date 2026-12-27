@@ -12,7 +12,7 @@ import (
 // a name before a parenthesis. It can also be an array, which only the
 // resolver can tell, because the name may be declared in a copybook.
 func (p *parser) addCalls(s scopedStatement) {
-	if word := strings.ToLower(s.Tokens[0].Lexeme); word == "ctl-opt" || word == "dcl-f" {
+	if strings.EqualFold(s.Tokens[0].Lexeme, "ctl-opt") {
 		return
 	}
 	for i, token := range s.Tokens {

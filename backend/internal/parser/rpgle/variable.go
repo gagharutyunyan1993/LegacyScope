@@ -79,6 +79,9 @@ func (p *parser) addDataStructure(s statement) (rest []lexer.Token) {
 			b.canNest = true // a nested structure is always qualified
 		}
 	}
+	if !d.damaged && b.depth <= maxNesting {
+		p.addExternalStructure(s.Tokens[0], d)
+	}
 	if b.depth > maxNesting {
 		b.skipping, b.unknown = true, true
 		if !d.damaged {

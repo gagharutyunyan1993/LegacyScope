@@ -37,7 +37,7 @@ func (p *parser) addPrototype(s statement) (rest []lexer.Token) {
 // the name cannot be read.
 func (p *parser) external(attributes []lexer.Token, declared string) (model.Linkage, *model.NameExpression) {
 	if parameters, _ := findKeyword(attributes, "extpgm"); parameters != nil {
-		return model.LinkageProgram, p.programName(parameters)
+		return model.LinkageProgram, p.objectName(parameters)
 	}
 	if parameters, _ := findKeyword(attributes, "extproc"); parameters != nil {
 		return model.LinkageProcedure, p.procedureName(parameters, declared)
@@ -49,9 +49,9 @@ func (p *parser) external(attributes []lexer.Token, declared string) (model.Link
 	return linkage, &model.NameExpression{Kind: model.NameLiteral, Text: normalize(declared)}
 }
 
-// programName reads the parameter of extpgm. A literal can contain a library:
-// 'BILLING/INVOICE'.
-func (p *parser) programName(parameter []lexer.Token) *model.NameExpression {
+// objectName reads the name of a program or file. A literal can contain a
+// library: 'BILLING/INVOICE'.
+func (p *parser) objectName(parameter []lexer.Token) *model.NameExpression {
 	name := p.externalName(parameter)
 	if name == nil || name.Kind != model.NameLiteral {
 		return name

@@ -49,7 +49,7 @@ func TestUnclosedDeclarations(t *testing.T) {
 		{"dcl-ds b end-ds;", "DATA_STRUCTURE B @4-4", "", true},
 		{"dcl-pr b end-pr;", "PROTOTYPE B -> PROCEDURE LITERAL(B) @4-4", "", true},
 		{"dcl-pi *n end-pi;", "", "", true},
-		{"dcl-f B;", "", ": RPG@4-4 dcl-f B ;", true},
+		{"dcl-f B printer;", "", "", true},
 		{"b = 1;", "", ": RPG@4-4 b = 1 ;", true},
 		{"b += 1;", "", ": RPG@4-4 b += 1 ;", true},
 		{"b.c = 1;", "", ": RPG@4-4 b . c = 1 ;", true},

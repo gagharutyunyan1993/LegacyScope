@@ -2,7 +2,9 @@ package rpgle
 
 import (
 	"cmp"
+	"reflect"
 	"slices"
+	"strings"
 
 	"legacyscope/internal/lexer"
 	"legacyscope/internal/model"
@@ -34,6 +36,35 @@ func (p *parser) refer(at lexer.Token, r model.Reference) {
 		r.PathPatterns = []string{}
 	}
 	p.references = append(p.references, foundReference{Reference: r, offset: at.Start.Offset})
+}
+
+// referToTables adds a reference to each table that a declaration names. A name
+// that occurs twice counts once. Names that cannot be read are nil; together
+// they get one diagnostic.
+func (p *parser) referToTables(at lexer.Token, location model.SourceLocation, names ...*model.NameExpression) {
+	if slices.Contains(names, nil) {
+		p.report(model.DiagnosticUnsupportedSyntax, location, unsupportedExternalName)
+	}
+	for i, name := range names {
+		scope, known := p.owner()
+		if name == nil || !known || slices.ContainsFunc(names[:i], func(other *model.NameExpression) bool { return reflect.DeepEqual(name, other) }) {
+			continue
+		}
+		p.refer(at, model.Reference{
+			Type: model.DependencyReferences, TargetKind: model.TargetTable, Scope: scope, Location: location, Name: *name, AllColumns: true,
+		})
+	}
+}
+
+// tableName reads the parameter of extdesc, extfile or extname: a literal, such
+// as 'FILE', 'LIBRARY/FILE' or '*LIBL/FILE', or the name of a variable or
+// constant. It returns nil for everything else.
+func (p *parser) tableName(parameter []lexer.Token) *model.NameExpression {
+	name := p.objectName(parameter)
+	if name != nil && (strings.ContainsAny(name.Text, "()") || name.Qualifier != nil && strings.Contains(*name.Qualifier, "/")) {
+		return nil // a member or a path
+	}
+	return name
 }
 
 // sortedReferences returns the references in the order of the source.

@@ -143,6 +143,60 @@ func TestExpectedOrderDemo(t *testing.T) {
 	}
 }
 
+// Every expected dependency that does not come from SQL needs a reference on
+// the same lines and with the same owner.
+func TestExpectedDependencies(t *testing.T) {
+	type dependency struct {
+		Source, Target, Type string
+		Evidence             model.SourceLocation
+	}
+	samples := readSamples(t)
+	check := func(scenario string, dependencies []dependency) (checked int) {
+		for _, d := range dependencies {
+			text := samples[scenario+"/"+d.Evidence.File]
+			if isSQL := strings.Contains(strings.ToLower(strings.Split(text, "\n")[d.Evidence.StartLine-1]), "exec sql"); isSQL ||
+				d.Type != "CALLS" && d.Type != "INCLUDES" && d.Type != "REFERENCES" {
+				continue
+			}
+			checked++
+			owner := ""
+			if name, isProcedure := strings.CutPrefix(d.Source, "procedure:"); isProcedure {
+				owner = name[strings.LastIndexByte(name, '.')+1:]
+			}
+			found := false
+			for _, r := range Parse(sourceFile(d.Evidence.File), text).References {
+				table := r.Name.Text
+				if r.Name.Qualifier != nil {
+					table = *r.Name.Qualifier + "." + table
+				}
+				found = found || string(r.Type) == d.Type && r.Location == d.Evidence && strings.Join(r.Scope, "/") == owner &&
+					(d.Type != "REFERENCES" || "table:"+table == d.Target)
+			}
+			if !found {
+				t.Errorf("%s: there is no reference for %+v", scenario, d)
+			}
+		}
+		return checked
+	}
+
+	checked := 0
+	for _, scenario := range []string{"01-basic", "02-procedures", "03-program-calls", "04-copybooks", "05-embedded-sql", "06-native-files", "07-dynamic-references", "08-circular-dependencies", "09-unsupported-syntax", "10-ambiguous-references"} {
+		var file struct {
+			Expected struct{ Dependencies []dependency }
+		}
+		readFixture(t, scenario+"/expectations.json", &file)
+		checked += check(scenario, file.Expected.Dependencies)
+	}
+	var report struct{ Dependencies []dependency }
+	readFixture(t, "11-order-demo/analyze.json", &report)
+	if n := check("11-order-demo", report.Dependencies); n != 3 {
+		t.Errorf("compared %d dependencies of the order demo, want 3", n)
+	}
+	if checked < 20 {
+		t.Errorf("only %d dependencies were compared", checked)
+	}
+}
+
 // Diagnostics of all samples. Those of files that are skipped later are here,
 // too, because the parser cannot know that.
 func TestParseSamples(t *testing.T) {
@@ -150,9 +204,13 @@ func TestParseSamples(t *testing.T) {
 		"04-copybooks/QRPGLEREF/TAXPR.rpgle":                   "UNSUPPORTED_SYNTAX@12-13",
 		"04-copybooks/QRPGLESRC/PAYROLL.rpgle":                 "UNSUPPORTED_SYNTAX@4-5 UNSUPPORTED_SYNTAX@8-9",
 		"04-copybooks/QRPGLESRC/PAYUTIL.rpgle":                 "UNSUPPORTED_SYNTAX@3-5",
+		"06-native-files/CUSTINQ.rpgle":                        "UNSUPPORTED_NATIVE_IO@7-7",
+		"06-native-files/PRICEUPD.rpgle":                       "UNSUPPORTED_NATIVE_IO@7-7 UNSUPPORTED_NATIVE_IO@10-10 UNSUPPORTED_NATIVE_IO@13-13",
+		"06-native-files/REGIONLD.rpgle":                       "UNSUPPORTED_NATIVE_IO@7-7 UNSUPPORTED_NATIVE_IO@10-10 UNSUPPORTED_NATIVE_IO@11-11 UNSUPPORTED_NATIVE_IO@29-29",
+		"07-dynamic-references/FILELOAD.rpgle":                 "UNSUPPORTED_NATIVE_IO@6-6",
 		"08-circular-dependencies/copybooks/address.rpgleinc":  "CONDITIONAL_COMPILATION@2-2",
 		"08-circular-dependencies/copybooks/customer.rpgleinc": "CONDITIONAL_COMPILATION@2-2",
-		"09-unsupported-syntax/INVCHECK.sqlrpgle":              "SYNTAX_ERROR@16-16 SYNTAX_ERROR@21-21",
+		"09-unsupported-syntax/INVCHECK.sqlrpgle":              "UNSUPPORTED_SYNTAX@7-7 SYNTAX_ERROR@16-16 SYNTAX_ERROR@21-21",
 		"09-unsupported-syntax/NOENDPRC.rpgle":                 "SYNTAX_ERROR@10-10",
 		"09-unsupported-syntax/PAYROLL.rpgle":                  "UNSUPPORTED_SYNTAX@2-4",
 	}

@@ -18,6 +18,8 @@ const (
 	unsupportedEnumeration  = "Enumerations are not supported."
 	unsupportedNesting      = "Data structures nested deeper than 30 levels are not supported."
 	unsupportedOverload     = "Overloaded prototypes are not supported."
+	unsupportedFile         = "The file has a device or keyword that is not supported."
+	nativeFile              = "Record operations on this file are not analyzed."
 	unsupportedExternalName = "The external name has a form that is not supported."
 )
 
@@ -53,9 +55,8 @@ type parser struct {
 	references   []foundReference
 }
 
-// scopedStatement is an undamaged statement that is not a declaration, or a
-// declaration of a file. The next step of the parser looks for references in
-// these statements.
+// scopedStatement is an undamaged statement that is not a declaration. These
+// statements are searched for references.
 type scopedStatement struct {
 	statement
 	Scope []string // names of the enclosing declarations
@@ -151,6 +152,8 @@ func (p *parser) addRPG(s statement, problem []model.Diagnostic) (rest []lexer.T
 		return p.addVariable(s)
 	case "dcl-c":
 		return p.addConstant(s)
+	case "dcl-f":
+		return p.addFile(s)
 	case "dcl-ds":
 		return p.addDataStructure(s)
 	case "dcl-pr":
@@ -176,7 +179,7 @@ var limitedKeywords = map[string]bool{
 	"dcl-s": true, "dcl-c": true, "dcl-ds": true, "dcl-subf": true, "end-ds": true, "dcl-pr": true, "dcl-parm": true, "end-pr": true,
 }
 
-// keep stores a statement for the next step.
+// keep stores a statement that can contain references.
 func (p *parser) keep(s statement) {
 	if scope, known := p.scope(); known {
 		p.code = append(p.code, scopedStatement{statement: s, Scope: scope})

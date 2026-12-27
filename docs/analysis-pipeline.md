@@ -117,8 +117,8 @@ In both formats, conditional directives (`/if`, `/elseif`, `/else`, `/endif`, `/
 
 The parser returns a `ParsedUnit` with declarations, unresolved references and diagnostics. Three details matter for later stages:
 
-- In RPGLE, `name(x)` can be a call or an array element. The parser cannot always tell, because `name` may be declared in a copybook. It records a reference for every such name except built-in functions and operation codes, and stage 6 decides.
-- A `dcl-f` declaration becomes one or two table references, as described under [native files](#native-files).
+- In RPGLE, `name(x)` can be a call or an array element. The parser cannot always tell, because `name` may be declared in a copybook. It records a reference for every such name and stage 6 decides. Built-in functions, operation codes, operators and qualified subfields are [never calls](rpgle-parser.md#calls).
+- A `dcl-f` declaration becomes one or two table references, as described under [native files](#native-files). If a name is given by a variable or constant, the reference contains its name as a symbol, and stage 6 decides between a table and `DYNAMIC_FILE`.
 - Include directives are converted to file patterns:
 
 | Directive | Patterns |
@@ -130,7 +130,7 @@ The parser returns a `ParsedUnit` with declarations, unresolved references and d
 
 An argument that contains neither a comma nor `/` nor `.` is a member name. An argument without a comma but with `/` or `.` is a path.
 
-A path without a suffix is also tried with `.rpgle` and `.rpgleinc`. An absolute path is treated as relative to the project root.
+An argument in quotes is always a path. A path without a suffix is also tried with `.rpgle` and `.rpgleinc`, in this order and for each directory. Patterns that lead out of the project are left out. An absolute path is treated as relative to the project root.
 
 Patterns are matched ignoring case against all recognized files, **whether or not they could be parsed**. Files [skipped by the scanner](#1-discover-files) are not among them. A pattern that ends in `.*` matches only files in the same language as the including file.
 

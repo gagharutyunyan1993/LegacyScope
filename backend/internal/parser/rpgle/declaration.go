@@ -236,8 +236,13 @@ func closingParenthesis(tokens []lexer.Token, i int) int {
 // keywordsAfter returns the keywords that are allowed in the declaration that
 // starts with the given token.
 func keywordsAfter(first lexer.Token) map[string]bool {
-	if first.Kind == lexer.TokenKeyword && strings.EqualFold(first.Lexeme, "ctl-opt") {
-		return controlKeywords
+	if first.Kind == lexer.TokenKeyword {
+		switch strings.ToLower(first.Lexeme) {
+		case "ctl-opt":
+			return controlKeywords
+		case "dcl-f":
+			return fileKeywords
+		}
 	}
 	return declarationKeywords
 }

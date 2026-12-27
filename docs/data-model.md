@@ -376,14 +376,14 @@ One place in the code where the source entity depends on the target entity.
 | `WRITES` | DatabaseTable, DatabaseColumn | `INSERT` and its column list |
 | `UPDATES` | DatabaseTable, DatabaseColumn | `UPDATE` and the columns assigned in `SET` |
 | `DELETES` | DatabaseTable | `DELETE` |
-| `REFERENCES` | DatabaseTable, DatabaseColumn | Use without data access: columns in `WHERE`, `ON`, `GROUP BY`, `HAVING` or `ORDER BY`; a data structure declared with `extname`; a [native file](analysis-pipeline.md#native-files) declared with `dcl-f` |
+| `REFERENCES` | DatabaseTable, DatabaseColumn | Use without data access: columns in `WHERE`, `ON`, `GROUP BY`, `HAVING`, `ORDER BY` or `FOR UPDATE OF`; a data structure declared with `extname`; a [native file](analysis-pipeline.md#native-files) declared with `dcl-f` |
 | `INCLUDES` | SourceFile | `/copy`, `/include`, `EXEC SQL INCLUDE` |
 
 Relations and rules:
 
 - The source is the innermost entity that contains the code: the procedure, otherwise the program, otherwise the copybook file. This also applies to `INCLUDES`. If the name of a procedure cannot be read, its includes belong to the program or the copybook file.
 - The combination of `source`, `type`, `target` and `evidence` is unique. Two identical calls on one line are one dependency.
-- `allColumns` is `true` for `SELECT *`, for `INSERT` without a column list, for `extname` and for `dcl-f`. It is always `false` for targets other than tables.
+- `allColumns` is `true` for `SELECT *`, for `INSERT` without a column list, for `UPDATE ... SET ROW`, for `extname` and for `dcl-f`. It is always `false` for targets other than tables.
 - A dependency without a known target is not created. It becomes a [diagnostic](#diagnostic) instead.
 
 ```json

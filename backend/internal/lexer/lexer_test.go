@@ -97,6 +97,15 @@ func TestKeywords(t *testing.T) {
 		{"subtraction on a new line in a loop", "for i =\ndcl-s to 5; for i =\ndcl-s DOWNTO 5; for i = 1 to 5 by (\ndcl-s by 5);",
 			"IDENTIFIER=for IDENTIFIER=i EQUAL== IDENTIFIER=dcl MINUS=- IDENTIFIER=s IDENTIFIER=to NUMBER=5 SEMICOLON=; IDENTIFIER=for IDENTIFIER=i EQUAL== IDENTIFIER=dcl MINUS=- IDENTIFIER=s IDENTIFIER=DOWNTO NUMBER=5 SEMICOLON=; " +
 				"IDENTIFIER=for IDENTIFIER=i EQUAL== NUMBER=1 IDENTIFIER=to NUMBER=5 IDENTIFIER=by LPAREN=( IDENTIFIER=dcl MINUS=- IDENTIFIER=s IDENTIFIER=by NUMBER=5 RPAREN=) SEMICOLON=;", ""},
+		{"name on a later line", "x =\nDcl-S // a\n\n  // b\n  y ind;", "IDENTIFIER=x EQUAL== KEYWORD=Dcl-S IDENTIFIER=y IDENTIFIER=ind SEMICOLON=;", ""},
+		{"subtraction before a line with an operator", "x =\n    dcl-s\n    + tax;", "IDENTIFIER=x EQUAL== IDENTIFIER=dcl MINUS=- IDENTIFIER=s PLUS=+ IDENTIFIER=tax SEMICOLON=;", ""},
+		{"subtraction before a line with an asterisk", "x =\ndcl-s // a\n\n* y;", "IDENTIFIER=x EQUAL== IDENTIFIER=dcl MINUS=- IDENTIFIER=s MULTIPLY=* IDENTIFIER=y SEMICOLON=;", ""},
+		{"subtraction before a line with a word", "if x =\ndcl-s\nand y >\ndcl-s // a\nOR z;", "IDENTIFIER=if IDENTIFIER=x EQUAL== IDENTIFIER=dcl MINUS=- IDENTIFIER=s IDENTIFIER=and IDENTIFIER=y GREATER=> IDENTIFIER=dcl MINUS=- IDENTIFIER=s IDENTIFIER=OR IDENTIFIER=z SEMICOLON=;", ""},
+		{"subtraction before a line with the end of a loop", "for i =\ndcl-s\n\nto 5;", "IDENTIFIER=for IDENTIFIER=i EQUAL== IDENTIFIER=dcl MINUS=- IDENTIFIER=s IDENTIFIER=to NUMBER=5 SEMICOLON=;", ""},
+		{"subtraction in arguments", "f(dcl-s : on-error);\nf(\ndcl-s\n: on-error\n);", "IDENTIFIER=f LPAREN=( IDENTIFIER=dcl MINUS=- IDENTIFIER=s COLON=: IDENTIFIER=on MINUS=- IDENTIFIER=error RPAREN=) SEMICOLON=; " +
+			"IDENTIFIER=f LPAREN=( IDENTIFIER=dcl MINUS=- IDENTIFIER=s COLON=: IDENTIFIER=on MINUS=- IDENTIFIER=error RPAREN=) SEMICOLON=;", ""},
+		{"subtraction before a line that starts with the end of a declaration", "x =\ndcl-ds\nend-ds;", "IDENTIFIER=x EQUAL== IDENTIFIER=dcl MINUS=- IDENTIFIER=ds KEYWORD=end-ds SEMICOLON=;", ""},
+		{"subtraction on the same line and a name on the next one", "x = dcl-s\ny;", "IDENTIFIER=x EQUAL== IDENTIFIER=dcl MINUS=- IDENTIFIER=s IDENTIFIER=y SEMICOLON=;", ""},
 		{"subtraction on the same line", "x = dcl-s y;", "IDENTIFIER=x EQUAL== IDENTIFIER=dcl MINUS=- IDENTIFIER=s IDENTIFIER=y SEMICOLON=;", ""},
 		{"end of a declaration after an operator", "x = a +\nend-ds b;", "IDENTIFIER=x EQUAL== IDENTIFIER=a PLUS=+ IDENTIFIER=end MINUS=- IDENTIFIER=ds IDENTIFIER=b SEMICOLON=;", ""},
 		{"end on the line of the declaration", "dcl-pi *n end-pi;", "KEYWORD=dcl-pi SPECIAL_VALUE=*n KEYWORD=end-pi SEMICOLON=;", ""},

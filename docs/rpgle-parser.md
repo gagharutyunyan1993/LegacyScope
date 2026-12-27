@@ -108,4 +108,7 @@ The last rule has two exceptions, because these lines clearly continue the damag
 - **A missing semicolon is not always noticed.** `x = 1` followed by the line `y = 2;` becomes one statement without a diagnostic, because names can follow each other in valid statements, such as `dsply text reply;`. Later steps know the form of each statement and have to report it.
 - **Conditional branches with their own parentheses.** If two branches of one statement each contain its closing parenthesis, the statement gets a `SYNTAX_ERROR` although it is valid.
 - **Lost end of a literal.** If a damaged literal is followed by a line that looks like a statement but is not one, such as `dim(5);`, this line becomes a statement.
-- **Damage before a declaration without a name.** After an operator or an opening parenthesis, a line such as `dcl-ds *n;` can also be the rest of an expression, so the lexer reads the hyphen as a minus. It then belongs to the statement before it. Declarations with a name are always recognized at the start of a line.
+- **Damage directly before a declaration.** After an operator or an opening parenthesis, as in `x =`, a line that starts with `dcl-*` can also be a subtraction. It is recognized as a declaration if a name follows, on the same line or after blank lines and comments. Otherwise it belongs to the statement before it, possibly without a diagnostic. This concerns:
+  - declarations without a name, such as `dcl-ds *n;`
+  - the names `and`, `or`, `to`, `downto` and `by`, in any case, because these words can follow a subtraction
+  - a directive between the keyword and the name

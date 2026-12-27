@@ -1,6 +1,7 @@
 package rpgle
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -54,6 +55,84 @@ func TestMissingSemicolon(t *testing.T) {
 	})
 }
 
+// The name of a declaration can stand on a later line than its keyword. The
+// declaration must not be lost if the statement before it is damaged.
+func TestDeclarationWithItsNameOnAnotherLine(t *testing.T) {
+	damages := []struct{ text, tokens, problem string }{
+		{"x =", "x =", noSemicolon},
+		{"x = a +", "x = a +", noSemicolon},
+		{"x = f(", "x = f (", noParenthesis},
+	}
+	declarations := []struct{ keyword, rest, tokens string }{
+		{"dcl-s", "customerId int(10);", "customerId int ( 10 ) ;"},
+		{"DCL-C", "MAX_ITEMS 10;", "MAX_ITEMS 10 ;"},
+		{"dcl-ds", "customer qualified;", "customer qualified ;"},
+		{"Dcl-Pr", "notify extpgm('SEND');", "notify extpgm ( 'SEND' ) ;"},
+		{"dcl-proc", "processOrder;", "processOrder ;"},
+		{"dcl-f", "ORDERS;", "ORDERS ;"},
+	}
+	layouts := []struct {
+		between string
+		lines   int
+	}{
+		{"\n", 1}, {" // it's; dcl-s\n", 1}, {"\n\n \n", 3}, {"\n// a comment;\n", 2}, {" // a\n\n  // b = 'c\n\n", 4},
+	}
+	for _, indent := range []string{"", "       "} { // fully free and column-limited
+		for _, damage := range damages {
+			for _, declaration := range declarations {
+				for _, layout := range layouts {
+					text := freeLine + damage.text + "\n" + declaration.keyword + layout.between + "  " + declaration.rest + "\n\nrealCall();"
+					first := "DIRECTIVE@1-1 **FREE\n"
+					if indent != "" {
+						text = "      * comment\n" + indent + strings.ReplaceAll(strings.TrimPrefix(text, freeLine), "\n", "\n"+indent)
+						first = ""
+					}
+					source := lexer.Tokenize(text)
+					statements, diagnostics := split("a.rpgle", source)
+					checkInvariants(t, text, source, statements, diagnostics)
+					last := 3 + layout.lines
+					want := fmt.Sprintf("%sINVALID@2-2 %s\nRPG@3-%d %s %s\nRPG@%d-%d realCall ( ) ;", first, damage.tokens, last, declaration.keyword, declaration.tokens, last+2, last+2)
+					if got := describeAll(statements); got != want {
+						t.Errorf("source\n%s\ngot\n%s\nwant\n%s", text, got, want)
+					}
+					if got, want := describeDiagnostics(diagnostics), "SYNTAX_ERROR@2-2 "+damage.problem; got != want {
+						t.Errorf("source\n%s\ngot diagnostics\n%s\nwant\n%s", text, got, want)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestDeclarationNamesOnAnotherLine(t *testing.T) {
+	const damaged = "SYNTAX_ERROR@2-2 " + noSemicolon
+	checkFree(t, []splitCase{
+		{"procedure with its body", "x =\ndcl-proc\n    processOrder;\n\nrealCall();\n\nend-proc;",
+			[]string{"INVALID@2-2 x =", "RPG@3-4 dcl-proc processOrder ;", "RPG@6-6 realCall ( ) ;", "RPG@8-8 end-proc ;"}, []string{damaged}},
+		{"prototype with its end", "x =\ndcl-pr\n    notify extpgm('SEND');\nend-pr;",
+			[]string{"INVALID@2-2 x =", "RPG@3-4 dcl-pr notify extpgm ( 'SEND' ) ;", "RPG@5-5 end-pr ;"}, []string{damaged}},
+		{"continued name", "x =\nDCL-S\ncustomer...\nId int(10);", []string{"INVALID@2-2 x =", "RPG@3-5 DCL-S customer...\nId int ( 10 ) ;"}, []string{damaged}},
+		{"several damaged statements", "x =\ndcl-s\na\ndcl-s\nb ind;", []string{"INVALID@2-2 x =", "INVALID@3-4 dcl-s a", "RPG@5-6 dcl-s b ind ;"},
+			[]string{damaged, "SYNTAX_ERROR@3-4 " + noSemicolon}},
+
+		// What is behind the keyword is never lost, even if it is not a name.
+		{"end of the text", "x =\ndcl-s\n\n// a", []string{"INVALID@2-3 x = dcl - s"}, []string{"SYNTAX_ERROR@2-3 " + noSemicolon}},
+		{"semicolon", "x =\ndcl-s\n;\ny = 1;", []string{"RPG@2-4 x = dcl - s ;", "RPG@5-5 y = 1 ;"}, nil},
+		{"directive", "x =\ndcl-s\n/copy A\n;\ny = 1;", []string{"RPG@2-5 x = dcl - s ;", "DIRECTIVE@4-4 /copy A", "RPG@6-6 y = 1 ;"}, nil},
+		{"compile-time data", "x =\ndcl-s\n**CTDATA\na int(10);", []string{"INVALID@2-3 x = dcl - s", "DIRECTIVE@4-4 **CTDATA"}, []string{"SYNTAX_ERROR@2-3 " + noSemicolon}},
+		{"SQL", "x =\ndcl-s\nexec sql commit;", []string{"INVALID@2-3 x = dcl - s", "SQL@4-4 exec sql commit;"}, []string{"SYNTAX_ERROR@2-3 " + noSemicolon}},
+		{"another declaration", "x =\ndcl-s\ndcl-c A 1;", []string{"INVALID@2-3 x = dcl - s", "RPG@4-4 dcl-c A 1 ;"}, []string{"SYNTAX_ERROR@2-3 " + noSemicolon}},
+		{"another declaration with its name on the next line", "x =\ndcl-s\n\ndcl-c\nA 1;", []string{"INVALID@2-3 x = dcl - s", "RPG@5-6 dcl-c A 1 ;"}, []string{"SYNTAX_ERROR@2-3 " + noSemicolon}},
+	})
+	checkSplit(t, []splitCase{
+		{"fixed-format line", "       x =\n       dcl-s\n     D a\n       y ind;", []string{"INVALID@1-2 x = dcl - s", "FIXED@3-3 D a", "RPG@4-4 y ind ;"},
+			[]string{"SYNTAX_ERROR@1-2 " + noSemicolon, "UNSUPPORTED_SYNTAX@3-3 Fixed-format code is not supported."}},
+		{"directive in a column-limited source", "       x =\n       dcl-s\n      /copy A\n       ;", []string{"RPG@1-4 x = dcl - s ;", "DIRECTIVE@3-3 /copy A"}, nil},
+		{"ignored columns", "       x =\n       dcl-s" + strings.Repeat(" ", 68) + "ignored\nabcde    y ind;", []string{"INVALID@1-1 x =", "RPG@2-3 dcl-s y ind ;"},
+			[]string{"SYNTAX_ERROR@1-1 " + noSemicolon}},
+	})
+}
+
 func TestUnterminatedLiterals(t *testing.T) {
 	const damaged = "SYNTAX_ERROR@2-2 " + noQuote
 	checkFree(t, []splitCase{
@@ -104,7 +183,7 @@ func TestDamagedSQL(t *testing.T) {
 func TestDamagedCodeIsFast(t *testing.T) {
 	const size = 1 << 19
 	for _, code := range []string{
-		"f('a\n", "f('a\nb ", "f('a\n: b\n", "x = 'a\nand b\n", "(", ")", "? ", "'a\n", "f('a\n/copy B\n", "f('a\n?\n", "dcl-s a\n", "x = a\n/copy B\n", "/copy B\n", "a ", ";",
+		"f('a\n", "f('a\nb ", "f('a\n: b\n", "x = 'a\nand b\n", "(", ")", "? ", "'a\n", "f('a\n/copy B\n", "f('a\n?\n", "dcl-s a\n", "x = a\n/copy B\n", "x =\ndcl-s\n", "x =\ndcl-s\n\n\n\n// a\n", "x =\ndcl-s\n\n// a\ny ind;\n", "/copy B\n", "a ", ";",
 	} {
 		source := lexer.Tokenize(freeLine + strings.Repeat(code, size/len(code)))
 		start := time.Now()

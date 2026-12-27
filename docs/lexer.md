@@ -70,7 +70,7 @@ Only words with a hyphen are keywords, because without a rule they would look li
 | Declarations | `ctl-opt`, `dcl-s`, `dcl-c`, `dcl-ds`, `dcl-pr`, `dcl-pi`, `dcl-f`, `dcl-proc`, `dcl-subf`, `dcl-parm`, `dcl-enum`, `end-ds`, `end-pr`, `end-pi`, `end-proc`, `end-enum` |
 | Operation codes | `on-error`, `on-excp`, `on-exit`, `eval-corr`, `for-each`, `data-into`, `data-gen`, `xml-into`, `xml-sax`, `snd-msg` |
 
-They are recognized where a statement starts, at the start of a line if the statement before has no semicolon, and, for `end-*`, at the end of a declaration such as `dcl-pi *n end-pi;`. After an operator or an opening parenthesis, only a `dcl-*` word that is followed by a name shows that a new statement starts. Everywhere else, as in `x = end-ds;`, the result is a subtraction.
+They are recognized where a statement starts, at the start of a line if the statement before has no semicolon, and, for `end-*`, at the end of a declaration such as `dcl-pi *n end-pi;`. After an operator or an opening parenthesis, only a `dcl-*` word at the start of a line that is followed by a name shows that a new statement starts. The name can also stand on a later line, after blank lines and comments. The words `and`, `or`, `to`, `downto` and `by` are not taken for names here, because they can follow a subtraction. Everywhere else, as in `x = end-ds;`, the result is a subtraction.
 
 ### Special values
 

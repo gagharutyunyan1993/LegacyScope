@@ -172,7 +172,7 @@ func TestDamagedCodeIsFast(t *testing.T) {
 	const size = 1 << 19
 	for _, code := range []string{
 		"exec sql /* ; ", "exec sql /*;\n", "/*", "/* /* */ ", "'/*' */* ", "/* */* ", "*/*", "//*\n", "/*/", "exec sql '/*' */* ;\n",
-		"a...\n", "a...\n\n\n\n;\n", "a...\n// b\n", "'a+\n", "'a+\n\n\n", "'a-\n// b'\n", "'a+\nb'c\n", "?%", "?*a",
+		"a...\n", "a...\n\n\n\n;\n", "a...\n// b\n", "'a+\n", "'a+\n\n\n", "'a-\n// b'\n", "'a+\nb'c\n", "?%", "?*a", "x =\ndcl-s\n\n\n\n", "x =\ndcl-s // a\n// b\n// c\n", "x =\ndcl-s\n\n// a\ny ",
 	} {
 		source := freeLine + "exec sql " + strings.Repeat(code, size/len(code))
 		if !strings.Contains(code, "/*") {

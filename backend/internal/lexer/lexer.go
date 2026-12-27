@@ -256,16 +256,22 @@ func isDeclarationStart(text string) bool {
 	return keywordLength(text) > 0 && (hasPrefixFold(text, "dcl-") || hasPrefixFold(text, "end-"))
 }
 
-// isNamedDeclaration reports whether text starts with a dcl keyword and a name.
-// The keyword is then never a subtraction, because only an operator could
-// follow that: dcl-s total int(10);
-func isNamedDeclaration(text string) bool {
-	if !hasPrefixFold(text, "dcl-") {
+// startsNamedDeclaration reports whether a dcl keyword and a name start here,
+// as in "dcl-s total int(10);". The keyword is then never a subtraction,
+// because only an operator could follow that. The name can stand on the next
+// line that contains code.
+func (l *lexer) startsNamedDeclaration() bool {
+	if !hasPrefixFold(l.rest(), "dcl-") {
 		return false
 	}
-	text = trimLeft(text[keywordLength(text):])
-	name := text[:identifierLength(text)]
-	switch strings.ToLower(name) {
+	saved := l.cursor
+	defer func() { l.cursor = saved }()
+	l.advance(keywordLength(l.rest()))
+	if isBlankOrComment(l.rest()) && (!l.continueText() || l.startsStatement()) {
+		return false
+	}
+	text := trimLeft(l.rest())
+	switch strings.ToLower(text[:identifierLength(text)]) {
 	case "", "and", "or", "to", "downto", "by":
 		return false
 	}
@@ -279,7 +285,7 @@ func (l *lexer) expectsKeyword(text string) bool {
 	if !ok {
 		return true
 	}
-	if l.damagedBefore() || previous.End.Line < l.pos.Line && isNamedDeclaration(text) {
+	if l.damagedBefore() || previous.End.Line < l.pos.Line && l.startsNamedDeclaration() {
 		return true
 	}
 	if !endsOperand(previous) {

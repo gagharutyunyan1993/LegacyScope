@@ -9,6 +9,7 @@ func TestStrings(t *testing.T) {
 		"'Größe 注文 😀'", "'\"'", "'/copy X'", "'exec sql'",
 		"X'F1F2'", "x'00'", "D'2025-01-31'", "T'10.30.00'", "Z'2025-01-31-10.30.00'", "U'0041'", "G'ab'",
 		"'continued +\n   text'", "'continued -  \n text'", "'three +\n lines -\nlong'",
+		"'alpha+\n  // comment\n  beta'", "'alpha-\n\n// it''s; +\n\nbeta +\n // two\n gamma'", "'a+\n/copy b'", "'a +\ndcl-s b'", "'a +\nit''s +\nb'", "'a+\n b;+\n dcl-s c+\n d'",
 	} {
 		tests = append(tests, lexCase{literal, "a = " + literal + ";", "IDENTIFIER=a EQUAL== STRING=" + literal + " SEMICOLON=;", ""})
 	}
@@ -33,6 +34,16 @@ func TestUnterminatedStrings(t *testing.T) {
 		{"only a quote", "x = ';", "IDENTIFIER=x EQUAL== INVALID=' SEMICOLON=;", "UNTERMINATED_STRING@2:5-2:6"},
 		{"with a prefix", "x = d'2025;", "IDENTIFIER=x EQUAL== INVALID=d'2025 SEMICOLON=;", "UNTERMINATED_STRING@2:5-2:11"},
 		{"continuation without an end", "x = 'a +\n b;" + next, "IDENTIFIER=x EQUAL== INVALID='a + IDENTIFIER=b SEMICOLON=; " + nextTokens, "UNTERMINATED_STRING@2:5-2:9"},
+		{"operator directly after a continued literal", "if x = 'a +\nb'and y = 'c +\nd'OR z;",
+			"IDENTIFIER=if IDENTIFIER=x EQUAL== STRING='a +\nb' IDENTIFIER=and IDENTIFIER=y EQUAL== STRING='c +\nd' IDENTIFIER=OR IDENTIFIER=z SEMICOLON=;", ""},
+		{"name directly after a literal", "x = 'a'b;", "IDENTIFIER=x EQUAL== STRING='a' IDENTIFIER=b SEMICOLON=;", ""},
+		{"special value on the next line", "x = 'a\n*inlr = *on;", "IDENTIFIER=x EQUAL== INVALID='a SPECIAL_VALUE=*inlr EQUAL== SPECIAL_VALUE=*on SEMICOLON=;", "UNTERMINATED_STRING@2:5-2:7"},
+		{"operation code on the next line", "x = 'a\nreturn *on;", "IDENTIFIER=x EQUAL== INVALID='a IDENTIFIER=return SPECIAL_VALUE=*on SEMICOLON=;", "UNTERMINATED_STRING@2:5-2:7"},
+		{"only comments after a continuation", "x = 'a +\n\n// b'\n", "IDENTIFIER=x EQUAL== INVALID='a +", "UNTERMINATED_STRING@2:5-2:9"},
+		{"declaration after a continuation", "x = 'a +\n\ndcl-s b char(1) inz(' ');", "IDENTIFIER=x EQUAL== INVALID='a + KEYWORD=dcl-s IDENTIFIER=b IDENTIFIER=char LPAREN=( NUMBER=1 RPAREN=) IDENTIFIER=inz LPAREN=( STRING=' ' RPAREN=) SEMICOLON=;", "UNTERMINATED_STRING@2:5-2:9"},
+		{"assignment after a continuation", "x = 'a +\n// b\ny = 'c';", "IDENTIFIER=x EQUAL== INVALID='a + IDENTIFIER=y EQUAL== STRING='c' SEMICOLON=;", "UNTERMINATED_STRING@2:5-2:9"},
+		{"call after a continuation", "x = 'a -\nf('1' : 'b');", "IDENTIFIER=x EQUAL== INVALID='a - IDENTIFIER=f LPAREN=( STRING='1' COLON=: STRING='b' RPAREN=) SEMICOLON=;", "UNTERMINATED_STRING@2:5-2:9"},
+		{"SQL after a continuation", "x = 'a +\nexec sql delete from T where A = ' ';", "IDENTIFIER=x EQUAL== INVALID='a + SQL_BLOCK=exec sql delete from T where A = ' ';", "UNTERMINATED_STRING@2:5-2:9"},
 		{"continuation at the end of the text", "x = 'a +", "IDENTIFIER=x EQUAL== INVALID='a +", "UNTERMINATED_STRING@2:5-2:9"},
 		{"several", "a = 'x;\nb = 'y;", "IDENTIFIER=a EQUAL== INVALID='x SEMICOLON=; IDENTIFIER=b EQUAL== INVALID='y SEMICOLON=;", "UNTERMINATED_STRING@2:5-2:7 UNTERMINATED_STRING@3:5-3:7"},
 	})

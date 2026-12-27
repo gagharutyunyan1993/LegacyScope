@@ -83,7 +83,26 @@ An asterisk that is followed directly by a name is a special value if an operand
 
 ### Continued text
 
-A literal continues on the next line after `+` or `-` at the end of a line, and a name after `...`. This follows the [continuation rules](https://www.ibm.com/docs/en/ssw_ibm_i_73/rzasd/cont.htm) of RPGLE. The result is one token whose lexeme contains the line break. After `+`, leading blanks of the next line are not part of the value.
+A literal continues on a later line after `+` or `-` at the end of a line, and a name after `...`. This follows the [continuation rules](https://www.ibm.com/docs/en/i/7.5.0?topic=entries-continuation-rules) of RPGLE. Only blank lines and comments can stand between the two parts.
+
+The result is one token whose lexeme contains everything from the first part to the last one, including line breaks, blank lines and comments. To get the value, the parser removes them. After `+`, the value goes on with the first nonblank character of the line, and after `-` with its first character. In a column-limited source, that is column 8.
+
+IBM does not say what `//` at the start of a line means between two parts of a literal. These rules apply in both formats:
+
+| Text | Result |
+|---|---|
+| `//` as the first text of a line between the parts | Comment, because comment lines are allowed there |
+| `//` after other text of the literal, as in `'abc // def +` | Part of the literal, as [documented](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/freestmt.htm) |
+| `//` after `...` | Comment |
+
+A continuation is damaged if no line with code follows. The text before it is then handled as if it had no continuation: a literal is [unterminated](#errors), and the dots after a name become `DOT` tokens. It is also damaged in these cases, so that the statement on the next line is not lost:
+
+| Next line | Applies to |
+|---|---|
+| Fixed-format line or compile-time data | Names and literals |
+| Directive | Names, and in column-limited sources also literals |
+| Starts with `EXEC SQL`, `dcl-*` or `end-*` | Names. Literals only if the line contains complete pairs of quotes |
+| The closing quote is directly followed by a name or digit, as in `y = 'c';` | RPGLE literals. The words `and` and `or` are allowed there |
 
 ## Source formats
 
@@ -120,20 +139,20 @@ A comment after a directive is not part of the token if there is a blank before 
 
 | Element | Rule |
 |---|---|
-| Literal in `'` | A doubled quote stands for the quote itself. Continues on the next line only after `+` |
-| Delimited name in `"` | The same, but it never continues on the next line |
+| Literal in `'` | A doubled quote stands for the quote itself. [Continues](#continued-text) only after `+` |
+| Delimited name in `"` | The same, but it never continues |
 | Comment `--` or `//` | Up to the end of the line |
-| Comment `/* */` | Can span lines |
+| Comment `/* */` | Can span lines and contain other such comments. It ends when all of them have ended. Quotes, `--` and `//` have no meaning in it |
 
-These are the IBM rules for [continuation](https://www.ibm.com/docs/en/ssw_ibm_i_73/rzajp/rzajpcontinuationirpg.htm) and [comments](https://www.ibm.com/docs/en/ssw_ibm_i_73/rzajp/rzajpcommentsirpg.htm) in embedded SQL. The content of the block, including comments and host variables, is left to the SQL parser.
+These are the IBM rules for [continuation](https://www.ibm.com/docs/en/ssw_ibm_i_73/rzajp/rzajpcontinuationirpg.htm) and [comments](https://www.ibm.com/docs/en/ssw_ibm_i_73/rzajp/rzajpcommentsirpg.htm) in embedded SQL. That comments can be nested is stated in the [SQL reference](https://www.ibm.com/docs/en/i/7.5.0?topic=statements-sql-comments). The content of the block, including comments and host variables, is left to the SQL parser.
 
 ## Errors
 
 | Code | Position | Recovery |
 |---|---|---|
-| `UNEXPECTED_CHARACTER` | Group of neighboring characters that cannot start a token | `INVALID` token, then the next character |
+| `UNEXPECTED_CHARACTER` | Group of neighboring characters that cannot start a token | `INVALID` token. It ends before a blank or the next valid token, such as `%trim` in `?%trim(name)` |
 | `UNTERMINATED_STRING` | From the start of the literal to the end of the line, in RPGLE code without a semicolon at the very end | In RPGLE code, this text becomes an `INVALID` token. In SQL, the quote is ignored, so the next semicolon ends the block |
-| `UNTERMINATED_COMMENT` | `/*` | The characters are ignored, so the next semicolon ends the block |
+| `UNTERMINATED_COMMENT` | `/*` without its own `*/`; one error for each | The characters are ignored, so the next semicolon ends the block |
 | `UNTERMINATED_SQL` | The whole block | The block ends at the end of the text, or before a line that starts with `EXEC SQL`, `dcl-*` or `end-*`, a fixed-format line, a directive in a column-limited source, or compile-time data |
 
 Errors are not diagnostics yet: the parser turns them into `SYNTAX_ERROR`, one for each damaged statement. If an `INVALID` literal is not followed by a semicolon on its line, the statement ends there, and the parser continues with the next line.
@@ -144,7 +163,15 @@ Unbalanced parentheses and missing `end-proc` are not lexical errors. The parser
 
 - After an operand, an asterisk is read as a multiplication, except in the cases listed above. In rare statements such as `dsply text *ext reply;` this is wrong. It does not affect dependencies.
 - `if(a) *rate` is read as an operation extender followed by a special value. With a blank after `if`, it is a multiplication.
-- Block comments in SQL are not nested. We could not confirm whether Db2 for i allows it.
 - An SQL statement without a semicolon is noticed only at one of the places listed above. Otherwise it extends to the next semicolon, together with the statement in between.
+- In a fully free source, a directive does not end such an SQL statement, because a line that starts with `/` can continue a division. In this example, `/copy` becomes part of the first block, which ends before the second `exec sql`:
+
+  ```rpgle
+  exec sql select A from T
+  /copy copybooks/invoice.rpgleinc
+  exec sql commit;
+  ```
+- If the second part of a continued name is missing, the first word of the next statement is taken for it. The text does not show the difference.
+- A damaged literal is not always noticed at its own line. In `x = 'a +` followed by `y = '*';`, the literal ends at the first quote of the second line.
 - Names are accepted more generously than by the compiler, because sources converted from national code pages contain other characters in place of `$`, `#` and `@`.
 - In column-limited sources, columns are counted in characters. Shift characters of double-byte text, which take up a column on IBM i, are not in the converted file.

@@ -1,6 +1,7 @@
 package lexer
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -41,23 +42,32 @@ func TestCompileTimeData(t *testing.T) {
 func TestSQLBlocks(t *testing.T) {
 	var tests []lexCase
 	for name, sql := range map[string]string{
-		"one line":                         "exec sql commit;",
-		"example of the task":              "exec sql\n  select NAME, CREDIT_LIMIT\n    into :customerName, :creditLimit\n    from CUSTOMERS\n    where CUSTOMER_ID = :customerId;",
-		"case and spaces":                  "EXEC  \t Sql\n\n  commit ;",
-		"semicolon in a literal":           "exec sql SELECT 'A;B' FROM CUSTOMERS;",
-		"semicolon in a delimited name":    `exec sql SELECT "NET;TOTAL" FROM "SALES.ORDERS";`,
-		"doubled quotes":                   `exec sql SELECT 'it''s; ' , "a"";b" FROM T;`,
-		"quotes in quotes":                 `exec sql SELECT '"' , "'" , '--;' , '/*;' FROM T;`,
-		"line comment":                     "exec sql select A -- don't; \"\n  from T;",
-		"line comment without a space":     "exec sql select A--;\n  from T;",
-		"RPG comment":                      "exec sql select A // don't; stop\n  // second;\n  from T;",
-		"block comment":                    "exec sql select /* don't; */ A from T;",
-		"block comment over several lines": "exec sql select /* one;\n ' two; \" -- \n exec sql\n three */ A from T;",
-		"minus and division":               "exec sql set :a = :b - 1 / 2;",
-		"continued literal":                "exec sql select 'a; +\n   b;' from T;",
-		"lines that look like code":        "exec sql select A\n/ B,\n/copy ,\n dcl , end from T;",
-		"Unicode":                          "exec sql select 'é;' as Größe from 注文;",
-		"no statement":                     "exec sql;",
+		"one line":                          "exec sql commit;",
+		"example of the task":               "exec sql\n  select NAME, CREDIT_LIMIT\n    into :customerName, :creditLimit\n    from CUSTOMERS\n    where CUSTOMER_ID = :customerId;",
+		"case and spaces":                   "EXEC  \t Sql\n\n  commit ;",
+		"semicolon in a literal":            "exec sql SELECT 'A;B' FROM CUSTOMERS;",
+		"semicolon in a delimited name":     `exec sql SELECT "NET;TOTAL" FROM "SALES.ORDERS";`,
+		"doubled quotes":                    `exec sql SELECT 'it''s; ' , "a"";b" FROM T;`,
+		"quotes in quotes":                  `exec sql SELECT '"' , "'" , '--;' , '/*;' FROM T;`,
+		"line comment":                      "exec sql select A -- don't; \"\n  from T;",
+		"line comment without a space":      "exec sql select A--;\n  from T;",
+		"RPG comment":                       "exec sql select A // don't; stop\n  // second;\n  from T;",
+		"block comment":                     "exec sql select /* don't; */ A from T;",
+		"block comment over several lines":  "exec sql select /* one;\n ' two; \" -- \n exec sql\n three */ A from T;",
+		"nested comments":                   "exec sql\n  select\n    /* outer\n       /* inner */\n       ; fakeCall();\n    */\n    NAME into :customerName\n  from CUSTOMERS;",
+		"comments nested three levels":      "exec sql select /*;/*;/*;*/;*/;*/ A from T;",
+		"neighboring nested comments":       "exec sql select /* /* a; */ b; /* c; */ d; */ A /*;*/ from T;",
+		"quotes and hyphens in a comment":   "exec sql select /* ' -- /* \" // */ ; */ A from T;",
+		"asterisk after a nested comment":   "exec sql select /* /* */* ; */ A from T;",
+		"comment without content":           "exec sql select /**/ A /*/ ; */ from T;",
+		"continued literal before a word":   "exec sql select 'a +\n b;'from T;",
+		"literal continued after a comment": "exec sql select 'a +\n  // it's;\n\n b;' from T;",
+		"multiplication before a comment":   "exec sql select A */* ; */ B from T;",
+		"minus and division":                "exec sql set :a = :b - 1 / 2;",
+		"continued literal":                 "exec sql select 'a; +\n   b;' from T;",
+		"lines that look like code":         "exec sql select A\n/ B,\n/copy ,\n dcl , end from T;",
+		"Unicode":                           "exec sql select 'é;' as Größe from 注文;",
+		"no statement":                      "exec sql;",
 	} {
 		tests = append(tests, lexCase{name, sql + "\nx = 1;", "SQL_BLOCK=" + sql + " IDENTIFIER=x EQUAL== NUMBER=1 SEMICOLON=;", ""})
 	}
@@ -84,22 +94,56 @@ func TestDamagedSQL(t *testing.T) {
 		{"literal continued with a hyphen", "exec sql select 'x -\ny' from T;", "SQL_BLOCK=exec sql select 'x -\ny' from T;", "UNTERMINATED_STRING@2:17-2:21 UNTERMINATED_STRING@3:2-3:11"},
 		{"delimited name", "exec sql select \"x +\n\" from T;", "SQL_BLOCK=exec sql select \"x +\n\" from T;", "UNTERMINATED_STRING@2:17-2:21 UNTERMINATED_STRING@3:1-3:10"},
 		{"block comment", "exec sql select /* A from T;\nexec sql /* B;\nx;", "SQL_BLOCK=exec sql select /* A from T; SQL_BLOCK=exec sql /* B; IDENTIFIER=x SEMICOLON=;", "UNTERMINATED_COMMENT@2:17-2:19 UNTERMINATED_COMMENT@3:10-3:12"},
+		{"outer comment", "exec sql select /* A /* B; */ from T;\nx;", "SQL_BLOCK=exec sql select /* A /* B; */ from T; IDENTIFIER=x SEMICOLON=;", "UNTERMINATED_COMMENT@2:17-2:19"},
+		{"outer comment before a valid block", "exec sql /* A;\nexec sql /* ; /* ; */ */ commit;", "SQL_BLOCK=exec sql /* A; SQL_BLOCK=exec sql /* ; /* ; */ */ commit;", "UNTERMINATED_COMMENT@2:10-2:12"},
+		{"two of three comments", "exec sql /* A /* B /* C; */ D;", "SQL_BLOCK=exec sql /* A /* B /* C; */ D;", "UNTERMINATED_COMMENT@2:10-2:12 UNTERMINATED_COMMENT@2:15-2:17"},
+		{"directive after a missing semicolon", "exec sql select A from T\n/copy copybooks/invoice.rpgleinc\nexec sql commit;",
+			"SQL_BLOCK=exec sql select A from T\n/copy copybooks/invoice.rpgleinc SQL_BLOCK=exec sql commit;", "UNTERMINATED_SQL@2:1-3:33"},
 		{"block comment and no semicolon", "exec sql select /* A", "SQL_BLOCK=exec sql select /* A", "UNTERMINATED_SQL@2:1-2:21 UNTERMINATED_COMMENT@2:17-2:19"},
 	})
 }
 
-// Every unfinished comment must not search the rest of the text again. The
-// limit is far above the normal time of a few milliseconds.
-func TestManyDamagedCommentsAreFast(t *testing.T) {
-	for _, code := range []string{"exec sql /* ; ", "exec sql /*;\n"} {
-		source := freeLine + strings.Repeat(code, (1<<19)/len(code))
-		start := time.Now()
-		result := Tokenize(source)
-		if took := time.Since(start); took > 2*time.Second {
-			t.Errorf("%q: 512 KB took %v", code, took)
+// SQL comments can be nested to any depth.
+func TestDeeplyNestedComments(t *testing.T) {
+	for _, depth := range []int{1, 2, 3, 1000} {
+		open, end := strings.Repeat("/* ; ' ", depth), strings.Repeat("*/ ; ", depth-1)
+		block := "exec sql select " + open + end + "*/ A from T;"
+		checkFree(t, []lexCase{
+			{fmt.Sprint(depth, " levels"), block + " x;", "SQL_BLOCK=" + block + " IDENTIFIER=x SEMICOLON=;", ""},
+			{fmt.Sprint(depth, " levels in lines"), strings.ReplaceAll(block, " ; ", "\n;\n") + " x;", "SQL_BLOCK=" + strings.ReplaceAll(block, " ; ", "\n;\n") + " IDENTIFIER=x SEMICOLON=;", ""},
+		})
+	}
+}
+
+// Comments without an end must not affect valid ones far behind them.
+func TestValidCommentAfterManyDamagedOnes(t *testing.T) {
+	const last = "exec sql /* ; */ commit;"
+	padding := strings.Repeat("// padding\n", 1<<19/11)
+	result := Tokenize(freeLine + "exec sql " + strings.Repeat("/* ", 200) + ";\n" + padding + last)
+	if got := result.Tokens[len(result.Tokens)-2].Lexeme; got != last {
+		t.Errorf("got %q, want %q", got, last)
+	}
+	if len(result.Errors) != 200 {
+		t.Errorf("got %d errors, want 200", len(result.Errors))
+	}
+}
+
+// Damaged code must not be searched again and again. The limit is far above
+// the normal time of a few milliseconds.
+func TestDamagedCodeIsFast(t *testing.T) {
+	const size = 1 << 19
+	for _, code := range []string{
+		"exec sql /* ; ", "exec sql /*;\n", "/*", "/* /* */ ", "'/*' */* ", "/* */* ", "*/*", "//*\n", "/*/", "exec sql '/*' */* ;\n",
+		"a...\n", "a...\n\n\n\n;\n", "a...\n// b\n", "'a+\n", "'a+\n\n\n", "'a-\n// b'\n", "'a+\nb'c\n", "?%", "?*a",
+	} {
+		source := freeLine + "exec sql " + strings.Repeat(code, size/len(code))
+		if !strings.Contains(code, "/*") {
+			source = freeLine + strings.Repeat(code, size/len(code))
 		}
-		if len(result.Errors) != (1<<19)/len(code) {
-			t.Errorf("%q: got %d errors, want %d", code, len(result.Errors), (1<<19)/len(code))
+		start := time.Now()
+		Tokenize(source)
+		if took := time.Since(start); took > 2*time.Second {
+			t.Errorf("%q: %d KB took %v", code, size>>10, took)
 		}
 	}
 }

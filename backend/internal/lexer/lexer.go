@@ -48,8 +48,8 @@ type lexer struct {
 	errors    []Error
 	statement int // index of the first token of the current statement
 
-	// No SQL comment that starts before this offset has an end.
-	openComments int
+	openComments []int // sorted offsets of SQL comments that are known to have no end
+	wastedSearch int   // see maxWastedSearch
 }
 
 func (l *lexer) run() {
@@ -131,11 +131,11 @@ func (l *lexer) scanWord() {
 // of the line.
 func (l *lexer) continueName() bool {
 	after, ok := strings.CutPrefix(l.rest(), "...")
-	if !ok || trimLeft(after) != "" {
+	if !ok || !isBlankOrComment(after) {
 		return false
 	}
 	saved := l.cursor
-	if l.continueText() {
+	if l.continueText() && !l.startsStatement() {
 		l.skipBlanks()
 		if identifierLength(l.rest()) > 0 {
 			return true
@@ -145,15 +145,35 @@ func (l *lexer) continueName() bool {
 	return false
 }
 
-// continueText moves to the next line if a name or literal can continue there.
+// continueText moves to the line where a name or literal continues. Only blank
+// lines and comments can come before it. A line that starts with "//" is
+// therefore a comment, even between two parts of a literal.
 func (l *lexer) continueText() bool {
 	saved := l.cursor
-	// In a fully free source, a continued literal can look like a directive.
-	if l.nextLine() && (l.kind == lineCode || l.kind == lineDirective && l.format == FormatFree) {
-		return true
+	for l.nextLine() {
+		switch {
+		case l.kind == lineBlank, l.kind == lineComment, l.kind == lineCode && isBlankOrComment(l.rest()):
+			continue
+		case l.kind == lineCode, l.kind == lineDirective && l.format == FormatFree:
+			return true // in a fully free source, a literal can look like a directive
+		}
+		break
 	}
 	l.cursor = saved
 	return false
+}
+
+// isBlankOrComment reports whether the rest of a line contains no code.
+func isBlankOrComment(text string) bool {
+	text = trimLeft(text)
+	return text == "" || strings.HasPrefix(text, "//")
+}
+
+// startsStatement reports whether the current line starts with EXEC SQL or a
+// declaration, so that it cannot belong to the unfinished text before it.
+func (l *lexer) startsStatement() bool {
+	text := trimLeft(l.rest())
+	return execSQLLength(text) > 0 || isDeclarationStart(text)
 }
 
 // scanInvalid reads a group of characters that cannot start a token.
@@ -162,17 +182,21 @@ func (l *lexer) scanInvalid() {
 	length := 0
 	for length < len(rest) {
 		r, size := utf8.DecodeRuneInString(rest[length:])
-		if length > 0 {
-			_, isOperator := operator(rest[length:])
-			if isBlank(r) || isOperator > 0 || isDigit(rest[length]) || r == '\'' || identifierLength(rest[length:]) > 0 {
-				break
-			}
+		if length > 0 && (isBlank(r) || startsToken(rest[length:])) {
+			break
 		}
 		length += size
 	}
 	start := l.pos
 	l.take(TokenInvalid, length)
 	l.fail(ErrorUnexpectedCharacter, start, l.pos)
+}
+
+// startsToken reports whether a valid token starts at the beginning of text.
+func startsToken(text string) bool {
+	_, operatorLength := operator(text)
+	return operatorLength > 0 || isDigit(text[0]) || text[0] == '\'' || identifierLength(text) > 0 ||
+		text[0] == '%' && identifierLength(text[1:]) > 0
 }
 
 var singleOperators = map[byte]TokenKind{
@@ -239,6 +263,9 @@ func (l *lexer) expectsKeyword(text string) bool {
 	if !ok {
 		return true
 	}
+	if l.damagedBefore() {
+		return true
+	}
 	if !endsOperand(previous) {
 		return false
 	}
@@ -249,6 +276,19 @@ func (l *lexer) expectsKeyword(text string) bool {
 	}
 	// dcl-pi *n end-pi;
 	return hasPrefixFold(text, "end-") && isDeclarationStart(l.tokens[l.statement].Lexeme)
+}
+
+// damagedBefore reports whether a line before the current one ends with
+// unexpected characters or with a name that does not continue. What comes next
+// is then more likely a new statement than the rest of an expression.
+func (l *lexer) damagedBefore() bool {
+	i := len(l.tokens) - 1
+	for l.tokens[i].Kind == TokenDirective {
+		i--
+	}
+	last := l.tokens[i]
+	return last.End.Line < l.pos.Line &&
+		(last.Kind == TokenInvalid || last.Kind == TokenDot && i > l.statement && l.tokens[i-1].Kind == TokenDot)
 }
 
 // expectsSpecialValue reports whether an asterisk that is followed by a name
@@ -282,20 +322,27 @@ func (l *lexer) expectsSpecialValue() bool {
 	return false
 }
 
-// previous returns the last token of the current statement, without directives.
+// previous returns the last token of the current statement that has a meaning
+// for the tokens after it.
 func (l *lexer) previous() (Token, bool) {
 	for i := len(l.tokens) - 1; i >= l.statement; i-- {
-		if l.tokens[i].Kind != TokenDirective {
+		if !isNoise(l.tokens[i]) {
 			return l.tokens[i], true
 		}
 	}
 	return Token{}, false
 }
 
+// isNoise reports whether a token does not belong to the statement around it:
+// a directive or a group of unexpected characters.
+func isNoise(token Token) bool {
+	return token.Kind == TokenDirective || token.Kind == TokenInvalid
+}
+
 // endsOperand reports whether an operator can follow the token.
 func endsOperand(token Token) bool {
 	switch token.Kind {
-	case TokenIdentifier, TokenNumber, TokenString, TokenBuiltin, TokenSpecialValue, TokenRParen, TokenInvalid:
+	case TokenIdentifier, TokenNumber, TokenString, TokenBuiltin, TokenSpecialValue, TokenRParen:
 		return true
 	}
 	return false
@@ -329,7 +376,7 @@ func (l *lexer) emit(kind TokenKind, start, end Position) {
 	switch kind {
 	case TokenSemicolon, TokenSQLBlock, TokenFixedLine:
 		l.statement = len(l.tokens)
-	case TokenDirective:
+	case TokenDirective, TokenInvalid:
 		if l.statement == len(l.tokens)-1 {
 			l.statement = len(l.tokens)
 		}

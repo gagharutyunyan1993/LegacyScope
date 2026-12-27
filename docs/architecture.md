@@ -195,6 +195,7 @@ type Notice struct {
 ```
 
 - **Input.** The root, and the name and target if they are given, must not be empty. All texts must be valid UTF-8. They are used exactly as given. This is checked before the project is opened.
+- **Copy of the options.** `Analyze` copies the options, including the values behind the pointers, before it checks them and before it calls `OnNotice`. Later changes of these variables have no effect, not even from the callback.
 - **Notices.** They are described in [Analysis pipeline: notices](analysis-pipeline.md#notices).
 - **Ownership.** The result belongs to the caller. It shares no data with the options or with other results and does not need the project any more. It contains no source text, intermediate representation or graph.
 - **Concurrency.** Several analyses can run at the same time. One analysis processes its files one after the other.

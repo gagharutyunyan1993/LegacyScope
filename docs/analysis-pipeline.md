@@ -255,15 +255,25 @@ The report must be [the same on every computer](#determinism), so its diagnostic
 
 | Code | `Detail` |
 |---|---|
-| `UNREADABLE_FILE` | Reason given by the operating system, without the path |
-| `INVALID_ENCODING` | Whether the text is not valid UTF-8 or contains a NUL byte |
+| `UNREADABLE_FILE` | [Safe reason](#safe-reasons), such as `Access is denied.` |
+| `INVALID_ENCODING` | `not valid UTF-8 text` or `contains a NUL byte` |
 | `PARSER_FAILURE` | Line of LegacyScope where the parser failed, such as `rpgle/parser.go:142`; empty if it is not known |
 
 - There is exactly one notice for each diagnostic with one of these codes, and none for any other.
 - `Path` is relative to the project directory, as in the report.
 - The callback is called while the files are processed, in their order, and the analysis waits for it. If a fatal error follows, there can have been notices before.
-- It has no influence on the result. If it panics, the panic reaches the caller of `Analyze`.
+- It cannot change the settings of the analysis, which are [copied before the first call](architecture.md#analysis-pipeline), or the data of the analysis. It can still change the world outside: if it changes files that have not been read yet, the analysis reads the changed files.
+- If it panics, the panic reaches the caller of `Analyze`.
 - A notice never contains source text, the value of a panic, a stack trace or an absolute path.
+
+### Safe reasons
+
+Errors can be wrapped several times, and the text of every wrapper can contain a path or anything else. The text of an error is therefore never searched or shortened. It is used only if it is known to be harmless:
+
+- the message of the operating system for an error number;
+- a fixed text of LegacyScope or the Go library, such as `file does not exist`.
+
+LegacyScope looks for such a cause inside the error, from the outside to the inside and, where several errors are joined, in their order. It uses the first one. If there is none, the reason is `unknown error`.
 
 ## Special cases
 

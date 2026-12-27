@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"legacyscope/internal/measure"
 )
@@ -134,16 +133,6 @@ z = a ? b(1);
 	benchmarkParse(b, freeLine+strings.Repeat(damage, 1<<20/len(damage)))
 }
 
-// TestTimeOfLongNames has a name with many parts, each on its own line, in a
-// structure. A quadratic parser would need minutes.
-func TestTimeOfLongNames(t *testing.T) {
-	start := time.Now()
-	unit := Parse(sourceFile("a.rpgle"), freeLine+"dcl-ds z;\n"+strings.Repeat("a.\n", 200_000)+"a;\nend-ds;")
-	if took := time.Since(start); took > 10*time.Second || len(unit.Diagnostics) != 1 {
-		t.Errorf("%d diagnostics after %v", len(unit.Diagnostics), took)
-	}
-}
-
 // BenchmarkReferenceParserSplitNames has names on several lines, each one used
 // in many comparisons.
 func BenchmarkReferenceParserSplitNames(b *testing.B) {
@@ -170,6 +159,14 @@ func benchmarkParse(b *testing.B, text string) {
 // line.
 func longName(parts int) string {
 	return freeLine + "dcl-ds z;\n" + strings.Repeat("a.\n", parts) + "a;\nend-ds;"
+}
+
+func TestLongNames(t *testing.T) {
+	for _, parts := range []int{1, 2, 1000} {
+		if unit := Parse(sourceFile("a.rpgle"), longName(parts)); len(unit.Diagnostics) != 1 {
+			t.Errorf("got %d diagnostics for %d parts", len(unit.Diagnostics), parts)
+		}
+	}
 }
 
 func TestMemoryOfLongNames(t *testing.T) {

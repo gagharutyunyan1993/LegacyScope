@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"legacyscope/internal/model"
 )
@@ -169,38 +168,23 @@ func BenchmarkLookup(b *testing.B) {
 	}
 }
 
-// TestTimeOfEntities finds projects whose time grows faster than their size.
-// Every declaration is also looked up once.
-func TestTimeOfEntities(t *testing.T) {
-	const factor = 8
-	timeOf := func(files *Result) time.Duration {
-		start := time.Now()
-		e, err := BuildEntities(files)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for i, file := range files.Files {
-			for _, d := range file.Unit.Declarations {
-				if s := e.symbols.scopeOf(i, model.Reference{Owner: d.Owner}); s != nil && s.names[d.Name] == (declared{}) {
-					t.Fatalf("%s was not found", strings.Join(append(d.Scope, d.Name), "."))
-				}
+// buildAndLookUp also looks up every declaration once.
+func buildAndLookUp(t testing.TB, files *Result) {
+	e, err := BuildEntities(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, file := range files.Files {
+		for _, d := range file.Unit.Declarations {
+			if s := e.symbols.scopeOf(i, model.Reference{Owner: d.Owner}); s != nil && s.names[d.Name] == (declared{}) {
+				t.Fatalf("%s was not found", strings.Join(append(d.Scope, d.Name), "."))
 			}
 		}
-		return time.Since(start)
 	}
+}
+
+func TestLookupInProjectsOfBenchmarks(t *testing.T) {
 	for _, project := range entityProjects {
-		small, large := resolvedFiles(t, project.build(project.count/2)), resolvedFiles(t, project.build(project.count/2*factor))
-		before, after := time.Hour, time.Hour
-		grows := true
-		for run := 0; run < 5 && grows; run++ {
-			before = min(before, timeOf(small))
-			after = min(after, timeOf(large))
-			// As in TestTimeOfLargeProjects.
-			grows = after > 100*time.Millisecond && after > 3*factor*before
-		}
-		t.Logf("%-17s %s", project.name, after)
-		if grows {
-			t.Errorf("%s: %s, but %s for %d times the size", project.name, before, after, factor)
-		}
+		buildAndLookUp(t, resolvedFiles(t, project.build(min(project.count, 100))))
 	}
 }

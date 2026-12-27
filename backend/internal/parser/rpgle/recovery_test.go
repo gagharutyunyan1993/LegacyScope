@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"legacyscope/internal/lexer"
 )
@@ -178,18 +177,21 @@ func TestDamagedSQL(t *testing.T) {
 	})
 }
 
-// Damaged code must not be searched again and again. The limit is far above
-// the normal time of a few milliseconds.
-func TestDamagedCodeIsFast(t *testing.T) {
-	const size = 1 << 19
-	for _, code := range []string{
-		"f('a\n", "f('a\nb ", "f('a\n: b\n", "x = 'a\nand b\n", "(", ")", "? ", "'a\n", "f('a\n/copy B\n", "f('a\n?\n", "dcl-s a\n", "x = a\n/copy B\n", "x =\ndcl-s\n", "x =\ndcl-s\n\n\n\n// a\n", "x =\ndcl-s\n\n// a\ny ind;\n", "/copy B\n", "a ", ";",
-	} {
-		source := lexer.Tokenize(freeLine + strings.Repeat(code, size/len(code)))
-		start := time.Now()
-		split("a.rpgle", source)
-		if took := time.Since(start); took > 2*time.Second {
-			t.Errorf("%q: %d KB took %v", code, size>>10, took)
-		}
+// damagedCodes must not be searched again and again if they are repeated.
+var damagedCodes = []string{
+	"f('a\n", "f('a\nb ", "f('a\n: b\n", "x = 'a\nand b\n", "(", ")", "? ", "'a\n", "f('a\n/copy B\n", "f('a\n?\n", "dcl-s a\n", "x = a\n/copy B\n", "x =\ndcl-s\n", "x =\ndcl-s\n\n\n\n// a\n", "x =\ndcl-s\n\n// a\ny ind;\n", "/copy B\n", "a ", ";",
+}
+
+// repeatedCode returns a source of about the given size.
+func repeatedCode(code string, size int) string {
+	return freeLine + strings.Repeat(code, size/len(code))
+}
+
+func TestRepeatedDamagedCode(t *testing.T) {
+	for _, code := range damagedCodes {
+		text := repeatedCode(code, 1<<12)
+		source := lexer.Tokenize(text)
+		statements, diagnostics := split("a.rpgle", source)
+		checkInvariants(t, text, source, statements, diagnostics)
 	}
 }

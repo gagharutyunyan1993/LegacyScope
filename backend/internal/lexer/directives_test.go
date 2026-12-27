@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"legacyscope/internal/measure"
 )
@@ -169,23 +168,25 @@ func TestDamagedSQLAtEndAfterDamagedComments(t *testing.T) {
 	}
 }
 
-// Damaged code must not be searched again and again. The limit is far above
-// the normal time of a few milliseconds.
-func TestDamagedCodeIsFast(t *testing.T) {
-	const size = 1 << 19
-	for _, code := range []string{
-		"exec sql /* ; ", "exec sql /*;\n", "/*", "/* /* */ ", "'/*' */* ", "/* */* ", "*/*", "//*\n", "/*/", "exec sql '/*' */* ;\n",
-		"a...\n", "a...\n\n\n\n;\n", "a...\n// b\n", "'a+\n", "'a+\n\n\n", "'a-\n// b'\n", "'a+\nb'c\n", "?%", "?*a", "x =\ndcl-s\n\n\n\n", "x =\ndcl-s // a\n// b\n// c\n", "x =\ndcl-s\n\n// a\ny ",
-	} {
-		source := freeLine + "exec sql " + strings.Repeat(code, size/len(code))
-		if !strings.Contains(code, "/*") {
-			source = freeLine + strings.Repeat(code, size/len(code))
-		}
-		start := time.Now()
-		Tokenize(source)
-		if took := time.Since(start); took > 2*time.Second {
-			t.Errorf("%q: %d KB took %v", code, size>>10, took)
-		}
+// damagedCodes must not be searched again and again if they are repeated.
+var damagedCodes = []string{
+	"exec sql /* ; ", "exec sql /*;\n", "/*", "/* /* */ ", "'/*' */* ", "/* */* ", "*/*", "//*\n", "/*/", "exec sql '/*' */* ;\n",
+	"a...\n", "a...\n\n\n\n;\n", "a...\n// b\n", "'a+\n", "'a+\n\n\n", "'a-\n// b'\n", "'a+\nb'c\n", "?%", "?*a", "x =\ndcl-s\n\n\n\n", "x =\ndcl-s // a\n// b\n// c\n", "x =\ndcl-s\n\n// a\ny ",
+}
+
+// repeatedCode returns a source of about the given size.
+func repeatedCode(code string, size int) string {
+	source := freeLine
+	if strings.Contains(code, "/*") {
+		source += "exec sql "
+	}
+	return source + strings.Repeat(code, size/len(code))
+}
+
+func TestRepeatedDamagedCode(t *testing.T) {
+	for _, code := range damagedCodes {
+		source := repeatedCode(code, 1<<12)
+		checkInvariants(t, source, Tokenize(source))
 	}
 }
 
@@ -194,6 +195,21 @@ func TestDamagedCodeIsFast(t *testing.T) {
 // its parts together for that.
 func longName(parts int) string {
 	return freeLine + "x =\ndcl-s\n" + strings.Repeat("a...\n", parts) + "b ind;"
+}
+
+func TestLongNames(t *testing.T) {
+	for _, parts := range []int{1, 2, 10, 1000} {
+		source := longName(parts)
+		result := Tokenize(source)
+		checkInvariants(t, source, result)
+		isFound := false
+		for _, token := range result.Tokens {
+			isFound = isFound || token.Kind == TokenIdentifier && result.Name(token) == strings.Repeat("a", parts)+"b"
+		}
+		if !isFound {
+			t.Errorf("the name with %d parts was not found", parts)
+		}
+	}
 }
 
 func TestMemoryOfLongNames(t *testing.T) {

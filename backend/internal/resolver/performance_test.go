@@ -1,0 +1,73 @@
+//go:build performance
+
+package resolver
+
+import (
+	"testing"
+
+	"legacyscope/internal/measure"
+)
+
+func TestPerformanceIncludes(t *testing.T) {
+	const factor = 8
+	resolve := func(sources []Source) func() {
+		return func() {
+			if _, err := ResolveIncludes(sources); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, project := range projects {
+		measure.TimeGrowth(t, project.name, factor, resolve(project.build(5000)), resolve(project.build(5000*factor)))
+	}
+}
+
+func TestPerformanceEntities(t *testing.T) {
+	const factor = 8
+	build := func(sources []Source) func() {
+		files := resolvedFiles(t, sources)
+		return func() { buildAndLookUp(t, files) }
+	}
+	for _, project := range entityProjects {
+		measure.TimeGrowth(t, project.name, factor, build(project.build(project.count/2)), build(project.build(project.count/2*factor)))
+	}
+}
+
+func TestPerformanceCalls(t *testing.T) {
+	const factor = 8
+	resolve := func(sources []Source) func() {
+		files, entities := builtEntities(t, sources)
+		return func() { ResolveCalls(files, entities, DefaultConfig()) }
+	}
+	for _, project := range callProjects {
+		size := max(1, project.count/4)
+		measure.TimeGrowth(t, project.name, factor, resolve(project.build(size)), resolve(project.build(size*factor)))
+	}
+}
+
+func TestPerformanceDatabase(t *testing.T) {
+	const factor = 8
+	resolve := func(sources []Source) func() {
+		files, entities := builtEntities(t, sources)
+		return func() { ResolveDatabase(files, entities) }
+	}
+	for _, project := range databaseProjects {
+		size := max(1, project.count/4)
+		measure.TimeGrowth(t, project.name, factor, resolve(project.build(size)), resolve(project.build(size*factor)))
+	}
+}
+
+func TestPerformanceResolve(t *testing.T) {
+	const factor = 8
+	resolve := func(sources []Source) func() {
+		return func() {
+			if _, err := Resolve(sources, DefaultConfig()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for name, project := range resolvedProjects {
+		size := max(1, project.count/4)
+		measure.TimeGrowth(t, name, factor, resolve(project.build(size)), resolve(project.build(size*factor)))
+	}
+}

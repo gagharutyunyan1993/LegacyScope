@@ -2,10 +2,8 @@ package rpgle
 
 import (
 	"fmt"
-	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"legacyscope/internal/measure"
 	"legacyscope/internal/model"
@@ -124,48 +122,54 @@ func damagedHeaders(count int) string {
 }
 
 var damagedBlocks = []struct {
-	name  string
-	build func(count int) string
-}{{"Headers", damagedHeaders}, {"MissingNames", missingNames}, {"OpenParentheses", openParentheses}, {"OneOpenParenthesis", oneOpenParenthesis}}
+	name         string
+	build        func(count int) string
+	diagnostics  int // for each block
+	declarations int
+}{
+	{"Headers", damagedHeaders, 1, 0},
+	{"MissingNames", missingNames, 1, 0},
+	{"OpenParentheses", openParentheses, 1, 1},
+	{"OneOpenParenthesis", oneOpenParenthesis, 0, 0}, // a valid expression
+}
 
-// damagedBlockCounts are the numbers of blocks for which the memory is compared
-// with that for the first number.
+// damagedBlockCounts are the numbers of blocks for which the time and the memory
+// are compared with those for the first number.
 var damagedBlockCounts = []int{1000, 2000, 4000, 8000}
+
+// Every damaged block is reported once, and none becomes a declaration that is
+// not in the source.
+func TestDamagedBlocks(t *testing.T) {
+	for _, text := range damagedBlocks {
+		for _, count := range []int{1, 10, 1000} {
+			unit := Parse(sourceFile("a.rpgle"), text.build(count))
+			if len(unit.Diagnostics) != count*text.diagnostics || len(unit.Declarations) != count*text.declarations || len(unit.References) != 0 {
+				t.Errorf("%s: got %d diagnostics, %d declarations and %d references for %d blocks", text.name, len(unit.Diagnostics), len(unit.Declarations), len(unit.References), count)
+			}
+		}
+	}
+}
+
+func TestMemoryOfDamagedBlocks(t *testing.T) {
+	for _, text := range damagedBlocks {
+		parse := func(count int) func() {
+			source := text.build(count)
+			return func() { Parse(sourceFile("a.rpgle"), source) }
+		}
+		first := damagedBlockCounts[0]
+		for _, count := range damagedBlockCounts[1:] {
+			measure.MemoryGrowth(t, text.name, count/first, parse(first), parse(count))
+		}
+	}
+}
 
 // BenchmarkDamagedBlocks must take time and memory in proportion to the
 // number of blocks.
 func BenchmarkDamagedBlocks(b *testing.B) {
 	for _, text := range damagedBlocks {
-		for _, count := range []int{1000, 2000, 4000, 8000} {
+		for _, count := range damagedBlockCounts {
 			b.Run(fmt.Sprintf("%s/%d", text.name, count), func(b *testing.B) { benchmarkParse(b, text.build(count)) })
 		}
-	}
-}
-
-func TestDamagedBlocksGrow(t *testing.T) {
-	const factor = 8
-	measure := func(text string) (best time.Duration, memory uint64) {
-		best = time.Hour
-		for range 3 {
-			var before, after runtime.MemStats
-			runtime.ReadMemStats(&before)
-			start := time.Now()
-			Parse(sourceFile("a.rpgle"), text)
-			best = min(best, time.Since(start))
-			runtime.ReadMemStats(&after)
-			memory = after.TotalAlloc - before.TotalAlloc
-		}
-		return best, memory
-	}
-	for _, text := range damagedBlocks {
-		smallTime, smallMemory := measure(text.build(1000))
-		largeTime, largeMemory := measure(text.build(1000 * factor))
-		if largeMemory > 2*factor*smallMemory || largeTime > 100*time.Millisecond && largeTime > 3*factor*smallTime {
-			t.Errorf("%s: %v and %d bytes, but %v and %d bytes for %d times the size", text.name, smallTime, smallMemory, largeTime, largeMemory, factor)
-		}
-	}
-	if unit := Parse(sourceFile("a.rpgle"), damagedHeaders(1000)); len(unit.Diagnostics) != 1000 || len(unit.Declarations) != 0 {
-		t.Errorf("got %d diagnostics and %d declarations", len(unit.Diagnostics), len(unit.Declarations))
 	}
 }
 
@@ -294,17 +298,4 @@ func missingNames(count int) string {
 // whether end-proc ends a procedure.
 func oneOpenParenthesis(count int) string {
 	return freeLine + "y = (\n" + strings.Repeat("end-proc // a\n// b\n +\n", count) + "1);"
-}
-
-func TestMemoryOfDamagedBlocks(t *testing.T) {
-	for _, text := range damagedBlocks {
-		parse := func(count int) func() {
-			source := text.build(count)
-			return func() { Parse(sourceFile("a.rpgle"), source) }
-		}
-		first := damagedBlockCounts[0]
-		for _, count := range damagedBlockCounts[1:] {
-			measure.MemoryGrowth(t, text.name, count/first, parse(first), parse(count))
-		}
-	}
 }

@@ -3,7 +3,6 @@ package resolver
 import (
 	"fmt"
 	"testing"
-	"time"
 )
 
 // smallProject has one program and nine copybooks in a common structure.
@@ -109,35 +108,5 @@ func BenchmarkResolver(b *testing.B) {
 			}
 			b.ReportMetric(float64(links), "links")
 		})
-	}
-}
-
-// TestTimeOfLargeProjects finds projects whose time grows faster than their
-// size.
-func TestTimeOfLargeProjects(t *testing.T) {
-	const factor = 8
-	timeOf := func(sources []Source) time.Duration {
-		start := time.Now()
-		if _, err := ResolveIncludes(sources); err != nil {
-			t.Fatal(err)
-		}
-		return time.Since(start)
-	}
-	for _, project := range projects {
-		small, large := project.build(5000), project.build(5000*factor)
-		// Other work of the computer can make a run longer, so only the shortest
-		// one counts.
-		before, after := time.Hour, time.Hour
-		grows := true
-		for run := 0; run < 5 && grows; run++ {
-			before = min(before, timeOf(small))
-			after = min(after, timeOf(large))
-			// Quadratic growth means 64 times as long. Short times are not exact.
-			grows = after > 100*time.Millisecond && after > 3*factor*before
-		}
-		t.Logf("%-15s %6d files %s", project.name, len(large), after)
-		if grows {
-			t.Errorf("%s: %s for %d files, but %s for %d files", project.name, before, len(small), after, len(large))
-		}
 	}
 }

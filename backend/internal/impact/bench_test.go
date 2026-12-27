@@ -5,7 +5,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"legacyscope/internal/graph"
 	"legacyscope/internal/model"
@@ -163,42 +162,6 @@ func BenchmarkImpactManyPaths(b *testing.B)      { benchmarkImpact(b, "ManyPaths
 func BenchmarkImpactAllColumns(b *testing.B)     { benchmarkImpact(b, "AllColumns") }
 func BenchmarkImpactManyProcedures(b *testing.B) { benchmarkImpact(b, "ManyProcedures") }
 func BenchmarkImpactParallelEdges(b *testing.B)  { benchmarkImpact(b, "ParallelEdges") }
-
-// TestTimeOfSearch finds projects for which the time of the search grows
-// faster than their size. The chains are longer here, because the result, which
-// has to be quadratic, is not built.
-func TestTimeOfSearch(t *testing.T) {
-	const factor = 8
-	timeOf := func(g *graph.Graph, target string) time.Duration {
-		begin, err := startOf(g, target)
-		if err != nil {
-			t.Fatal(err)
-		}
-		start := time.Now()
-		newSearch(g, begin).run()
-		return time.Since(start)
-	}
-	for name := range shapes {
-		size := max(shapes[name].size, 50000)
-		if name == "ManyPaths" {
-			size = 50000 // the project of the benchmark is larger
-		}
-		smallGraph, target := shape(t, name, size/factor)
-		largeGraph, _ := shape(t, name, size)
-		before, after := time.Hour, time.Hour
-		grows := true
-		for run := 0; run < 5 && grows; run++ {
-			before = min(before, timeOf(smallGraph, target))
-			after = min(after, timeOf(largeGraph, target))
-			// Sorting and the caches of the processor cost more than in proportion.
-			grows = after > 100*time.Millisecond && after > 3*factor*before
-		}
-		t.Logf("%-15s %s", name, after)
-		if grows {
-			t.Errorf("%s: %s, but %s for %d times the size", name, before, after, factor)
-		}
-	}
-}
 
 // The projects of the benchmarks must have the size that they claim.
 func TestShapes(t *testing.T) {

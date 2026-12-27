@@ -3,7 +3,6 @@ package resolver
 import (
 	"fmt"
 	"testing"
-	"time"
 
 	"legacyscope/internal/model"
 )
@@ -353,31 +352,5 @@ func BenchmarkCalls(b *testing.B) {
 			b.ReportMetric(float64(dependencies), "calls")
 			b.ReportMetric(float64(diagnostics), "problems")
 		})
-	}
-}
-
-// TestTimeOfCalls finds projects whose time grows faster than their size.
-func TestTimeOfCalls(t *testing.T) {
-	const factor = 8
-	timeOf := func(files *Result, entities *Entities) time.Duration {
-		start := time.Now()
-		ResolveCalls(files, entities, DefaultConfig())
-		return time.Since(start)
-	}
-	for _, project := range callProjects {
-		smallFiles, smallEntities := builtEntities(t, project.build(max(1, project.count/4)))
-		largeFiles, largeEntities := builtEntities(t, project.build(max(1, project.count/4*factor)))
-		before, after := time.Hour, time.Hour
-		grows := true
-		for run := 0; run < 5 && grows; run++ {
-			before = min(before, timeOf(smallFiles, smallEntities))
-			after = min(after, timeOf(largeFiles, largeEntities))
-			// As in TestTimeOfLargeProjects.
-			grows = after > 100*time.Millisecond && after > 3*factor*before
-		}
-		t.Logf("%-20s %s", project.name, after)
-		if grows {
-			t.Errorf("%s: %s, but %s for %d times the size", project.name, before, after, factor)
-		}
 	}
 }

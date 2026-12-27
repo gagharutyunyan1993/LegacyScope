@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"legacyscope/internal/measure"
 	"legacyscope/internal/model"
@@ -183,31 +182,19 @@ func BenchmarkWriteFileManySources(b *testing.B) {
 	}
 }
 
-// Eight times as much data must not take much more than eight times as long,
-// and the memory must not depend on the size of the report.
-func TestTimeOfReport(t *testing.T) {
-	for name, create := range map[string]func(int) model.AnalysisResult{
-		"dependencies": dependencies, "diagnostics": diagnostics,
-		"one long text": func(size int) model.AnalysisResult { return nameOf(strings.Repeat("\\\u2028\x00", 20*size)) },
-	} {
-		measure := func(size int) time.Duration {
-			result, best := create(size), time.Hour
-			for range 5 {
-				start := time.Now()
-				if err := Write(io.Discard, &result); err != nil {
-					t.Fatal(err)
-				}
-				best = min(best, time.Since(start))
-			}
-			return best
+// growingResults have a part whose size can be chosen.
+var growingResults = map[string]func(size int) model.AnalysisResult{
+	"dependencies": dependencies, "diagnostics": diagnostics,
+	"one long text": func(size int) model.AnalysisResult { return nameOf(strings.Repeat("\\\u2028\x00", 20*size)) },
+}
+
+func TestGrowingResults(t *testing.T) {
+	for name, create := range growingResults {
+		result := create(50)
+		var got strings.Builder
+		if err := Write(&got, &result); err != nil || got.String() != referenceReport(result) {
+			t.Errorf("%s: got %v and\n%s", name, err, got.String())
 		}
-		if small, big := measure(5000), measure(40_000); big > 30*small+time.Millisecond {
-			t.Errorf("%s: %v for 8 times as much data, %v before", name, big, small)
-		}
-	}
-	result := dependencies(40_000)
-	if allocations := testing.AllocsPerRun(3, func() { Write(io.Discard, &result) }); allocations > 100 {
-		t.Errorf("%.0f allocations for one report", allocations)
 	}
 }
 

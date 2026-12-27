@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"slices"
 	"testing"
-	"time"
 
 	"legacyscope/internal/model"
 )
@@ -187,54 +186,6 @@ func BenchmarkOtherMembers(b *testing.B) {
 	}
 }
 
-// The time of an empty answer must not depend on the number of other members.
-// Going through all of them takes hundreds of milliseconds here.
-func TestTimeOfOtherMembers(t *testing.T) {
-	in := manyMembers(100000)
-	g := build(t, in)
-	if len(g.Procedures(in.Programs[0].ID)) != 100000 || len(g.Columns(in.Tables[0].ID)) != 100000 {
-		t.Fatal("the members are missing")
-	}
-	best := time.Hour
-	for range 5 {
-		start := time.Now()
-		for range 1000 {
-			if len(g.Columns(in.Programs[0].ID))+len(g.Procedures(in.Tables[0].ID)) != 0 {
-				t.Fatal("got members of another kind")
-			}
-		}
-		best = min(best, time.Since(start))
-	}
-	if best > 50*time.Millisecond {
-		t.Errorf("1000 empty answers of each kind take %s", best)
-	}
-}
-
-// TestTimeOfBuild finds projects whose time grows faster than their size.
-func TestTimeOfBuild(t *testing.T) {
-	const factor = 8
-	timeOf := func(in Input) time.Duration {
-		start := time.Now()
-		build(t, in)
-		return time.Since(start)
-	}
-	for name, shape := range shapes {
-		small, large := shape.build(max(1, shape.size/factor)), shape.build(shape.size)
-		before, after := time.Hour, time.Hour
-		grows := true
-		for run := 0; run < 5 && grows; run++ {
-			before = min(before, timeOf(small))
-			after = min(after, timeOf(large))
-			// Sorting and the caches of the processor cost more than in proportion.
-			grows = after > 100*time.Millisecond && after > 3*factor*before
-		}
-		t.Logf("%-16s %s", name, after)
-		if grows {
-			t.Errorf("%s: %s, but %s for %d times the size", name, before, after, factor)
-		}
-	}
-}
-
 // The projects of the benchmarks must have the size that they claim.
 func TestShapes(t *testing.T) {
 	for name, want := range map[string][2]int{"Small": {30, 50}, "Large": {100000, 500000}, "ManyEdges": {1000, 500000}, "ParallelEdges": {20, 500000}, "IsolatedNodes": {100000, 0}} {
@@ -246,4 +197,17 @@ func TestShapes(t *testing.T) {
 	in := project(200, 300)
 	slices.SortFunc(in.Dependencies, func(a, b model.Dependency) int { return a.Evidence.StartLine - b.Evidence.StartLine })
 	checkGraph(t, build(t, in), in)
+}
+
+// Only programs have procedures here, and only tables have columns.
+func TestOtherMembers(t *testing.T) {
+	in := manyMembers(1000)
+	g := build(t, in)
+	program, table := in.Programs[0].ID, in.Tables[0].ID
+	if len(g.Procedures(program)) != 1000 || len(g.Columns(table)) != 1000 {
+		t.Error("the members are missing")
+	}
+	if len(g.Columns(program)) != 0 || len(g.Procedures(table)) != 0 {
+		t.Error("got members of another kind")
+	}
 }

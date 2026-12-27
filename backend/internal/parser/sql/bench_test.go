@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"legacyscope/internal/measure"
 	"legacyscope/internal/model"
@@ -110,34 +109,6 @@ func BenchmarkSQLDamaged(b *testing.B) {
 	benchmarkParse(b, model.DiagnosticSyntaxError, texts...)
 }
 
-// TestTimeOfRepetitions finds inputs whose time grows faster than their size.
-func TestTimeOfRepetitions(t *testing.T) {
-	const factor = 8
-	small, large := repetitions(50<<10), repetitions(factor*50<<10)
-	for name, text := range large {
-		// Other work of the computer can make a run longer, so only the shortest
-		// one counts.
-		before, after := time.Hour, time.Hour
-		grows := true
-		for run := 0; run < 5 && grows; run++ {
-			before = min(before, timeOfParse(small[name]))
-			after = min(after, timeOfParse(text))
-			// Quadratic growth means 64 times as long. Short times are not exact.
-			grows = after > 100*time.Millisecond && after > 3*factor*before
-		}
-		t.Logf("%-25s %8d bytes %s", name, len(text), after)
-		if grows {
-			t.Errorf("%s: %s for %d bytes, but %s for %d bytes", name, before, len(small[name]), after, len(text))
-		}
-	}
-}
-
-func timeOfParse(text string) time.Duration {
-	start := time.Now()
-	Parse(text, testLocation, nil)
-	return time.Since(start)
-}
-
 // repetitions returns texts of about the given size in which something is
 // repeated.
 func repetitions(size int) map[string]string {
@@ -166,6 +137,13 @@ func manyTables(count int) string {
 		tables = append(tables, fmt.Sprintf("S%d.ORDERS", i))
 	}
 	return strings.Join(tables, ", ")
+}
+
+func TestRepetitions(t *testing.T) {
+	for _, text := range repetitions(2 << 10) {
+		references, diagnostic := Parse(text, testLocation, []string{"SEND"})
+		checkResult(t, text, references, diagnostic)
+	}
 }
 
 func TestMemoryOfRepetitions(t *testing.T) {

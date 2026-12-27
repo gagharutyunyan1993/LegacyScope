@@ -3,7 +3,6 @@ package resolver
 import (
 	"fmt"
 	"testing"
-	"time"
 
 	"legacyscope/internal/model"
 )
@@ -129,33 +128,6 @@ func BenchmarkMerge(b *testing.B) {
 	}
 }
 
-// TestTimeOfResolve finds projects whose time grows faster than their size.
-func TestTimeOfResolve(t *testing.T) {
-	const factor = 8
-	timeOf := func(sources []Source) time.Duration {
-		start := time.Now()
-		if _, err := Resolve(sources, DefaultConfig()); err != nil {
-			t.Fatal(err)
-		}
-		return time.Since(start)
-	}
-	for name, project := range resolvedProjects {
-		small, large := project.build(max(1, project.count/4)), project.build(max(1, project.count/4*factor))
-		before, after := time.Hour, time.Hour
-		grows := true
-		for run := 0; run < 5 && grows; run++ {
-			before = min(before, timeOf(small))
-			after = min(after, timeOf(large))
-			// As in TestTimeOfLargeProjects.
-			grows = after > 100*time.Millisecond && after > 3*factor*before
-		}
-		t.Logf("%-17s %s", name, after)
-		if grows {
-			t.Errorf("%s: %s, but %s for %d times the size", name, before, after, factor)
-		}
-	}
-}
-
 // The projects of the benchmarks must be valid, or the times say nothing.
 func TestProjectsOfBenchmarks(t *testing.T) {
 	for name, tt := range resolvedProjects {
@@ -163,5 +135,22 @@ func TestProjectsOfBenchmarks(t *testing.T) {
 		if (len(p.Dependencies) == 0) != (name == "Empty" || name == "ManyDiagnostics") {
 			t.Errorf("%s has %d dependencies", name, len(p.Dependencies))
 		}
+	}
+}
+
+// All other projects of the benchmarks are resolved correctly, too.
+func TestResultsOfBenchmarks(t *testing.T) {
+	const size = 10
+	for _, shape := range projects {
+		project(t, shape.build(size)...)
+	}
+	for _, shape := range entityProjects {
+		project(t, shape.build(min(shape.count, size))...)
+	}
+	for _, shape := range callProjects {
+		project(t, shape.build(min(shape.count, size))...)
+	}
+	for _, shape := range databaseProjects {
+		project(t, shape.build(min(shape.count, size))...)
 	}
 }

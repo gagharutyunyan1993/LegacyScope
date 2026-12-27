@@ -473,3 +473,9 @@ func trimBlanks(s string) string { return strings.TrimFunc(s, isBlank) }
 func hasPrefixFold(s, prefix string) bool {
 	return len(s) >= len(prefix) && strings.EqualFold(s[:len(prefix)], prefix)
 }
+
+// NameLength returns the length of the name at the start of text, or 0. Names
+// in embedded SQL consist of the same characters as names in RPGLE.
+func NameLength(text string) int {
+	return identifierLength(text)
+}

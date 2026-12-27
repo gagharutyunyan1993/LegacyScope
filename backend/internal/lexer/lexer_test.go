@@ -369,3 +369,11 @@ func TestContinuedNamesAfterDeclarationKeywords(t *testing.T) {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }
+
+func TestNameLength(t *testing.T) {
+	for text, want := range map[string]int{"": 0, "A": 1, "Customer_1 b": 10, "A$#@.b": 4, "1a": 0, "'a'": 0, ":a": 0, "Größe=1": 7} {
+		if got := NameLength(text); got != want {
+			t.Errorf("%q: got %d, want %d", text, got, want)
+		}
+	}
+}

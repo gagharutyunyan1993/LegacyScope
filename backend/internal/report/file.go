@@ -28,6 +28,9 @@ func writeFile(files fileSystem, outputPath, projectRoot string, result *model.A
 		return errors.New("there is no result")
 	}
 	d := destination{files: files, path: outputPath, root: projectRoot, sources: result.Files}
+	if err := d.checkEncoding(); err != nil {
+		return err
+	}
 	existing, err := d.check()
 	if err != nil {
 		return err

@@ -95,6 +95,67 @@ func TestWriteFile(t *testing.T) {
 	}
 }
 
+// invalidTexts are not valid UTF-8. Windows would use another file name, with
+// U+FFFD in place of the bytes.
+func invalidTexts() []string {
+	texts := []string{"\xc3", "\xe2\x82", "\xed\xa0\x80", "\xc0\xaf", "\xf4\x90\x80\x80"}
+	for b := 0x80; b <= 0xff; b++ {
+		texts = append(texts, string([]byte{byte(b)}))
+	}
+	return texts
+}
+
+// ISSUE-053: an invalid path must not lead to another file.
+func TestInvalidPaths(t *testing.T) {
+	const invalid = "is not valid UTF-8"
+	newProject(t)
+	for _, path := range []string{"\uFFFD", "\uFFFD\uFFFD", "\uFFFD\uFFFD\uFFFD", "\uFFFD\uFFFD\uFFFD\uFFFD"} {
+		noError(t, os.WriteFile("outside/out-"+path+".json", []byte("no report"), 0o666))
+		noError(t, os.Mkdir("dir-"+path, 0o777))
+	}
+	want := tree(t)
+	check := func(output, root string, result *model.AnalysisResult) {
+		t.Helper()
+		err := WriteFile(output, root, result)
+		checkReason(t, err, invalid)
+		if err == nil {
+			checkTree(t, want)
+			t.Fatalf("output %q, project %q", output, root)
+		}
+	}
+	for _, text := range invalidTexts() {
+		check("outside/out-"+text+".json", "project", projectResult("demo"))
+		check("dir-"+text+"/report.json", "project", projectResult("demo"))
+		check("report.json", "dir-"+text, projectResult("demo"))
+		result := projectResult("demo")
+		result.Files = append([]model.SourceFile{{Path: "src/" + text + ".rpgle"}}, result.Files...)
+		check("report.json", "project", result)
+	}
+	checkTree(t, want)
+	// The paths are checked before anything is done with them: there is no
+	// file system.
+	result := projectResult("demo")
+	result.Files = []model.SourceFile{{Path: "\xff"}}
+	checkReason(t, writeFile(nil, "\xff", "project", projectResult("demo")), invalid)
+	checkReason(t, writeFile(nil, "report.json", "\xff", projectResult("demo")), invalid)
+	checkReason(t, writeFile(nil, "report.json", "project", result), invalid)
+}
+
+// U+FFFD itself is a character like any other.
+func TestReplacementCharacterInPaths(t *testing.T) {
+	newProject(t)
+	noError(t, os.Rename("project", "project-\uFFFD"))
+	result := projectResult("demo")
+	result.Files = append([]model.SourceFile{{Path: "src/\uFFFD.rpgle"}}, result.Files...)
+	noError(t, os.WriteFile("project-\uFFFD/src/\uFFFD.rpgle", []byte("source"), 0o666))
+	want := tree(t)
+	checkReason(t, WriteFile("project-\uFFFD/src/\uFFFD.rpgle", "project-\uFFFD", result), isSource)
+	checkTree(t, want)
+	noError(t, WriteFile("outside/out-\uFFFD.json", "project-\uFFFD", result))
+	want[filepath.Join("outside", "out-\uFFFD.json")] = referenceReport(*result)
+	checkTree(t, want)
+}
+
 func TestReasonOfWriteFile(t *testing.T) {
 	newProject(t)
 	err := WriteFile("missing/report.json", "project", projectResult("demo"))

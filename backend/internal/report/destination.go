@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"unicode/utf8"
 
 	"legacyscope/internal/model"
 )
@@ -47,6 +48,23 @@ type destination struct {
 	path    string
 	root    string             // of the analyzed project
 	sources []model.SourceFile // must not be overwritten
+}
+
+// checkEncoding returns an error if a path is not valid UTF-8. Windows would
+// replace the invalid bytes with U+FFFD and use another file.
+func (d destination) checkEncoding() error {
+	if !utf8.ValidString(d.path) {
+		return errors.New("the path is not valid UTF-8")
+	}
+	if !utf8.ValidString(d.root) {
+		return fmt.Errorf("the project directory %q is not valid UTF-8", d.root)
+	}
+	for _, source := range d.sources {
+		if !utf8.ValidString(source.Path) {
+			return fmt.Errorf("the path of the source file %q is not valid UTF-8", source.Path)
+		}
+	}
+	return nil
 }
 
 // check returns an error if no report may be written to the path. Otherwise it

@@ -22,7 +22,7 @@ func ids(dependencies []model.Dependency) string {
 func TestNeighbors(t *testing.T) {
 	g := build(t, example())
 	for id, want := range map[string][2]string{ // incoming and outgoing
-		"program:A": {"", "1 2 12 13 14 15 16 17 18 19 20"}, "procedure:A.P": {"1 11", "9 10 11"}, "program:X": {"9 10", ""}, "procedure:y": {"100", ""},
+		"program:A": {"", "1 2 12 13 14 15 16 17 18 19 20"}, "procedure:A.P": {"1 11", "9 10 11"}, "program:X": {"9 10", ""}, "procedure:y": {"100 101", ""}, "procedure:@b.rpgleinc:Q": {"", "101"},
 		"file:b.rpgleinc": {"2", "100"}, "file:A.rpgle": {"", ""}, "variable:A.V": {"", ""}, "table:T": {"12 14 16 18 19", ""}, "column:T.C": {"13 15 17", ""}, "column:T.D": {"20", ""},
 		"": {"", ""}, "program:NONE": {"", ""}, "dep:1": {"", ""},
 	} {

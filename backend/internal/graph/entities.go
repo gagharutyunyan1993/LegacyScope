@@ -5,13 +5,27 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"legacyscope/internal/model"
 )
 
 // entity is a node with the data that is needed only to build the graph.
 type entity struct {
 	Node
-	parent *string // identifier of the entity that contains it, if there is one
-	path   string  // only for files
+	parent   *string // identifier of the entity that contains it, if there is one
+	path     string  // only for files
+	isParsed bool    // only for files
+}
+
+// containsCode reports whether the entity can be the source of dependencies.
+func (e entity) containsCode() bool {
+	switch e.Kind {
+	case KindProgram, KindProcedure:
+		return !e.External
+	case KindFile:
+		return e.isParsed && e.Role == model.SourceRoleCopybook
+	}
+	return false
 }
 
 // collectEntities returns all entities, sorted by identifier. Not even the
@@ -24,7 +38,8 @@ func collectEntities(in Input) []entity {
 		if f.Role != nil {
 			node.Role = *f.Role
 		}
-		all = append(all, entity{Node: node, path: f.Path})
+		isParsed := f.Status == model.SourceStatusParsed || f.Status == model.SourceStatusPartial
+		all = append(all, entity{Node: node, path: f.Path, isParsed: isParsed})
 	}
 	for _, p := range in.Programs {
 		all = append(all, entity{Node: Node{ID: p.ID, Kind: KindProgram, External: p.External}, parent: p.FileID})
@@ -62,29 +77,28 @@ func indexEntities(entities []entity) (map[string]int, error) {
 	return index, nil
 }
 
-// filePaths returns the paths of all files. The evidence of a dependency
-// refers to one of them.
-func filePaths(entities []entity) (map[string]bool, error) {
+// checkPaths checks that the path of the evidence can belong to one file only.
+func checkPaths(entities []entity) error {
 	paths := map[string]bool{}
 	for _, e := range entities {
 		if e.Kind != KindFile {
 			continue
 		}
 		if e.path == "" || paths[e.path] {
-			return nil, fmt.Errorf("%s %q: the path %q is empty or used twice", e.Kind, e.ID, e.path)
+			return fmt.Errorf("%s %q: the path %q is empty or used twice", e.Kind, e.ID, e.path)
 		}
 		paths[e.path] = true
 	}
-	return paths, nil
+	return nil
 }
 
-// findOwners returns the position of the owner of each entity, or none. It
-// checks that the entities belong to each other in the way that
-// docs/data-model.md describes. The file of a program is not its owner.
-func findOwners(entities []entity, index map[string]int) ([]int, error) {
-	owners := make([]int, len(entities))
+// findParents returns the position of the parent of each entity, or none. This
+// is its owner or, for a program, its file. It checks that the entities belong
+// to each other in the way that docs/data-model.md describes.
+func findParents(entities []entity, index map[string]int) ([]int, error) {
+	parents := make([]int, len(entities))
 	for i, e := range entities {
-		owners[i] = none
+		parents[i] = none
 		if e.parent == nil {
 			if !e.External && e.Kind != KindFile && e.Kind != KindTable {
 				return nil, fmt.Errorf("%s %q is not external, but belongs to no other entity", e.Kind, e.ID)
@@ -97,21 +111,19 @@ func findOwners(entities []entity, index map[string]int) ([]int, error) {
 			return nil, fmt.Errorf("%s %q is external, but belongs to %q", e.Kind, e.ID, *e.parent)
 		case !ok:
 			return nil, fmt.Errorf("%s %q belongs to %q, which does not exist", e.Kind, e.ID, *e.parent)
-		case !canContain(entities[parent].Node, e.Kind):
+		case !canContain(entities[parent], e.Kind):
 			return nil, fmt.Errorf("%s %q cannot belong to %q", e.Kind, e.ID, *e.parent)
 		}
-		if e.Kind != KindProgram {
-			owners[i] = parent
-		}
+		parents[i] = parent
 	}
-	return owners, checkNesting(entities, owners)
+	return parents, checkNesting(entities, parents)
 }
 
 // canContain reports whether an entity of the given kind can belong to parent.
-func canContain(parent Node, kind Kind) bool {
+func canContain(parent entity, kind Kind) bool {
 	switch kind {
 	case KindProgram:
-		return parent.Kind == KindFile
+		return parent.isParsed && parent.Role == model.SourceRoleProgramSource
 	case KindProcedure:
 		return parent.containsCode() && parent.Kind != KindProcedure
 	case KindColumn:
@@ -122,13 +134,13 @@ func canContain(parent Node, kind Kind) bool {
 
 // checkNesting looks for variables that contain themselves. Only variables can
 // contain entities of their own kind.
-func checkNesting(entities []entity, owners []int) error {
+func checkNesting(entities []entity, parents []int) error {
 	seenFrom := make([]int, len(entities)) // position of the first variable below it, plus 1
 	for i := range entities {
 		next := i
 		for entities[next].Kind == KindVariable && seenFrom[next] == 0 {
 			seenFrom[next] = i + 1
-			next = owners[next]
+			next = parents[next]
 		}
 		if seenFrom[next] == i+1 {
 			return fmt.Errorf("%s %q contains itself", entities[next].Kind, entities[next].ID)

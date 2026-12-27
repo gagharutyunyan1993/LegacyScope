@@ -14,7 +14,7 @@ import (
 // procedures. The rest are variables, tables and columns. The numbers of the
 // dependencies are mixed, so that they have to be sorted.
 func project(nodes, edges int) Input {
-	in := Input{Files: []model.SourceFile{{ID: "file:A.rpgle", Path: "A.rpgle"}}}
+	in := Input{Files: []model.SourceFile{{ID: "file:A.rpgle", Path: "A.rpgle", Role: new(model.SourceRoleProgramSource), Status: model.SourceStatusParsed}}}
 	programs := max(1, nodes/10)
 	for i := range programs {
 		in.Programs = append(in.Programs, model.Program{ID: fmt.Sprintf("program:P%d", i), FileID: new("file:A.rpgle")})

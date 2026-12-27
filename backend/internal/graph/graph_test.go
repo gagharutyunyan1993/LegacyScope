@@ -58,11 +58,12 @@ func example() Input {
 			dependency("dep:19", "program:A", model.DependencyReferences, "table:T", 9),
 			dependency("dep:20", "program:A", model.DependencyReferences, "column:T.D", 9),
 			dependency("dep:100", "file:b.rpgleinc", model.DependencyCalls, "procedure:y", 1),
+			dependency("dep:101", "procedure:@b.rpgleinc:Q", model.DependencyCalls, "procedure:y", 2),
 		},
 	}
 	in.Dependencies[5].AllColumns = true
 	in.Dependencies[2].Resolution = model.ResolutionAmbiguous
-	in.Dependencies[14].Evidence.File = "b.rpgleinc"
+	in.Dependencies[14].Evidence.File, in.Dependencies[15].Evidence.File = "b.rpgleinc", "b.rpgleinc"
 	return in
 }
 

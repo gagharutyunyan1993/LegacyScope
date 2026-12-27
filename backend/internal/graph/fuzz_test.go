@@ -27,13 +27,25 @@ func (c *choices) below(limit int) int {
 
 func (c *choices) of(list []string) string { return list[c.below(len(list))] }
 
+var statuses = []model.SourceStatus{model.SourceStatusParsed, model.SourceStatusPartial, model.SourceStatusFailed, model.SourceStatusSkipped}
+
 // validInput returns a small project without contradictions.
 func validInput(c *choices) Input {
-	in := Input{Files: []model.SourceFile{{ID: "file:0", Path: "0", Role: new(model.SourceRoleCopybook)}, {ID: "file:1", Path: "1", Role: new(model.SourceRoleProgramSource)}}}
-	paths, code, holders := []string{"0", "1"}, []string{"file:0"}, []string{"file:0"}
+	in := Input{Files: []model.SourceFile{{ID: "file:0", Path: "0", Role: new(model.SourceRoleCopybook), Status: model.SourceStatusPartial}, {ID: "file:1", Path: "1", Role: new(model.SourceRoleProgramSource), Status: model.SourceStatusParsed}}}
+	copybooks, code, holders := []string{"file:0"}, []string{"file:0"}, []string{"file:0"}
 	for i := range c.below(3) {
-		in.Files = append(in.Files, model.SourceFile{ID: fmt.Sprintf("file:x%d", i), Path: fmt.Sprintf("x%d", i)})
-		paths = append(paths, fmt.Sprintf("x%d", i))
+		file := model.SourceFile{ID: fmt.Sprintf("file:x%d", i), Path: fmt.Sprintf("x%d", i), Status: statuses[c.below(4)]}
+		switch c.below(3) {
+		case 0:
+			file.Role = new(model.SourceRoleCopybook)
+			copybooks = append(copybooks, file.ID)
+			if file.Status == model.SourceStatusParsed || file.Status == model.SourceStatusPartial {
+				code, holders = append(code, file.ID), append(holders, file.ID)
+			}
+		case 1:
+			file.Role = new(model.SourceRoleProgramSource)
+		}
+		in.Files = append(in.Files, file)
 	}
 	callable, data, tables := []string{}, []string{}, []string{}
 	for i := range 1 + c.below(4) {
@@ -75,7 +87,7 @@ func validInput(c *choices) Input {
 		case "CALLS":
 			d.Target = c.of(callable)
 		case "INCLUDES":
-			d.Target = "file:" + c.of(paths)
+			d.Target = c.of(copybooks)
 		case "DELETES":
 			d.Target = c.of(tables)
 		default:
@@ -86,7 +98,7 @@ func validInput(c *choices) Input {
 			d.Resolution = model.ResolutionAmbiguous
 		}
 		start := 1 + c.below(3)
-		d.Evidence = model.SourceLocation{File: c.of(paths), StartLine: start, EndLine: start + c.below(2)}
+		d.Evidence = model.SourceLocation{File: fileOfSource(in, d.Source), StartLine: start, EndLine: start + c.below(2)}
 		in.Dependencies = append(in.Dependencies, d)
 	}
 	return in
@@ -105,13 +117,15 @@ func damage(in *Input, c *choices) {
 		switch c.below(8) {
 		case 0:
 			i := c.below(len(in.Files))
-			switch c.below(3) {
+			switch c.below(4) {
 			case 0:
 				in.Files[i].ID = value
 			case 1:
 				in.Files[i].Path = c.of([]string{"", "0", "new"})
+			case 2:
+				in.Files[i].Role = []*model.SourceRole{nil, new(model.SourceRoleCopybook), new(model.SourceRoleProgramSource)}[c.below(3)]
 			default:
-				in.Files[i].Role = nil
+				in.Files[i].Status = statuses[c.below(4)]
 			}
 		case 1:
 			i := c.below(len(in.Programs))
@@ -170,7 +184,7 @@ func damage(in *Input, c *choices) {
 			case 5:
 				d.AllColumns = !d.AllColumns
 			case 6:
-				d.Evidence.File = c.of([]string{"", "file:0", "none", "1"})
+				d.Evidence.File = c.of([]string{"", "file:0", "none", "1", "0"})
 			default:
 				d.Evidence.StartLine, d.Evidence.EndLine = c.below(4)-1, c.below(4)-1
 			}
@@ -188,10 +202,15 @@ func isValid(in Input) bool {
 		}
 		return &in.Files[i]
 	}
-	isCopybook := func(id string) bool {
+	hasRole := func(id string, role model.SourceRole) bool {
 		f := file(id)
-		return f != nil && f.Role != nil && *f.Role == "COPYBOOK"
+		return f != nil && f.Role != nil && *f.Role == role
 	}
+	isParsed := func(id string) bool {
+		f := file(id)
+		return f != nil && (f.Status == "PARSED" || f.Status == "PARTIAL")
+	}
+	isCopybook := func(id string) bool { return hasRole(id, "COPYBOOK") && isParsed(id) }
 	isProgram := func(id string, external bool) bool {
 		return slices.ContainsFunc(in.Programs, func(p model.Program) bool { return p.ID == id && p.External == external })
 	}
@@ -218,7 +237,7 @@ func isValid(in Input) bool {
 		}
 	}
 	for _, p := range in.Programs {
-		if p.External != (p.FileID == nil) || p.FileID != nil && file(*p.FileID) == nil {
+		if p.External != (p.FileID == nil) || p.FileID != nil && !(hasRole(*p.FileID, "PROGRAM_SOURCE") && isParsed(*p.FileID)) {
 			return false
 		}
 	}
@@ -249,7 +268,7 @@ func isValid(in Input) bool {
 		case "CALLS":
 			isPossible = isProgram(d.Target, false) || isProgram(d.Target, true) || isProcedure(d.Target, false) || isProcedure(d.Target, true)
 		case "INCLUDES":
-			isPossible = file(d.Target) != nil
+			isPossible = hasRole(d.Target, "COPYBOOK")
 		case "DELETES":
 			isPossible = isTable(d.Target)
 		case "READS", "WRITES", "UPDATES", "REFERENCES":
@@ -257,11 +276,34 @@ func isValid(in Input) bool {
 		}
 		if !isPossible || !hasCode(d.Source) || d.AllColumns && !isTable(d.Target) || d.Resolution != "EXACT" && d.Resolution != "AMBIGUOUS" ||
 			!number.MatchString(d.ID) || slices.ContainsFunc(in.Dependencies[:i], func(other model.Dependency) bool { return other.ID == d.ID }) ||
-			!slices.ContainsFunc(in.Files, func(f model.SourceFile) bool { return f.Path == d.Evidence.File }) || d.Evidence.StartLine < 1 || d.Evidence.StartLine > d.Evidence.EndLine {
+			d.Evidence.File != fileOfSource(in, d.Source) || d.Evidence.StartLine < 1 || d.Evidence.StartLine > d.Evidence.EndLine {
 			return false
 		}
 	}
 	return true
+}
+
+// fileOfSource returns the path of the file with the code of an entity, or an
+// empty text if there is none.
+func fileOfSource(in Input, id string) string {
+	for _, p := range in.Procedures {
+		if p.ID == id && p.OwnerID != nil {
+			id = *p.OwnerID
+			break
+		}
+	}
+	for _, p := range in.Programs {
+		if p.ID == id && p.FileID != nil {
+			id = *p.FileID
+			break
+		}
+	}
+	for _, f := range in.Files {
+		if f.ID == id {
+			return f.Path
+		}
+	}
+	return ""
 }
 
 // checkGraph compares all answers of the graph with a search in the input,

@@ -33,17 +33,6 @@ type Node struct {
 	External bool             // a program or procedure that no analyzed file defines
 }
 
-// containsCode reports whether the node can be the source of dependencies.
-func (n Node) containsCode() bool {
-	switch n.Kind {
-	case KindProgram, KindProcedure:
-		return !n.External
-	case KindFile:
-		return n.Role == model.SourceRoleCopybook
-	}
-	return false
-}
-
 // Graph is a directed multigraph of all entities of a project and their
 // dependencies. Create it with Build. It never changes, so several goroutines
 // can use it at the same time.
@@ -69,11 +58,10 @@ func Build(input Input) (*Graph, error) {
 	if err != nil {
 		return nil, err
 	}
-	paths, err := filePaths(entities)
-	if err != nil {
+	if err := checkPaths(entities); err != nil {
 		return nil, err
 	}
-	owners, err := findOwners(entities, nodeIndex)
+	parents, err := findParents(entities, nodeIndex)
 	if err != nil {
 		return nil, err
 	}
@@ -82,12 +70,15 @@ func Build(input Input) (*Graph, error) {
 	if err != nil {
 		return nil, err
 	}
-	nodes := make([]Node, len(entities))
+	if err := checkDependencies(edges, entities, nodeIndex, parents); err != nil {
+		return nil, err
+	}
+	nodes, owners := make([]Node, len(entities)), parents
 	for i, e := range entities {
 		nodes[i] = e.Node
-	}
-	if err := checkDependencies(edges, nodes, nodeIndex, paths); err != nil {
-		return nil, err
+		if e.Kind == KindProgram {
+			owners[i] = none // its file is not its owner
+		}
 	}
 	g := &Graph{nodes: nodes, nodeIndex: nodeIndex, edges: edges, edgeIndex: edgeIndex, owners: owners}
 	g.addGroups()

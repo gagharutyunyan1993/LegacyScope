@@ -104,6 +104,9 @@ func TestSamples(t *testing.T) {
 			}
 		}
 		for _, d := range in.Dependencies {
+			if file := fileOfSource(in, d.Source); d.Evidence.File != file {
+				t.Errorf("%s: %s has evidence in %q, but its source is in %q", entry.Name(), d.ID, d.Evidence.File, file)
+			}
 			found, _ := g.Dependency(d.ID)
 			if found != d || !slices.Contains(g.Outgoing(d.Source), d) || !slices.Contains(g.Incoming(d.Target), d) {
 				t.Errorf("%s: %+v is not found everywhere", entry.Name(), d)

@@ -40,8 +40,7 @@ func isDependencyID(id string) bool {
 }
 
 // checkDependencies checks everything but the identifiers of the dependencies.
-// The paths are those of all files.
-func checkDependencies(dependencies []model.Dependency, nodes []Node, index map[string]int, paths map[string]bool) error {
+func checkDependencies(dependencies []model.Dependency, entities []entity, index map[string]int, parents []int) error {
 	for _, d := range dependencies {
 		source, hasSource := index[d.Source]
 		target, hasTarget := index[d.Target]
@@ -51,16 +50,16 @@ func checkDependencies(dependencies []model.Dependency, nodes []Node, index map[
 			problem = fmt.Sprintf("the source %q does not exist", d.Source)
 		case !hasTarget:
 			problem = fmt.Sprintf("the target %q does not exist", d.Target)
-		case !nodes[source].containsCode():
+		case !entities[source].containsCode():
 			problem = fmt.Sprintf("the source %q contains no code of the project", d.Source)
-		case !canDependOn(d.Type, nodes[target].Kind):
+		case !canDependOn(d.Type, entities[target].Node):
 			problem = fmt.Sprintf("the type %q is not possible for the target %q", d.Type, d.Target)
-		case d.AllColumns && nodes[target].Kind != KindTable:
+		case d.AllColumns && entities[target].Kind != KindTable:
 			problem = fmt.Sprintf("the target %q is no table, so it cannot have allColumns", d.Target)
 		case d.Resolution != model.ResolutionExact && d.Resolution != model.ResolutionAmbiguous:
 			problem = fmt.Sprintf("the resolution %q is unknown", d.Resolution)
-		case !paths[d.Evidence.File]:
-			problem = fmt.Sprintf("the file %q of the evidence does not exist", d.Evidence.File)
+		case d.Evidence.File != pathOf(source, entities, parents):
+			problem = fmt.Sprintf("the evidence is in %q, but the code of the source %q is in %q", d.Evidence.File, d.Source, pathOf(source, entities, parents))
 		case d.Evidence.StartLine < 1 || d.Evidence.EndLine < d.Evidence.StartLine:
 			problem = fmt.Sprintf("the evidence has the invalid lines %d to %d", d.Evidence.StartLine, d.Evidence.EndLine)
 		default:
@@ -71,17 +70,28 @@ func checkDependencies(dependencies []model.Dependency, nodes []Node, index map[
 	return nil
 }
 
-// canDependOn reports whether the type is known and allows such a target.
-func canDependOn(t model.DependencyType, target Kind) bool {
+// pathOf returns the path of the file with the code of an entity. A procedure
+// belongs to a copybook, which is a file, or to a program, which belongs to a
+// file, so there are never more than two steps.
+func pathOf(position int, entities []entity, parents []int) string {
+	for entities[position].Kind != KindFile {
+		position = parents[position]
+	}
+	return entities[position].path
+}
+
+// canDependOn reports whether the type is known and allows such a target. An
+// included file is a copybook, even if it could not be parsed.
+func canDependOn(t model.DependencyType, target Node) bool {
 	switch t {
 	case model.DependencyCalls:
-		return target == KindProgram || target == KindProcedure
+		return target.Kind == KindProgram || target.Kind == KindProcedure
 	case model.DependencyIncludes:
-		return target == KindFile
+		return target.Role == model.SourceRoleCopybook
 	case model.DependencyDeletes:
-		return target == KindTable
+		return target.Kind == KindTable
 	case model.DependencyReads, model.DependencyWrites, model.DependencyUpdates, model.DependencyReferences:
-		return target == KindTable || target == KindColumn
+		return target.Kind == KindTable || target.Kind == KindColumn
 	}
 	return false
 }

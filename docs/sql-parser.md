@@ -98,7 +98,7 @@ The units of strings come from [Db2 for other systems](https://www.ibm.com/docs/
 | Source | Meaning |
 |---|---|
 | `NEXTVAL FOR SEQ` | A sequence, as `NEXT VALUE FOR SEQ` |
-| `WHERE A = NEXTVAL FOR UPDATE`, also `ORDER BY` and `FOR READ ONLY` | A column and the next clause. Only in parentheses can the sequence have the name `UPDATE` |
+| `WHERE A = NEXTVAL FOR UPDATE`, also `ORDER BY` and `FOR READ ONLY` | A column and the next clause. A sequence with the name `UPDATE` or `READ` is recognized everywhere else, as in `SELECT NEXTVAL FOR UPDATE FROM T`, and in parentheses |
 | `SUBSTRING(A FROM NEXTVAL FOR SEQ FOR 2)` | A sequence, because the length has a `FOR` of its own |
 | `SUBSTRING(A FROM NEXTVAL FOR B)` | A column, and `B` is the length |
 

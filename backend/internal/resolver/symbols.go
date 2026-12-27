@@ -54,8 +54,12 @@ type symbol struct {
 }
 
 // scopeOf returns the scope that contains a reference of the given file. It is
-// nil if the reference is in a procedure that is not used.
+// nil if the reference is in a procedure or belongs to a data structure that
+// is not used.
 func (t *symbolTable) scopeOf(file int, r model.Reference) *scope {
+	if t.scopes[file][r.Declaration] == nil {
+		return nil
+	}
 	return t.scopes[file][r.Owner]
 }
 

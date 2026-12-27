@@ -762,6 +762,7 @@ Parsers produce these types and only the Symbol Resolver reads them. They are in
 | `scope` | string[] | Names of the enclosing declarations |
 | `owner` | integer | Number of the enclosing procedure in `declarations`, counted from 1; 0 at file level or if `unknownOwner` is `true` |
 | `unknownOwner` | boolean | Includes only: `true` if the directive is in a procedure whose name cannot be read. This tells it apart from a directive at file level |
+| `declaration` | integer | `extname` only: number of the data structure that the reference belongs to, counted from 1. A structure without a name belongs to the one around it. 0 if there is none. If the structure is a [duplicate](symbol-resolver.md#duplicate-declarations), the reference does not count |
 | `location` | SourceLocation | Whole statement; becomes the evidence |
 | `name` | NameExpression | Referenced name |
 | `targetKind` | enum | `CALLABLE`, `TABLE`, `COLUMN`, `FILE` |

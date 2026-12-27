@@ -165,3 +165,27 @@ func TestPrototypesOfSamples(t *testing.T) {
 		t.Errorf("got %d prototypes, want 24", total)
 	}
 }
+
+// ISSUE-028: a structure that is a duplicate refers to nothing.
+func TestScopeOfReferencesInDuplicates(t *testing.T) {
+	for _, tt := range []struct{ name, text, want string }{
+		{"structures", "dcl-ds row extname('T1') end-ds; dcl-ds row extname('T2') end-ds;", "T1"},
+		{"structure after a variable", "dcl-s row ind;\ndcl-ds row extname('T') end-ds;", ""},
+		{"nested structures", "dcl-ds a qualified;\ndcl-ds b extname('T1') end-ds;\ndcl-ds b extname('T2') end-ds;\ndcl-ds c extname('T3') end-ds;\nend-ds;", "T1 T3"},
+		{"inside a duplicate", "dcl-s a ind;\ndcl-ds a qualified;\ndcl-ds b extname('T1') end-ds;\ndcl-ds *n extname('T2') end-ds;\nend-ds;\ndcl-ds b extname('T3') end-ds;", "T3"},
+		{"in procedures", "dcl-ds row extname('T1') end-ds;\ndcl-proc p;\ndcl-ds row extname('T2') end-ds;\ndcl-ds row extname('T3') end-ds;\nend-proc;\ndcl-proc p;\ndcl-ds other extname('T4') end-ds;\ndcl-f F;\nend-proc;", "T1 T2"},
+		{"without a name", "dcl-ds *n extname('T1') end-ds;\ndcl-ds *n extname('T2') end-ds;", "T1 T2"},
+	} {
+		sources := []Source{source("A.rpgle", tt.text)}
+		var got []string
+		table := build(t, sources...).symbols
+		for _, r := range sources[0].Unit.References {
+			if table.scopeOf(0, r) != nil {
+				got = append(got, r.Name.Text)
+			}
+		}
+		if got := strings.Join(got, " "); got != tt.want {
+			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}

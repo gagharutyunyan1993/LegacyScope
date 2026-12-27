@@ -71,6 +71,18 @@ func checkReferences(t testing.TB, text string, unit model.ParsedUnit) {
 		if r.Owner < 0 || r.Owner > len(unit.Declarations) || !slices.Equal(r.Scope, scopeInside(unit, r.Owner)) {
 			t.Fatalf("%q: %s has the owner %d", text, what, r.Owner)
 		}
+		if r.Declaration != 0 {
+			if r.Type != model.DependencyReferences || r.TargetKind != model.TargetTable || r.Declaration < 0 || r.Declaration > len(unit.Declarations) {
+				t.Fatalf("%q: %s has the declaration %d", text, what, r.Declaration)
+			}
+			owner := r.Declaration
+			for owner > 0 && unit.Declarations[owner-1].Kind == model.DeclarationVariable {
+				owner = unit.Declarations[owner-1].Owner
+			}
+			if d := unit.Declarations[r.Declaration-1]; d.VariableKind == nil || *d.VariableKind != model.VariableKindDataStructure || owner != r.Owner {
+				t.Fatalf("%q: %s belongs to %+v", text, what, d)
+			}
+		}
 		if r.UnknownOwner && (r.Owner != 0 || r.Type != model.DependencyIncludes) {
 			t.Fatalf("%q: %s cannot have an unknown owner", text, what)
 		}

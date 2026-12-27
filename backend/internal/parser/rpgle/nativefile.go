@@ -27,7 +27,7 @@ func (p *parser) addFile(s statement) (rest []lexer.Token) {
 		// Displays and printers are not tables.
 	default: // DISK
 		p.report(model.DiagnosticUnsupportedNativeIO, d.location, nativeFile)
-		p.referToTables(s.Tokens[1], d.location, p.fileTables(d)...)
+		p.referToTables(s.Tokens[1], d.location, 0, p.fileTables(d)...)
 	}
 	return rest
 }

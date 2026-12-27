@@ -264,11 +264,16 @@ func TestInvalidUnits(t *testing.T) {
 		"no known owner of a call": func(u *model.ParsedUnit) {
 			u.References[0].Owner, u.References[0].Scope, u.References[0].UnknownOwner = 0, nil, true
 		},
+		"call of a structure":      func(u *model.ParsedUnit) { u.References[0].Declaration = 5 },
+		"negative declaration":     func(u *model.ParsedUnit) { u.References[1].Declaration = -1 },
+		"unknown declaration":      func(u *model.ParsedUnit) { u.References[1].Declaration = 7 },
+		"reference of a procedure": func(u *model.ParsedUnit) { u.References[1].Declaration = 1 },
+		"reference of a variable":  func(u *model.ParsedUnit) { u.References[1].Declaration = 2 },
 		"known and unknown owner": func(u *model.ParsedUnit) {
 			u.References[0].Type, u.References[0].UnknownOwner = model.DependencyIncludes, true
 		},
 	} {
-		order := source("ORDER.rpgle", "dcl-proc p; dcl-s x ind; dcl-s y ind; a(); end-proc; dcl-pr q end-pr; dcl-ds s qualified; dcl-ds n; end-ds; end-ds;")
+		order := source("ORDER.rpgle", "dcl-proc p; dcl-s x ind; dcl-s y ind; a(); end-proc; dcl-pr q end-pr; dcl-ds s qualified; dcl-ds n extname('T'); end-ds; end-ds;")
 		change(order.Unit)
 		files, err := ResolveIncludes([]Source{order})
 		if err != nil {

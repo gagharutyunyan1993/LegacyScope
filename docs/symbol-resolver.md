@@ -206,7 +206,7 @@ A name can be declared once in a scope. Later declarations are reported and not 
 
 Different scopes never conflict: a local name can be the same as a global one, and different structures and files can use the same names.
 
-Nothing inside a duplicate is used, and it gets no diagnostics of its own. If a procedure is declared twice, the variables of the second one do not become those of the first one, and its references have no scope. The number of the enclosing declaration in the [intermediate representation](data-model.md#intermediate-representation) tells both apart. The diagnostic says that dependencies may be missing.
+Nothing inside a duplicate is used, and it gets no diagnostics of its own. If a procedure is declared twice, the variables of the second one do not become those of the first one, and its references have no scope. The same applies to a data structure: a duplicate with `extname` creates no dependency on its table. The number of the enclosing declaration in the [intermediate representation](data-model.md#intermediate-representation) tells both apart. The diagnostic says that dependencies may be missing.
 
 The status of the file does not change.
 

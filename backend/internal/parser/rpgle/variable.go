@@ -80,9 +80,7 @@ func (p *parser) addDataStructure(s statement) (rest []lexer.Token) {
 			b.canNest, isQualified = true, true // a nested structure always is
 		}
 	}
-	if !d.damaged && b.depth <= maxNesting {
-		p.addExternalStructure(d)
-	}
+	declaration := 0
 	if b.depth > maxNesting {
 		b.skipping, b.unknown = true, true
 		if !d.damaged {
@@ -90,10 +88,13 @@ func (p *parser) addDataStructure(s statement) (rest []lexer.Token) {
 		}
 	} else if d.name != "" && (!d.damaged || hasSubfields) {
 		// A damaged structure is still declared if it owns subfields.
-		p.declare(model.Declaration{
+		declaration = 1 + p.declare(model.Declaration{
 			Kind: model.DeclarationVariable, Name: normalize(d.name), Location: d.location,
 			VariableKind: new(model.VariableKindDataStructure), Qualified: isQualified,
 		})
+	}
+	if !d.damaged && !b.skipping {
+		p.addExternalStructure(d, declaration)
 	}
 	if hasSubfields {
 		p.open(b, normalize(d.name))

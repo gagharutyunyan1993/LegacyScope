@@ -1,6 +1,7 @@
 package rpgle
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -33,5 +34,35 @@ func TestExternalDataStructures(t *testing.T) {
 	checkUnit(t, "\n\n", unit)
 	if got, want := describeReferences(unit.References), "REFERENCES CUSTOMERS @1-1"; got != want || len(unit.Diagnostics) != 0 {
 		t.Errorf("got %s", got)
+	}
+}
+
+// Two structures can have the same name, and even the same line. The number
+// says which of them a reference belongs to.
+func TestDeclarationsOfReferences(t *testing.T) {
+	for _, tt := range []struct{ name, code, want string }{
+		{"duplicates", "dcl-ds row extname('T1') end-ds; dcl-ds row extname('T2') end-ds;", "T1 1 ROW, T2 2 ROW"},
+		{"with subfields", "dcl-s a ind;\ndcl-ds row extname('T') qualified;\nb ind;\nend-ds;", "T 2 ROW"},
+		{"in a procedure", "dcl-proc p;\ndcl-ds row extname('T') end-ds;\nend-proc;", "T 2 ROW"},
+		{"nested", "dcl-ds a qualified;\ndcl-ds b extname('T') end-ds;\nend-ds;", "T 2 B"},
+		{"without a name", "dcl-s a ind;\ndcl-ds *n extname('T') end-ds;\ndcl-ds *n extname('U') end-ds;", "T 0, U 0"},
+		{"without a name in a procedure", "dcl-proc p;\ndcl-ds *n extname('T') end-ds;\nend-proc;", "T 0"},
+		{"without a name in a structure", "dcl-proc p;\ndcl-ds a qualified;\ndcl-ds *n extname('T') end-ds;\nend-ds;\nend-proc;", "T 2 A"},
+		{"in an unreadable structure", "dcl-ds 'A' qualified;\ndcl-ds b extname('T') end-ds;\nend-ds;", "T 0"},
+		{"other references", "dcl-s x ind;\ndcl-f F;\na();\n/copy B\nexec sql delete from T;", "F 0, A 0, B 0, T 0"},
+	} {
+		var got []string
+		unit := Parse(sourceFile("a.rpgle"), freeLine+tt.code)
+		checkUnit(t, freeLine+tt.code, unit)
+		for _, r := range unit.References {
+			text := fmt.Sprintf("%s %d", r.Name.Text, r.Declaration)
+			if r.Declaration > 0 {
+				text += " " + unit.Declarations[r.Declaration-1].Name
+			}
+			got = append(got, text)
+		}
+		if got := strings.Join(got, ", "); got != tt.want {
+			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
+		}
 	}
 }

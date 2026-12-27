@@ -181,11 +181,24 @@ func checkUnit(unit *model.ParsedUnit) error {
 	for i, r := range unit.References {
 		if r.Owner < 0 || r.Owner > len(unit.Declarations) || !hasScope(unit, r.Owner, r.Scope) ||
 			r.Owner > 0 && unit.Declarations[r.Owner-1].Kind != model.DeclarationProcedure ||
-			r.UnknownOwner && (r.Owner > 0 || r.Type != model.DependencyIncludes) {
+			r.UnknownOwner && (r.Owner > 0 || r.Type != model.DependencyIncludes) || !belongsToStructure(unit, r) {
 			return fmt.Errorf("file %q: reference %d (%s %q) is not valid", unit.Path, i+1, r.Type, r.Name.Text)
 		}
 	}
 	return nil
+}
+
+// belongsToStructure reports whether the declaration of a reference is a data
+// structure. Only references to tables have one.
+func belongsToStructure(unit *model.ParsedUnit, r model.Reference) bool {
+	if r.Declaration == 0 {
+		return true
+	}
+	if r.Declaration < 0 || r.Declaration > len(unit.Declarations) || r.TargetKind != model.TargetTable {
+		return false
+	}
+	kind := unit.Declarations[r.Declaration-1].VariableKind
+	return kind != nil && *kind == model.VariableKindDataStructure
 }
 
 // hasScope reports whether the scope is that of the declarations inside the

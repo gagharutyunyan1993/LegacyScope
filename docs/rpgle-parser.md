@@ -271,7 +271,7 @@ Other references in a procedure with an unreadable name are left out, because th
 
 Every `DISK` declaration gets one `UNSUPPORTED_NATIVE_IO`. Files on `WORKSTN` and `PRINTER` devices create neither references nor diagnostics. `SEQ`, `SPECIAL`, `likefile` and `template` get `UNSUPPORTED_SYNTAX`.
 
-**External data structures.** `dcl-ds row extname('SALES/CUSTOMERS');` refers to the table that describes the structure. The owner is the enclosing procedure or the program, never the structure.
+**External data structures.** `dcl-ds row extname('SALES/CUSTOMERS');` refers to the table that describes the structure. The owner is the enclosing procedure or the program, never the structure. The structure itself is given separately, as the [declaration](data-model.md#intermediate-representation) of the reference, so that the resolver can ignore the references of duplicates.
 
 **Names** are read in the same way in `extfile`, `extdesc` and `extname`:
 

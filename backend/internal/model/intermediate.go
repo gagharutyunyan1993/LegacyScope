@@ -62,6 +62,7 @@ type Reference struct {
 	Scope           []string       // names of the enclosing declarations; empty at file level
 	Owner           int            // number of the enclosing procedure in the declarations, from 1; 0 if there is none or if it is unknown
 	UnknownOwner    bool           // includes only: the enclosing procedure has no readable name
+	Declaration     int            // extname only: number of the data structure that the reference belongs to, from 1; 0 if it has no name
 	Location        SourceLocation // the whole statement; becomes the evidence
 	Name            NameExpression
 	TargetKind      TargetKind

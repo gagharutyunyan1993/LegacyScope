@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -97,6 +98,7 @@ func FuzzReportWriter(f *testing.F) {
 			f.Add(data, uint32(len(data)*20), mode)
 		}
 	})
+	f.Add([]byte{}, uint32(math.MaxUint32), uint8(0)) // does not fit into an int of 32 bits
 	counts := []func(int) int{honest, nothing, tooMuch, negative}
 	f.Fuzz(func(t *testing.T, data []byte, limit uint32, mode uint8) {
 		result := randomResult(data, true)
@@ -104,7 +106,7 @@ func FuzzReportWriter(f *testing.F) {
 			result.Impact = &model.ImpactResult{Target: strings.Repeat("x", bufferSize), Items: make([]model.ImpactItem, 1000)}
 		}
 		want := referenceReport(result)
-		w := &faultyWriter{limit: int(limit) % (len(want) + 10), count: counts[mode%4], err: errDiskFull}
+		w := &faultyWriter{limit: int(uint64(limit) % uint64(len(want)+10)), count: counts[mode%4], err: errDiskFull}
 		wantErr := errDiskFull
 		if mode&4 > 0 {
 			w.err, wantErr = nil, io.ErrShortWrite

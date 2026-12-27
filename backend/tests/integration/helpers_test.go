@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"reflect"
 	"slices"
@@ -62,11 +63,26 @@ func succeed(t testing.TB, messages string, args ...string) string {
 
 func parse(t testing.TB, report string) model.AnalysisResult {
 	t.Helper()
+	result, err := decode(report)
+	noError(t, err)
+	return result
+}
+
+// decode reads a report. The text must contain exactly one JSON value; only
+// white space may follow it.
+func decode(report string) (model.AnalysisResult, error) {
 	var result model.AnalysisResult
 	decoder := json.NewDecoder(strings.NewReader(report))
 	decoder.DisallowUnknownFields()
-	noError(t, decoder.Decode(&result))
-	return result
+	if err := decoder.Decode(&result); err != nil {
+		return result, fmt.Errorf("the report is not valid: %w", err)
+	}
+	// The decoder stops after the first value and would ignore everything else.
+	end := decoder.InputOffset()
+	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
+		return result, fmt.Errorf("something follows the report, which ends after %d bytes", end)
+	}
+	return result, nil
 }
 
 // expectation is a complete report. Dependencies have no numbers in it until

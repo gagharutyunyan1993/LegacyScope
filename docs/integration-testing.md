@@ -32,6 +32,7 @@ On a computer without Go, build the tests with `go test -c -tags=integration` an
 | `large_project_test.go` | "Mass Dependency" |
 | `enterprise_test.go` | "Settlement System", also with a damaged file |
 | `changes_test.go` | One directory that changes between the runs |
+| `decode_test.go` | What counts as a report: exactly one JSON document |
 | `determinism_test.go` | Order of creation, place of the project, line ends |
 
 ### Generators
@@ -44,6 +45,7 @@ Each project has a function that builds the **complete** expected report: all en
 
 The expectations follow from the structure of the project and from the [data model](data-model.md), [Impact Analysis](impact-analysis.md) and [Command Line](cli.md). They must never come from the analyzer: the tests do not call `resolver.Resolve`, `graph.Build`, `impact.Analyze` or `pipeline.Analyze` for them, and they write out identifiers instead of using the functions of `model`.
 
+- **One document.** The output must contain exactly one JSON value without unknown fields. Only white space may follow it, so a line of text or a second report is an error. `TestDecode` checks this rule. The exact format is checked by the tests of the [report](json-report.md).
 - **Evidence.** The expected lines are found by searching for the text of the statement in the generated source.
 - **Numbers.** The expected dependencies are sorted as the data model says and then numbered.
 - **Paths.** The expectation names the dependencies of each path by source, type and target. In addition, `checkPaths` follows each path from the target with nothing but the report.

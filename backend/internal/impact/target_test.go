@@ -2,6 +2,7 @@ package impact
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -54,26 +55,27 @@ func TestInvalidTargets(t *testing.T) {
 	in.Files = append(in.Files, model.SourceFile{ID: "file:none", Path: "none", Status: model.SourceStatusFailed})
 	g := build(t, in)
 	for target, reason := range map[string]string{
-		"":               "empty",
-		"program:NONE":   "does not exist",
-		"PROGRAM:A":      "does not exist",
-		"A":              "does not exist",
-		"dep:1":          "does not exist",
-		"table:NONE":     "does not exist",
-		"variable:A.V":   "variables",
-		"file:A.rpgle":   "source of a program",
-		"file:none":      "role",
-		"column:T.NEW":   "all columns", // the table is used, but every column is named
-		"column:EMPTY.X": "all columns",
-		"column:NONE.X":  "neither does its table",
-		"column:A.X":     "neither does its table",
-		"column:s.t.NEW": "neither does its table", // the case matters
-		"column:S%2et.X": "not a column",           // not the canonical form
-		"column:S.T.":    "not a column",
-		"column:T":       "not a column",
+		"":                "empty",
+		"program:NONE":    "does not exist",
+		"PROGRAM:A":       "does not exist",
+		"A":               "does not exist",
+		"dep:1":           "does not exist",
+		"table:NONE":      "does not exist",
+		"variable:A.V":    "variables",
+		"file:A.rpgle":    "source of a program",
+		"file:none":       "role",
+		"column:T.NEW":    "all columns", // the table is used, but every column is named
+		"column:EMPTY.X":  "all columns",
+		"column:NONE.X":   "neither does its table",
+		"column:A.X":      "neither does its table",
+		"column:s.t.NEW":  "neither does its table", // the case matters
+		"column:S%2et.X":  "not a column",           // not the canonical form
+		"column:S.T.":     "not a column",
+		"column:T":        "not a column",
+		"column:S.T.\xff": "not a column", // not valid UTF-8
 	} {
 		got, err := startOf(g, target)
-		if err == nil || got.entities != nil || !strings.Contains(err.Error(), reason) || !strings.Contains(err.Error(), `"`+target+`"`) {
+		if err == nil || got.entities != nil || !strings.Contains(err.Error(), reason) || !strings.Contains(err.Error(), strconv.Quote(target)) {
 			t.Errorf("%q: got %+v and error %v, want the reason %q", target, got, err, reason)
 		}
 	}

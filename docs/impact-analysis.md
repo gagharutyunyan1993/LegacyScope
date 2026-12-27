@@ -140,7 +140,7 @@ A dependency on a table does not affect its columns in general, because the colu
 | Column that the code names | Those on the column, and those on the table with `allColumns` |
 | Column that the code never names | Those on the table with `allColumns`; if there are none, the target is an error |
 
-A column that the code never names is not in the graph and is not added to it. Its table is therefore taken from its [identifier](data-model.md#identifiers), which must have the canonical form: `column:SALES%2EORDERS.NET%2ETOTAL` belongs to `table:SALES%2EORDERS`, and `column:SALES.ORDERS.TOTAL` to `table:SALES.ORDERS`. The case matters. In all other places, identifiers have no meaning for the analysis.
+A column that the code never names is not in the graph and is not added to it. Its table is therefore taken from its [identifier](data-model.md#identifiers), which must be valid UTF-8 and have the canonical form: `column:SALES%2EORDERS.NET%2ETOTAL` belongs to `table:SALES%2EORDERS`, and `column:SALES.ORDERS.TOTAL` to `table:SALES.ORDERS`. The case matters. In all other places, identifiers have no meaning for the analysis.
 
 ## Completeness
 

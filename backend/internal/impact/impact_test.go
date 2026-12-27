@@ -65,8 +65,8 @@ func TestPaths(t *testing.T) {
 }
 
 func TestErrorsOfAnalyze(t *testing.T) {
-	g := build(t, input("variable:A.V\n1 program:A -> table:T"))
-	for _, target := range []string{"", "program:B", "variable:A.V", "file:A.rpgle", "column:T.C"} {
+	g := build(t, input("variable:A.V\n1 program:A -> table:T\n2 program:A -> table:ALL *"))
+	for _, target := range []string{"", "program:B", "variable:A.V", "file:A.rpgle", "column:T.C", "column:ALL.\xff"} {
 		if result, err := Analyze(g, nil, target); err == nil || result != nil {
 			t.Errorf("%q: got %+v and error %v", target, result, err)
 		}

@@ -2,10 +2,12 @@ package model
 
 import (
 	"cmp"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestIdentifiers(t *testing.T) {
@@ -253,6 +255,9 @@ func TestTableOfColumn(t *testing.T) {
 		"": "", "column:": "", "column:NAME": "", "column:.": "", "column:.NAME": "", "column:CUSTOMERS.": "", "column:A..B": "", "column:.A.B": "", "column:A.B.": "", "column:A.B.C.D": "",
 		"table:CUSTOMERS": "", "CUSTOMERS.NAME": "", "COLUMN:CUSTOMERS.NAME": "", " column:A.B": "", "column:column:A.B": "",
 		"column:A%2eB.C": "", "column:A%.C": "", "column:A%2.C": "", "column:A%ZZ.C": "", "column:%41.C": "", "column:A.%42": "", "column:A.B:C": "", "column:A@B.C": "", "column:A\n.C": "", "column:A.C\x7f": "",
+
+		// A report cannot contain other text than UTF-8, and U+FFFD is a character like any other.
+		"column:\uFFFD.\uFFFD": "table:\uFFFD", "column:A.\xff": "", "column:\xfe.C": "", "column:A.\xc3": "", "column:A.\xed\xa0\x80": "", "column:A.%FF": "", "column:A.\u2028": "table:A",
 	} {
 		if got, ok := TableOfColumn(id); got != want || ok != (want != "") {
 			t.Errorf("%q: got %q, %t, want %q", id, got, ok, want)
@@ -260,20 +265,39 @@ func TestTableOfColumn(t *testing.T) {
 	}
 }
 
-// FuzzTableOfColumn checks that exactly the results of ColumnID are accepted.
+func TestTableOfColumnWithSingleBytes(t *testing.T) {
+	for b := 0x80; b <= 0xFF; b++ {
+		if table, ok := TableOfColumn("column:CUSTOMERS." + string([]byte{byte(b)})); ok || table != "" {
+			t.Errorf("%#x: got %q", b, table)
+		}
+	}
+}
+
+// FuzzTableOfColumn checks that exactly the results of ColumnID for valid
+// UTF-8 are accepted, and that JSON can represent them without a loss.
 func FuzzTableOfColumn(f *testing.F) {
 	f.Add("S", "T", "C", "column:S.T.C")
 	f.Add("a.b", "%2E", ":@\x00", "column:a%2Eb.%252E.%2f")
+	f.Add("\xff", "\uFFFD", "\u2028", "column:T.\xc3")
 	f.Fuzz(func(t *testing.T, schema, table, name, id string) {
 		if schema != "" && table != "" && name != "" {
 			for _, s := range []*string{nil, &schema} {
-				if got, ok := TableOfColumn(ColumnID(s, table, name)); !ok || got != TableID(s, table) {
-					t.Fatalf("got %q, %t, want %q", got, ok, TableID(s, table))
+				column, want := ColumnID(s, table, name), ""
+				if utf8.ValidString(column) {
+					want = TableID(s, table)
+				}
+				if got, ok := TableOfColumn(column); got != want || ok != (want != "") {
+					t.Fatalf("got %q, %t, want %q", got, ok, want)
 				}
 			}
 		}
 		if got, ok := TableOfColumn(id); ok && (!strings.HasPrefix(id, "column:"+strings.TrimPrefix(got, "table:")+".") || !strings.HasPrefix(got, "table:")) {
 			t.Fatalf("%q: got %q", id, got)
+		} else if ok {
+			var decoded string
+			if err := json.Unmarshal([]byte(toJSON(t, id)), &decoded); err != nil || decoded != id {
+				t.Fatalf("%q becomes %q in JSON", id, decoded)
+			}
 		}
 	})
 }

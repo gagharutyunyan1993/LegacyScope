@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // The functions in this file are the only place where entity identifiers are
@@ -49,11 +50,12 @@ func ColumnID(schema *string, table, name string) string {
 
 // TableOfColumn returns the identifier of the table of a column that is not
 // in the project. Other columns know their table. ok is false if the text is
-// not exactly what ColumnID returns for names that are not empty.
+// not exactly what ColumnID returns for names that are not empty, or if it is
+// not valid UTF-8 and would therefore be changed in the report.
 func TableOfColumn(columnID string) (tableID string, ok bool) {
 	key, ok := strings.CutPrefix(columnID, "column:")
 	end := strings.LastIndexByte(key, '.')
-	if !ok || end < 0 {
+	if !ok || end < 0 || !utf8.ValidString(key) {
 		return "", false
 	}
 	names := strings.Split(key, ".")

@@ -15,6 +15,7 @@ import (
 
 	"legacyscope/internal/model"
 	"legacyscope/internal/scanner"
+	"legacyscope/internal/tempdir"
 )
 
 // tree returns the content of all files below the current directory.
@@ -588,7 +589,7 @@ func TestFilesOfOrderDemo(t *testing.T) {
 	root, err := filepath.Abs(filepath.Join(samplesDir, "11-order-demo"))
 	noError(t, err)
 	reports := map[string]string{"analyze.json": golden(t, "analyze.json"), "impact.json": golden(t, "impact.json")}
-	t.Chdir(tempDir(t))
+	t.Chdir(tempdir.New(t))
 	noError(t, os.Mkdir("other", 0o777))
 	want := map[string]string{}
 	for name, text := range reports {

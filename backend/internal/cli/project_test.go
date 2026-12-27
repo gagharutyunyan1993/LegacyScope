@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"legacyscope/internal/model"
+	"legacyscope/internal/tempdir"
 )
 
 const (
@@ -21,7 +22,7 @@ const (
 // writeProject creates a project and makes its parent the current directory.
 func writeProject(t *testing.T, files map[string]string) {
 	t.Helper()
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 	noError(t, os.Mkdir("project", 0o777))
 	for name, text := range files {
 		name = filepath.Join("project", filepath.FromSlash(name))

@@ -15,6 +15,7 @@ import (
 	"testing/fstest"
 
 	"legacyscope/internal/model"
+	"legacyscope/internal/tempdir"
 )
 
 const (
@@ -117,7 +118,7 @@ func TestDiscover(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			root := t.TempDir()
+			root := tempdir.New(t)
 			files := map[string]string{}
 			for _, path := range tt.files {
 				files[path] = "x"
@@ -134,7 +135,7 @@ func TestDiscover(t *testing.T) {
 }
 
 func TestDiscoverSkipsEmptyDirectories(t *testing.T) {
-	root := t.TempDir()
+	root := tempdir.New(t)
 	if err := os.MkdirAll(filepath.Join(root, "a", "ORDER.rpgle"), 0o777); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +146,7 @@ func TestDiscoverSkipsEmptyDirectories(t *testing.T) {
 
 // Only names below the root matter, not the root itself or its parents.
 func TestDiscoverInHiddenRoot(t *testing.T) {
-	root := filepath.Join(t.TempDir(), ".work", ".project")
+	root := filepath.Join(tempdir.New(t), ".work", ".project")
 	writeFiles(t, root, map[string]string{"ORDER.rpgle": "x", ".git/config": "x"})
 	want := []string{"ORDER.rpgle"}
 	if got := discoverPaths(t, open(t, root)); !slices.Equal(got, want) {
@@ -158,7 +159,7 @@ func TestDiscoverInHiddenRoot(t *testing.T) {
 }
 
 func TestLinksAreNotFollowed(t *testing.T) {
-	root, outside := t.TempDir(), t.TempDir()
+	root, outside := tempdir.New(t), tempdir.New(t)
 	writeFiles(t, root, map[string]string{"src/ORDER.rpgle": "x"})
 	writeFiles(t, outside, map[string]string{"SECRET.rpgle": "secret"})
 	linkDir(t, outside, filepath.Join(root, "outside"))
@@ -176,7 +177,7 @@ func TestLinksAreNotFollowed(t *testing.T) {
 }
 
 func TestFileLinksAreNotFollowed(t *testing.T) {
-	root, outside := t.TempDir(), t.TempDir()
+	root, outside := tempdir.New(t), tempdir.New(t)
 	writeFiles(t, root, map[string]string{"ORDER.rpgle": "x"})
 	writeFiles(t, outside, map[string]string{"SECRET.rpgle": "secret"})
 	for link, target := range map[string]string{
@@ -213,7 +214,7 @@ func TestDiscoverTakesOnlyRegularFiles(t *testing.T) {
 }
 
 func TestNewErrors(t *testing.T) {
-	root := t.TempDir()
+	root := tempdir.New(t)
 	writeFiles(t, root, map[string]string{"ORDER.rpgle": "x"})
 	for name, path := range map[string]string{
 		"missing root":   filepath.Join(root, "missing"),
@@ -266,7 +267,7 @@ func TestDiscoverFailsIfADirectoryCannotBeListed(t *testing.T) {
 }
 
 func TestDiscoverFailsWithoutPermission(t *testing.T) {
-	root := t.TempDir()
+	root := tempdir.New(t)
 	writeFiles(t, root, map[string]string{"ORDER.rpgle": "x", "closed/PAYMENT.rpgle": "x"})
 	closed := filepath.Join(root, "closed")
 	if err := os.Chmod(closed, 0); err != nil {
@@ -383,7 +384,7 @@ func readJSON(t *testing.T, name string, target any) {
 }
 
 func BenchmarkDiscover(b *testing.B) {
-	root := b.TempDir()
+	root := tempdir.New(b)
 	files := map[string]string{}
 	for i := range 1000 {
 		files[fmt.Sprintf("lib%02d/src%d/PGM%04d.rpgle", i%20, i%3, i)] = "**FREE\n"

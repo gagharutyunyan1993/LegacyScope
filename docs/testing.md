@@ -141,4 +141,5 @@ In PowerShell, set the variable first: `$env:GOARCH = '386'`. This works on 64-b
 3. Put a check of the time into `performance_test.go` of the package, with `//go:build performance`, and call it `TestPerformance...`. Use `internal/measure` instead of an own measurement.
 4. A performance check contains nothing that is not also checked without the tag. Add a test with a small input for the result of the same code.
 5. If a defect needs too much memory, add a check of the memory: it is exact and always runs.
-6. Bring the old defect back in a copy and make sure that the new check finds it.
+6. Use `tempdir.New(t)` instead of `t.TempDir()`. On Windows, a virus scanner or the search index can hold a new file for some milliseconds. The directory then counts as not empty, and `t.TempDir` reports an error at once. `tempdir.New` waits up to five seconds, so a file that the code really leaves open is still an error.
+7. Bring the old defect back in a copy and make sure that the new check finds it.

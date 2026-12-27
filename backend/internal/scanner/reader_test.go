@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"legacyscope/internal/model"
+	"legacyscope/internal/tempdir"
 )
 
 func checkReadError(t *testing.T, err error, code model.DiagnosticCode) {
@@ -46,7 +47,7 @@ func TestRead(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			root := t.TempDir()
+			root := tempdir.New(t)
 			writeFiles(t, root, map[string]string{"src/ORDER.rpgle": tt.raw})
 			s := open(t, root)
 			want := SourceData{Path: "src/ORDER.rpgle", Text: tt.text, SHA256: tt.sha256}
@@ -77,7 +78,7 @@ func TestReadInvalidEncoding(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			root := t.TempDir()
+			root := tempdir.New(t)
 			writeFiles(t, root, map[string]string{"ORDER.rpgle": tt.raw})
 			got, err := open(t, root).Read("ORDER.rpgle")
 			checkReadError(t, err, model.DiagnosticInvalidEncoding)
@@ -89,7 +90,7 @@ func TestReadInvalidEncoding(t *testing.T) {
 }
 
 func TestReadUnreadableFile(t *testing.T) {
-	root := t.TempDir()
+	root := tempdir.New(t)
 	writeFiles(t, root, map[string]string{"src/ORDER.rpgle": "x", "GONE.rpgle": "x"})
 	s := open(t, root)
 	if got := discoverPaths(t, s); len(got) != 2 {
@@ -110,7 +111,7 @@ func TestReadUnreadableFile(t *testing.T) {
 }
 
 func TestReadWithoutPermission(t *testing.T) {
-	root := t.TempDir()
+	root := tempdir.New(t)
 	writeFiles(t, root, map[string]string{"ORDER.rpgle": "x"})
 	name := filepath.Join(root, "ORDER.rpgle")
 	if err := os.Chmod(name, 0); err != nil {
@@ -124,7 +125,7 @@ func TestReadWithoutPermission(t *testing.T) {
 }
 
 func TestReadRejectsInvalidPaths(t *testing.T) {
-	parent := t.TempDir()
+	parent := tempdir.New(t)
 	root := filepath.Join(parent, "project")
 	writeFiles(t, parent, map[string]string{
 		"SECRET.rpgle":          "secret",
@@ -168,7 +169,7 @@ func TestReadErrorMessage(t *testing.T) {
 
 func BenchmarkRead(b *testing.B) {
 	const line = "dcl-s customerName varchar(50); // Größe\r\n"
-	root := b.TempDir()
+	root := tempdir.New(b)
 	content := strings.Repeat(line, 1<<20/len(line)+1)
 	writeFiles(b, root, map[string]string{"BIG.rpgle": content})
 	s := open(b, root)

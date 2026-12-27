@@ -17,6 +17,7 @@ import (
 	"legacyscope/internal/parser/rpgle"
 	"legacyscope/internal/report"
 	"legacyscope/internal/resolver"
+	"legacyscope/internal/tempdir"
 	"legacyscope/internal/version"
 )
 
@@ -164,7 +165,7 @@ func TestInputIsCheckedFirst(t *testing.T) {
 		if tt.root != "." {
 			continue
 		}
-		if _, err := analyze(filepath.Join(t.TempDir(), "missing"), tt.options, nil); err == nil || errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), tt.want) {
+		if _, err := analyze(filepath.Join(tempdir.New(t), "missing"), tt.options, nil); err == nil || errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: got %v", name, err)
 		}
 	}

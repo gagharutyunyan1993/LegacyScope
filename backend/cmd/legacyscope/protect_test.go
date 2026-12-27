@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"legacyscope/internal/tempdir"
 	"legacyscope/internal/version"
 )
 
@@ -95,7 +96,7 @@ func TestProgramWithMistake(t *testing.T) {
 	if os.Getenv("LEGACYSCOPE_BINARY") != "" {
 		t.Skip("the program was not built by the tests")
 	}
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	original, err := filepath.Abs("../../internal/cli/cli.go")
 	noError(t, err)
 	mistake := filepath.Join(dir, "cli.go")

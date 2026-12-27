@@ -17,6 +17,7 @@ import (
 	"legacyscope/internal/parser/rpgle"
 	"legacyscope/internal/resolver"
 	"legacyscope/internal/scanner"
+	"legacyscope/internal/tempdir"
 )
 
 func noError(t testing.TB, err error) {
@@ -36,7 +37,7 @@ func registry(t testing.TB) *parser.Registry {
 // writeProject creates a project with the files and returns its directory.
 func writeProject(t testing.TB, files map[string]string) string {
 	t.Helper()
-	root := t.TempDir()
+	root := tempdir.New(t)
 	for name, text := range files {
 		name = filepath.Join(root, filepath.FromSlash(name))
 		noError(t, os.MkdirAll(filepath.Dir(name), 0o777))

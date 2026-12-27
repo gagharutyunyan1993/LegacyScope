@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"legacyscope/internal/tempdir"
 )
 
 func benchmark(b *testing.B, root string, size int) {
@@ -76,7 +78,7 @@ func largeFile(b *testing.B) (root string, size int) {
 	return writeProject(b, map[string]string{"LARGE.rpgle": text}), len(text)
 }
 
-func BenchmarkAnalyzeEmpty(b *testing.B) { benchmarkAnalyze(b, b.TempDir(), 0, Options{}) }
+func BenchmarkAnalyzeEmpty(b *testing.B) { benchmarkAnalyze(b, tempdir.New(b), 0, Options{}) }
 
 func BenchmarkAnalyzeSmall(b *testing.B) {
 	benchmarkAnalyze(b, filepath.Join(samplesDir, "11-order-demo"), 0, Options{})

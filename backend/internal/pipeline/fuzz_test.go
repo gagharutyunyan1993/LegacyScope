@@ -16,6 +16,7 @@ import (
 	"legacyscope/internal/model"
 	"legacyscope/internal/parser/rpgle"
 	"legacyscope/internal/resolver"
+	"legacyscope/internal/tempdir"
 	"legacyscope/internal/version"
 )
 
@@ -35,7 +36,7 @@ func FuzzCollectSources(f *testing.F) {
 		}
 		return unit
 	})
-	root := f.TempDir()
+	root := tempdir.New(f)
 	noError(f, os.WriteFile(filepath.Join(root, "a.rpgle"), []byte(valid), 0o666))
 	noError(f, os.WriteFile(filepath.Join(root, "z.rpgle"), []byte(valid), 0o666))
 	f.Fuzz(func(t *testing.T, content []byte, kind uint8) {
@@ -117,7 +118,7 @@ func FuzzAnalyze(f *testing.F) {
 	for _, seed := range analysisSeeds {
 		f.Add([]byte(seed[0]), []byte(seed[1]), seed[2])
 	}
-	root := f.TempDir()
+	root := tempdir.New(f)
 	noError(f, os.WriteFile(filepath.Join(root, "c.rpgleinc"), []byte(valid), 0o666))
 	noError(f, os.WriteFile(filepath.Join(root, "d.cbl"), nil, 0o666))
 	f.Fuzz(func(t *testing.T, a, b []byte, target string) {
@@ -175,7 +176,7 @@ func FuzzAnalyzeDeterminism(f *testing.F) {
 	for i, seed := range analysisSeeds {
 		f.Add([]byte(seed[0]), []byte(seed[1]), uint8(i))
 	}
-	one, two := f.TempDir(), filepath.Join(f.TempDir(), "Другой каталог")
+	one, two := tempdir.New(f), filepath.Join(tempdir.New(f), "Другой каталог")
 	noError(f, os.Mkdir(two, 0o777))
 	f.Fuzz(func(t *testing.T, a, b []byte, choice uint8) {
 		writePair(t, one, string(a), string(b))
@@ -214,7 +215,7 @@ func FuzzAnalyzeOptions(f *testing.F) {
 			f.Add(name, target, "", uint8(2))
 		}
 	}
-	root := f.TempDir()
+	root := tempdir.New(f)
 	writePair(f, root, valid, "**FREE\nexec sql select * into :x from T;\na();\n")
 	noError(f, os.WriteFile(filepath.Join(root, "c.rpgle"), []byte{0xFF}, 0o666)) // causes a notice
 	f.Fuzz(func(t *testing.T, name, target, analyzer string, given uint8) {

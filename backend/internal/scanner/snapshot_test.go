@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"legacyscope/internal/tempdir"
 )
 
 // snapshotEntry describes a file or directory of a project.
@@ -127,7 +129,7 @@ func TestSnapshotChanges(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			dir := t.TempDir()
+			dir := tempdir.New(t)
 			writeFiles(t, dir, map[string]string{"src/ORDER.rpgle": "aaa", "README.md": "x"})
 			if err := os.Mkdir(filepath.Join(dir, "empty"), 0o777); err != nil {
 				t.Fatal(err)

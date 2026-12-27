@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"os"
 	"testing"
+
+	"legacyscope/internal/tempdir"
 )
 
 const wantHelp = `LegacyScope
@@ -74,7 +76,7 @@ func checkRun(t *testing.T, tests []runCase) {
 	t.Helper()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Chdir(t.TempDir()) // some cases use relative output paths
+			t.Chdir(tempdir.New(t)) // some cases use relative output paths
 			var stdout, stderr bytes.Buffer
 			code := Run(tt.args, &stdout, &stderr)
 			if code != tt.wantCode {
@@ -139,7 +141,7 @@ func TestRunCommandUsageErrors(t *testing.T) {
 
 // Usage errors and help neither start the analysis nor create files.
 func TestNothingHappensWithoutRequest(t *testing.T) {
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 	for _, args := range [][]string{
 		nil, {"--help"}, {"--version"}, {"scan"}, {"--output", "x"},
 		{"analyze"}, {"analyze", "--help"}, {"analyze", ".", "--output", "x", "--help"}, {"analyze", ".", "--output", "x", "--bad"},

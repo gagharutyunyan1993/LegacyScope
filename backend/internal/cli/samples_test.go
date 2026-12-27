@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"legacyscope/internal/model"
+	"legacyscope/internal/tempdir"
 	"legacyscope/internal/version"
 )
 
@@ -51,7 +52,7 @@ func TestOrderDemo(t *testing.T) {
 		if code, stdout, stderr := runReal(tt.args...); code != 0 || stdout != want || stderr != "" {
 			t.Errorf("%s: got %d, %q and\n%s", tt.file, code, stderr, stdout)
 		}
-		output := filepath.Join(t.TempDir(), tt.file)
+		output := filepath.Join(tempdir.New(t), tt.file)
 		if code, stdout, stderr := runReal(append(tt.args, "--output", output)...); code != 0 || stdout != "" || stderr != "" {
 			t.Errorf("%s: got %d, %q and %q", tt.file, code, stdout, stderr)
 		}

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"legacyscope/internal/tempdir"
 	"legacyscope/internal/version"
 )
 
@@ -81,7 +82,7 @@ func TestProgram(t *testing.T) {
 	demo := filepath.Join(samples, "11-order-demo")
 	analyze := []string{"analyze", demo, "--name", "order-demo"}
 	impact := []string{"impact", demo, "--name", "order-demo", "--target", "column:CUSTOMERS.CUSTOMER_ID"}
-	dir := filepath.Join(t.TempDir(), "Рабочий каталог")
+	dir := filepath.Join(tempdir.New(t), "Рабочий каталог")
 	noError(t, os.Mkdir(dir, 0o777))
 	source := filepath.Join(dir, "APP.rpgle")
 	noError(t, os.WriteFile(source, []byte("**FREE\n"), 0o666))

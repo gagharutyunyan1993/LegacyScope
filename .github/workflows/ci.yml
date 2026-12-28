@@ -1,0 +1,85 @@
+# The checks of every change, see docs/continuous-integration.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new commit of a pull request cancels the run of the one before. All other
+# runs have a group of their own and are always finished.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  GO_VERSION: '1.27.5'
+  GOTOOLCHAIN: local # Go must not download another version of itself
+
+defaults:
+  run:
+    shell: bash # also on Windows; stops at the first error, also inside of a pipe
+
+# The jobs do not wait for each other, so all results are visible after a failure.
+# "&name" gives a step a name, and "*name" repeats it.
+jobs:
+  backend-linux:
+    name: Backend Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults: &in-backend
+      run:
+        working-directory: backend
+    steps: &backend
+      - &checkout
+        name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &install-go
+        name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - &check-go
+        name: Check the version of Go
+        run: |
+          go version
+          test "$(go env GOVERSION)" = "go$GO_VERSION"
+      - name: Vet
+        run: go vet ./...
+      - name: Check the format
+        run: |
+          files=$(gofmt -l .)
+          if [ -n "$files" ]; then
+            echo "::error::Run gofmt -w for these files:"
+            echo "$files"
+            exit 1
+          fi
+      - name: Test
+        run: go test -count=1 -shuffle=on ./...
+
+  backend-windows:
+    name: Backend Windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults: *in-backend
+    steps: *backend
+
+  backend-32-bit:
+    name: Backend 32-bit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults: *in-backend
+    steps:
+      - *checkout
+      - *install-go
+      - *check-go
+      - name: Test
+        run: GOARCH=386 go test -count=1 ./...

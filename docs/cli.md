@@ -1,6 +1,6 @@
 # Command Line
 
-`legacyscope` analyzes a directory with RPGLE sources and writes a [JSON report](json-report.md). It is one executable file: it needs no installation, no IBM i and no other programs. It does not use the network, and it never changes a source file.
+`legacyscope` analyzes a directory with RPGLE sources and writes a [JSON report](json-report.md). It is one executable file: it needs no installation, no IBM i and no other programs. It does not use the network. It only writes the report, and it protects the source files that the analysis has found; see [Report files](#report-files).
 
 ## Commands
 
@@ -88,7 +88,7 @@ Help, the version and invalid arguments never start an analysis or create a file
 
 Standard output contains nothing but the report: no progress, no message of success, no colors. Its bytes are the same as in a file written with `--output`.
 
-**Exit code 0 does not mean that the project has no problems.** It means that the report is complete. Problems in the sources are `diagnostics` of the report, and they do not appear on standard error.
+**Exit code 0 does not mean that the project has no problems.** It means that the report was generated successfully. Detected problems and unsupported constructs are `diagnostics` of the report, and they do not appear on standard error. Always check them and `impact.complete` before you rely on the result; some dependencies can remain undiscovered, see [Known limitations](mvp-scope.md#known-limitations).
 
 If standard output cannot be written, for example because its reader has ended, the reader can already have received a part of the report. Check the exit code of `legacyscope` before you use the output; in Bash, `set -o pipefail` does this for a pipe.
 
@@ -174,7 +174,7 @@ Go does not allow a program to catch every failure. After a stack overflow, a la
 |---|---|---|
 | New file | Created | Created |
 | Earlier report, also a damaged one | Error | Replaced |
-| Any other file, such as `README.md` | Error | Replaced |
+| Any other file, such as `README.md`, `script.go` or the hidden file `.old.rpgle` | Error | Replaced |
 | Analyzed file, also through a hard link | Error | Error |
 | Link, read-only file or directory | Error | Error |
 | File in a directory that does not exist | Error | Error |
@@ -193,4 +193,4 @@ legacyscope: report file "analysis.json" already exists.
 Check the destination and try again.
 ```
 
-LegacyScope does not look into an existing file to find out whether it is a report. Redirecting with `>` has no such protection: the shell empties the file before LegacyScope starts, even if it is a source file. All rules are in [Report files](json-report.md#report-files).
+LegacyScope does not look into an existing file to find out whether it is a report. Only files that the analysis has found are protected, so choose the output path carefully when you use `--overwrite`. Redirecting with `>` has no such protection: the shell empties the file before LegacyScope starts, even if it is a source file. All rules are in [Report files](json-report.md#report-files).

@@ -14,9 +14,9 @@ The first version: a command-line tool that analyzes RPGLE sources and writes a 
 - **Program and procedure resolution.** Calls to programs (`extpgm`) and to local and exported procedures, across the whole project. If several targets are possible, all of them are reported as `AMBIGUOUS`.
 - **Copybook resolution.** `/copy`, `/include` and `EXEC SQL INCLUDE`, also nested and circular, and free-form declarations in column-limited copybooks.
 - **Dependency graph.** Every dependency names the file and the lines that prove it.
-- **Impact analysis.** Which programs, procedures and copybooks a change of a program, procedure, table, column or copybook affects, at which distance and through which dependencies. `complete` says whether something can be missing.
+- **Impact analysis.** Which programs, procedures and copybooks a change of a program, procedure, table, column or copybook affects, at which distance and through which dependencies. `complete` is `false` if a detected problem can hide something.
 - **Canonical JSON reports.** The same sources always give the same bytes.
-- **Command line.** `analyze` and `impact`, with documented exit codes. Existing files are only replaced with `--overwrite`, and analyzed sources never.
+- **Command line.** `analyze` and `impact`, with documented exit codes. Existing files are only replaced with `--overwrite`, and source files that the analysis has found never.
 - Programs for Windows, Linux and macOS, each for amd64 and arm64.
 
 ### Known limitations

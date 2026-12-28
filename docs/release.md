@@ -106,12 +106,22 @@ The test `TestArtifacts` does the same.
 ### Safety
 
 - All files are created in a new directory `build/release-*`. Only when everything has succeeded, this directory takes the place of `dist/` as a whole. `dist/` never contains files of two builds.
-- `dist/` may contain only the files of the same version. If there is anything else, such as your own notes, another version, or a link in place of the directory, the tool stops before it builds anything. It never deletes such files: move or delete them yourself.
-- The old files are deleted by their names, after the new ones are in place.
+- `dist/` is replaced only if it is missing, empty, or contains a complete and undamaged release of the same version. Otherwise the tool stops before it builds anything and changes nothing: move or delete the files yourself.
+- A release is complete and undamaged if the directory contains exactly the seven expected regular files, and `checksums.txt` is, byte for byte, the list that the tool would write for the six archives. A missing archive, a changed file, a repeated or unknown line, another version, an additional file, a directory or a link are therefore reasons to stop. The names in `checksums.txt` are never used to open files.
+- The tool remembers the SHA-256 of all seven files and compares them again directly before the replacement, after the old files were moved to `build/release-*/previous`, and before they are deleted. If anything is different before the new files are in place, the old ones stay in `dist/` or return to it. If the difference appears later, or if they cannot return, they are kept, and the message says where they are.
+- The old files are deleted one by one by their names, after the new ones are in place.
+
+#### Limits
+
+These rules protect against mistakes, not against a program that changes the files on purpose at the same time:
+
+- Between a comparison and the next step there is a short moment in which a change is not noticed. This includes a file that is changed between the last comparison and its deletion.
+- Anybody can create a directory with seven files that follow these rules. The checksums prove that the files belong together, not who has created them.
+- Between the two renames, `dist/` does not exist for a moment.
 
 ## Checking the archives
 
-`TestArtifacts` also accepts finished archives. It checks the list of files, the checksums, all archives and programs, and it unpacks and runs the program for the current computer: version, help, the commands of the guide, `analyze`, `impact`, the exit codes 1 and 2, and the protection of reports and sources.
+`TestArtifacts` also accepts finished archives. It checks the list of files, the checksums, all archives and programs, and it unpacks and runs the program for the current computer: version, help, the commands of the guide, `analyze`, `impact`, the exit codes 1 and 2, and the protection of existing reports and analyzed sources. Standard output must match exactly in every case; with `--output` it must be empty.
 
 ```bash
 LEGACYSCOPE_DIST=/absolute/path/to/dist go test -tags=integration -count=1 -run TestArtifacts ./tools/release
@@ -145,10 +155,12 @@ The tool prints the reason and ends with the exit code 1. The previous files in 
 | Message or situation | What to do |
 |---|---|
 | `windows/arm64: go build: ...` | Correct the error of the compiler that follows |
-| `... contains "notes.txt", which is no file of version ...` | Move or delete this file. The same applies to archives of another version |
+| `... it contains "notes.txt", which is no file of version ...` | Move or delete this file. The same applies to archives of another version |
+| `... it is no complete release`, `... it is no undamaged release` | `dist/` contains files that the tool has not created, or that were changed later. Look at them, then move or delete them |
+| `... has changed while the release was built` | Somebody has changed `dist/` in the meantime. The files are in `dist/`; the new ones were discarded. Look at them and start again |
 | `cannot replace the previous files`, `cannot publish the new files` | Another program uses `dist/`, for example a window with this directory. Close it and try again |
 | `the previous files are in ...` | The new files could not be published, and the old ones could not return. Rename the directory in the message to `dist` |
-| `warning: some previous files are still in ...` | The release is complete. Look into the directory in the message; it can contain a file that somebody has added in the meantime |
+| `warning: the previous files are still in ...` | The new release is complete. The old files were changed at the last moment or could not be deleted. Look into the directory in the message before you delete it |
 | The computer or the process was stopped | `dist/` is unchanged, or, if this happened between the two renames, it is missing and `build/release-*/previous` contains the old files: rename that directory to `dist`. Then `build/release-*` can be deleted |
 
 Never repair an archive by hand: correct the cause and build all of them again.

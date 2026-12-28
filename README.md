@@ -11,7 +11,7 @@ Point LegacyScope at a directory with RPGLE sources and get a JSON report with:
 - programs, procedures, variables, database tables and columns
 - their dependencies: calls, included files and access to tables
 - **impact analysis**: what is affected if you change a given field, table or program
-- diagnostics that say what could not be analyzed
+- diagnostics about detected problems and unsupported constructs
 
 ```bash
 legacyscope analyze ./project --name ERP --output analysis.json

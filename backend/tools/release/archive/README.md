@@ -2,7 +2,7 @@
 
 LegacyScope reads the RPGLE sources of a project and writes a JSON report: programs, procedures, database tables, and how they depend on each other. It also shows what a change of a table, a column or a program affects.
 
-It is one executable file. It needs no installation, no IBM i and no network, and it never changes a source file.
+It is one executable file. It needs no installation, no IBM i and no network.
 
 ## Try it
 
@@ -44,20 +44,20 @@ The list `impact.items` in `impact.json` then contains `program:ORDERSUM`: this 
 
 Replace `demo` with the directory of your sources. The possible targets are the `id` fields in the report of `analyze`, for example `program:PAYMENT` or `table:ORDERS`.
 
-- `--output` never replaces an existing file, unless you add `--overwrite`. Source files are never replaced.
+- `--output` never replaces an existing file, unless you add `--overwrite`. LegacyScope protects source files discovered during analysis. With `--overwrite`, other existing files can be replaced. Choose the output path carefully.
 - `--help` shows all options, also after a command: `legacyscope analyze --help`.
-- The exit code is 0 if the report is complete, 1 after an error and 2 if the arguments are wrong.
+- Exit code 0 means the report was generated successfully. Always check diagnostics and `impact.complete` before relying on the result. The exit code is 1 after an error and 2 if the arguments are wrong.
 
 ## What is analyzed
 
 Free-form RPGLE that starts with `**FREE`, with embedded SQL, file declarations and copybooks. Files must be UTF-8 text. Fixed-format RPG and COBOL are not supported.
 
-Read the `diagnostics` of the report: they name every place that could not be analyzed. If `complete` in `impact` is `false`, other programs can be affected as well.
+Diagnostics describe detected problems and unsupported constructs. Some dependencies may remain undiscovered. If `complete` in `impact` is `false`, other programs can be affected as well.
 
 ## Before the first start
 
 - `checksums.txt`, next to the archive, contains its SHA-256.
-- The program is not signed. Windows and macOS can therefore warn you or refuse to start a downloaded copy. On macOS, `xattr -d com.apple.quarantine legacyscope` removes this mark. Check the SHA-256 first.
+- The program is not signed. Windows and macOS can therefore warn you or refuse to start a downloaded copy. Make sure that the archive comes from the official source, and check its SHA-256 before you start the program.
 
 ## License
 

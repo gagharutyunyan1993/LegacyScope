@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"legacyscope/internal/tempdir"
+	"legacyscope/internal/version"
 )
 
 const wantHelp = `LegacyScope
@@ -24,7 +25,7 @@ Options:
 `
 
 const (
-	wantVersion = "LegacyScope 0.1.0-dev\n"
+	wantVersion = "LegacyScope " + version.Application + "\n"
 	seeHelp     = "Run 'legacyscope --help' for usage.\n"
 	seeAnalyze  = "Run 'legacyscope analyze --help' for usage.\n"
 	seeImpact   = "Run 'legacyscope impact --help' for usage.\n"

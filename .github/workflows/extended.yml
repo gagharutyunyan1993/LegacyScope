@@ -9,7 +9,7 @@ on:
       checks:
         description: Which checks to run
         type: choice
-        options: [all, race, integration, fuzz]
+        options: [all, race, integration, fuzz, performance]
         default: all
         required: true
 
@@ -91,16 +91,19 @@ jobs:
       - *checkout
       - *install-go
       - *check-go
-      - name: Install Node.js
+      - &install-node
+        name: Install Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
-      - name: Check the version of Node.js
+      - &check-node
+        name: Check the version of Node.js
         run: |
           node --version
           test "$(node --version)" = "v$NODE_VERSION"
-      - name: Install the packages
+      - &install-packages
+        name: Install the packages
         id: packages
         if: ${{ !cancelled() }}
         working-directory: frontend
@@ -157,5 +160,71 @@ jobs:
         with:
           name: fuzz-results
           path: ${{ runner.temp }}/fuzz/
+          if-no-files-found: warn
+          retention-days: 7
+
+  performance:
+    name: Performance
+    if: github.event_name == 'schedule' || inputs.checks == 'all' || inputs.checks == 'performance'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - *checkout
+      - *install-go
+      - *check-go
+      - *install-node
+      - *check-node
+      - name: Describe the computer
+        run: |
+          mkdir "$RUNNER_TEMP/performance"
+          {
+            uname -a
+            echo "Available processors: $(nproc)"
+            lscpu
+            free -h
+            go version
+            echo "Node.js $(node --version)"
+          } | tee "$RUNNER_TEMP/performance/system.txt"
+      # One after the other, and never at the same time as anything else. Code that
+      # has become slow can take very long, so the steps have limits of their own:
+      # the measurements are kept, and the explorer is still tested.
+      - name: Test Go
+        id: go
+        timeout-minutes: 30
+        working-directory: backend
+        run: go test -tags=performance -p 1 -count=1 -v -run '^TestPerformance' ./... 2>&1 | tee "$RUNNER_TEMP/performance/go.txt"
+      # Go reports a success if it finds no test.
+      - name: Check that no Go test was left out
+        if: ${{ !cancelled() && steps.go.conclusion != 'skipped' }}
+        working-directory: backend
+        run: |
+          written=$(grep -rhE --include='*_test.go' '^func TestPerformance' . | wc -l)
+          finished=$(grep -cE '^--- (PASS|FAIL): TestPerformance' "$RUNNER_TEMP/performance/go.txt" || true)
+          echo "$finished of $written tests finished"
+          test "$written" -gt 0
+          test "$finished" -eq "$written"
+      - *install-packages
+      - name: Test the explorer
+        id: explorer
+        timeout-minutes: 15
+        env:
+          NO_COLOR: '1' # so that the log is plain text
+        if: ${{ !cancelled() && steps.packages.conclusion == 'success' }}
+        working-directory: frontend
+        run: npm run test:performance -- --reporter=verbose --reporter=json --outputFile.json="$RUNNER_TEMP/performance/explorer.json" 2>&1 | tee "$RUNNER_TEMP/performance/explorer.txt"
+      - name: Check that no test of the explorer was left out
+        if: ${{ !cancelled() && steps.explorer.conclusion != 'skipped' }}
+        run: |
+          node -e '
+            const { numTotalTests, numPassedTests, numFailedTests } = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            console.log(numPassedTests + numFailedTests, "of", numTotalTests, "tests finished");
+            process.exitCode = numTotalTests > 0 && numPassedTests + numFailedTests === numTotalTests ? 0 : 1;
+          ' "$RUNNER_TEMP/performance/explorer.json"
+      - name: Keep the measurements
+        if: always()
+        uses: *upload
+        with:
+          name: performance
+          path: ${{ runner.temp }}/performance/
           if-no-files-found: warn
           retention-days: 7

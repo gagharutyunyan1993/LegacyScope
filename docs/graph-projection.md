@@ -96,6 +96,8 @@ ELK places the objects from left to right in layers and leads the lines around t
 
 The layout depends on the objects and on all their connections, but not on the filter for types of dependencies. So objects stay where they are if the user changes this filter, and also if something is selected. Another mode, other categories or another report need a new layout, and the view of an impact has its own. Objects that the user moved go back to their places then.
 
+A graph belongs to one report and one mode. After a change of the mode, the old graph is gone at once, because the same object can stand for something else in the other mode. The inspector does not wait for the new graph. If a layout fails, the page says so and shows no graph.
+
 ## Large graphs
 
 A graph with more than 150 objects or 400 connections cannot be read. The explorer then shows the neighborhood of one object: everything within one or two steps, in both directions, up to 25 objects. The nearest objects come first, and among those the first in the order of the projection.

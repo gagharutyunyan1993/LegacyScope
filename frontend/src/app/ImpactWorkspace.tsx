@@ -15,7 +15,7 @@ import type { Entity } from '../model/index';
 import type { ImpactResult } from '../model/schema';
 import { fullName } from '../model/search';
 import styles from './App.module.css';
-import { Footer, Modes, Toolbar } from './controls';
+import { Footer, MissingGraph, Modes, Toolbar } from './controls';
 import type { WorkspaceProps } from './Workspace';
 
 /** Shows a result of the impact analysis, or how to get it. */
@@ -52,7 +52,7 @@ function Result({ index, state, dispatch, panels, onPanels, onIssues, issues, ta
   const graph = useImpactGraph(index, result, impact);
   const object = entityId === null ? undefined : graph.details.get(entityId);
   // Another target is another subject, so its graph never mixes with this one.
-  const { drawing, error } = useDrawing(result, { shown: graph, layoutInput: graph }, arrangementOf(graph));
+  const { drawing, error } = useDrawing(result, 'impact', { shown: graph, layoutInput: graph }, arrangementOf(graph));
   const isEmpty = result.items.length === 0;
   const dependencies = graph.connections.reduce((sum, connection) => sum + connection.dependencies.length, 0);
 
@@ -106,22 +106,15 @@ function Result({ index, state, dispatch, panels, onPanels, onIssues, issues, ta
               <Toolbar>{controls}</Toolbar>
               <NothingFound target={target} isComplete={result.complete} />
             </>
-          ) : drawing ? (
-            <ImpactGraphView index={index} result={result} impact={impact} steps={steps} drawing={drawing} dispatch={dispatch}>
-              {controls}
-            </ImpactGraphView>
           ) : (
             <>
-              <Toolbar>{controls}</Toolbar>
-              {error === null && (
-                <p className={`${styles.message} ${styles.waiting}`} role="status">
-                  Arranging the graph…
-                </p>
-              )}
+              <ImpactGraphView index={index} result={result} impact={impact} steps={steps} drawing={drawing} dispatch={dispatch}>
+                {controls}
+              </ImpactGraphView>
+              {!drawing && <MissingGraph error={error} />}
             </>
           )}
           <Limits graph={graph} />
-          {error && <p className={styles.message}>The graph could not be arranged: {error}</p>}
           {issues}
         </section>
         {panels.right && (

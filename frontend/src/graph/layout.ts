@@ -26,6 +26,8 @@ export interface Layout {
   readonly routes: ReadonlyMap<string, Route>;
 }
 
+export const EMPTY_LAYOUT: Layout = { positions: new Map(), routes: new Map() };
+
 const LARGE: Size = { width: 176, height: 56 };
 const SMALL: Size = { width: 164, height: 44 };
 

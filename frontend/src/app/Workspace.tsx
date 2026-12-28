@@ -10,7 +10,7 @@ import { Inspector } from '../components/inspector/Inspector';
 import { useDrawing, useGraph } from '../graph/useGraph';
 import type { ReportIndex } from '../model/index';
 import styles from './App.module.css';
-import { Footer, Modes, Toolbar } from './controls';
+import { Footer, MissingGraph, Modes } from './controls';
 import { ImpactWorkspace } from './ImpactWorkspace';
 import type { Action, ExplorerState } from './state';
 
@@ -58,7 +58,7 @@ function DependencyWorkspace({ index, state, dispatch, panels, onPanels, issues,
     // Not if the selection changes in another way.
   }, [reveal]);
   const graph = useGraph(index, state);
-  const { drawing, error } = useDrawing(index, graph);
+  const { drawing, error } = useDrawing(index, state.view.mode, graph);
   const { report } = index;
   const { shown, neighbors } = graph;
   const mayBeIncomplete = report.diagnostics.some(({ mayHideDependencies }) => mayHideDependencies);
@@ -105,13 +105,10 @@ function DependencyWorkspace({ index, state, dispatch, panels, onPanels, issues,
           </aside>
         )}
         <section className={styles.center} aria-label="Dependency graph">
-          {drawing ? (
-            <DependencyGraph index={index} state={state} dispatch={dispatch} drawing={drawing} isNeighborhood={neighbors !== null}>
-              {controls}
-            </DependencyGraph>
-          ) : (
-            <Toolbar>{controls}</Toolbar>
-          )}
+          <DependencyGraph index={index} state={state} dispatch={dispatch} drawing={drawing} isNeighborhood={neighbors !== null}>
+            {controls}
+          </DependencyGraph>
+          {!drawing && <MissingGraph error={error} />}
           {neighbors && (
             <div className={styles.neighbors} role="status">
               <span>
@@ -128,7 +125,6 @@ function DependencyWorkspace({ index, state, dispatch, panels, onPanels, issues,
               </span>
             </div>
           )}
-          {error && <p className={styles.message}>The graph could not be arranged: {error}</p>}
           {drawing && shown.objects.length === 0 && (
             <p className={styles.message}>{index.entities.length === 0 ? 'This project has no programs, tables or copybooks.' : 'The filters hide all objects.'}</p>
           )}

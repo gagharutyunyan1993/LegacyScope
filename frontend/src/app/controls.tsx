@@ -33,6 +33,17 @@ export function Toolbar({ children }: { children: ReactNode }) {
   );
 }
 
+/** What the page shows instead of a graph: that it is not ready yet, or why there is none. */
+export function MissingGraph({ error }: { error: string | null }) {
+  return error === null ? (
+    <p className={`${styles.message} ${styles.waiting}`} role="status">
+      Arranging the graph…
+    </p>
+  ) : (
+    <p className={styles.message}>The graph could not be arranged: {error}</p>
+  );
+}
+
 /** Says how much the graph shows. */
 export function Footer({ index, children }: { index: ReportIndex; children: ReactNode }) {
   return (

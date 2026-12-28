@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type Dispatch, type ReactNode } from 'react';
 import type { Action, ImpactState } from '../../app/state';
 import { arrangementOf, CARD, edgeOf, locate, type ImpactGraph } from '../../graph/impact';
+import { EMPTY_LAYOUT } from '../../graph/layout';
 import type { Connection } from '../../graph/projection';
 import type { Drawing } from '../../graph/useGraph';
 import type { Step } from '../../model/impact';
@@ -11,21 +12,27 @@ import { SMALLEST_ZOOM } from '../graph/DependencyGraph';
 import { GraphCanvas, type Card } from '../graph/GraphCanvas';
 import { reasonOf } from '../graph/ImpactNode';
 
+const NOTHING: Drawing<ImpactGraph> = { projection: { objects: [], connections: [], ownerships: [], details: new Map(), omitted: 0, part: null }, layout: EMPTY_LAYOUT };
+
 interface Props {
   readonly index: ReportIndex;
   readonly result: ImpactResult;
   readonly impact: ImpactState;
   readonly steps: readonly Step[] | null;
-  readonly drawing: Drawing<ImpactGraph>;
+  /** Null while there is nothing to show. The toolbar stays, and so does the focus of the keyboard. */
+  readonly drawing: Drawing<ImpactGraph> | null;
   readonly dispatch: Dispatch<Action>;
   /** More controls at the start of the toolbar. */
   readonly children: ReactNode;
 }
 
 export function ImpactGraphView({ index, result, impact, steps, drawing, dispatch, children }: Props) {
-  const { projection, layout } = drawing;
+  const { projection, layout } = drawing ?? NOTHING;
   const { entityId, step } = impact;
-  const [hovered, setHovered] = useState<string | null>(null);
+  // A connection that is gone cannot tell that the pointer left it.
+  const [hover, setHover] = useState<{ projection: object; id: string | null } | null>(null);
+  const hovered = hover?.projection === projection ? hover.id : null;
+  const setHovered = useCallback((id: string | null) => setHover({ projection, id }), [projection]);
 
   const bright = useMemo(() => {
     const nodes = new Set<string>();

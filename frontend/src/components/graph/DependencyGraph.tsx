@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type Dispatch, type ReactNode } from 'react';
 import type { Action, ExplorerState } from '../../app/state';
-import { sizeOf } from '../../graph/layout';
+import { EMPTY_LAYOUT, sizeOf } from '../../graph/layout';
 import { connectionId, objectFor, type Connection } from '../../graph/projection';
 import type { Drawing } from '../../graph/useGraph';
 import type { ReportIndex } from '../../model/index';
@@ -13,11 +13,14 @@ import { GraphCanvas, type Card } from './GraphCanvas';
  */
 export const SMALLEST_ZOOM = { complete: 0.35, part: 0.5 };
 
+const NOTHING: Drawing = { projection: { objects: [], connections: [], ownerships: [], internal: new Map(), hiddenObjects: 0 }, layout: EMPTY_LAYOUT };
+
 interface Props {
   readonly index: ReportIndex;
   readonly state: ExplorerState;
   readonly dispatch: Dispatch<Action>;
-  readonly drawing: Drawing;
+  /** Null while there is nothing to show. The toolbar stays, and so does the focus of the keyboard. */
+  readonly drawing: Drawing | null;
   /** Whether the graph shows only the neighborhood of an object. */
   readonly isNeighborhood: boolean;
   /** More controls at the start of the toolbar. */
@@ -25,9 +28,12 @@ interface Props {
 }
 
 export function DependencyGraph({ index, state, dispatch, drawing, isNeighborhood, children }: Props) {
-  const { projection, layout } = drawing;
+  const { projection, layout } = drawing ?? NOTHING;
   const { selection, view, reveal } = state;
-  const [hovered, setHovered] = useState<string | null>(null);
+  // A connection that is gone cannot tell that the pointer left it.
+  const [hover, setHover] = useState<{ projection: object; id: string | null } | null>(null);
+  const hovered = hover?.projection === projection ? hover.id : null;
+  const setHovered = useCallback((id: string | null) => setHover({ projection, id }), [projection]);
 
   // The object that stands for the selection, or the selected connection.
   const activeNode = selection?.kind === 'entity' ? (objectFor(index, selection.id, view.mode)?.id ?? null) : null;

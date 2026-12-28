@@ -5,7 +5,7 @@ import { Maximize, Minus, Plus, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { record } from '../../app/measure';
 import type { Reveal } from '../../app/state';
-import { isAmbiguous, type Layout, type Point, type Size } from '../../graph/layout';
+import { EMPTY_LAYOUT, isAmbiguous, type Layout, type Point, type Size } from '../../graph/layout';
 import type { Connection, Diagram } from '../../graph/projection';
 import common from '../common/common.module.css';
 import { count } from '../common/kinds';
@@ -240,6 +240,9 @@ function Canvas({ label, diagram, layout, cards, activeNode, activeEdge, bright,
   }, [flow, cards, layout, moved, reveal]);
 
   useEffect(() => {
+    if (layout === EMPTY_LAYOUT) {
+      return undefined;
+    }
     const start = performance.now();
     // The second frame begins after the first one was painted.
     const frame = requestAnimationFrame(() => requestAnimationFrame(() => record('render', start)));
@@ -278,7 +281,8 @@ function Canvas({ label, diagram, layout, cards, activeNode, activeEdge, bright,
               isFitted.current = false;
             }
           }}
-          onPaneClick={onClear}
+          // Before the first layout, a click can still aim at an object of the last graph.
+          onPaneClick={() => layout !== EMPTY_LAYOUT && onClear()}
           forceColorMode="dark"
           minZoom={ZOOM.min}
           maxZoom={ZOOM.max}

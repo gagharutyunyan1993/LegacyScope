@@ -360,19 +360,19 @@ Now the names come only from the source files; see [Fuzzing](continuous-integrat
 | No check with a compiler of IBM i | Valid code can be reported as damaged, and the other way round | README, changelog, audit | High | No |
 | No check with production projects | The numbers of the audit say nothing about real code | README, changelog, audit | High | No |
 | Programs are not signed | Windows and macOS warn or refuse to start them | Changelog, guide in the archive, [Release](release.md#platforms) | Medium | No |
-| macOS, Linux arm64 and Windows arm64: never started | Errors that only appear on these systems | Changelog, [Release](release.md#platforms) | Medium | No |
+| macOS, Linux arm64 and Windows arm64: never started | Errors that only appear on these systems | Changelog, [Release](release.md#platforms) | Medium | No, but the [release checks](continuous-integration.md#release-checks) start them, and must pass before a release |
 | Only Chromium was tested | Errors in Firefox and Safari | Changelog, [Explorer](../frontend/README.md#quick-start) | Medium | No |
 | Git Bash changes a project name such as `/Northstar` | The report has another name; its results are correct | [Visual impact analysis](visual-impact-analysis.md#reports-of-users) | Low | No |
 
 ## Continuous integration
 
-The fast and the long group exist as [workflows](continuous-integration.md) that GitHub has not run yet. The third one is a proposal.
+All three groups exist as [workflows](continuous-integration.md) that GitHub has not run yet.
 
 | Group | When | Purpose |
 |---|---|---|
 | Fast, exists | Every pull request and every push to `main` | Is the change correct? Must pass before a merge |
 | Long, exists | Once a week, and by hand | Rare inputs and the time. A failure creates work, but blocks nothing |
-| Release | By hand or for a tag | The complete matrix and the archives. It publishes nothing by itself |
+| Release, exists | By hand or for a tag | The complete matrix and the archives. It publishes nothing by itself |
 
 ### Long
 
@@ -380,11 +380,9 @@ The [extended checks](continuous-integration.md#extended-checks): the race detec
 
 ### Release
 
-1. Make sure that the version has no `-dev`, that it agrees with the tag, and that the changelog has a section for it.
-2. Run both groups above, `npm run test:versions` and the tests of the release tool.
-3. Build the archives on two computers, and compare all bytes.
-4. Start the program from the archive on Windows, Linux and macOS, each on amd64 and arm64 if such a computer is available. The compiled test `TestArtifacts` needs no Go there. This closes the largest gap of today.
-5. Keep the archives and `checksums.txt` as files of the run. A person looks at them and publishes them.
+The [release checks](continuous-integration.md#release-checks) make sure that the version, the tag, the changelog and the stored reports agree, run both groups above, build the archives on Linux and Windows, compare all bytes, and start the programs on Windows, Linux and macOS, each on amd64 and arm64. The files are kept only if everything has passed. A person looks at them and [publishes them](release.md#publishing).
+
+The first rehearsal will close the largest gap of today: the programs that were never started.
 
 ### Rules
 

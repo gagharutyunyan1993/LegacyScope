@@ -1,15 +1,17 @@
 # Continuous Integration
 
-GitHub Actions runs two workflows. Both only read the repository. They publish nothing, create no release and need no secret.
+GitHub Actions runs three workflows. All of them only read the repository. They publish nothing, create no release and no tag, and need no secret.
 
 - [`ci.yml`](../.github/workflows/ci.yml) checks every change. This page describes it first.
 - [`extended.yml`](../.github/workflows/extended.yml) runs once a week the checks that take too long for every change. See [Extended checks](#extended-checks).
+- [`release.yml`](../.github/workflows/release.yml) runs both of them, and builds and checks the files of a [release](release.md). See [Release checks](#release-checks).
 
 ## When it runs
 
 - for every push to `main`;
 - for every pull request to `main`. A new commit cancels the run of the one before;
-- by hand, with "Run workflow" on the page of the workflow.
+- by hand, with "Run workflow" on the page of the workflow;
+- as a part of [`release.yml`](#release-checks).
 
 ## Jobs
 
@@ -81,7 +83,7 @@ npm run test:browser
 | Check that no test was skipped | The step before names the skipped test. If it needs something that the runner does not have, install it in the workflow |
 | Check the stored reports | The analyzer, its version or a sample was changed. Create the reports again and look at the difference, see [Explorer](../frontend/README.md#commands) |
 | Check that no file was changed | The output contains the difference. Commit it, or correct the command that writes the file |
-| Test, in Browser | Load `playwright-traces` from the page of the run and open a file with `npx playwright show-trace trace.zip`. It contains pictures, the page and the network at every step |
+| Test, in Browser | Load `playwright-traces-browser` from the page of the run and open a file with `npx playwright show-trace trace.zip`. It contains pictures, the page and the network at every step |
 
 The traces are kept for seven days, and only after a failure. They show only the page and the reports of this repository.
 
@@ -94,7 +96,8 @@ The traces are kept for seven days, and only after a failure. They show only the
 ### When it runs
 
 - every Sunday at 02:17 UTC;
-- by hand, with "Run workflow". `checks` chooses the group: `all`, `race`, `integration`, `fuzz` or `performance`.
+- by hand, with "Run workflow". `checks` chooses the group: `all`, `race`, `integration`, `fuzz` or `performance`;
+- as a part of [`release.yml`](#release-checks), always with `all`.
 
 GitHub starts scheduled workflows only for the default branch, sometimes later than planned, and stops them in a public repository without activity for 60 days. "Enable workflow" on the page of the workflow starts them again.
 
@@ -177,7 +180,7 @@ They are kept for seven days on the page of the run, and contain no other files 
 |---|---|---|
 | `fuzz-results` | Always | `summary.txt`, the output of Go for every target, for example `logs/internal/lexer@FuzzLexer.log`, and a directory for every failure, for example `failures/internal/lexer@FuzzLexer/`. Go does not allow `@` in the path of a package, so the results of two targets never get into the same place |
 | `performance` | Always | The measurements (`go.txt`, `explorer.txt`, `explorer.json`), and the computer and versions they belong to (`system.txt`) |
-| `playwright-traces` | After a failure in Explorer integration | As in the job [Browser](#after-a-failure) |
+| `playwright-traces-large` | After a failure in Explorer integration | As in the job [Browser](#after-a-failure) |
 
 ### An input that fails
 
@@ -214,6 +217,99 @@ A performance check fails if the time grows much faster than the input. [Testing
 
 **Never raise a limit and never repeat the check until it passes.** The workflow does neither.
 
+## Release checks
+
+`release.yml` answers one question: can exactly these files be published? A person publishes them, see [Release](release.md#publishing).
+
+### Two modes
+
+| | Rehearsal | Release candidate |
+|---|---|---|
+| Start by hand, with `mode` | Yes, the default | Yes |
+| Start by a tag that begins with `v` | No | Yes |
+| Version | `X.Y.Z` or `X.Y.Z-dev` | Only `X.Y.Z` |
+| Tag | Not checked | Must be `v` and the version, if the run belongs to a tag |
+| Section of the version in the changelog | Not checked | Exactly one, with a date and a text: `## [0.1.0] - 2027-01-15` |
+| All checks and builds | Yes | Yes |
+| Name of the result | `legacyscope-rehearsal-<version>` | `legacyscope-release-<version>` |
+| May be published | **No** | Yes |
+
+GitHub starts no workflow if more than three tags are pushed at once.
+
+### Release jobs
+
+| Job | Needs | What it does | Limit |
+|---|---|---|---:|
+| Version | | The checks of the table above, and the stored reports of the explorer | 10 min |
+| CI | Version | All five jobs of `ci.yml` | |
+| Extended CI | Version | All six jobs of `extended.yml` | |
+| Build Linux | Version | Tests the release tool, builds all files, checks them with `TestArtifacts` | 30 min |
+| Build Windows | Version | The same on another computer, with its own cache | 45 min |
+| Compare the builds | Both builds | Exactly seven files in each, the right checksums, the same bytes | 10 min |
+| Start on ... | Build Linux, Compare | Six computers. Each starts the program for its platform from the files of Build Linux | 20 min |
+| Keep the release | All others | Checks all results together, keeps the files, writes the summary | 10 min |
+
+The last job starts only if all others have passed, so **after any failure there is no result**. No job has a condition of its own.
+
+- **One commit.** All jobs use the commit of the run and compare it with the one that they have checked out. The action `checkout` stops if the tag was moved in the meantime. The two other workflows come from the same commit.
+- **No mixed files.** The jobs get files by the number that GitHub gives them, and not by a name. A run cannot get the files of another run, and no run cancels another one.
+- **Nothing left out.** A job that is skipped does not make a workflow fail. The last job therefore gets the result of every single job of both workflows, and accepts only `success`. Whoever adds a job to `ci.yml` or `extended.yml` must add it to `results` at the top of the file.
+
+### Starting the programs
+
+| Platform | Computer |
+|---|---|
+| linux/amd64 | `ubuntu-24.04` |
+| linux/arm64 | `ubuntu-24.04-arm` |
+| windows/amd64 | `windows-2025` |
+| windows/arm64 | `windows-11-arm` |
+| darwin/amd64 | `macos-26-intel` |
+| darwin/arm64 | `macos-26` |
+
+All of them are [standard computers of GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners): free for public repositories. In a private repository, all jobs use the included minutes and cost money after that; macOS costs about ten times as much as Linux.
+
+`TestArtifacts` is not enough here: it also passes if no archive belongs to the computer. `TestNativeArtifact` gets the expected platform and fails on any other. It never builds the program. It [unpacks the archive and uses the program](release.md#checking-the-archives), and only after a success it writes a small file with the platform and the SHA-256 of the archive. The last job compares this SHA-256 with the files that it keeps.
+
+The summary shows `Started` only for a platform with such a file, and otherwise **Inspected only**. The programs for amd64 must be started on all three systems, otherwise there is no result. If GitHub stops offering a computer for arm64, its line can be removed from the workflow.
+
+### Results of a release run
+
+The page of the run shows a summary: version, tag, commit, version of Go, the comparison of the builds, the jobs, the platforms and the checksums.
+
+| Name | Content | Kept |
+|---|---|---:|
+| `legacyscope-release-<version>`, `legacyscope-rehearsal-<version>` | The six archives and `checksums.txt` | 30 days |
+| `build-Linux`, `build-Windows` | The files of each build, also if they are different | 7 days |
+| `proof-<platform>` | Which archive was started | 7 days |
+
+The other names belong to [`extended.yml`](#results-of-a-run) and [`ci.yml`](#after-a-failure).
+
+### After a failure of a release run
+
+| Step | What to do |
+|---|---|
+| Check the version, the tag and the changelog | The message names all problems. See [Preparing a version](release.md#preparing-a-version). The workflow never changes a version, a document or a report |
+| Check the stored reports of the explorer | They were forgotten, see [Reports of the explorer](release.md#reports-of-the-explorer) |
+| Compare | Load `build-Linux` and `build-Windows` and compare their content. Do not publish either of them: find the reason |
+| Start the program | A real error on this platform, or a difference of the system. The output names the command |
+| Check all results | The message names the job, the platform or the file |
+
+Correct the cause with a new commit and start again. "Re-run failed jobs" is right only if GitHub itself had a problem. It uses the same commit and the files of the jobs that have passed, which are kept for seven days.
+
+### Release checks on your computer
+
+In `backend/`, after `go run ./tools/release`:
+
+```bash
+go run ./tools/release check -mode Rehearsal
+go run ./tools/release check -mode "Release candidate" -tag v0.1.0
+go run ./tools/release compare ../dist /path/to/another/dist
+LEGACYSCOPE_NATIVE=linux/amd64 LEGACYSCOPE_DIST=/absolute/path/to/dist \
+  go test -tags=integration -count=1 -v -run '^TestNativeArtifact$' ./tools/release
+```
+
+These commands change nothing.
+
 ## Actions of others
 
 All actions are fixed to the full SHA of a commit, because a tag can be moved to other code. The comment behind it names the version.
@@ -224,6 +320,7 @@ All actions are fixed to the full SHA of a commit, because a tag can be moved to
 | [`actions/setup-go`](https://github.com/actions/setup-go/releases/tag/v7.1.0) | v7.1.0 | `d8cbb8045d7f43706b9177cceb36c1f91a6644d5` |
 | [`actions/setup-node`](https://github.com/actions/setup-node/releases/tag/v7.2.0) | v7.2.0 | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` |
 | [`actions/upload-artifact`](https://github.com/actions/upload-artifact/releases/tag/v7.0.2) | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
+| [`actions/download-artifact`](https://github.com/actions/download-artifact/releases/tag/v8.0.2) | v8.0.2 | `9000827ccba6bdab643e8b6fd33ac0654aef8333` |
 
 For every one of them was checked: the tag of the release in the repository of GitHub points to this commit, the commit is signed, and it is a part of the branch `main`. The last point matters, because GitHub also finds commits of forks under the address of the original.
 
@@ -237,18 +334,18 @@ To update an action:
    ```
 
 3. Open `https://github.com/actions/checkout/commit/<SHA>`. The page must show the signature "Verified", and no warning that the commit belongs to no branch of the repository.
-4. Change the SHA and the comment in both workflows, and the table above. Every action is written only once in each file: `&checkout` names the step, and `*checkout` repeats it.
-5. Run [actionlint](https://github.com/rhysd/actionlint).
+4. Change the SHA and the comment in all workflows that use the action, and the table above. Every action is written only once in each file: `&checkout` names the step, and `*checkout` repeats it.
+5. Run [actionlint](https://github.com/rhysd/actionlint). `.github/actionlint.yml` turns off one message about `jobs.<job>.result`, which GitHub [describes](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#jobs-context), but actionlint 1.7.12 does not know.
 
-To update Go or Node.js, change the number at the top of both workflows and the table of versions. A new Go also changes the archives of a [release](release.md#license-of-go).
+To update Go or Node.js, change the number at the top of all three workflows and the table of versions. A new Go also changes the archives of a [release](release.md#license-of-go).
 
 ## Not a part of the workflows
 
-The archives of a [release](release.md) are [checked by hand](testing.md#integration), and so are other browsers.
+Other browsers are checked by hand. So is everything that follows a [release run](#release-checks): signing does not exist, and [publishing](release.md#publishing) is a decision of a person.
 
 ## What was checked, and what was not
 
-The repository is not published yet, so **GitHub has never run these workflows**. The first run of `ci.yml` will be the first permitted push, and that of `extended.yml` the Sunday after it, or a start by hand. Until then this was checked for `ci.yml`:
+The repository is not published yet, so **GitHub has never run these workflows**. The first run of `ci.yml` will be the first permitted push, that of `extended.yml` the Sunday after it, or a start by hand, and that of `release.yml` a rehearsal by hand. Until then this was checked for `ci.yml`:
 
 - `actionlint` 1.7.12 with `shellcheck` 0.12.0: no errors.
 - The commands of every job were taken from the workflow and run with `bash -eo pipefail`, as a runner does, in fresh clones: the job for Windows on Windows 11, the others on Ubuntu 22.04 with exactly these versions of Go and Node.js. All passed, after two races in the browser tests [were corrected](release-readiness.md#changes-after-the-audit).
@@ -278,10 +375,32 @@ And for `extended.yml`:
 - A new fuzz target was found without any other change.
 - A command that fails before `| tee` fails the step. With `bash -e`, without `pipefail`, the same command counts as a success, so `shell: bash` in the workflow must stay.
 
+And for `release.yml`:
+
+- `actionlint` with `shellcheck`: no errors, apart from the message above.
+- **Run locally:** the commands of all its own jobs, taken from the workflow, each in a fresh clone, on Windows 11. The files were handed on by their numbers as on GitHub. This was a rehearsal of `0.1.0-dev`, and a release candidate with the tag `v0.1.0` in a copy with that version. The builds were also made on Ubuntu 22.04 and Windows 11, and their bytes compared. The programs for Windows amd64 and Linux amd64 were started.
+- **Only modelled:** the order of the jobs and what follows a failure, the results of the two other workflows, and the proofs of the platforms that this computer does not have.
+- Damaged copies. In all of them the run was red and there was no result:
+
+  | Damage | Stopped by |
+  |---|---|
+  | Release candidate of `0.1.0-dev`; tag `v0.1.1` for `0.1.0`; version `0.1`; no section in the changelog; old reports of the explorer | Version |
+  | An archive is missing, damaged, or there is another file, directly after the build | Build |
+  | The same after the files were handed on | Compare the builds |
+  | `LICENSE-Go` is missing in both builds, with the right checksums | Build |
+  | One build has another archive with the right checksums | Compare the builds |
+  | One archive has the same content, but is compressed in another way | Compare the builds |
+  | The computer has another architecture | Start |
+  | The program names another version; the program writes another report. Both with the right checksums | Start |
+  | A job of CI or of Extended CI fails; a program cannot be started (modelled) | No result, because the last job is skipped |
+  | A job of Extended CI is skipped (modelled) | Keep the release |
+
 Only the first run can show:
 
 - whether the actions themselves work, and the installation of Chromium with `--with-deps`, which needs rights of an administrator. Locally the two missing libraries were unpacked by hand;
 - the behavior of Ubuntu 24.04 and Windows Server 2025;
+- whether the program works on macOS and on arm64. It was **never started** there;
+- how files are handed on between jobs, the results of the called workflows, and a start by a tag;
 - **links on Windows.** The runner has the right to create symbolic links, and the computer of the development has not. About 20 tests that were always skipped on Windows will run there for the first time. A failure would be a finding, not a defect of the workflow;
 - the real duration. The limits of the jobs are several times the local times;
 - whether the speed of the computers of GitHub is even enough for the [performance checks](#an-unstable-measurement).

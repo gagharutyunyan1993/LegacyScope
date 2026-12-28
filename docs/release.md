@@ -2,7 +2,7 @@
 
 This document describes how to prepare a version of LegacyScope, and how to build and check its archives. A version concerns the whole repository, although the archives contain only the command line: the [explorer](../frontend/README.md) stores reports, and they name the version, too.
 
-The tool that builds the archives only creates files in `dist/`, which Git ignores. It publishes nothing.
+The tool that builds the archives only creates files in `dist/`, which Git ignores. It publishes nothing. The workflow [Release CI](continuous-integration.md#release-checks) runs all checks of this page, builds the archives on two systems and starts them on six platforms. It publishes nothing either.
 
 ## Files of a release
 
@@ -42,7 +42,7 @@ The tool copies the complete file `LICENSE` from the directory of the Go that co
 | Linux | Started | Checked without starting it | TAR.GZ |
 | macOS | Checked without starting it | Checked without starting it | TAR.GZ |
 
-"Checked without starting it" means the format of the file, the architecture, the settings of the build and the contents of the archive. The default suite also runs with `GOARCH=386`, but there is no archive for 32-bit systems.
+This is the state of the checks by hand. [Release CI](continuous-integration.md#starting-the-programs) starts the programs of all six platforms, but GitHub has not run it yet. "Checked without starting it" means the format of the file, the architecture, the settings of the build and the contents of the archive. The default suite also runs with `GOARCH=386`, but there is no archive for 32-bit systems.
 
 The programs are not signed. For macOS on arm64, the Go linker adds the signature without a certificate that the system requires; it does not replace the one of a registered developer. Windows and macOS can therefore warn users or refuse to start a downloaded program. The guide in the archive says so.
 
@@ -66,7 +66,7 @@ Nothing else is different: both are built in the same way and pass the same test
 1. Set `Application` to the stable version, without `-dev`.
 2. Create the [reports of the explorer](#reports-of-the-explorer) again.
 3. Take the [screenshots](#screenshots) again.
-4. In `CHANGELOG.md`, rename `[Unreleased]` to the version with the date of the release.
+4. In `CHANGELOG.md`, rename `[Unreleased]` to the version with the date of the release, in exactly this form: `## [0.1.0] - 2027-01-15`.
 5. Look for the old version in the documents with `git grep -n -e -dev -- '*.md'`, and change what describes the current state.
 6. Settle what [Release readiness](release-readiness.md#verdict) lists as open, for example the holder in `LICENSE`, and update that document.
 7. Commit all of this together, and do everything below with exactly that commit.
@@ -112,7 +112,7 @@ The six images in `docs/images/` show the version in the bottom line on the righ
 
 ## Required checks
 
-All of them must pass; [Testing](testing.md) explains those of the command line, and [Explorer](../frontend/README.md#commands) its own.
+[Release CI](continuous-integration.md#release-checks) runs all of them. This is the list for a check by hand. All of them must pass; [Testing](testing.md) explains those of the command line, and [Explorer](../frontend/README.md#commands) its own.
 
 In `backend/`:
 
@@ -144,7 +144,7 @@ npm run test:performance
 
 ## Building
 
-Build from a fresh clone, so that no local change gets into the archives:
+[Release CI](continuous-integration.md#release-checks) builds the files that are published. To build them by hand, use a fresh clone, so that no local change gets into the archives:
 
 ```bash
 git clone <repository> release
@@ -169,7 +169,7 @@ GOCACHE=$(mktemp -d) go run ./tools/release
 diff -r ../dist /path/to/the/other/clone/dist
 ```
 
-The test `TestArtifacts` does the same.
+The test `TestArtifacts` does the same. `go run ./tools/release compare <directory> <directory>` also checks that both are complete and undamaged.
 
 ### Safety
 
@@ -213,6 +213,12 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go test -tags=integration -c -o release.te
 LEGACYSCOPE_DIST=/absolute/path/to/dist ./release.test -test.run TestArtifacts
 ```
 
+`TestArtifacts` starts only a program that belongs to the computer, and says nothing if there is none. To be sure that it was started, name the platform and use `TestNativeArtifact`, which fails on any other:
+
+```bash
+LEGACYSCOPE_NATIVE=darwin/arm64 LEGACYSCOPE_DIST=/absolute/path/to/dist go test -tags=integration -count=1 -v -run '^TestNativeArtifact$' ./tools/release
+```
+
 ### SHA-256
 
 In the directory with the archives:
@@ -224,6 +230,27 @@ In the directory with the archives:
 | Windows PowerShell | `Get-FileHash *.zip, *.tar.gz` and compare with `checksums.txt` |
 
 A user who has downloaded only one archive adds `--ignore-missing` on Linux.
+
+## Publishing
+
+A person does all of this. No workflow creates a tag or a release.
+
+1. Long before the release, start [Release CI](continuous-integration.md#release-checks) by hand with the mode `Rehearsal`. It works with a development version and shows problems early. **Never publish its files**, also not if the version is stable.
+2. [Prepare the version](#preparing-a-version) and push the commit.
+3. Start Release CI by hand for this commit with the mode `Release candidate`. This is before the tag, because a tag that others have seen should not be moved.
+4. After a success, create the tag for exactly this commit and push it alone. It starts Release CI again:
+
+   ```bash
+   git tag -a v0.1.0 -m "LegacyScope 0.1.0" <commit>
+   git push origin v0.1.0
+   ```
+
+5. Compare the summaries of both runs: the commit and all checksums must be the same.
+6. Download `legacyscope-release-0.1.0` from the run of the tag. GitHub packs it into a ZIP file; unpack it. It must contain exactly the [seven files](#files-of-a-release). Check them with [`checksums.txt`](#sha-256), and compare `checksums.txt` itself with the last line of the checksums in the summary.
+7. Look at the platforms in the summary. If one of them is `Inspected only`, say so in the notes of the release.
+8. Create the release for the tag on GitHub by hand, with the seven files and the section of the changelog.
+
+GitHub keeps the files of the run for 30 days. If a run for a tag fails and nothing was published, delete the tag, correct the cause with a new commit and begin again with step 3. If the version was published, never change the tag or the files: publish a new version.
 
 ## If the build fails
 

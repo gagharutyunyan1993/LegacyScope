@@ -243,11 +243,11 @@ The explorer uses React, React Flow and ELK.js. Run its tests in `frontend/`:
 npm test
 ```
 
-GitHub Actions runs these tests for [every change](docs/continuous-integration.md), and once a week the race detector, fuzzing, large projects and performance checks. [Testing](docs/testing.md) describes all other checks, for example of performance and of large projects, and [Explorer](frontend/README.md#commands) lists those of the web application. `go run ./tools/release` builds archives of the command line for Windows, Linux and macOS; see [Release](docs/release.md).
+GitHub Actions runs these tests for [every change](docs/continuous-integration.md), and once a week the race detector, fuzzing, large projects and performance checks. A third workflow builds and checks the archives of a release, and publishes nothing. [Testing](docs/testing.md) describes all other checks, for example of performance and of large projects, and [Explorer](frontend/README.md#commands) lists those of the web application. `go run ./tools/release` builds archives of the command line for Windows, Linux and macOS; see [Release](docs/release.md).
 
 | Path | Purpose |
 |---|---|
-| `.github/workflows/` | The checks of every change, and the longer ones of every week |
+| `.github/workflows/` | The checks of every change, the longer ones of every week, and those of a release |
 | `backend/cmd/` | Entry point of the command-line tool |
 | `backend/internal/` | Analysis core |
 | `backend/tests/` | Expected analysis results, the correctness audit and integration tests |

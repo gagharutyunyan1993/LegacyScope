@@ -27,6 +27,12 @@ describe('impactCommand', () => {
     expect(command(shell, directory)).toBe(`${shell === 'bash' ? 'legacyscope' : '.\\legacyscope.exe'} impact ${expected} --target 'program:A' --output impact.json`);
   });
 
+  // Only a directory can begin with the home directory.
+  test.each(['~', '~/', '~/Northstar', '~/Northstar Parts', '~user', 'Northstar Parts', '$HOME'])('never changes the name or the target %s', (value) => {
+    expect(command('bash', '~/my code', value, value)).toBe(`legacyscope impact ~/'my code' --name '${value}' --target '${value}' --output impact.json`);
+    expect(command('powershell', '~/my code', value, value)).toBe(`.\\legacyscope.exe impact '~/my code' --name '${value}' --target '${value}' --output impact.json`);
+  });
+
   test('quotes the target and the name', () => {
     expect(command('bash', 'p', `table:O'N`, '--x')).toBe(`legacyscope impact 'p' '--name=--x' --target 'table:O'\\''N' --output impact.json`);
     expect(command('powershell', 'p', `table:O'N`, '--x')).toBe(`.\\legacyscope.exe impact 'p' '--name=--x' --target 'table:O''N' --output impact.json`);

@@ -13,12 +13,17 @@ export interface Analysis {
 
 const PROGRAM: Record<Shell, string> = { bash: 'legacyscope', powershell: '.\\legacyscope.exe' };
 
-/** Returns one command. All values are quoted, so no character has a meaning for the shell. */
+/**
+ * Returns one command. All values are quoted, so no character has a meaning for
+ * the shell. The only exception is the home directory at the start of the
+ * directory: a name or a target must arrive as it is.
+ */
 export function impactCommand(shell: Shell, { directory, projectName, target }: Analysis): string {
   const quote = shell === 'bash' ? quoteForBash : quoteForPowerShell;
-  const project = pathOf(shell, directory);
+  const path = pathOf(shell, directory);
+  const project = shell === 'bash' ? quoteDirectoryForBash(path) : quote(path);
   const name = !projectName ? [] : projectName.startsWith('-') ? [quote(`--name=${projectName}`)] : ['--name', quote(projectName)];
-  return [PROGRAM[shell], 'impact', quote(project), ...name, '--target', quote(target), '--output', 'impact.json'].join(' ');
+  return [PROGRAM[shell], 'impact', project, ...name, '--target', quote(target), '--output', 'impact.json'].join(' ');
 }
 
 function pathOf(shell: Shell, directory: string): string {
@@ -30,10 +35,14 @@ function pathOf(shell: Shell, directory: string): string {
 
 /** Between single quotes, only the single quote itself has a meaning. */
 function quoteForBash(value: string): string {
-  // The home directory is only found outside of quotes.
-  const home = /^~(?=\/|$)\/?/.exec(value)?.[0] ?? '';
-  const rest = value.slice(home.length);
-  return home + (rest === '' && home !== '' ? '' : `'${rest.replaceAll("'", `'\\''`)}'`);
+  return `'${value.replaceAll("'", `'\\''`)}'`;
+}
+
+/** Bash finds the home directory only outside of quotes. */
+function quoteDirectoryForBash(path: string): string {
+  const home = /^~(?=\/|$)\/?/.exec(path)?.[0] ?? '';
+  const rest = path.slice(home.length);
+  return home !== '' && rest === '' ? home : home + quoteForBash(rest);
 }
 
 /** PowerShell also accepts typographic quotes as single quotes. */

@@ -11,7 +11,3 @@ UNSUPPORTED_SYNTAX | APP.rpgle:10
 
 impact: procedure:APP.ONEVENT | incomplete
 0 | program:APP
-
-known: ISSUE-064 | %PADDR and %HANDLER pass a procedure on without a diagnostic
-missing diagnostic: UNSUPPORTED_SYNTAX | APP.rpgle:10
-impact of procedure:APP.ONEVENT: complete

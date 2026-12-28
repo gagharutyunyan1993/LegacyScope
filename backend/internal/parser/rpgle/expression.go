@@ -18,6 +18,7 @@ func (p *parser) addCode(s statement) (rest []lexer.Token) {
 		p.report(model.DiagnosticSyntaxError, p.locate(s.Tokens[:end]), missingSemicolon)
 		return s.Tokens[end:]
 	}
+	p.reportIndirectCalls(s.Tokens, s.Location)
 	p.keep(s)
 	return nil
 }

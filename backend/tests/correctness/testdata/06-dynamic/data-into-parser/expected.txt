@@ -9,7 +9,3 @@ unsupported:
 UNSUPPORTED_SYNTAX | APP.rpgle:5
 
 impact: program:JSONPARSE | incomplete
-
-known: ISSUE-065 | The programs in HANDLER of DCL-F and in %PARSER get no diagnostic
-missing diagnostic: UNSUPPORTED_SYNTAX | APP.rpgle:5
-impact of program:JSONPARSE: complete

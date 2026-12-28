@@ -51,7 +51,7 @@ func TestContinuedStatements(t *testing.T) {
 		"callp\n  send(a);", "callp(e)\n  send(a);", "eval\n  x = 1;", "eval(h)\n  x = 1;", "if\n  a = b;", "if(m)\n  a = b;", "return\n  a;", "return\n  f();", "return\n  a = b;", "return(h)\n  a;",
 		"chain (a : b)\n  FILE\n  row;", "chain\n  key FILE;", "chain(e)\n  getKey()\n  FILE;", "chain getKey()\n  FILE\n  rows(1);", "dsply text\n  reply;", "dsply\n  getText();", "read FILE\n  test;", "read FILE\n  next;", "read\n  open;", "clear\n  rows(1);",
 		"write REC\n  row;", "update REC\n  %fields(a : b);", "in *lock\n  AREA;", "exsr\n  part;", "except\n  TOTALS;", "sorta\n  items;", "on-error\n  100;", "on-error 100\n  : 200;", "on-exit\n  isEnd;",
-		"xml-into row\n  %xml(a : 'doc=file')\n;", "data-into row\n  %data(a)\n  %parser('P');", "snd-msg *info\n  'text'\n  %target(*caller);", "select\n  code;",
+		"xml-into row\n  %xml(a : 'doc=file')\n;", "data-into row\n  %data(a)\n  %other('P');", "snd-msg *info\n  'text'\n  %target(*caller);", "select\n  code;",
 		"ctl-opt\n  dftactgrp(*no)\n  actgrp('A')\n  main\n  (a);", "ctl-opt option(*srcstmt\n  : *nodebugio) bnddir('A'\n : 'B');", "dsply 'a' +\n  b;", "dsply a\n  * b;",
 	} {
 		text := freeLine + source

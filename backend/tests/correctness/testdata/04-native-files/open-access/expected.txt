@@ -13,6 +13,3 @@ unsupported:
 UNSUPPORTED_SYNTAX | APP.rpgle:2
 
 impact: program:WEBDSP | incomplete
-
-known: ISSUE-065 | The programs in HANDLER of DCL-F and in %PARSER get no diagnostic
-missing diagnostic: UNSUPPORTED_SYNTAX | APP.rpgle:2

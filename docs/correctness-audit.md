@@ -38,12 +38,12 @@ The test compares these tables with its own results, so they cannot become outda
 | `01-calls` | 27 | 27 | 115 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `02-procedures` | 24 | 24 | 58 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `03-copybooks` | 21 | 20 | 75 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
-| `04-native-files` | 18 | 17 | 45 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
+| `04-native-files` | 18 | 18 | 45 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `05-sql` | 45 | 45 | 326 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
-| `06-dynamic` | 12 | 9 | 15 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
+| `06-dynamic` | 13 | 13 | 15 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `07-recovery` | 21 | 21 | 45 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `08-business` | 13 | 13 | 268 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
-| **All** | **181** | **176** | 947 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
+| **All** | **182** | **181** | 947 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 
 | Type | TP | FP | FN | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -69,13 +69,13 @@ The test compares these tables with its own results, so they cannot become outda
 | Other results | Right | Additional | Missing or wrong |
 |---|---:|---:|---:|
 | Diagnostics for supported and damaged code | 85 | 2 | 0 |
-| Diagnostics for code that is not supported | 59 | 0 | 4 |
+| Diagnostics for code that is not supported | 64 | 0 | 0 |
 | Items of the impact analysis | 380 | 0 | 0 |
 
 | `complete` of the impact analysis | Results |
 |---|---:|
-| Right | 251 |
-| Wrong `true`: something is missing without a warning | 3 |
+| Right | 255 |
+| Wrong `true`: something is missing without a warning | 0 |
 | Wrong `false`: nothing is missing | 1 |
 | No result for the target | 0 |
 <!-- metrics: end -->

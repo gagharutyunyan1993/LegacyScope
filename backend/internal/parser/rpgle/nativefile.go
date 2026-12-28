@@ -25,6 +25,9 @@ func (p *parser) addFile(s statement) (rest []lexer.Token) {
 		p.report(model.DiagnosticUnsupportedSyntax, d.location, unsupportedFile)
 	case hasOneOf("workstn", "printer"):
 		// Displays and printers are not tables.
+		if hasOneOf("handler") {
+			p.report(model.DiagnosticUnsupportedSyntax, d.location, indirectCalls)
+		}
 	default: // DISK
 		p.report(model.DiagnosticUnsupportedNativeIO, d.location, nativeFile)
 		p.referToTables(s.Tokens[1], d.location, 0, p.fileTables(d)...)

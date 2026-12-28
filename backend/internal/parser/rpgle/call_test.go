@@ -20,7 +20,7 @@ func TestCalls(t *testing.T) {
 		{"in arguments of built-in functions", "message = %trim(getCustomerName(id));", []string{"CALLS GETCUSTOMERNAME @2-2"}, nil},
 		{"in keys and other operands", "chain (getKey(a) : b) CUSTOMERS;\ndsply getText();\nsetll %kds(keys : count()) FILE;\nexsr part;", []string{"CALLS GETKEY @2-2", "CALLS GETTEXT @3-3", "CALLS COUNT @4-4"}, nil},
 		{"in statements that start with a keyword", "for-each item in getItems();\nendfor;\neval-corr row = readRow();\ndata-into row %data(getDocument() : 'case=any') %parser('PARSER');\non-exit isAborted(1);",
-			[]string{"CALLS GETITEMS @2-2", "CALLS READROW @4-4", "CALLS GETDOCUMENT @5-5", "CALLS ISABORTED @6-6"}, nil},
+			[]string{"CALLS GETITEMS @2-2", "CALLS READROW @4-4", "CALLS GETDOCUMENT @5-5", "CALLS ISABORTED @6-6"}, indirectAt("5-5")},
 		{"in loops", "for i = first() to last() by step();", []string{"CALLS FIRST @2-2", "CALLS LAST @2-2", "CALLS STEP @2-2"}, nil},
 		{"scope", "a();\ndcl-proc p;\n  dcl-pi *n end-pi;\n  b();\nend-proc;\nc();", []string{"CALLS A @2-2", "P: CALLS B @5-5", "CALLS C @7-7"}, nil},
 		{"every place counts", "processOrder();\nprocessOrder();\nx = calculateTax(a) + calculateTax(b);",

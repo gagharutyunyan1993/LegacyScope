@@ -1,0 +1,11 @@
+purpose: DATA-GEN calls the program that %GEN names to write the document. This call is not supported, so it needs a warning.
+sources: DOCUMENTATION_VERIFIED
+basis: https://www.ibm.com/docs/en/i/7.6.0?topic=functions-gen-generator-options (the first operand specifies the program or procedure to generate the document)
+basis: docs/mvp-scope.md#supported-constructs (unsupported constructs always produce a diagnostic)
+
+dependencies:
+
+unsupported:
+UNSUPPORTED_SYNTAX | APP.rpgle:6-8
+
+impact: program:JSONGEN | incomplete

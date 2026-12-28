@@ -23,6 +23,7 @@ func (p *parser) declareVariable(d definition, kind model.VariableKind, dataType
 func (p *parser) addVariable(s statement) (rest []lexer.Token) {
 	d, rest := p.define(s, 1, nameRequired)
 	if !d.damaged {
+		p.reportIndirectCalls(d.attributes, d.location)
 		p.declareVariable(d, model.VariableKindVariable, p.dataType(d.attributes), nil)
 	}
 	return rest
@@ -31,6 +32,7 @@ func (p *parser) addVariable(s statement) (rest []lexer.Token) {
 func (p *parser) addConstant(s statement) (rest []lexer.Token) {
 	d, rest := p.define(s, 1, nameRequired)
 	if !d.damaged {
+		p.reportIndirectCalls(d.attributes, d.location)
 		p.declareVariable(d, model.VariableKindConstant, nil, p.constantName(d.attributes))
 	}
 	return rest
@@ -120,6 +122,9 @@ func (p *parser) addMember(s statement, inside blockKind) (rest []lexer.Token) {
 		kind, rule = model.VariableKindSubfield, nameOfSubfield
 	}
 	d, rest := p.define(s, name, rule)
+	if !d.damaged && !(len(p.blocks) > 0 && p.blocks[len(p.blocks)-1].skipping) {
+		p.reportIndirectCalls(d.attributes, d.location)
+	}
 	if d.damaged || d.name == "" {
 		return rest
 	}

@@ -338,7 +338,7 @@ To update an action:
 
 3. Open `https://github.com/actions/checkout/commit/<SHA>`. The page must show the signature "Verified", and no warning that the commit belongs to no branch of the repository.
 4. Change the SHA and the comment in all workflows that use the action, and the table above. Every action is written only once in each file: `&checkout` names the step, and `*checkout` repeats it.
-5. Run [actionlint](https://github.com/rhysd/actionlint). `.github/actionlint.yml` turns off one message about `jobs.<job>.result`, which GitHub [describes](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#jobs-context), but actionlint 1.7.12 does not know.
+5. Run [actionlint](https://github.com/rhysd/actionlint) in the root of the repository, because its settings apply only there. `.github/actionlint.yml` turns off one message about `jobs.<job>.result`, which GitHub [describes](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#jobs-context), but actionlint 1.7.12 does not know.
 
 To update Go or Node.js, change the number at the top of all three workflows and the table of versions. A new Go also changes the archives of a [release](release.md#license-of-go).
 

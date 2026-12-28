@@ -1,0 +1,358 @@
+{
+  "schemaVersion": "1.0",
+  "analyzerVersion": "0.1.0-dev",
+  "project": {
+    "name": null
+  },
+  "files": [
+    {
+      "id": "file:BADCHARS.rpgle",
+      "path": "BADCHARS.rpgle",
+      "language": "RPGLE",
+      "role": null,
+      "status": "FAILED",
+      "sha256": "3d505fbb666189674ab9c43be02474eb3d561caeaffc7a0aeab16b0832224970"
+    },
+    {
+      "id": "file:INVCHECK.sqlrpgle",
+      "path": "INVCHECK.sqlrpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARTIAL",
+      "sha256": "a865dcedcd2ffd2dcc245cb9276352ec08f8c7629f769f395eea9acc4378139c"
+    },
+    {
+      "id": "file:NOENDPRC.rpgle",
+      "path": "NOENDPRC.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARTIAL",
+      "sha256": "15facb80de35f3a8cc5997e92047b7d4745b05803c4a845354dcb5154d33c235"
+    },
+    {
+      "id": "file:PAYROLL.rpgle",
+      "path": "PAYROLL.rpgle",
+      "language": "RPGLE",
+      "role": null,
+      "status": "SKIPPED",
+      "sha256": "e8d2e5d8f70488808363ffbb2e98a92fd3801cff5113921b2580f9cde64b6565"
+    },
+    {
+      "id": "file:STOCKRPT.cbl",
+      "path": "STOCKRPT.cbl",
+      "language": "COBOL",
+      "role": null,
+      "status": "SKIPPED",
+      "sha256": null
+    },
+    {
+      "id": "file:invoices.sql",
+      "path": "invoices.sql",
+      "language": "SQL",
+      "role": null,
+      "status": "SKIPPED",
+      "sha256": null
+    }
+  ],
+  "programs": [
+    {
+      "id": "program:INVCHECK",
+      "name": "INVCHECK",
+      "external": false,
+      "fileId": "file:INVCHECK.sqlrpgle"
+    },
+    {
+      "id": "program:INVPRINT",
+      "name": "INVPRINT",
+      "external": true,
+      "fileId": null
+    },
+    {
+      "id": "program:NOENDPRC",
+      "name": "NOENDPRC",
+      "external": false,
+      "fileId": "file:NOENDPRC.rpgle"
+    }
+  ],
+  "procedures": [
+    {
+      "id": "procedure:NOENDPRC.FINISHCHECK",
+      "name": "FINISHCHECK",
+      "external": false,
+      "ownerId": "program:NOENDPRC",
+      "externalName": null,
+      "location": {
+        "file": "NOENDPRC.rpgle",
+        "startLine": 14,
+        "endLine": 16
+      }
+    },
+    {
+      "id": "procedure:NOENDPRC.STARTCHECK",
+      "name": "STARTCHECK",
+      "external": false,
+      "ownerId": "program:NOENDPRC",
+      "externalName": null,
+      "location": {
+        "file": "NOENDPRC.rpgle",
+        "startLine": 10,
+        "endLine": 11
+      }
+    }
+  ],
+  "variables": [
+    {
+      "id": "variable:INVCHECK.INVOICEID",
+      "name": "INVOICEID",
+      "kind": "VARIABLE",
+      "dataType": "int(10)",
+      "ownerId": "program:INVCHECK",
+      "location": {
+        "file": "INVCHECK.sqlrpgle",
+        "startLine": 13,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "variable:INVCHECK.ISPAID",
+      "name": "ISPAID",
+      "kind": "VARIABLE",
+      "dataType": "ind",
+      "ownerId": "program:INVCHECK",
+      "location": {
+        "file": "INVCHECK.sqlrpgle",
+        "startLine": 18,
+        "endLine": 18
+      }
+    }
+  ],
+  "tables": [
+    {
+      "id": "table:INVOICES",
+      "name": "INVOICES",
+      "schema": null
+    }
+  ],
+  "columns": [
+    {
+      "id": "column:INVOICES.INVOICE_ID",
+      "name": "INVOICE_ID",
+      "tableId": "table:INVOICES"
+    },
+    {
+      "id": "column:INVOICES.STATUS",
+      "name": "STATUS",
+      "tableId": "table:INVOICES"
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "dep:1",
+      "source": "procedure:NOENDPRC.STARTCHECK",
+      "target": "procedure:NOENDPRC.FINISHCHECK",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "NOENDPRC.rpgle",
+        "startLine": 11,
+        "endLine": 11
+      }
+    },
+    {
+      "id": "dep:2",
+      "source": "program:INVCHECK",
+      "target": "program:INVPRINT",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "INVCHECK.sqlrpgle",
+        "startLine": 42,
+        "endLine": 42
+      }
+    },
+    {
+      "id": "dep:3",
+      "source": "program:INVCHECK",
+      "target": "column:INVOICES.INVOICE_ID",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "INVCHECK.sqlrpgle",
+        "startLine": 37,
+        "endLine": 40
+      }
+    },
+    {
+      "id": "dep:4",
+      "source": "program:INVCHECK",
+      "target": "column:INVOICES.STATUS",
+      "type": "UPDATES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "INVCHECK.sqlrpgle",
+        "startLine": 37,
+        "endLine": 40
+      }
+    },
+    {
+      "id": "dep:5",
+      "source": "program:INVCHECK",
+      "target": "table:INVOICES",
+      "type": "UPDATES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "INVCHECK.sqlrpgle",
+        "startLine": 37,
+        "endLine": 40
+      }
+    },
+    {
+      "id": "dep:6",
+      "source": "program:NOENDPRC",
+      "target": "procedure:NOENDPRC.STARTCHECK",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "NOENDPRC.rpgle",
+        "startLine": 5,
+        "endLine": 5
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "id": "diag:1",
+      "severity": "ERROR",
+      "code": "INVALID_ENCODING",
+      "message": "The file is not valid UTF-8 text or contains a NUL byte.",
+      "mayHideDependencies": true,
+      "fileId": "file:BADCHARS.rpgle",
+      "location": null
+    },
+    {
+      "id": "diag:2",
+      "severity": "WARNING",
+      "code": "UNSUPPORTED_SYNTAX",
+      "message": "The file has a device or keyword that is not supported.",
+      "mayHideDependencies": true,
+      "fileId": "file:INVCHECK.sqlrpgle",
+      "location": {
+        "file": "INVCHECK.sqlrpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "diag:3",
+      "severity": "ERROR",
+      "code": "SYNTAX_ERROR",
+      "message": "A closing parenthesis is missing.",
+      "mayHideDependencies": true,
+      "fileId": "file:INVCHECK.sqlrpgle",
+      "location": {
+        "file": "INVCHECK.sqlrpgle",
+        "startLine": 16,
+        "endLine": 16
+      }
+    },
+    {
+      "id": "diag:4",
+      "severity": "ERROR",
+      "code": "SYNTAX_ERROR",
+      "message": "A closing parenthesis is missing.",
+      "mayHideDependencies": true,
+      "fileId": "file:INVCHECK.sqlrpgle",
+      "location": {
+        "file": "INVCHECK.sqlrpgle",
+        "startLine": 21,
+        "endLine": 21
+      }
+    },
+    {
+      "id": "diag:5",
+      "severity": "WARNING",
+      "code": "UNSUPPORTED_SQL",
+      "message": "The SQL statement is not supported.",
+      "mayHideDependencies": true,
+      "fileId": "file:INVCHECK.sqlrpgle",
+      "location": {
+        "file": "INVCHECK.sqlrpgle",
+        "startLine": 24,
+        "endLine": 28
+      }
+    },
+    {
+      "id": "diag:6",
+      "severity": "WARNING",
+      "code": "UNSUPPORTED_SQL",
+      "message": "Subqueries, common table expressions and set operations such as UNION are not supported.",
+      "mayHideDependencies": true,
+      "fileId": "file:INVCHECK.sqlrpgle",
+      "location": {
+        "file": "INVCHECK.sqlrpgle",
+        "startLine": 31,
+        "endLine": 34
+      }
+    },
+    {
+      "id": "diag:7",
+      "severity": "WARNING",
+      "code": "UNKNOWN_PROGRAM",
+      "message": "Program INVPRINT is called, but its source is not in the project.",
+      "mayHideDependencies": true,
+      "fileId": "file:INVCHECK.sqlrpgle",
+      "location": {
+        "file": "INVCHECK.sqlrpgle",
+        "startLine": 42,
+        "endLine": 42
+      }
+    },
+    {
+      "id": "diag:8",
+      "severity": "ERROR",
+      "code": "SYNTAX_ERROR",
+      "message": "The procedure has no end-proc.",
+      "mayHideDependencies": true,
+      "fileId": "file:NOENDPRC.rpgle",
+      "location": {
+        "file": "NOENDPRC.rpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "diag:9",
+      "severity": "WARNING",
+      "code": "UNSUPPORTED_FORMAT",
+      "message": "The program source is not fully free-form. Only copybooks are supported in this format.",
+      "mayHideDependencies": true,
+      "fileId": "file:PAYROLL.rpgle",
+      "location": null
+    },
+    {
+      "id": "diag:10",
+      "severity": "INFO",
+      "code": "UNSUPPORTED_LANGUAGE",
+      "message": "There is no parser for COBOL.",
+      "mayHideDependencies": true,
+      "fileId": "file:STOCKRPT.cbl",
+      "location": null
+    },
+    {
+      "id": "diag:11",
+      "severity": "INFO",
+      "code": "UNSUPPORTED_LANGUAGE",
+      "message": "There is no parser for SQL.",
+      "mayHideDependencies": true,
+      "fileId": "file:invoices.sql",
+      "location": null
+    }
+  ],
+  "impact": null
+}

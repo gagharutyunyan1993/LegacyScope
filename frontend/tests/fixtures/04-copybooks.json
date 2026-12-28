@@ -1,0 +1,528 @@
+{
+  "schemaVersion": "1.0",
+  "analyzerVersion": "0.1.0-dev",
+  "project": {
+    "name": null
+  },
+  "files": [
+    {
+      "id": "file:QRPGLEREF/CUSTPR.rpgleinc",
+      "path": "QRPGLEREF/CUSTPR.rpgleinc",
+      "language": "RPGLE",
+      "role": "COPYBOOK",
+      "status": "PARSED",
+      "sha256": "dd33234ea046ee9a1d8e3ae290f0af77509965eca9d440845c5ab2469559797e"
+    },
+    {
+      "id": "file:QRPGLEREF/REASONS.rpgle",
+      "path": "QRPGLEREF/REASONS.rpgle",
+      "language": "RPGLE",
+      "role": "COPYBOOK",
+      "status": "PARSED",
+      "sha256": "fa40e446b040470da6c77822e825a814ddf619a57a673e78e8571c78a2272e04"
+    },
+    {
+      "id": "file:QRPGLEREF/ROUNDPR.rpgle",
+      "path": "QRPGLEREF/ROUNDPR.rpgle",
+      "language": "RPGLE",
+      "role": "COPYBOOK",
+      "status": "PARSED",
+      "sha256": "18638c19e3c5c3d77d454e958f0def517dcaf2c62de48df10736d0b4c8ded457"
+    },
+    {
+      "id": "file:QRPGLEREF/TAXPR.rpgle",
+      "path": "QRPGLEREF/TAXPR.rpgle",
+      "language": "RPGLE",
+      "role": "COPYBOOK",
+      "status": "PARTIAL",
+      "sha256": "0241d012a7c66da67a64ef953ff496c8004e150e72f6ffc06244918e3d200e5a"
+    },
+    {
+      "id": "file:QRPGLESRC/BONUS.rpgle",
+      "path": "QRPGLESRC/BONUS.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "bab6d627d5dbf69de9a3ced59aae19e47c80f4850476aefa22d7aac2611fbc15"
+    },
+    {
+      "id": "file:QRPGLESRC/CUSTINQ.rpgle",
+      "path": "QRPGLESRC/CUSTINQ.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "8f36545c65306c388487ae8b050038c737fd58ffc3a85dfa695ebe138187fc54"
+    },
+    {
+      "id": "file:QRPGLESRC/ORDERS.rpgle",
+      "path": "QRPGLESRC/ORDERS.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "7ca40ca2be08525be8ad8f7ebd1abc045a55fc957cd6405fb84682a9ca6a8533"
+    },
+    {
+      "id": "file:QRPGLESRC/PAYROLL.rpgle",
+      "path": "QRPGLESRC/PAYROLL.rpgle",
+      "language": "RPGLE",
+      "role": null,
+      "status": "SKIPPED",
+      "sha256": "4a9c4dfc90cb70b654526bc7960279f1c4aec614a4a3647664e42ce5af8ab8ac"
+    },
+    {
+      "id": "file:QRPGLESRC/PAYUTIL.rpgle",
+      "path": "QRPGLESRC/PAYUTIL.rpgle",
+      "language": "RPGLE",
+      "role": null,
+      "status": "SKIPPED",
+      "sha256": "b7bfe489c604a546175137440bf65fb43e06cbb28a03b2298639193289173120"
+    },
+    {
+      "id": "file:copybooks/currency.rpgleinc",
+      "path": "copybooks/currency.rpgleinc",
+      "language": "RPGLE",
+      "role": "COPYBOOK",
+      "status": "PARSED",
+      "sha256": "5e2ed481ac7388090a4003f71bcd9ad6fd7cbe3e499714dcf84276b8f1c46435"
+    },
+    {
+      "id": "file:copybooks/pricing.rpgleinc",
+      "path": "copybooks/pricing.rpgleinc",
+      "language": "RPGLE",
+      "role": "COPYBOOK",
+      "status": "PARSED",
+      "sha256": "fb2b326b34debe5dfd3aefcf9822ae4ef7ca0d3c5eb884f2ddc4cbcc9bc0d623"
+    },
+    {
+      "id": "file:copybooks/returns.rpgleinc",
+      "path": "copybooks/returns.rpgleinc",
+      "language": "RPGLE",
+      "role": "COPYBOOK",
+      "status": "PARSED",
+      "sha256": "15653fd80095e1967783d53799754036ac59c949e3e3ce2e3c0372b313787957"
+    },
+    {
+      "id": "file:legacy/rates.rpg",
+      "path": "legacy/rates.rpg",
+      "language": "RPG",
+      "role": "COPYBOOK",
+      "status": "SKIPPED",
+      "sha256": null
+    }
+  ],
+  "programs": [
+    {
+      "id": "program:BONUS",
+      "name": "BONUS",
+      "external": false,
+      "fileId": "file:QRPGLESRC/BONUS.rpgle"
+    },
+    {
+      "id": "program:CUSTINQ",
+      "name": "CUSTINQ",
+      "external": false,
+      "fileId": "file:QRPGLESRC/CUSTINQ.rpgle"
+    },
+    {
+      "id": "program:ORDERS",
+      "name": "ORDERS",
+      "external": false,
+      "fileId": "file:QRPGLESRC/ORDERS.rpgle"
+    },
+    {
+      "id": "program:PRICING",
+      "name": "PRICING",
+      "external": true,
+      "fileId": null
+    },
+    {
+      "id": "program:ROUNDTOT",
+      "name": "ROUNDTOT",
+      "external": true,
+      "fileId": null
+    },
+    {
+      "id": "program:TAXCALC",
+      "name": "TAXCALC",
+      "external": true,
+      "fileId": null
+    }
+  ],
+  "procedures": [],
+  "variables": [
+    {
+      "id": "variable:@QRPGLEREF/REASONS.rpgle:DAMAGED_REASON",
+      "name": "DAMAGED_REASON",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "file:QRPGLEREF/REASONS.rpgle",
+      "location": {
+        "file": "QRPGLEREF/REASONS.rpgle",
+        "startLine": 2,
+        "endLine": 2
+      }
+    },
+    {
+      "id": "variable:@QRPGLEREF/TAXPR.rpgle:STANDARD_RATE",
+      "name": "STANDARD_RATE",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "file:QRPGLEREF/TAXPR.rpgle",
+      "location": {
+        "file": "QRPGLEREF/TAXPR.rpgle",
+        "startLine": 4,
+        "endLine": 4
+      }
+    },
+    {
+      "id": "variable:@copybooks/currency.rpgleinc:DEFAULT_CURRENCY",
+      "name": "DEFAULT_CURRENCY",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "file:copybooks/currency.rpgleinc",
+      "location": {
+        "file": "copybooks/currency.rpgleinc",
+        "startLine": 2,
+        "endLine": 2
+      }
+    },
+    {
+      "id": "variable:@copybooks/pricing.rpgleinc:PRICEREQUEST",
+      "name": "PRICEREQUEST",
+      "kind": "DATA_STRUCTURE",
+      "dataType": null,
+      "ownerId": "file:copybooks/pricing.rpgleinc",
+      "location": {
+        "file": "copybooks/pricing.rpgleinc",
+        "startLine": 5,
+        "endLine": 5
+      }
+    },
+    {
+      "id": "variable:@copybooks/pricing.rpgleinc:PRICEREQUEST.ITEMCODE",
+      "name": "ITEMCODE",
+      "kind": "SUBFIELD",
+      "dataType": "char(10)",
+      "ownerId": "variable:@copybooks/pricing.rpgleinc:PRICEREQUEST",
+      "location": {
+        "file": "copybooks/pricing.rpgleinc",
+        "startLine": 6,
+        "endLine": 6
+      }
+    },
+    {
+      "id": "variable:@copybooks/pricing.rpgleinc:PRICEREQUEST.QUANTITY",
+      "name": "QUANTITY",
+      "kind": "SUBFIELD",
+      "dataType": "int(10)",
+      "ownerId": "variable:@copybooks/pricing.rpgleinc:PRICEREQUEST",
+      "location": {
+        "file": "copybooks/pricing.rpgleinc",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "variable:BONUS.BONUSAMOUNT",
+      "name": "BONUSAMOUNT",
+      "kind": "VARIABLE",
+      "dataType": "packed(9:2)",
+      "ownerId": "program:BONUS",
+      "location": {
+        "file": "QRPGLESRC/BONUS.rpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "variable:CUSTINQ.CUSTOMERID",
+      "name": "CUSTOMERID",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:CUSTINQ",
+      "location": {
+        "file": "QRPGLESRC/CUSTINQ.rpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "variable:ORDERS.CUSTOMERID",
+      "name": "CUSTOMERID",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:ORDERS",
+      "location": {
+        "file": "QRPGLESRC/ORDERS.rpgle",
+        "startLine": 18,
+        "endLine": 18
+      }
+    },
+    {
+      "id": "variable:ORDERS.ORDERAMOUNT",
+      "name": "ORDERAMOUNT",
+      "kind": "PARAMETER",
+      "dataType": "packed(11:2)",
+      "ownerId": "program:ORDERS",
+      "location": {
+        "file": "QRPGLESRC/ORDERS.rpgle",
+        "startLine": 19,
+        "endLine": 19
+      }
+    },
+    {
+      "id": "variable:ORDERS.TAXAMOUNT",
+      "name": "TAXAMOUNT",
+      "kind": "VARIABLE",
+      "dataType": "packed(11:2)",
+      "ownerId": "program:ORDERS",
+      "location": {
+        "file": "QRPGLESRC/ORDERS.rpgle",
+        "startLine": 22,
+        "endLine": 22
+      }
+    }
+  ],
+  "tables": [],
+  "columns": [],
+  "dependencies": [
+    {
+      "id": "dep:1",
+      "source": "file:QRPGLEREF/TAXPR.rpgle",
+      "target": "file:QRPGLEREF/ROUNDPR.rpgle",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "QRPGLEREF/TAXPR.rpgle",
+        "startLine": 2,
+        "endLine": 2
+      }
+    },
+    {
+      "id": "dep:2",
+      "source": "file:copybooks/pricing.rpgleinc",
+      "target": "file:copybooks/currency.rpgleinc",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "copybooks/pricing.rpgleinc",
+        "startLine": 3,
+        "endLine": 3
+      }
+    },
+    {
+      "id": "dep:3",
+      "source": "file:copybooks/returns.rpgleinc",
+      "target": "file:QRPGLEREF/REASONS.rpgle",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "copybooks/returns.rpgleinc",
+        "startLine": 4,
+        "endLine": 4
+      }
+    },
+    {
+      "id": "dep:4",
+      "source": "program:ORDERS",
+      "target": "program:CUSTINQ",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "QRPGLESRC/ORDERS.rpgle",
+        "startLine": 24,
+        "endLine": 24
+      }
+    },
+    {
+      "id": "dep:5",
+      "source": "program:ORDERS",
+      "target": "program:PRICING",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "QRPGLESRC/ORDERS.rpgle",
+        "startLine": 25,
+        "endLine": 25
+      }
+    },
+    {
+      "id": "dep:6",
+      "source": "program:ORDERS",
+      "target": "program:ROUNDTOT",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "QRPGLESRC/ORDERS.rpgle",
+        "startLine": 27,
+        "endLine": 27
+      }
+    },
+    {
+      "id": "dep:7",
+      "source": "program:ORDERS",
+      "target": "program:TAXCALC",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "QRPGLESRC/ORDERS.rpgle",
+        "startLine": 26,
+        "endLine": 26
+      }
+    },
+    {
+      "id": "dep:8",
+      "source": "program:ORDERS",
+      "target": "file:QRPGLEREF/CUSTPR.rpgleinc",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "QRPGLESRC/ORDERS.rpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "dep:9",
+      "source": "program:ORDERS",
+      "target": "file:QRPGLEREF/TAXPR.rpgle",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "QRPGLESRC/ORDERS.rpgle",
+        "startLine": 11,
+        "endLine": 11
+      }
+    },
+    {
+      "id": "dep:10",
+      "source": "program:ORDERS",
+      "target": "file:copybooks/pricing.rpgleinc",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "QRPGLESRC/ORDERS.rpgle",
+        "startLine": 9,
+        "endLine": 9
+      }
+    },
+    {
+      "id": "dep:11",
+      "source": "program:ORDERS",
+      "target": "file:legacy/rates.rpg",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "QRPGLESRC/ORDERS.rpgle",
+        "startLine": 15,
+        "endLine": 15
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "id": "diag:1",
+      "severity": "WARNING",
+      "code": "UNSUPPORTED_SYNTAX",
+      "message": "Fixed-format code is not supported.",
+      "mayHideDependencies": true,
+      "fileId": "file:QRPGLEREF/TAXPR.rpgle",
+      "location": {
+        "file": "QRPGLEREF/TAXPR.rpgle",
+        "startLine": 12,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "diag:2",
+      "severity": "WARNING",
+      "code": "UNRESOLVED_INCLUDE",
+      "message": "No recognized file matches the include directive for \"QRPGLEREF,SHIPPR\".",
+      "mayHideDependencies": true,
+      "fileId": "file:QRPGLESRC/ORDERS.rpgle",
+      "location": {
+        "file": "QRPGLESRC/ORDERS.rpgle",
+        "startLine": 13,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "diag:3",
+      "severity": "WARNING",
+      "code": "UNKNOWN_PROGRAM",
+      "message": "Program PRICING is called, but its source is not in the project.",
+      "mayHideDependencies": true,
+      "fileId": "file:QRPGLESRC/ORDERS.rpgle",
+      "location": {
+        "file": "QRPGLESRC/ORDERS.rpgle",
+        "startLine": 25,
+        "endLine": 25
+      }
+    },
+    {
+      "id": "diag:4",
+      "severity": "WARNING",
+      "code": "UNKNOWN_PROGRAM",
+      "message": "Program TAXCALC is called, but its source is not in the project.",
+      "mayHideDependencies": true,
+      "fileId": "file:QRPGLESRC/ORDERS.rpgle",
+      "location": {
+        "file": "QRPGLESRC/ORDERS.rpgle",
+        "startLine": 26,
+        "endLine": 26
+      }
+    },
+    {
+      "id": "diag:5",
+      "severity": "WARNING",
+      "code": "UNKNOWN_PROGRAM",
+      "message": "Program ROUNDTOT is called, but its source is not in the project.",
+      "mayHideDependencies": true,
+      "fileId": "file:QRPGLESRC/ORDERS.rpgle",
+      "location": {
+        "file": "QRPGLESRC/ORDERS.rpgle",
+        "startLine": 27,
+        "endLine": 27
+      }
+    },
+    {
+      "id": "diag:6",
+      "severity": "WARNING",
+      "code": "UNSUPPORTED_FORMAT",
+      "message": "The program source is not fully free-form. Only copybooks are supported in this format.",
+      "mayHideDependencies": true,
+      "fileId": "file:QRPGLESRC/PAYROLL.rpgle",
+      "location": null
+    },
+    {
+      "id": "diag:7",
+      "severity": "WARNING",
+      "code": "UNSUPPORTED_FORMAT",
+      "message": "The program source is not fully free-form. Only copybooks are supported in this format.",
+      "mayHideDependencies": true,
+      "fileId": "file:QRPGLESRC/PAYUTIL.rpgle",
+      "location": null
+    },
+    {
+      "id": "diag:8",
+      "severity": "INFO",
+      "code": "UNSUPPORTED_LANGUAGE",
+      "message": "There is no parser for RPG.",
+      "mayHideDependencies": true,
+      "fileId": "file:legacy/rates.rpg",
+      "location": null
+    }
+  ],
+  "impact": null
+}

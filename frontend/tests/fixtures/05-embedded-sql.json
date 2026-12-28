@@ -1,0 +1,723 @@
+{
+  "schemaVersion": "1.0",
+  "analyzerVersion": "0.1.0-dev",
+  "project": {
+    "name": null
+  },
+  "files": [
+    {
+      "id": "file:CUSTMAINT.sqlrpgle",
+      "path": "CUSTMAINT.sqlrpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "e4e3d52e9a6419b38e0cadd073793232f6e685adde97852dc77814c046870235"
+    },
+    {
+      "id": "file:SALESRPT.sqlrpgle",
+      "path": "SALESRPT.sqlrpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "12dc3a2dcf4e55e5bf3d3e615c7d54e5f7d432d8b8ac21c0be72ab18233370d2"
+    }
+  ],
+  "programs": [
+    {
+      "id": "program:CUSTMAINT",
+      "name": "CUSTMAINT",
+      "external": false,
+      "fileId": "file:CUSTMAINT.sqlrpgle"
+    },
+    {
+      "id": "program:SALESRPT",
+      "name": "SALESRPT",
+      "external": false,
+      "fileId": "file:SALESRPT.sqlrpgle"
+    }
+  ],
+  "procedures": [
+    {
+      "id": "procedure:SALESRPT.READLEGACYTOTAL",
+      "name": "READLEGACYTOTAL",
+      "external": false,
+      "ownerId": "program:SALESRPT",
+      "externalName": null,
+      "location": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 42,
+        "endLine": 47
+      }
+    }
+  ],
+  "variables": [
+    {
+      "id": "variable:CUSTMAINT.CREDITLIMIT",
+      "name": "CREDITLIMIT",
+      "kind": "VARIABLE",
+      "dataType": "packed(11:2)",
+      "ownerId": "program:CUSTMAINT",
+      "location": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 14,
+        "endLine": 14
+      }
+    },
+    {
+      "id": "variable:CUSTMAINT.CUSTOMERID",
+      "name": "CUSTOMERID",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:CUSTMAINT",
+      "location": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "variable:CUSTMAINT.CUSTOMERNAME",
+      "name": "CUSTOMERNAME",
+      "kind": "VARIABLE",
+      "dataType": "varchar(50)",
+      "ownerId": "program:CUSTMAINT",
+      "location": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 13,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "variable:CUSTMAINT.CUSTOMERROW",
+      "name": "CUSTOMERROW",
+      "kind": "DATA_STRUCTURE",
+      "dataType": null,
+      "ownerId": "program:CUSTMAINT",
+      "location": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 6,
+        "endLine": 6
+      }
+    },
+    {
+      "id": "variable:SALESRPT.CLIENTNAME",
+      "name": "CLIENTNAME",
+      "kind": "VARIABLE",
+      "dataType": "varchar(50)",
+      "ownerId": "program:SALESRPT",
+      "location": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 11,
+        "endLine": 11
+      }
+    },
+    {
+      "id": "variable:SALESRPT.LEGACYTOTAL",
+      "name": "LEGACYTOTAL",
+      "kind": "VARIABLE",
+      "dataType": "packed(11:2)",
+      "ownerId": "program:SALESRPT",
+      "location": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 13,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "variable:SALESRPT.ORDERID",
+      "name": "ORDERID",
+      "kind": "VARIABLE",
+      "dataType": "int(10)",
+      "ownerId": "program:SALESRPT",
+      "location": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "variable:SALESRPT.ORDERTOTAL",
+      "name": "ORDERTOTAL",
+      "kind": "VARIABLE",
+      "dataType": "packed(11:2)",
+      "ownerId": "program:SALESRPT",
+      "location": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 12,
+        "endLine": 12
+      }
+    },
+    {
+      "id": "variable:SALESRPT.REGIONCODE",
+      "name": "REGIONCODE",
+      "kind": "PARAMETER",
+      "dataType": "char(3)",
+      "ownerId": "program:SALESRPT",
+      "location": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    }
+  ],
+  "tables": [
+    {
+      "id": "table:CUSTOMERS",
+      "name": "CUSTOMERS",
+      "schema": null
+    },
+    {
+      "id": "table:CUSTOMER_ARCHIVE",
+      "name": "CUSTOMER_ARCHIVE",
+      "schema": null
+    },
+    {
+      "id": "table:CUSTOMER_LOG",
+      "name": "CUSTOMER_LOG",
+      "schema": null
+    },
+    {
+      "id": "table:SALES%2EORDERS",
+      "name": "SALES.ORDERS",
+      "schema": null
+    },
+    {
+      "id": "table:SALES.CLIENTS",
+      "name": "CLIENTS",
+      "schema": "SALES"
+    },
+    {
+      "id": "table:SALES.ORDERS",
+      "name": "ORDERS",
+      "schema": "SALES"
+    }
+  ],
+  "columns": [
+    {
+      "id": "column:CUSTOMERS.BONUS_LIMIT",
+      "name": "BONUS_LIMIT",
+      "tableId": "table:CUSTOMERS"
+    },
+    {
+      "id": "column:CUSTOMERS.CREDIT_LIMIT",
+      "name": "CREDIT_LIMIT",
+      "tableId": "table:CUSTOMERS"
+    },
+    {
+      "id": "column:CUSTOMERS.CUSTOMER_ID",
+      "name": "CUSTOMER_ID",
+      "tableId": "table:CUSTOMERS"
+    },
+    {
+      "id": "column:CUSTOMERS.NAME",
+      "name": "NAME",
+      "tableId": "table:CUSTOMERS"
+    },
+    {
+      "id": "column:CUSTOMERS.STATUS",
+      "name": "STATUS",
+      "tableId": "table:CUSTOMERS"
+    },
+    {
+      "id": "column:CUSTOMER_LOG.ACTION",
+      "name": "ACTION",
+      "tableId": "table:CUSTOMER_LOG"
+    },
+    {
+      "id": "column:CUSTOMER_LOG.CUSTOMER_ID",
+      "name": "CUSTOMER_ID",
+      "tableId": "table:CUSTOMER_LOG"
+    },
+    {
+      "id": "column:SALES%2EORDERS.NET%2ETOTAL",
+      "name": "NET.TOTAL",
+      "tableId": "table:SALES%2EORDERS"
+    },
+    {
+      "id": "column:SALES%2EORDERS.REGION",
+      "name": "REGION",
+      "tableId": "table:SALES%2EORDERS"
+    },
+    {
+      "id": "column:SALES.CLIENTS.CLIENT_ID",
+      "name": "CLIENT_ID",
+      "tableId": "table:SALES.CLIENTS"
+    },
+    {
+      "id": "column:SALES.CLIENTS.NAME",
+      "name": "NAME",
+      "tableId": "table:SALES.CLIENTS"
+    },
+    {
+      "id": "column:SALES.ORDERS.CLIENT_ID",
+      "name": "CLIENT_ID",
+      "tableId": "table:SALES.ORDERS"
+    },
+    {
+      "id": "column:SALES.ORDERS.ORDER_DATE",
+      "name": "ORDER_DATE",
+      "tableId": "table:SALES.ORDERS"
+    },
+    {
+      "id": "column:SALES.ORDERS.ORDER_ID",
+      "name": "ORDER_ID",
+      "tableId": "table:SALES.ORDERS"
+    },
+    {
+      "id": "column:SALES.ORDERS.REGION",
+      "name": "REGION",
+      "tableId": "table:SALES.ORDERS"
+    },
+    {
+      "id": "column:SALES.ORDERS.TOTAL",
+      "name": "TOTAL",
+      "tableId": "table:SALES.ORDERS"
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "dep:1",
+      "source": "procedure:SALESRPT.READLEGACYTOTAL",
+      "target": "column:SALES%2EORDERS.NET%2ETOTAL",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 43,
+        "endLine": 46
+      }
+    },
+    {
+      "id": "dep:2",
+      "source": "procedure:SALESRPT.READLEGACYTOTAL",
+      "target": "table:SALES%2EORDERS",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 43,
+        "endLine": 46
+      }
+    },
+    {
+      "id": "dep:3",
+      "source": "procedure:SALESRPT.READLEGACYTOTAL",
+      "target": "column:SALES%2EORDERS.REGION",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 43,
+        "endLine": 46
+      }
+    },
+    {
+      "id": "dep:4",
+      "source": "program:CUSTMAINT",
+      "target": "table:CUSTOMERS",
+      "type": "DELETES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 46,
+        "endLine": 48
+      }
+    },
+    {
+      "id": "dep:5",
+      "source": "program:CUSTMAINT",
+      "target": "column:CUSTOMERS.BONUS_LIMIT",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 29,
+        "endLine": 33
+      }
+    },
+    {
+      "id": "dep:6",
+      "source": "program:CUSTMAINT",
+      "target": "column:CUSTOMERS.CREDIT_LIMIT",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 23,
+        "endLine": 26
+      }
+    },
+    {
+      "id": "dep:7",
+      "source": "program:CUSTMAINT",
+      "target": "column:CUSTOMERS.CREDIT_LIMIT",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 29,
+        "endLine": 33
+      }
+    },
+    {
+      "id": "dep:8",
+      "source": "program:CUSTMAINT",
+      "target": "column:CUSTOMERS.NAME",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 23,
+        "endLine": 26
+      }
+    },
+    {
+      "id": "dep:9",
+      "source": "program:CUSTMAINT",
+      "target": "table:CUSTOMERS",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": true,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 17,
+        "endLine": 20
+      }
+    },
+    {
+      "id": "dep:10",
+      "source": "program:CUSTMAINT",
+      "target": "table:CUSTOMERS",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 23,
+        "endLine": 26
+      }
+    },
+    {
+      "id": "dep:11",
+      "source": "program:CUSTMAINT",
+      "target": "table:CUSTOMERS",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": true,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 41,
+        "endLine": 44
+      }
+    },
+    {
+      "id": "dep:12",
+      "source": "program:CUSTMAINT",
+      "target": "column:CUSTOMERS.CUSTOMER_ID",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 17,
+        "endLine": 20
+      }
+    },
+    {
+      "id": "dep:13",
+      "source": "program:CUSTMAINT",
+      "target": "column:CUSTOMERS.CUSTOMER_ID",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 23,
+        "endLine": 26
+      }
+    },
+    {
+      "id": "dep:14",
+      "source": "program:CUSTMAINT",
+      "target": "column:CUSTOMERS.CUSTOMER_ID",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 29,
+        "endLine": 33
+      }
+    },
+    {
+      "id": "dep:15",
+      "source": "program:CUSTMAINT",
+      "target": "column:CUSTOMERS.STATUS",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 41,
+        "endLine": 44
+      }
+    },
+    {
+      "id": "dep:16",
+      "source": "program:CUSTMAINT",
+      "target": "column:CUSTOMERS.STATUS",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 46,
+        "endLine": 48
+      }
+    },
+    {
+      "id": "dep:17",
+      "source": "program:CUSTMAINT",
+      "target": "table:CUSTOMERS",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": true,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 6,
+        "endLine": 6
+      }
+    },
+    {
+      "id": "dep:18",
+      "source": "program:CUSTMAINT",
+      "target": "column:CUSTOMERS.CREDIT_LIMIT",
+      "type": "UPDATES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 29,
+        "endLine": 33
+      }
+    },
+    {
+      "id": "dep:19",
+      "source": "program:CUSTMAINT",
+      "target": "column:CUSTOMERS.STATUS",
+      "type": "UPDATES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 29,
+        "endLine": 33
+      }
+    },
+    {
+      "id": "dep:20",
+      "source": "program:CUSTMAINT",
+      "target": "table:CUSTOMERS",
+      "type": "UPDATES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 29,
+        "endLine": 33
+      }
+    },
+    {
+      "id": "dep:21",
+      "source": "program:CUSTMAINT",
+      "target": "column:CUSTOMER_LOG.ACTION",
+      "type": "WRITES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 36,
+        "endLine": 38
+      }
+    },
+    {
+      "id": "dep:22",
+      "source": "program:CUSTMAINT",
+      "target": "column:CUSTOMER_LOG.CUSTOMER_ID",
+      "type": "WRITES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 36,
+        "endLine": 38
+      }
+    },
+    {
+      "id": "dep:23",
+      "source": "program:CUSTMAINT",
+      "target": "table:CUSTOMER_ARCHIVE",
+      "type": "WRITES",
+      "resolution": "EXACT",
+      "allColumns": true,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 41,
+        "endLine": 44
+      }
+    },
+    {
+      "id": "dep:24",
+      "source": "program:CUSTMAINT",
+      "target": "table:CUSTOMER_LOG",
+      "type": "WRITES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CUSTMAINT.sqlrpgle",
+        "startLine": 36,
+        "endLine": 38
+      }
+    },
+    {
+      "id": "dep:25",
+      "source": "program:SALESRPT",
+      "target": "procedure:SALESRPT.READLEGACYTOTAL",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 35,
+        "endLine": 35
+      }
+    },
+    {
+      "id": "dep:26",
+      "source": "program:SALESRPT",
+      "target": "column:SALES.CLIENTS.NAME",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 16,
+        "endLine": 23
+      }
+    },
+    {
+      "id": "dep:27",
+      "source": "program:SALESRPT",
+      "target": "column:SALES.ORDERS.ORDER_ID",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 16,
+        "endLine": 23
+      }
+    },
+    {
+      "id": "dep:28",
+      "source": "program:SALESRPT",
+      "target": "column:SALES.ORDERS.TOTAL",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 16,
+        "endLine": 23
+      }
+    },
+    {
+      "id": "dep:29",
+      "source": "program:SALESRPT",
+      "target": "table:SALES.CLIENTS",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 16,
+        "endLine": 23
+      }
+    },
+    {
+      "id": "dep:30",
+      "source": "program:SALESRPT",
+      "target": "table:SALES.ORDERS",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 16,
+        "endLine": 23
+      }
+    },
+    {
+      "id": "dep:31",
+      "source": "program:SALESRPT",
+      "target": "column:SALES.CLIENTS.CLIENT_ID",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 16,
+        "endLine": 23
+      }
+    },
+    {
+      "id": "dep:32",
+      "source": "program:SALESRPT",
+      "target": "column:SALES.ORDERS.CLIENT_ID",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 16,
+        "endLine": 23
+      }
+    },
+    {
+      "id": "dep:33",
+      "source": "program:SALESRPT",
+      "target": "column:SALES.ORDERS.ORDER_DATE",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 16,
+        "endLine": 23
+      }
+    },
+    {
+      "id": "dep:34",
+      "source": "program:SALESRPT",
+      "target": "column:SALES.ORDERS.REGION",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "SALESRPT.sqlrpgle",
+        "startLine": 16,
+        "endLine": 23
+      }
+    }
+  ],
+  "diagnostics": [],
+  "impact": null
+}

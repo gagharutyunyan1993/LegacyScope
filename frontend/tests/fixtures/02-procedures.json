@@ -1,0 +1,317 @@
+{
+  "schemaVersion": "1.0",
+  "analyzerVersion": "0.1.0-dev",
+  "project": {
+    "name": null
+  },
+  "files": [
+    {
+      "id": "file:ORDERCALC.rpgle",
+      "path": "ORDERCALC.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "6c8557b7423dc786ddc7207364b0e71ef22e5b02f9ed61d6b927850b433f8e6c"
+    },
+    {
+      "id": "file:TAXLIB.rpgle",
+      "path": "TAXLIB.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "b2ee6d181a4572eaeb8cd46054a5ae90c56fe7d17e2590f525d8da116bddb3c0"
+    }
+  ],
+  "programs": [
+    {
+      "id": "program:ORDERCALC",
+      "name": "ORDERCALC",
+      "external": false,
+      "fileId": "file:ORDERCALC.rpgle"
+    },
+    {
+      "id": "program:TAXLIB",
+      "name": "TAXLIB",
+      "external": false,
+      "fileId": "file:TAXLIB.rpgle"
+    }
+  ],
+  "procedures": [
+    {
+      "id": "procedure:ORDERCALC.LINETOTAL",
+      "name": "LINETOTAL",
+      "external": false,
+      "ownerId": "program:ORDERCALC",
+      "externalName": null,
+      "location": {
+        "file": "ORDERCALC.rpgle",
+        "startLine": 46,
+        "endLine": 53
+      }
+    },
+    {
+      "id": "procedure:ORDERCALC.LOGTOTAL",
+      "name": "LOGTOTAL",
+      "external": false,
+      "ownerId": "program:ORDERCALC",
+      "externalName": null,
+      "location": {
+        "file": "ORDERCALC.rpgle",
+        "startLine": 55,
+        "endLine": 60
+      }
+    },
+    {
+      "id": "procedure:TAXLIB.CALCTAX",
+      "name": "CALCTAX",
+      "external": false,
+      "ownerId": "program:TAXLIB",
+      "externalName": "CALCTAX",
+      "location": {
+        "file": "TAXLIB.rpgle",
+        "startLine": 8,
+        "endLine": 14
+      }
+    },
+    {
+      "id": "procedure:TAXLIB.ROUNDAMOUNT",
+      "name": "ROUNDAMOUNT",
+      "external": false,
+      "ownerId": "program:TAXLIB",
+      "externalName": "roundAmount",
+      "location": {
+        "file": "TAXLIB.rpgle",
+        "startLine": 16,
+        "endLine": 22
+      }
+    },
+    {
+      "id": "procedure:sendInvoiceMail",
+      "name": "sendInvoiceMail",
+      "external": true,
+      "ownerId": null,
+      "externalName": null,
+      "location": null
+    }
+  ],
+  "variables": [
+    {
+      "id": "variable:ORDERCALC.GROSSTOTAL",
+      "name": "GROSSTOTAL",
+      "kind": "VARIABLE",
+      "dataType": "packed(11:2)",
+      "ownerId": "program:ORDERCALC",
+      "location": {
+        "file": "ORDERCALC.rpgle",
+        "startLine": 33,
+        "endLine": 33
+      }
+    },
+    {
+      "id": "variable:ORDERCALC.ITEMPRICE",
+      "name": "ITEMPRICE",
+      "kind": "PARAMETER",
+      "dataType": "packed(9:2)",
+      "ownerId": "program:ORDERCALC",
+      "location": {
+        "file": "ORDERCALC.rpgle",
+        "startLine": 29,
+        "endLine": 29
+      }
+    },
+    {
+      "id": "variable:ORDERCALC.LINETOTAL.QUANTITY",
+      "name": "QUANTITY",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "procedure:ORDERCALC.LINETOTAL",
+      "location": {
+        "file": "ORDERCALC.rpgle",
+        "startLine": 48,
+        "endLine": 48
+      }
+    },
+    {
+      "id": "variable:ORDERCALC.LINETOTAL.UNITPRICE",
+      "name": "UNITPRICE",
+      "kind": "PARAMETER",
+      "dataType": "packed(9:2)",
+      "ownerId": "procedure:ORDERCALC.LINETOTAL",
+      "location": {
+        "file": "ORDERCALC.rpgle",
+        "startLine": 49,
+        "endLine": 49
+      }
+    },
+    {
+      "id": "variable:ORDERCALC.LOGTOTAL.MESSAGE",
+      "name": "MESSAGE",
+      "kind": "VARIABLE",
+      "dataType": "varchar(50)",
+      "ownerId": "procedure:ORDERCALC.LOGTOTAL",
+      "location": {
+        "file": "ORDERCALC.rpgle",
+        "startLine": 56,
+        "endLine": 56
+      }
+    },
+    {
+      "id": "variable:ORDERCALC.NETTOTAL",
+      "name": "NETTOTAL",
+      "kind": "VARIABLE",
+      "dataType": "packed(11:2)",
+      "ownerId": "program:ORDERCALC",
+      "location": {
+        "file": "ORDERCALC.rpgle",
+        "startLine": 32,
+        "endLine": 32
+      }
+    },
+    {
+      "id": "variable:ORDERCALC.ORDERQUANTITY",
+      "name": "ORDERQUANTITY",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:ORDERCALC",
+      "location": {
+        "file": "ORDERCALC.rpgle",
+        "startLine": 28,
+        "endLine": 28
+      }
+    },
+    {
+      "id": "variable:TAXLIB.CALCTAX.NETAMOUNT",
+      "name": "NETAMOUNT",
+      "kind": "PARAMETER",
+      "dataType": "packed(11:2)",
+      "ownerId": "procedure:TAXLIB.CALCTAX",
+      "location": {
+        "file": "TAXLIB.rpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "variable:TAXLIB.ROUNDAMOUNT.AMOUNT",
+      "name": "AMOUNT",
+      "kind": "PARAMETER",
+      "dataType": "packed(11:2)",
+      "ownerId": "procedure:TAXLIB.ROUNDAMOUNT",
+      "location": {
+        "file": "TAXLIB.rpgle",
+        "startLine": 18,
+        "endLine": 18
+      }
+    },
+    {
+      "id": "variable:TAXLIB.TAX_RATE",
+      "name": "TAX_RATE",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "program:TAXLIB",
+      "location": {
+        "file": "TAXLIB.rpgle",
+        "startLine": 6,
+        "endLine": 6
+      }
+    }
+  ],
+  "tables": [],
+  "columns": [],
+  "dependencies": [
+    {
+      "id": "dep:1",
+      "source": "procedure:TAXLIB.CALCTAX",
+      "target": "procedure:TAXLIB.ROUNDAMOUNT",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "TAXLIB.rpgle",
+        "startLine": 13,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "dep:2",
+      "source": "program:ORDERCALC",
+      "target": "procedure:ORDERCALC.LINETOTAL",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "ORDERCALC.rpgle",
+        "startLine": 35,
+        "endLine": 35
+      }
+    },
+    {
+      "id": "dep:3",
+      "source": "program:ORDERCALC",
+      "target": "procedure:ORDERCALC.LOGTOTAL",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "ORDERCALC.rpgle",
+        "startLine": 41,
+        "endLine": 41
+      }
+    },
+    {
+      "id": "dep:4",
+      "source": "program:ORDERCALC",
+      "target": "procedure:TAXLIB.CALCTAX",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "ORDERCALC.rpgle",
+        "startLine": 38,
+        "endLine": 38
+      }
+    },
+    {
+      "id": "dep:5",
+      "source": "program:ORDERCALC",
+      "target": "procedure:TAXLIB.ROUNDAMOUNT",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "ORDERCALC.rpgle",
+        "startLine": 38,
+        "endLine": 38
+      }
+    },
+    {
+      "id": "dep:6",
+      "source": "program:ORDERCALC",
+      "target": "procedure:sendInvoiceMail",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "ORDERCALC.rpgle",
+        "startLine": 40,
+        "endLine": 40
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "id": "diag:1",
+      "severity": "WARNING",
+      "code": "UNKNOWN_PROCEDURE",
+      "message": "Procedure sendInvoiceMail is called, but its source is not in the project.",
+      "mayHideDependencies": true,
+      "fileId": "file:ORDERCALC.rpgle",
+      "location": {
+        "file": "ORDERCALC.rpgle",
+        "startLine": 40,
+        "endLine": 40
+      }
+    }
+  ],
+  "impact": null
+}

@@ -1,0 +1,290 @@
+{
+  "schemaVersion": "1.0",
+  "analyzerVersion": "0.1.0-dev",
+  "project": {
+    "name": null
+  },
+  "files": [
+    {
+      "id": "file:BATCHRUN.sqlrpgle",
+      "path": "BATCHRUN.sqlrpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "7824b425df1c6d5332996e354e46e23191f7015db57063ece43e8beaa201e0da"
+    },
+    {
+      "id": "file:FILELOAD.rpgle",
+      "path": "FILELOAD.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARTIAL",
+      "sha256": "760de641739b2949b0535860f10244fe16c21c37fd7a2849c363a467b7ad9683"
+    },
+    {
+      "id": "file:NIGHTRPT.rpgle",
+      "path": "NIGHTRPT.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "796d49a32064a7b8fa74c1f7bfbe52071b750c0b071d5acc9901d2f1ba1eeb06"
+    }
+  ],
+  "programs": [
+    {
+      "id": "program:BATCHRUN",
+      "name": "BATCHRUN",
+      "external": false,
+      "fileId": "file:BATCHRUN.sqlrpgle"
+    },
+    {
+      "id": "program:FILELOAD",
+      "name": "FILELOAD",
+      "external": false,
+      "fileId": "file:FILELOAD.rpgle"
+    },
+    {
+      "id": "program:NIGHTRPT",
+      "name": "NIGHTRPT",
+      "external": false,
+      "fileId": "file:NIGHTRPT.rpgle"
+    },
+    {
+      "id": "program:QCMDEXC",
+      "name": "QCMDEXC",
+      "external": true,
+      "fileId": null
+    }
+  ],
+  "procedures": [],
+  "variables": [
+    {
+      "id": "variable:BATCHRUN.COMMANDTEXT",
+      "name": "COMMANDTEXT",
+      "kind": "VARIABLE",
+      "dataType": "varchar(200)",
+      "ownerId": "program:BATCHRUN",
+      "location": {
+        "file": "BATCHRUN.sqlrpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "variable:BATCHRUN.COMPLETIONHANDLER",
+      "name": "COMPLETIONHANDLER",
+      "kind": "VARIABLE",
+      "dataType": "pointer(*proc)",
+      "ownerId": "program:BATCHRUN",
+      "location": {
+        "file": "BATCHRUN.sqlrpgle",
+        "startLine": 9,
+        "endLine": 9
+      }
+    },
+    {
+      "id": "variable:BATCHRUN.NIGHTLY_REPORT",
+      "name": "NIGHTLY_REPORT",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "program:BATCHRUN",
+      "location": {
+        "file": "BATCHRUN.sqlrpgle",
+        "startLine": 6,
+        "endLine": 6
+      }
+    },
+    {
+      "id": "variable:BATCHRUN.REPORTPROGRAM",
+      "name": "REPORTPROGRAM",
+      "kind": "VARIABLE",
+      "dataType": "char(10)",
+      "ownerId": "program:BATCHRUN",
+      "location": {
+        "file": "BATCHRUN.sqlrpgle",
+        "startLine": 8,
+        "endLine": 8
+      }
+    },
+    {
+      "id": "variable:BATCHRUN.SQLTEXT",
+      "name": "SQLTEXT",
+      "kind": "VARIABLE",
+      "dataType": "varchar(500)",
+      "ownerId": "program:BATCHRUN",
+      "location": {
+        "file": "BATCHRUN.sqlrpgle",
+        "startLine": 11,
+        "endLine": 11
+      }
+    },
+    {
+      "id": "variable:FILELOAD.INBOUNDFILE",
+      "name": "INBOUNDFILE",
+      "kind": "PARAMETER",
+      "dataType": "char(21)",
+      "ownerId": "program:FILELOAD",
+      "location": {
+        "file": "FILELOAD.rpgle",
+        "startLine": 9,
+        "endLine": 9
+      }
+    }
+  ],
+  "tables": [
+    {
+      "id": "table:INBOUND",
+      "name": "INBOUND",
+      "schema": null
+    }
+  ],
+  "columns": [],
+  "dependencies": [
+    {
+      "id": "dep:1",
+      "source": "program:BATCHRUN",
+      "target": "program:NIGHTRPT",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BATCHRUN.sqlrpgle",
+        "startLine": 31,
+        "endLine": 31
+      }
+    },
+    {
+      "id": "dep:2",
+      "source": "program:BATCHRUN",
+      "target": "program:QCMDEXC",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BATCHRUN.sqlrpgle",
+        "startLine": 41,
+        "endLine": 41
+      }
+    },
+    {
+      "id": "dep:3",
+      "source": "program:FILELOAD",
+      "target": "table:INBOUND",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": true,
+      "evidence": {
+        "file": "FILELOAD.rpgle",
+        "startLine": 6,
+        "endLine": 6
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "id": "diag:1",
+      "severity": "WARNING",
+      "code": "DYNAMIC_CALL",
+      "message": "\"RUNREPORT\" calls the program whose name is in \"REPORTPROGRAM\". This name is known only at run time.",
+      "mayHideDependencies": true,
+      "fileId": "file:BATCHRUN.sqlrpgle",
+      "location": {
+        "file": "BATCHRUN.sqlrpgle",
+        "startLine": 34,
+        "endLine": 34
+      }
+    },
+    {
+      "id": "diag:2",
+      "severity": "WARNING",
+      "code": "DYNAMIC_CALL",
+      "message": "\"RUNHANDLER\" calls the procedure whose name is in \"COMPLETIONHANDLER\". This name is known only at run time.",
+      "mayHideDependencies": true,
+      "fileId": "file:BATCHRUN.sqlrpgle",
+      "location": {
+        "file": "BATCHRUN.sqlrpgle",
+        "startLine": 37,
+        "endLine": 37
+      }
+    },
+    {
+      "id": "diag:3",
+      "severity": "WARNING",
+      "code": "DYNAMIC_CALL",
+      "message": "Program QCMDEXC runs a command that is known only at run time and can start other programs.",
+      "mayHideDependencies": true,
+      "fileId": "file:BATCHRUN.sqlrpgle",
+      "location": {
+        "file": "BATCHRUN.sqlrpgle",
+        "startLine": 41,
+        "endLine": 41
+      }
+    },
+    {
+      "id": "diag:4",
+      "severity": "WARNING",
+      "code": "UNKNOWN_PROGRAM",
+      "message": "Program QCMDEXC is called, but its source is not in the project.",
+      "mayHideDependencies": true,
+      "fileId": "file:BATCHRUN.sqlrpgle",
+      "location": {
+        "file": "BATCHRUN.sqlrpgle",
+        "startLine": 41,
+        "endLine": 41
+      }
+    },
+    {
+      "id": "diag:5",
+      "severity": "WARNING",
+      "code": "DYNAMIC_SQL",
+      "message": "The text of the SQL statement is known only when the program runs.",
+      "mayHideDependencies": true,
+      "fileId": "file:BATCHRUN.sqlrpgle",
+      "location": {
+        "file": "BATCHRUN.sqlrpgle",
+        "startLine": 45,
+        "endLine": 45
+      }
+    },
+    {
+      "id": "diag:6",
+      "severity": "WARNING",
+      "code": "DYNAMIC_SQL",
+      "message": "The text of the SQL statement is known only when the program runs.",
+      "mayHideDependencies": true,
+      "fileId": "file:BATCHRUN.sqlrpgle",
+      "location": {
+        "file": "BATCHRUN.sqlrpgle",
+        "startLine": 47,
+        "endLine": 47
+      }
+    },
+    {
+      "id": "diag:7",
+      "severity": "WARNING",
+      "code": "DYNAMIC_FILE",
+      "message": "The name of a file is in \"INBOUNDFILE\". It is known only at run time.",
+      "mayHideDependencies": true,
+      "fileId": "file:FILELOAD.rpgle",
+      "location": {
+        "file": "FILELOAD.rpgle",
+        "startLine": 6,
+        "endLine": 6
+      }
+    },
+    {
+      "id": "diag:8",
+      "severity": "WARNING",
+      "code": "UNSUPPORTED_NATIVE_IO",
+      "message": "Record operations on this file are not analyzed.",
+      "mayHideDependencies": true,
+      "fileId": "file:FILELOAD.rpgle",
+      "location": {
+        "file": "FILELOAD.rpgle",
+        "startLine": 6,
+        "endLine": 6
+      }
+    }
+  ],
+  "impact": null
+}

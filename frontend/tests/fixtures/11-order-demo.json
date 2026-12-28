@@ -1,0 +1,206 @@
+{
+  "schemaVersion": "1.0",
+  "analyzerVersion": "0.1.0-dev",
+  "project": {
+    "name": null
+  },
+  "files": [
+    {
+      "id": "file:ORDER.sqlrpgle",
+      "path": "ORDER.sqlrpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "2e3889112e70ecc12a4b4a94c66e7ef0a44b6d6c7bfdd49c3b961860af18794e"
+    },
+    {
+      "id": "file:copybooks/invoice.rpgleinc",
+      "path": "copybooks/invoice.rpgleinc",
+      "language": "RPGLE",
+      "role": "COPYBOOK",
+      "status": "PARSED",
+      "sha256": "94deeb0f7f14ab810eb66a9e5a480a23a853f96fa08b3f66b733682ba37a8e8b"
+    }
+  ],
+  "programs": [
+    {
+      "id": "program:INVOICE",
+      "name": "INVOICE",
+      "external": true,
+      "fileId": null
+    },
+    {
+      "id": "program:ORDER",
+      "name": "ORDER",
+      "external": false,
+      "fileId": "file:ORDER.sqlrpgle"
+    }
+  ],
+  "procedures": [
+    {
+      "id": "procedure:ORDER.NOTIFYCUSTOMER",
+      "name": "NOTIFYCUSTOMER",
+      "external": false,
+      "ownerId": "program:ORDER",
+      "externalName": null,
+      "location": {
+        "file": "ORDER.sqlrpgle",
+        "startLine": 23,
+        "endLine": 29
+      }
+    }
+  ],
+  "variables": [
+    {
+      "id": "variable:ORDER.CUSTOMERID",
+      "name": "CUSTOMERID",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:ORDER",
+      "location": {
+        "file": "ORDER.sqlrpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "variable:ORDER.CUSTOMERNAME",
+      "name": "CUSTOMERNAME",
+      "kind": "VARIABLE",
+      "dataType": "varchar(50)",
+      "ownerId": "program:ORDER",
+      "location": {
+        "file": "ORDER.sqlrpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "variable:ORDER.NOTIFYCUSTOMER.NAME",
+      "name": "NAME",
+      "kind": "PARAMETER",
+      "dataType": "varchar(50)",
+      "ownerId": "procedure:ORDER.NOTIFYCUSTOMER",
+      "location": {
+        "file": "ORDER.sqlrpgle",
+        "startLine": 25,
+        "endLine": 25
+      }
+    }
+  ],
+  "tables": [
+    {
+      "id": "table:CUSTOMERS",
+      "name": "CUSTOMERS",
+      "schema": null
+    }
+  ],
+  "columns": [
+    {
+      "id": "column:CUSTOMERS.CUSTOMER_ID",
+      "name": "CUSTOMER_ID",
+      "tableId": "table:CUSTOMERS"
+    },
+    {
+      "id": "column:CUSTOMERS.NAME",
+      "name": "NAME",
+      "tableId": "table:CUSTOMERS"
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "dep:1",
+      "source": "procedure:ORDER.NOTIFYCUSTOMER",
+      "target": "program:INVOICE",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "ORDER.sqlrpgle",
+        "startLine": 28,
+        "endLine": 28
+      }
+    },
+    {
+      "id": "dep:2",
+      "source": "program:ORDER",
+      "target": "procedure:ORDER.NOTIFYCUSTOMER",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "ORDER.sqlrpgle",
+        "startLine": 20,
+        "endLine": 20
+      }
+    },
+    {
+      "id": "dep:3",
+      "source": "program:ORDER",
+      "target": "file:copybooks/invoice.rpgleinc",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "ORDER.sqlrpgle",
+        "startLine": 4,
+        "endLine": 4
+      }
+    },
+    {
+      "id": "dep:4",
+      "source": "program:ORDER",
+      "target": "column:CUSTOMERS.NAME",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "ORDER.sqlrpgle",
+        "startLine": 15,
+        "endLine": 18
+      }
+    },
+    {
+      "id": "dep:5",
+      "source": "program:ORDER",
+      "target": "table:CUSTOMERS",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "ORDER.sqlrpgle",
+        "startLine": 15,
+        "endLine": 18
+      }
+    },
+    {
+      "id": "dep:6",
+      "source": "program:ORDER",
+      "target": "column:CUSTOMERS.CUSTOMER_ID",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "ORDER.sqlrpgle",
+        "startLine": 15,
+        "endLine": 18
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "id": "diag:1",
+      "severity": "WARNING",
+      "code": "UNKNOWN_PROGRAM",
+      "message": "Program INVOICE is called, but its source is not in the project.",
+      "mayHideDependencies": true,
+      "fileId": "file:ORDER.sqlrpgle",
+      "location": {
+        "file": "ORDER.sqlrpgle",
+        "startLine": 28,
+        "endLine": 28
+      }
+    }
+  ],
+  "impact": null
+}

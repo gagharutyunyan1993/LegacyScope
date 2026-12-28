@@ -1,0 +1,480 @@
+{
+  "schemaVersion": "1.0",
+  "analyzerVersion": "0.1.0-dev",
+  "project": {
+    "name": null
+  },
+  "files": [
+    {
+      "id": "file:CUSTINQ.rpgle",
+      "path": "CUSTINQ.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARTIAL",
+      "sha256": "dd0ff308c7b0118f3b08d18551460579c73540c2ca0fc6958f4522906513ef10"
+    },
+    {
+      "id": "file:PRICEUPD.rpgle",
+      "path": "PRICEUPD.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARTIAL",
+      "sha256": "3d9bad1f43da297829279163fe4eca74b86c34470da3075ccc3b6f8dbf09df49"
+    },
+    {
+      "id": "file:REGIONLD.rpgle",
+      "path": "REGIONLD.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARTIAL",
+      "sha256": "fb4fdcec67717cd06a54a093fe5194bfa50da915740c66f912bdfadabc11b727"
+    }
+  ],
+  "programs": [
+    {
+      "id": "program:CUSTINQ",
+      "name": "CUSTINQ",
+      "external": false,
+      "fileId": "file:CUSTINQ.rpgle"
+    },
+    {
+      "id": "program:PRICEUPD",
+      "name": "PRICEUPD",
+      "external": false,
+      "fileId": "file:PRICEUPD.rpgle"
+    },
+    {
+      "id": "program:REGIONLD",
+      "name": "REGIONLD",
+      "external": false,
+      "fileId": "file:REGIONLD.rpgle"
+    }
+  ],
+  "procedures": [
+    {
+      "id": "procedure:REGIONLD.LOADRATES",
+      "name": "LOADRATES",
+      "external": false,
+      "ownerId": "program:REGIONLD",
+      "externalName": null,
+      "location": {
+        "file": "REGIONLD.rpgle",
+        "startLine": 28,
+        "endLine": 34
+      }
+    }
+  ],
+  "variables": [
+    {
+      "id": "variable:CUSTINQ.CUSTOMERID",
+      "name": "CUSTOMERID",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:CUSTINQ",
+      "location": {
+        "file": "CUSTINQ.rpgle",
+        "startLine": 14,
+        "endLine": 14
+      }
+    },
+    {
+      "id": "variable:REGIONLD.EXPORTFILE",
+      "name": "EXPORTFILE",
+      "kind": "PARAMETER",
+      "dataType": "char(21)",
+      "ownerId": "program:REGIONLD",
+      "location": {
+        "file": "REGIONLD.rpgle",
+        "startLine": 15,
+        "endLine": 15
+      }
+    },
+    {
+      "id": "variable:REGIONLD.LOADRATES.RATEROW",
+      "name": "RATEROW",
+      "kind": "DATA_STRUCTURE",
+      "dataType": null,
+      "ownerId": "procedure:REGIONLD.LOADRATES",
+      "location": {
+        "file": "REGIONLD.rpgle",
+        "startLine": 30,
+        "endLine": 30
+      }
+    },
+    {
+      "id": "variable:REGIONLD.REGIONFILE",
+      "name": "REGIONFILE",
+      "kind": "PARAMETER",
+      "dataType": "char(21)",
+      "ownerId": "program:REGIONLD",
+      "location": {
+        "file": "REGIONLD.rpgle",
+        "startLine": 14,
+        "endLine": 14
+      }
+    }
+  ],
+  "tables": [
+    {
+      "id": "table:ARCHIVE.ORDHIST25",
+      "name": "ORDHIST25",
+      "schema": "ARCHIVE"
+    },
+    {
+      "id": "table:CURRATES",
+      "name": "CURRATES",
+      "schema": null
+    },
+    {
+      "id": "table:CUSTOMERS",
+      "name": "CUSTOMERS",
+      "schema": null
+    },
+    {
+      "id": "table:IMPORT",
+      "name": "IMPORT",
+      "schema": null
+    },
+    {
+      "id": "table:ORDERHIST",
+      "name": "ORDERHIST",
+      "schema": null
+    },
+    {
+      "id": "table:PRICEMST",
+      "name": "PRICEMST",
+      "schema": null
+    },
+    {
+      "id": "table:PRICES",
+      "name": "PRICES",
+      "schema": null
+    },
+    {
+      "id": "table:RATES",
+      "name": "RATES",
+      "schema": null
+    },
+    {
+      "id": "table:REGIONS",
+      "name": "REGIONS",
+      "schema": null
+    },
+    {
+      "id": "table:STOCKMST",
+      "name": "STOCKMST",
+      "schema": null
+    }
+  ],
+  "columns": [],
+  "dependencies": [
+    {
+      "id": "dep:1",
+      "source": "procedure:REGIONLD.LOADRATES",
+      "target": "table:CURRATES",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": true,
+      "evidence": {
+        "file": "REGIONLD.rpgle",
+        "startLine": 29,
+        "endLine": 29
+      }
+    },
+    {
+      "id": "dep:2",
+      "source": "procedure:REGIONLD.LOADRATES",
+      "target": "table:RATES",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": true,
+      "evidence": {
+        "file": "REGIONLD.rpgle",
+        "startLine": 29,
+        "endLine": 29
+      }
+    },
+    {
+      "id": "dep:3",
+      "source": "procedure:REGIONLD.LOADRATES",
+      "target": "table:RATES",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": true,
+      "evidence": {
+        "file": "REGIONLD.rpgle",
+        "startLine": 30,
+        "endLine": 30
+      }
+    },
+    {
+      "id": "dep:4",
+      "source": "program:CUSTINQ",
+      "target": "table:CUSTOMERS",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": true,
+      "evidence": {
+        "file": "CUSTINQ.rpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "dep:5",
+      "source": "program:PRICEUPD",
+      "target": "table:ARCHIVE.ORDHIST25",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": true,
+      "evidence": {
+        "file": "PRICEUPD.rpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "dep:6",
+      "source": "program:PRICEUPD",
+      "target": "table:ORDERHIST",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": true,
+      "evidence": {
+        "file": "PRICEUPD.rpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "dep:7",
+      "source": "program:PRICEUPD",
+      "target": "table:PRICEMST",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": true,
+      "evidence": {
+        "file": "PRICEUPD.rpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "dep:8",
+      "source": "program:PRICEUPD",
+      "target": "table:PRICES",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": true,
+      "evidence": {
+        "file": "PRICEUPD.rpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "dep:9",
+      "source": "program:PRICEUPD",
+      "target": "table:STOCKMST",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": true,
+      "evidence": {
+        "file": "PRICEUPD.rpgle",
+        "startLine": 13,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "dep:10",
+      "source": "program:REGIONLD",
+      "target": "procedure:REGIONLD.LOADRATES",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "REGIONLD.rpgle",
+        "startLine": 22,
+        "endLine": 22
+      }
+    },
+    {
+      "id": "dep:11",
+      "source": "program:REGIONLD",
+      "target": "table:IMPORT",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": true,
+      "evidence": {
+        "file": "REGIONLD.rpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "dep:12",
+      "source": "program:REGIONLD",
+      "target": "table:REGIONS",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": true,
+      "evidence": {
+        "file": "REGIONLD.rpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "id": "diag:1",
+      "severity": "WARNING",
+      "code": "UNSUPPORTED_NATIVE_IO",
+      "message": "Record operations on this file are not analyzed.",
+      "mayHideDependencies": true,
+      "fileId": "file:CUSTINQ.rpgle",
+      "location": {
+        "file": "CUSTINQ.rpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "diag:2",
+      "severity": "WARNING",
+      "code": "UNSUPPORTED_NATIVE_IO",
+      "message": "Record operations on this file are not analyzed.",
+      "mayHideDependencies": true,
+      "fileId": "file:PRICEUPD.rpgle",
+      "location": {
+        "file": "PRICEUPD.rpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "diag:3",
+      "severity": "WARNING",
+      "code": "UNSUPPORTED_NATIVE_IO",
+      "message": "Record operations on this file are not analyzed.",
+      "mayHideDependencies": true,
+      "fileId": "file:PRICEUPD.rpgle",
+      "location": {
+        "file": "PRICEUPD.rpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "diag:4",
+      "severity": "WARNING",
+      "code": "UNSUPPORTED_NATIVE_IO",
+      "message": "Record operations on this file are not analyzed.",
+      "mayHideDependencies": true,
+      "fileId": "file:PRICEUPD.rpgle",
+      "location": {
+        "file": "PRICEUPD.rpgle",
+        "startLine": 13,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "diag:5",
+      "severity": "WARNING",
+      "code": "DYNAMIC_FILE",
+      "message": "The name of a file is in \"REGIONFILE\". It is known only at run time.",
+      "mayHideDependencies": true,
+      "fileId": "file:REGIONLD.rpgle",
+      "location": {
+        "file": "REGIONLD.rpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "diag:6",
+      "severity": "WARNING",
+      "code": "UNSUPPORTED_NATIVE_IO",
+      "message": "Record operations on this file are not analyzed.",
+      "mayHideDependencies": true,
+      "fileId": "file:REGIONLD.rpgle",
+      "location": {
+        "file": "REGIONLD.rpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "diag:7",
+      "severity": "WARNING",
+      "code": "UNSUPPORTED_NATIVE_IO",
+      "message": "Record operations on this file are not analyzed.",
+      "mayHideDependencies": true,
+      "fileId": "file:REGIONLD.rpgle",
+      "location": {
+        "file": "REGIONLD.rpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "diag:8",
+      "severity": "WARNING",
+      "code": "DYNAMIC_FILE",
+      "message": "The name of a file is in \"EXPORTFILE\". It is known only at run time.",
+      "mayHideDependencies": true,
+      "fileId": "file:REGIONLD.rpgle",
+      "location": {
+        "file": "REGIONLD.rpgle",
+        "startLine": 11,
+        "endLine": 11
+      }
+    },
+    {
+      "id": "diag:9",
+      "severity": "WARNING",
+      "code": "UNSUPPORTED_NATIVE_IO",
+      "message": "Record operations on this file are not analyzed.",
+      "mayHideDependencies": true,
+      "fileId": "file:REGIONLD.rpgle",
+      "location": {
+        "file": "REGIONLD.rpgle",
+        "startLine": 11,
+        "endLine": 11
+      }
+    },
+    {
+      "id": "diag:10",
+      "severity": "WARNING",
+      "code": "UNSUPPORTED_NATIVE_IO",
+      "message": "Record operations on this file are not analyzed.",
+      "mayHideDependencies": true,
+      "fileId": "file:REGIONLD.rpgle",
+      "location": {
+        "file": "REGIONLD.rpgle",
+        "startLine": 29,
+        "endLine": 29
+      }
+    }
+  ],
+  "impact": {
+    "target": "column:CURRATES.NOT_NAMED",
+    "complete": false,
+    "items": [
+      {
+        "entityId": "procedure:REGIONLD.LOADRATES",
+        "distance": 1,
+        "path": [
+          "dep:1"
+        ]
+      },
+      {
+        "entityId": "program:REGIONLD",
+        "distance": 1,
+        "path": [
+          "dep:1"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,367 @@
+{
+  "schemaVersion": "1.0",
+  "analyzerVersion": "0.1.0-dev",
+  "project": {
+    "name": null
+  },
+  "files": [
+    {
+      "id": "file:ORDALLOC.rpgle",
+      "path": "ORDALLOC.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "e8cfa3da11c1a07a721da4ef6871ede5a7424af705e12d7b2a9fcc6ccecaead9"
+    },
+    {
+      "id": "file:REORDER.rpgle",
+      "path": "REORDER.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "1f049df83498bd852beb6b33189bf75ad33508e4fcbb535da64b5d9151f652d3"
+    },
+    {
+      "id": "file:STOCKCHK.rpgle",
+      "path": "STOCKCHK.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "73c541ac679dec7137240b58adbb6e428f87e03f478fd9bd49d8258207636048"
+    },
+    {
+      "id": "file:copybooks/address.rpgleinc",
+      "path": "copybooks/address.rpgleinc",
+      "language": "RPGLE",
+      "role": "COPYBOOK",
+      "status": "PARSED",
+      "sha256": "3f1051f2ab579efef7d499c551d0318c46f4f2026765db6de9ec370c55b31da4"
+    },
+    {
+      "id": "file:copybooks/customer.rpgleinc",
+      "path": "copybooks/customer.rpgleinc",
+      "language": "RPGLE",
+      "role": "COPYBOOK",
+      "status": "PARSED",
+      "sha256": "adeca7cedbe49ddeb0ee01f113f6f8d8d716693f5c46b8e6d8afea51cfbbfd47"
+    }
+  ],
+  "programs": [
+    {
+      "id": "program:ORDALLOC",
+      "name": "ORDALLOC",
+      "external": false,
+      "fileId": "file:ORDALLOC.rpgle"
+    },
+    {
+      "id": "program:REORDER",
+      "name": "REORDER",
+      "external": false,
+      "fileId": "file:REORDER.rpgle"
+    },
+    {
+      "id": "program:STOCKCHK",
+      "name": "STOCKCHK",
+      "external": false,
+      "fileId": "file:STOCKCHK.rpgle"
+    }
+  ],
+  "procedures": [
+    {
+      "id": "procedure:REORDER.ORDERPARTS",
+      "name": "ORDERPARTS",
+      "external": false,
+      "ownerId": "program:REORDER",
+      "externalName": null,
+      "location": {
+        "file": "REORDER.rpgle",
+        "startLine": 22,
+        "endLine": 30
+      }
+    }
+  ],
+  "variables": [
+    {
+      "id": "variable:@copybooks/address.rpgleinc:ADDRESSTYPE",
+      "name": "ADDRESSTYPE",
+      "kind": "DATA_STRUCTURE",
+      "dataType": null,
+      "ownerId": "file:copybooks/address.rpgleinc",
+      "location": {
+        "file": "copybooks/address.rpgleinc",
+        "startLine": 8,
+        "endLine": 8
+      }
+    },
+    {
+      "id": "variable:@copybooks/address.rpgleinc:ADDRESSTYPE.CITY",
+      "name": "CITY",
+      "kind": "SUBFIELD",
+      "dataType": "varchar(50)",
+      "ownerId": "variable:@copybooks/address.rpgleinc:ADDRESSTYPE",
+      "location": {
+        "file": "copybooks/address.rpgleinc",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "variable:@copybooks/address.rpgleinc:ADDRESSTYPE.CUSTOMERID",
+      "name": "CUSTOMERID",
+      "kind": "SUBFIELD",
+      "dataType": "int(10)",
+      "ownerId": "variable:@copybooks/address.rpgleinc:ADDRESSTYPE",
+      "location": {
+        "file": "copybooks/address.rpgleinc",
+        "startLine": 9,
+        "endLine": 9
+      }
+    },
+    {
+      "id": "variable:@copybooks/customer.rpgleinc:CUSTOMERTYPE",
+      "name": "CUSTOMERTYPE",
+      "kind": "DATA_STRUCTURE",
+      "dataType": null,
+      "ownerId": "file:copybooks/customer.rpgleinc",
+      "location": {
+        "file": "copybooks/customer.rpgleinc",
+        "startLine": 8,
+        "endLine": 8
+      }
+    },
+    {
+      "id": "variable:@copybooks/customer.rpgleinc:CUSTOMERTYPE.CUSTOMERID",
+      "name": "CUSTOMERID",
+      "kind": "SUBFIELD",
+      "dataType": "int(10)",
+      "ownerId": "variable:@copybooks/customer.rpgleinc:CUSTOMERTYPE",
+      "location": {
+        "file": "copybooks/customer.rpgleinc",
+        "startLine": 9,
+        "endLine": 9
+      }
+    },
+    {
+      "id": "variable:@copybooks/customer.rpgleinc:CUSTOMERTYPE.NAME",
+      "name": "NAME",
+      "kind": "SUBFIELD",
+      "dataType": "varchar(50)",
+      "ownerId": "variable:@copybooks/customer.rpgleinc:CUSTOMERTYPE",
+      "location": {
+        "file": "copybooks/customer.rpgleinc",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "variable:ORDALLOC.ITEMCODE",
+      "name": "ITEMCODE",
+      "kind": "PARAMETER",
+      "dataType": "char(10)",
+      "ownerId": "program:ORDALLOC",
+      "location": {
+        "file": "ORDALLOC.rpgle",
+        "startLine": 14,
+        "endLine": 14
+      }
+    },
+    {
+      "id": "variable:REORDER.ITEMCODE",
+      "name": "ITEMCODE",
+      "kind": "PARAMETER",
+      "dataType": "char(10)",
+      "ownerId": "program:REORDER",
+      "location": {
+        "file": "REORDER.rpgle",
+        "startLine": 11,
+        "endLine": 11
+      }
+    },
+    {
+      "id": "variable:REORDER.ORDERPARTS.LEVEL",
+      "name": "LEVEL",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "procedure:REORDER.ORDERPARTS",
+      "location": {
+        "file": "REORDER.rpgle",
+        "startLine": 24,
+        "endLine": 24
+      }
+    },
+    {
+      "id": "variable:REORDER.QUANTITY",
+      "name": "QUANTITY",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:REORDER",
+      "location": {
+        "file": "REORDER.rpgle",
+        "startLine": 12,
+        "endLine": 12
+      }
+    },
+    {
+      "id": "variable:STOCKCHK.ITEMCODE",
+      "name": "ITEMCODE",
+      "kind": "PARAMETER",
+      "dataType": "char(10)",
+      "ownerId": "program:STOCKCHK",
+      "location": {
+        "file": "STOCKCHK.rpgle",
+        "startLine": 12,
+        "endLine": 12
+      }
+    }
+  ],
+  "tables": [],
+  "columns": [],
+  "dependencies": [
+    {
+      "id": "dep:1",
+      "source": "file:copybooks/address.rpgleinc",
+      "target": "file:copybooks/customer.rpgleinc",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "copybooks/address.rpgleinc",
+        "startLine": 6,
+        "endLine": 6
+      }
+    },
+    {
+      "id": "dep:2",
+      "source": "file:copybooks/customer.rpgleinc",
+      "target": "file:copybooks/address.rpgleinc",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "copybooks/customer.rpgleinc",
+        "startLine": 6,
+        "endLine": 6
+      }
+    },
+    {
+      "id": "dep:3",
+      "source": "procedure:REORDER.ORDERPARTS",
+      "target": "procedure:REORDER.ORDERPARTS",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "REORDER.rpgle",
+        "startLine": 28,
+        "endLine": 28
+      }
+    },
+    {
+      "id": "dep:4",
+      "source": "program:ORDALLOC",
+      "target": "program:STOCKCHK",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "ORDALLOC.rpgle",
+        "startLine": 17,
+        "endLine": 17
+      }
+    },
+    {
+      "id": "dep:5",
+      "source": "program:ORDALLOC",
+      "target": "file:copybooks/customer.rpgleinc",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "ORDALLOC.rpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "dep:6",
+      "source": "program:REORDER",
+      "target": "procedure:REORDER.ORDERPARTS",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "REORDER.rpgle",
+        "startLine": 15,
+        "endLine": 15
+      }
+    },
+    {
+      "id": "dep:7",
+      "source": "program:REORDER",
+      "target": "program:ORDALLOC",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "REORDER.rpgle",
+        "startLine": 16,
+        "endLine": 16
+      }
+    },
+    {
+      "id": "dep:8",
+      "source": "program:STOCKCHK",
+      "target": "program:REORDER",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "STOCKCHK.rpgle",
+        "startLine": 15,
+        "endLine": 15
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "id": "diag:1",
+      "severity": "INFO",
+      "code": "CONDITIONAL_COMPILATION",
+      "message": "Conditional compilation directives are not evaluated. All branches are analyzed.",
+      "mayHideDependencies": false,
+      "fileId": "file:copybooks/address.rpgleinc",
+      "location": {
+        "file": "copybooks/address.rpgleinc",
+        "startLine": 2,
+        "endLine": 2
+      }
+    },
+    {
+      "id": "diag:2",
+      "severity": "WARNING",
+      "code": "CIRCULAR_INCLUDE",
+      "message": "The file includes itself, directly or through other files.",
+      "mayHideDependencies": false,
+      "fileId": "file:copybooks/address.rpgleinc",
+      "location": {
+        "file": "copybooks/address.rpgleinc",
+        "startLine": 6,
+        "endLine": 6
+      }
+    },
+    {
+      "id": "diag:3",
+      "severity": "INFO",
+      "code": "CONDITIONAL_COMPILATION",
+      "message": "Conditional compilation directives are not evaluated. All branches are analyzed.",
+      "mayHideDependencies": false,
+      "fileId": "file:copybooks/customer.rpgleinc",
+      "location": {
+        "file": "copybooks/customer.rpgleinc",
+        "startLine": 2,
+        "endLine": 2
+      }
+    }
+  ],
+  "impact": null
+}

@@ -1,0 +1,261 @@
+{
+  "schemaVersion": "1.0",
+  "analyzerVersion": "0.1.0-dev",
+  "project": {
+    "name": null
+  },
+  "files": [
+    {
+      "id": "file:INVENTORY.rpgle",
+      "path": "INVENTORY.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "0cb757c5fa95650dc133e000368a8825013aa3e487102bc53554a3440f53616d"
+    }
+  ],
+  "programs": [
+    {
+      "id": "program:INVENTORY",
+      "name": "INVENTORY",
+      "external": false,
+      "fileId": "file:INVENTORY.rpgle"
+    }
+  ],
+  "procedures": [],
+  "variables": [
+    {
+      "id": "variable:INVENTORY.BATCHCODE",
+      "name": "BATCHCODE",
+      "kind": "SUBFIELD",
+      "dataType": "char(8)",
+      "ownerId": "program:INVENTORY",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 33,
+        "endLine": 33
+      }
+    },
+    {
+      "id": "variable:INVENTORY.BATCHYEAR",
+      "name": "BATCHYEAR",
+      "kind": "SUBFIELD",
+      "dataType": "char(4)",
+      "ownerId": "program:INVENTORY",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 34,
+        "endLine": 34
+      }
+    },
+    {
+      "id": "variable:INVENTORY.COUNTDATE",
+      "name": "COUNTDATE",
+      "kind": "VARIABLE",
+      "dataType": "date(*iso)",
+      "ownerId": "program:INVENTORY",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 17,
+        "endLine": 17
+      }
+    },
+    {
+      "id": "variable:INVENTORY.FIELD_SEPARATOR",
+      "name": "FIELD_SEPARATOR",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "program:INVENTORY",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 9,
+        "endLine": 9
+      }
+    },
+    {
+      "id": "variable:INVENTORY.HELP_URL",
+      "name": "HELP_URL",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "program:INVENTORY",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "variable:INVENTORY.ISCLOSED",
+      "name": "ISCLOSED",
+      "kind": "VARIABLE",
+      "dataType": "ind",
+      "ownerId": "program:INVENTORY",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 19,
+        "endLine": 19
+      }
+    },
+    {
+      "id": "variable:INVENTORY.ITEMCOUNT",
+      "name": "ITEMCOUNT",
+      "kind": "VARIABLE",
+      "dataType": "int(10)",
+      "ownerId": "program:INVENTORY",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 13,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "variable:INVENTORY.ITEMINDEX",
+      "name": "ITEMINDEX",
+      "kind": "VARIABLE",
+      "dataType": "int(10)",
+      "ownerId": "program:INVENTORY",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 14,
+        "endLine": 14
+      }
+    },
+    {
+      "id": "variable:INVENTORY.LASTUPDATED",
+      "name": "LASTUPDATED",
+      "kind": "VARIABLE",
+      "dataType": "timestamp",
+      "ownerId": "program:INVENTORY",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 18,
+        "endLine": 18
+      }
+    },
+    {
+      "id": "variable:INVENTORY.MAX_ITEMS",
+      "name": "MAX_ITEMS",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "program:INVENTORY",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "variable:INVENTORY.QUANTITIES",
+      "name": "QUANTITIES",
+      "kind": "VARIABLE",
+      "dataType": "int(10)",
+      "ownerId": "program:INVENTORY",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 20,
+        "endLine": 20
+      }
+    },
+    {
+      "id": "variable:INVENTORY.REPORTLINE",
+      "name": "REPORTLINE",
+      "kind": "VARIABLE",
+      "dataType": "varchar(120)",
+      "ownerId": "program:INVENTORY",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 21,
+        "endLine": 22
+      }
+    },
+    {
+      "id": "variable:INVENTORY.STOCKITEM",
+      "name": "STOCKITEM",
+      "kind": "DATA_STRUCTURE",
+      "dataType": null,
+      "ownerId": "program:INVENTORY",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 25,
+        "endLine": 25
+      }
+    },
+    {
+      "id": "variable:INVENTORY.STOCKITEM.CODE",
+      "name": "CODE",
+      "kind": "SUBFIELD",
+      "dataType": "char(10)",
+      "ownerId": "variable:INVENTORY.STOCKITEM",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 26,
+        "endLine": 26
+      }
+    },
+    {
+      "id": "variable:INVENTORY.STOCKITEM.ONHAND",
+      "name": "ONHAND",
+      "kind": "SUBFIELD",
+      "dataType": "int(10)",
+      "ownerId": "variable:INVENTORY.STOCKITEM",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 28,
+        "endLine": 28
+      }
+    },
+    {
+      "id": "variable:INVENTORY.STOCKITEM.UNITPRICE",
+      "name": "UNITPRICE",
+      "kind": "SUBFIELD",
+      "dataType": "packed(9:2)",
+      "ownerId": "variable:INVENTORY.STOCKITEM",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 27,
+        "endLine": 27
+      }
+    },
+    {
+      "id": "variable:INVENTORY.TAX_RATE",
+      "name": "TAX_RATE",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "program:INVENTORY",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 8,
+        "endLine": 8
+      }
+    },
+    {
+      "id": "variable:INVENTORY.TOTALVALUE",
+      "name": "TOTALVALUE",
+      "kind": "VARIABLE",
+      "dataType": "packed(11:2)",
+      "ownerId": "program:INVENTORY",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 16,
+        "endLine": 16
+      }
+    },
+    {
+      "id": "variable:INVENTORY.WAREHOUSENAME",
+      "name": "WAREHOUSENAME",
+      "kind": "VARIABLE",
+      "dataType": "varchar(50)",
+      "ownerId": "program:INVENTORY",
+      "location": {
+        "file": "INVENTORY.rpgle",
+        "startLine": 15,
+        "endLine": 15
+      }
+    }
+  ],
+  "tables": [],
+  "columns": [],
+  "dependencies": [],
+  "diagnostics": [],
+  "impact": null
+}

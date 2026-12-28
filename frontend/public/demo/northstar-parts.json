@@ -1,0 +1,2444 @@
+{
+  "schemaVersion": "1.0",
+  "analyzerVersion": "0.1.0-dev",
+  "project": {
+    "name": "Northstar Parts"
+  },
+  "files": [
+    {
+      "id": "file:BOOKORDER.sqlrpgle",
+      "path": "BOOKORDER.sqlrpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "aacf3174cbc84b07c4cdcdd1acdb05f3748c2375f6bdaa6fa70599c9d870498a"
+    },
+    {
+      "id": "file:CREDITCHK.sqlrpgle",
+      "path": "CREDITCHK.sqlrpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "2dc9399309117872e831d3ca9c82cb884cb96abf93dbc52839abfbb4189d4462"
+    },
+    {
+      "id": "file:EDI850.sqlrpgle",
+      "path": "EDI850.sqlrpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "2b4426671fb399de44fe5db9524cf7ca94301721fb30f6a41e465b4b87088a93"
+    },
+    {
+      "id": "file:EDIIMPORT.rpgle",
+      "path": "EDIIMPORT.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "13d9b62afa6e07435b2960dfe971ef165c6dcfccd805d0a542217ccf223a5b7e"
+    },
+    {
+      "id": "file:HOLDORDER.sqlrpgle",
+      "path": "HOLDORDER.sqlrpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "9245ab690929102ee3fd7fd7ff93ac26b759256d1a04f075ee6820eb97b482ed"
+    },
+    {
+      "id": "file:LIMITRPT.sqlrpgle",
+      "path": "LIMITRPT.sqlrpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "f653068f423ea31b2a536723ee57ce293f274e0e473da319185f0332c61b69b2"
+    },
+    {
+      "id": "file:NIGHTRUN.rpgle",
+      "path": "NIGHTRUN.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "03b80737e9075afa2361e6cdc8936b122bdff2566127acdf2b801cd0bb068e93"
+    },
+    {
+      "id": "file:ORDENTRY.rpgle",
+      "path": "ORDENTRY.rpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "0aa314b8cd4b8ec1ce6f6abe9357b7619c2f4a4370814c898898b69fb13b9173"
+    },
+    {
+      "id": "file:RECHECK.sqlrpgle",
+      "path": "RECHECK.sqlrpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "3d78fa7cf8389d35e0f40334ddaf48c8019a4381dd141fa550f00ad15f52bbf8"
+    },
+    {
+      "id": "file:RESERVE.sqlrpgle",
+      "path": "RESERVE.sqlrpgle",
+      "language": "RPGLE",
+      "role": "PROGRAM_SOURCE",
+      "status": "PARSED",
+      "sha256": "f849c36f9d25ba531ad923e02ebb031507eef31370d9292fd0f796dd849d71ca"
+    },
+    {
+      "id": "file:credit.rpgleinc",
+      "path": "credit.rpgleinc",
+      "language": "RPGLE",
+      "role": "COPYBOOK",
+      "status": "PARSED",
+      "sha256": "5f360ea2e36c433b784fa45f3760ba415ab631fb8ff245e8f521dd08575aa57f"
+    },
+    {
+      "id": "file:orders.rpgleinc",
+      "path": "orders.rpgleinc",
+      "language": "RPGLE",
+      "role": "COPYBOOK",
+      "status": "PARSED",
+      "sha256": "bd089ca4fc7daf153a1012a36a682bb36d1cebf3672bac6d8b2c5d051c9fbe8e"
+    }
+  ],
+  "programs": [
+    {
+      "id": "program:BOOKORDER",
+      "name": "BOOKORDER",
+      "external": false,
+      "fileId": "file:BOOKORDER.sqlrpgle"
+    },
+    {
+      "id": "program:CREDITCHK",
+      "name": "CREDITCHK",
+      "external": false,
+      "fileId": "file:CREDITCHK.sqlrpgle"
+    },
+    {
+      "id": "program:EDI850",
+      "name": "EDI850",
+      "external": false,
+      "fileId": "file:EDI850.sqlrpgle"
+    },
+    {
+      "id": "program:EDIIMPORT",
+      "name": "EDIIMPORT",
+      "external": false,
+      "fileId": "file:EDIIMPORT.rpgle"
+    },
+    {
+      "id": "program:HOLDORDER",
+      "name": "HOLDORDER",
+      "external": false,
+      "fileId": "file:HOLDORDER.sqlrpgle"
+    },
+    {
+      "id": "program:LIMITRPT",
+      "name": "LIMITRPT",
+      "external": false,
+      "fileId": "file:LIMITRPT.sqlrpgle"
+    },
+    {
+      "id": "program:NIGHTRUN",
+      "name": "NIGHTRUN",
+      "external": false,
+      "fileId": "file:NIGHTRUN.rpgle"
+    },
+    {
+      "id": "program:ORDENTRY",
+      "name": "ORDENTRY",
+      "external": false,
+      "fileId": "file:ORDENTRY.rpgle"
+    },
+    {
+      "id": "program:RECHECK",
+      "name": "RECHECK",
+      "external": false,
+      "fileId": "file:RECHECK.sqlrpgle"
+    },
+    {
+      "id": "program:RESERVE",
+      "name": "RESERVE",
+      "external": false,
+      "fileId": "file:RESERVE.sqlrpgle"
+    }
+  ],
+  "procedures": [
+    {
+      "id": "procedure:BOOKORDER.SAVESTATUS",
+      "name": "SAVESTATUS",
+      "external": false,
+      "ownerId": "program:BOOKORDER",
+      "externalName": null,
+      "location": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 84,
+        "endLine": 94
+      }
+    },
+    {
+      "id": "procedure:CREDITCHK.LOADLIMIT",
+      "name": "LOADLIMIT",
+      "external": false,
+      "ownerId": "program:CREDITCHK",
+      "externalName": null,
+      "location": {
+        "file": "CREDITCHK.sqlrpgle",
+        "startLine": 38,
+        "endLine": 51
+      }
+    },
+    {
+      "id": "procedure:EDI850.REMOVEMESSAGE",
+      "name": "REMOVEMESSAGE",
+      "external": false,
+      "ownerId": "program:EDI850",
+      "externalName": null,
+      "location": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 74,
+        "endLine": 91
+      }
+    },
+    {
+      "id": "procedure:ORDENTRY.DESCRIBE",
+      "name": "DESCRIBE",
+      "external": false,
+      "ownerId": "program:ORDENTRY",
+      "externalName": null,
+      "location": {
+        "file": "ORDENTRY.rpgle",
+        "startLine": 29,
+        "endLine": 50
+      }
+    },
+    {
+      "id": "procedure:RECHECK.RELEASEORDER",
+      "name": "RELEASEORDER",
+      "external": false,
+      "ownerId": "program:RECHECK",
+      "externalName": null,
+      "location": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 62,
+        "endLine": 87
+      }
+    }
+  ],
+  "variables": [
+    {
+      "id": "variable:@orders.rpgleinc:HOLD_CREDIT",
+      "name": "HOLD_CREDIT",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "file:orders.rpgleinc",
+      "location": {
+        "file": "orders.rpgleinc",
+        "startLine": 14,
+        "endLine": 14
+      }
+    },
+    {
+      "id": "variable:@orders.rpgleinc:ORDER_APPROVED",
+      "name": "ORDER_APPROVED",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "file:orders.rpgleinc",
+      "location": {
+        "file": "orders.rpgleinc",
+        "startLine": 5,
+        "endLine": 5
+      }
+    },
+    {
+      "id": "variable:@orders.rpgleinc:ORDER_DUPLICATE",
+      "name": "ORDER_DUPLICATE",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "file:orders.rpgleinc",
+      "location": {
+        "file": "orders.rpgleinc",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "variable:@orders.rpgleinc:ORDER_ERROR",
+      "name": "ORDER_ERROR",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "file:orders.rpgleinc",
+      "location": {
+        "file": "orders.rpgleinc",
+        "startLine": 11,
+        "endLine": 11
+      }
+    },
+    {
+      "id": "variable:@orders.rpgleinc:ORDER_NO_ACCOUNT",
+      "name": "ORDER_NO_ACCOUNT",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "file:orders.rpgleinc",
+      "location": {
+        "file": "orders.rpgleinc",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "variable:@orders.rpgleinc:ORDER_NO_STOCK",
+      "name": "ORDER_NO_STOCK",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "file:orders.rpgleinc",
+      "location": {
+        "file": "orders.rpgleinc",
+        "startLine": 9,
+        "endLine": 9
+      }
+    },
+    {
+      "id": "variable:@orders.rpgleinc:ORDER_ON_HOLD",
+      "name": "ORDER_ON_HOLD",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "file:orders.rpgleinc",
+      "location": {
+        "file": "orders.rpgleinc",
+        "startLine": 6,
+        "endLine": 6
+      }
+    },
+    {
+      "id": "variable:@orders.rpgleinc:ORDER_REJECTED",
+      "name": "ORDER_REJECTED",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "file:orders.rpgleinc",
+      "location": {
+        "file": "orders.rpgleinc",
+        "startLine": 8,
+        "endLine": 8
+      }
+    },
+    {
+      "id": "variable:BOOKORDER.AMOUNT",
+      "name": "AMOUNT",
+      "kind": "PARAMETER",
+      "dataType": "packed(9:2)",
+      "ownerId": "program:BOOKORDER",
+      "location": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 16,
+        "endLine": 16
+      }
+    },
+    {
+      "id": "variable:BOOKORDER.CUSTOMERID",
+      "name": "CUSTOMERID",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:BOOKORDER",
+      "location": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 13,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "variable:BOOKORDER.DUPLICATE_KEY",
+      "name": "DUPLICATE_KEY",
+      "kind": "CONSTANT",
+      "dataType": null,
+      "ownerId": "program:BOOKORDER",
+      "location": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 20,
+        "endLine": 20
+      }
+    },
+    {
+      "id": "variable:BOOKORDER.ISBOOKED",
+      "name": "ISBOOKED",
+      "kind": "VARIABLE",
+      "dataType": "ind",
+      "ownerId": "program:BOOKORDER",
+      "location": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 24,
+        "endLine": 24
+      }
+    },
+    {
+      "id": "variable:BOOKORDER.ISRESERVED",
+      "name": "ISRESERVED",
+      "kind": "VARIABLE",
+      "dataType": "ind",
+      "ownerId": "program:BOOKORDER",
+      "location": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 23,
+        "endLine": 23
+      }
+    },
+    {
+      "id": "variable:BOOKORDER.ORDERID",
+      "name": "ORDERID",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:BOOKORDER",
+      "location": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 12,
+        "endLine": 12
+      }
+    },
+    {
+      "id": "variable:BOOKORDER.QUANTITY",
+      "name": "QUANTITY",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:BOOKORDER",
+      "location": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 15,
+        "endLine": 15
+      }
+    },
+    {
+      "id": "variable:BOOKORDER.RESULT",
+      "name": "RESULT",
+      "kind": "PARAMETER",
+      "dataType": "char(10)",
+      "ownerId": "program:BOOKORDER",
+      "location": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 17,
+        "endLine": 17
+      }
+    },
+    {
+      "id": "variable:BOOKORDER.SAVESTATUS.NEWSTATUS",
+      "name": "NEWSTATUS",
+      "kind": "PARAMETER",
+      "dataType": "char(10)",
+      "ownerId": "procedure:BOOKORDER.SAVESTATUS",
+      "location": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 86,
+        "endLine": 86
+      }
+    },
+    {
+      "id": "variable:BOOKORDER.SKU",
+      "name": "SKU",
+      "kind": "PARAMETER",
+      "dataType": "char(15)",
+      "ownerId": "program:BOOKORDER",
+      "location": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 14,
+        "endLine": 14
+      }
+    },
+    {
+      "id": "variable:BOOKORDER.STATUS",
+      "name": "STATUS",
+      "kind": "VARIABLE",
+      "dataType": "char(10)",
+      "ownerId": "program:BOOKORDER",
+      "location": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 22,
+        "endLine": 22
+      }
+    },
+    {
+      "id": "variable:CREDITCHK.AMOUNT",
+      "name": "AMOUNT",
+      "kind": "PARAMETER",
+      "dataType": "packed(9:2)",
+      "ownerId": "program:CREDITCHK",
+      "location": {
+        "file": "CREDITCHK.sqlrpgle",
+        "startLine": 12,
+        "endLine": 12
+      }
+    },
+    {
+      "id": "variable:CREDITCHK.AVAILABLECREDIT",
+      "name": "AVAILABLECREDIT",
+      "kind": "VARIABLE",
+      "dataType": "packed(11:2)",
+      "ownerId": "program:CREDITCHK",
+      "location": {
+        "file": "CREDITCHK.sqlrpgle",
+        "startLine": 18,
+        "endLine": 18
+      }
+    },
+    {
+      "id": "variable:CREDITCHK.CREDITLIMIT",
+      "name": "CREDITLIMIT",
+      "kind": "VARIABLE",
+      "dataType": "packed(9:2)",
+      "ownerId": "program:CREDITCHK",
+      "location": {
+        "file": "CREDITCHK.sqlrpgle",
+        "startLine": 16,
+        "endLine": 16
+      }
+    },
+    {
+      "id": "variable:CREDITCHK.CURRENTBALANCE",
+      "name": "CURRENTBALANCE",
+      "kind": "VARIABLE",
+      "dataType": "packed(9:2)",
+      "ownerId": "program:CREDITCHK",
+      "location": {
+        "file": "CREDITCHK.sqlrpgle",
+        "startLine": 17,
+        "endLine": 17
+      }
+    },
+    {
+      "id": "variable:CREDITCHK.CUSTOMERID",
+      "name": "CUSTOMERID",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:CREDITCHK",
+      "location": {
+        "file": "CREDITCHK.sqlrpgle",
+        "startLine": 11,
+        "endLine": 11
+      }
+    },
+    {
+      "id": "variable:CREDITCHK.DECISION",
+      "name": "DECISION",
+      "kind": "PARAMETER",
+      "dataType": "char(10)",
+      "ownerId": "program:CREDITCHK",
+      "location": {
+        "file": "CREDITCHK.sqlrpgle",
+        "startLine": 13,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "variable:CREDITCHK.LOADLIMIT.BALANCEFOUND",
+      "name": "BALANCEFOUND",
+      "kind": "PARAMETER",
+      "dataType": "packed(9:2)",
+      "ownerId": "procedure:CREDITCHK.LOADLIMIT",
+      "location": {
+        "file": "CREDITCHK.sqlrpgle",
+        "startLine": 42,
+        "endLine": 42
+      }
+    },
+    {
+      "id": "variable:CREDITCHK.LOADLIMIT.CUSTOMER",
+      "name": "CUSTOMER",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "procedure:CREDITCHK.LOADLIMIT",
+      "location": {
+        "file": "CREDITCHK.sqlrpgle",
+        "startLine": 40,
+        "endLine": 40
+      }
+    },
+    {
+      "id": "variable:CREDITCHK.LOADLIMIT.LIMITFOUND",
+      "name": "LIMITFOUND",
+      "kind": "PARAMETER",
+      "dataType": "packed(9:2)",
+      "ownerId": "procedure:CREDITCHK.LOADLIMIT",
+      "location": {
+        "file": "CREDITCHK.sqlrpgle",
+        "startLine": 41,
+        "endLine": 41
+      }
+    },
+    {
+      "id": "variable:EDI850.BOOKEDORDERS",
+      "name": "BOOKEDORDERS",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:EDI850",
+      "location": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 16,
+        "endLine": 16
+      }
+    },
+    {
+      "id": "variable:EDI850.FAILEDORDERS",
+      "name": "FAILEDORDERS",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:EDI850",
+      "location": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 17,
+        "endLine": 17
+      }
+    },
+    {
+      "id": "variable:EDI850.ISCOMPLETE",
+      "name": "ISCOMPLETE",
+      "kind": "PARAMETER",
+      "dataType": "ind",
+      "ownerId": "program:EDI850",
+      "location": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 18,
+        "endLine": 18
+      }
+    },
+    {
+      "id": "variable:EDI850.ISREMOVED",
+      "name": "ISREMOVED",
+      "kind": "VARIABLE",
+      "dataType": "ind",
+      "ownerId": "program:EDI850",
+      "location": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 31,
+        "endLine": 31
+      }
+    },
+    {
+      "id": "variable:EDI850.REMOVEMESSAGE.ID",
+      "name": "ID",
+      "kind": "PARAMETER",
+      "dataType": "char(20)",
+      "ownerId": "procedure:EDI850.REMOVEMESSAGE",
+      "location": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 76,
+        "endLine": 76
+      }
+    },
+    {
+      "id": "variable:EDI850.RESULT",
+      "name": "RESULT",
+      "kind": "VARIABLE",
+      "dataType": "char(10)",
+      "ownerId": "program:EDI850",
+      "location": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 30,
+        "endLine": 30
+      }
+    },
+    {
+      "id": "variable:EDI850.STAGED",
+      "name": "STAGED",
+      "kind": "DATA_STRUCTURE",
+      "dataType": null,
+      "ownerId": "program:EDI850",
+      "location": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 21,
+        "endLine": 21
+      }
+    },
+    {
+      "id": "variable:EDI850.STAGED.AMOUNT",
+      "name": "AMOUNT",
+      "kind": "SUBFIELD",
+      "dataType": "packed(9:2)",
+      "ownerId": "variable:EDI850.STAGED",
+      "location": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 27,
+        "endLine": 27
+      }
+    },
+    {
+      "id": "variable:EDI850.STAGED.CUSTOMERID",
+      "name": "CUSTOMERID",
+      "kind": "SUBFIELD",
+      "dataType": "int(10)",
+      "ownerId": "variable:EDI850.STAGED",
+      "location": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 24,
+        "endLine": 24
+      }
+    },
+    {
+      "id": "variable:EDI850.STAGED.MESSAGEID",
+      "name": "MESSAGEID",
+      "kind": "SUBFIELD",
+      "dataType": "char(20)",
+      "ownerId": "variable:EDI850.STAGED",
+      "location": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 22,
+        "endLine": 22
+      }
+    },
+    {
+      "id": "variable:EDI850.STAGED.ORDERID",
+      "name": "ORDERID",
+      "kind": "SUBFIELD",
+      "dataType": "int(10)",
+      "ownerId": "variable:EDI850.STAGED",
+      "location": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 23,
+        "endLine": 23
+      }
+    },
+    {
+      "id": "variable:EDI850.STAGED.QUANTITY",
+      "name": "QUANTITY",
+      "kind": "SUBFIELD",
+      "dataType": "int(10)",
+      "ownerId": "variable:EDI850.STAGED",
+      "location": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 26,
+        "endLine": 26
+      }
+    },
+    {
+      "id": "variable:EDI850.STAGED.SKU",
+      "name": "SKU",
+      "kind": "SUBFIELD",
+      "dataType": "char(15)",
+      "ownerId": "variable:EDI850.STAGED",
+      "location": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 25,
+        "endLine": 25
+      }
+    },
+    {
+      "id": "variable:EDIIMPORT.BOOKEDORDERS",
+      "name": "BOOKEDORDERS",
+      "kind": "VARIABLE",
+      "dataType": "int(10)",
+      "ownerId": "program:EDIIMPORT",
+      "location": {
+        "file": "EDIIMPORT.rpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "variable:EDIIMPORT.FAILEDORDERS",
+      "name": "FAILEDORDERS",
+      "kind": "VARIABLE",
+      "dataType": "int(10)",
+      "ownerId": "program:EDIIMPORT",
+      "location": {
+        "file": "EDIIMPORT.rpgle",
+        "startLine": 11,
+        "endLine": 11
+      }
+    },
+    {
+      "id": "variable:EDIIMPORT.ISCOMPLETE",
+      "name": "ISCOMPLETE",
+      "kind": "VARIABLE",
+      "dataType": "ind",
+      "ownerId": "program:EDIIMPORT",
+      "location": {
+        "file": "EDIIMPORT.rpgle",
+        "startLine": 12,
+        "endLine": 12
+      }
+    },
+    {
+      "id": "variable:EDIIMPORT.MESSAGE",
+      "name": "MESSAGE",
+      "kind": "VARIABLE",
+      "dataType": "char(52)",
+      "ownerId": "program:EDIIMPORT",
+      "location": {
+        "file": "EDIIMPORT.rpgle",
+        "startLine": 13,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "variable:HOLDORDER.CUSTOMERID",
+      "name": "CUSTOMERID",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:HOLDORDER",
+      "location": {
+        "file": "HOLDORDER.sqlrpgle",
+        "startLine": 9,
+        "endLine": 9
+      }
+    },
+    {
+      "id": "variable:HOLDORDER.ISHELD",
+      "name": "ISHELD",
+      "kind": "PARAMETER",
+      "dataType": "ind",
+      "ownerId": "program:HOLDORDER",
+      "location": {
+        "file": "HOLDORDER.sqlrpgle",
+        "startLine": 11,
+        "endLine": 11
+      }
+    },
+    {
+      "id": "variable:HOLDORDER.ORDERID",
+      "name": "ORDERID",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:HOLDORDER",
+      "location": {
+        "file": "HOLDORDER.sqlrpgle",
+        "startLine": 8,
+        "endLine": 8
+      }
+    },
+    {
+      "id": "variable:HOLDORDER.REASON",
+      "name": "REASON",
+      "kind": "PARAMETER",
+      "dataType": "char(10)",
+      "ownerId": "program:HOLDORDER",
+      "location": {
+        "file": "HOLDORDER.sqlrpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "variable:LIMITRPT.CUSTOMER",
+      "name": "CUSTOMER",
+      "kind": "DATA_STRUCTURE",
+      "dataType": null,
+      "ownerId": "program:LIMITRPT",
+      "location": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 9,
+        "endLine": 9
+      }
+    },
+    {
+      "id": "variable:LIMITRPT.CUSTOMER.CREDITLIMIT",
+      "name": "CREDITLIMIT",
+      "kind": "SUBFIELD",
+      "dataType": "packed(9:2)",
+      "ownerId": "variable:LIMITRPT.CUSTOMER",
+      "location": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 12,
+        "endLine": 12
+      }
+    },
+    {
+      "id": "variable:LIMITRPT.CUSTOMER.CURRENTBALANCE",
+      "name": "CURRENTBALANCE",
+      "kind": "SUBFIELD",
+      "dataType": "packed(9:2)",
+      "ownerId": "variable:LIMITRPT.CUSTOMER",
+      "location": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 13,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "variable:LIMITRPT.CUSTOMER.ID",
+      "name": "ID",
+      "kind": "SUBFIELD",
+      "dataType": "int(10)",
+      "ownerId": "variable:LIMITRPT.CUSTOMER",
+      "location": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "variable:LIMITRPT.CUSTOMER.NAME",
+      "name": "NAME",
+      "kind": "SUBFIELD",
+      "dataType": "char(40)",
+      "ownerId": "variable:LIMITRPT.CUSTOMER",
+      "location": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 11,
+        "endLine": 11
+      }
+    },
+    {
+      "id": "variable:LIMITRPT.CUSTOMERS",
+      "name": "CUSTOMERS",
+      "kind": "VARIABLE",
+      "dataType": "int(10)",
+      "ownerId": "program:LIMITRPT",
+      "location": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 25,
+        "endLine": 25
+      }
+    },
+    {
+      "id": "variable:LIMITRPT.LINE",
+      "name": "LINE",
+      "kind": "DATA_STRUCTURE",
+      "dataType": null,
+      "ownerId": "program:LIMITRPT",
+      "location": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 16,
+        "endLine": 16
+      }
+    },
+    {
+      "id": "variable:LIMITRPT.LINE.CREDITLIMIT",
+      "name": "CREDITLIMIT",
+      "kind": "SUBFIELD",
+      "dataType": "char(16)",
+      "ownerId": "variable:LIMITRPT.LINE",
+      "location": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 19,
+        "endLine": 19
+      }
+    },
+    {
+      "id": "variable:LIMITRPT.LINE.CURRENTBALANCE",
+      "name": "CURRENTBALANCE",
+      "kind": "SUBFIELD",
+      "dataType": "char(16)",
+      "ownerId": "variable:LIMITRPT.LINE",
+      "location": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 20,
+        "endLine": 20
+      }
+    },
+    {
+      "id": "variable:LIMITRPT.LINE.ID",
+      "name": "ID",
+      "kind": "SUBFIELD",
+      "dataType": "char(10)",
+      "ownerId": "variable:LIMITRPT.LINE",
+      "location": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 17,
+        "endLine": 17
+      }
+    },
+    {
+      "id": "variable:LIMITRPT.LINE.NAME",
+      "name": "NAME",
+      "kind": "SUBFIELD",
+      "dataType": "char(40)",
+      "ownerId": "variable:LIMITRPT.LINE",
+      "location": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 18,
+        "endLine": 18
+      }
+    },
+    {
+      "id": "variable:LIMITRPT.LINE.USEDPERCENT",
+      "name": "USEDPERCENT",
+      "kind": "SUBFIELD",
+      "dataType": "char(10)",
+      "ownerId": "variable:LIMITRPT.LINE",
+      "location": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 21,
+        "endLine": 21
+      }
+    },
+    {
+      "id": "variable:LIMITRPT.WARNINGPERCENT",
+      "name": "WARNINGPERCENT",
+      "kind": "VARIABLE",
+      "dataType": "int(10)",
+      "ownerId": "program:LIMITRPT",
+      "location": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 24,
+        "endLine": 24
+      }
+    },
+    {
+      "id": "variable:NIGHTRUN.HELDORDERS",
+      "name": "HELDORDERS",
+      "kind": "VARIABLE",
+      "dataType": "int(10)",
+      "ownerId": "program:NIGHTRUN",
+      "location": {
+        "file": "NIGHTRUN.rpgle",
+        "startLine": 11,
+        "endLine": 11
+      }
+    },
+    {
+      "id": "variable:NIGHTRUN.ISCOMPLETE",
+      "name": "ISCOMPLETE",
+      "kind": "VARIABLE",
+      "dataType": "ind",
+      "ownerId": "program:NIGHTRUN",
+      "location": {
+        "file": "NIGHTRUN.rpgle",
+        "startLine": 12,
+        "endLine": 12
+      }
+    },
+    {
+      "id": "variable:NIGHTRUN.MESSAGE",
+      "name": "MESSAGE",
+      "kind": "VARIABLE",
+      "dataType": "char(52)",
+      "ownerId": "program:NIGHTRUN",
+      "location": {
+        "file": "NIGHTRUN.rpgle",
+        "startLine": 13,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "variable:NIGHTRUN.RELEASEDORDERS",
+      "name": "RELEASEDORDERS",
+      "kind": "VARIABLE",
+      "dataType": "int(10)",
+      "ownerId": "program:NIGHTRUN",
+      "location": {
+        "file": "NIGHTRUN.rpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "variable:ORDENTRY.AMOUNT",
+      "name": "AMOUNT",
+      "kind": "PARAMETER",
+      "dataType": "packed(9:2)",
+      "ownerId": "program:ORDENTRY",
+      "location": {
+        "file": "ORDENTRY.rpgle",
+        "startLine": 14,
+        "endLine": 14
+      }
+    },
+    {
+      "id": "variable:ORDENTRY.CUSTOMERID",
+      "name": "CUSTOMERID",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:ORDENTRY",
+      "location": {
+        "file": "ORDENTRY.rpgle",
+        "startLine": 11,
+        "endLine": 11
+      }
+    },
+    {
+      "id": "variable:ORDENTRY.DESCRIBE.CODE",
+      "name": "CODE",
+      "kind": "PARAMETER",
+      "dataType": "char(10)",
+      "ownerId": "procedure:ORDENTRY.DESCRIBE",
+      "location": {
+        "file": "ORDENTRY.rpgle",
+        "startLine": 31,
+        "endLine": 31
+      }
+    },
+    {
+      "id": "variable:ORDENTRY.MESSAGE",
+      "name": "MESSAGE",
+      "kind": "VARIABLE",
+      "dataType": "char(52)",
+      "ownerId": "program:ORDENTRY",
+      "location": {
+        "file": "ORDENTRY.rpgle",
+        "startLine": 18,
+        "endLine": 18
+      }
+    },
+    {
+      "id": "variable:ORDENTRY.ORDERID",
+      "name": "ORDERID",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:ORDENTRY",
+      "location": {
+        "file": "ORDENTRY.rpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "variable:ORDENTRY.QUANTITY",
+      "name": "QUANTITY",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:ORDENTRY",
+      "location": {
+        "file": "ORDENTRY.rpgle",
+        "startLine": 13,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "variable:ORDENTRY.RESULT",
+      "name": "RESULT",
+      "kind": "VARIABLE",
+      "dataType": "char(10)",
+      "ownerId": "program:ORDENTRY",
+      "location": {
+        "file": "ORDENTRY.rpgle",
+        "startLine": 17,
+        "endLine": 17
+      }
+    },
+    {
+      "id": "variable:ORDENTRY.SKU",
+      "name": "SKU",
+      "kind": "PARAMETER",
+      "dataType": "char(15)",
+      "ownerId": "program:ORDENTRY",
+      "location": {
+        "file": "ORDENTRY.rpgle",
+        "startLine": 12,
+        "endLine": 12
+      }
+    },
+    {
+      "id": "variable:RECHECK.DECISION",
+      "name": "DECISION",
+      "kind": "VARIABLE",
+      "dataType": "char(10)",
+      "ownerId": "program:RECHECK",
+      "location": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 24,
+        "endLine": 24
+      }
+    },
+    {
+      "id": "variable:RECHECK.HELD",
+      "name": "HELD",
+      "kind": "DATA_STRUCTURE",
+      "dataType": null,
+      "ownerId": "program:RECHECK",
+      "location": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 17,
+        "endLine": 17
+      }
+    },
+    {
+      "id": "variable:RECHECK.HELD.AMOUNT",
+      "name": "AMOUNT",
+      "kind": "SUBFIELD",
+      "dataType": "packed(9:2)",
+      "ownerId": "variable:RECHECK.HELD",
+      "location": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 20,
+        "endLine": 20
+      }
+    },
+    {
+      "id": "variable:RECHECK.HELD.CUSTOMERID",
+      "name": "CUSTOMERID",
+      "kind": "SUBFIELD",
+      "dataType": "int(10)",
+      "ownerId": "variable:RECHECK.HELD",
+      "location": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 19,
+        "endLine": 19
+      }
+    },
+    {
+      "id": "variable:RECHECK.HELD.ORDERID",
+      "name": "ORDERID",
+      "kind": "SUBFIELD",
+      "dataType": "int(10)",
+      "ownerId": "variable:RECHECK.HELD",
+      "location": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 18,
+        "endLine": 18
+      }
+    },
+    {
+      "id": "variable:RECHECK.HELDORDERS",
+      "name": "HELDORDERS",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:RECHECK",
+      "location": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 13,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "variable:RECHECK.ISCOMPLETE",
+      "name": "ISCOMPLETE",
+      "kind": "PARAMETER",
+      "dataType": "ind",
+      "ownerId": "program:RECHECK",
+      "location": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 14,
+        "endLine": 14
+      }
+    },
+    {
+      "id": "variable:RECHECK.REASON",
+      "name": "REASON",
+      "kind": "VARIABLE",
+      "dataType": "char(10)",
+      "ownerId": "program:RECHECK",
+      "location": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 23,
+        "endLine": 23
+      }
+    },
+    {
+      "id": "variable:RECHECK.RELEASEDORDERS",
+      "name": "RELEASEDORDERS",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:RECHECK",
+      "location": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 12,
+        "endLine": 12
+      }
+    },
+    {
+      "id": "variable:RECHECK.RELEASEORDER.ID",
+      "name": "ID",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "procedure:RECHECK.RELEASEORDER",
+      "location": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 64,
+        "endLine": 64
+      }
+    },
+    {
+      "id": "variable:RECHECK.RELEASEORDER.NEWSTATUS",
+      "name": "NEWSTATUS",
+      "kind": "VARIABLE",
+      "dataType": "char(10)",
+      "ownerId": "procedure:RECHECK.RELEASEORDER",
+      "location": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 67,
+        "endLine": 67
+      }
+    },
+    {
+      "id": "variable:RESERVE.ISRESERVED",
+      "name": "ISRESERVED",
+      "kind": "PARAMETER",
+      "dataType": "ind",
+      "ownerId": "program:RESERVE",
+      "location": {
+        "file": "RESERVE.sqlrpgle",
+        "startLine": 11,
+        "endLine": 11
+      }
+    },
+    {
+      "id": "variable:RESERVE.QUANTITY",
+      "name": "QUANTITY",
+      "kind": "PARAMETER",
+      "dataType": "int(10)",
+      "ownerId": "program:RESERVE",
+      "location": {
+        "file": "RESERVE.sqlrpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "variable:RESERVE.SKU",
+      "name": "SKU",
+      "kind": "PARAMETER",
+      "dataType": "char(15)",
+      "ownerId": "program:RESERVE",
+      "location": {
+        "file": "RESERVE.sqlrpgle",
+        "startLine": 9,
+        "endLine": 9
+      }
+    }
+  ],
+  "tables": [
+    {
+      "id": "table:CUSTOMERS",
+      "name": "CUSTOMERS",
+      "schema": null
+    },
+    {
+      "id": "table:EDI_STAGE",
+      "name": "EDI_STAGE",
+      "schema": null
+    },
+    {
+      "id": "table:ORDERS",
+      "name": "ORDERS",
+      "schema": null
+    },
+    {
+      "id": "table:ORDER_HOLDS",
+      "name": "ORDER_HOLDS",
+      "schema": null
+    },
+    {
+      "id": "table:STOCK",
+      "name": "STOCK",
+      "schema": null
+    }
+  ],
+  "columns": [
+    {
+      "id": "column:CUSTOMERS.CREDIT_LIMIT",
+      "name": "CREDIT_LIMIT",
+      "tableId": "table:CUSTOMERS"
+    },
+    {
+      "id": "column:CUSTOMERS.CURRENT_BALANCE",
+      "name": "CURRENT_BALANCE",
+      "tableId": "table:CUSTOMERS"
+    },
+    {
+      "id": "column:CUSTOMERS.ID",
+      "name": "ID",
+      "tableId": "table:CUSTOMERS"
+    },
+    {
+      "id": "column:CUSTOMERS.NAME",
+      "name": "NAME",
+      "tableId": "table:CUSTOMERS"
+    },
+    {
+      "id": "column:EDI_STAGE.AMOUNT",
+      "name": "AMOUNT",
+      "tableId": "table:EDI_STAGE"
+    },
+    {
+      "id": "column:EDI_STAGE.CUSTOMER_ID",
+      "name": "CUSTOMER_ID",
+      "tableId": "table:EDI_STAGE"
+    },
+    {
+      "id": "column:EDI_STAGE.MESSAGE_ID",
+      "name": "MESSAGE_ID",
+      "tableId": "table:EDI_STAGE"
+    },
+    {
+      "id": "column:EDI_STAGE.ORDER_ID",
+      "name": "ORDER_ID",
+      "tableId": "table:EDI_STAGE"
+    },
+    {
+      "id": "column:EDI_STAGE.QUANTITY",
+      "name": "QUANTITY",
+      "tableId": "table:EDI_STAGE"
+    },
+    {
+      "id": "column:EDI_STAGE.SKU",
+      "name": "SKU",
+      "tableId": "table:EDI_STAGE"
+    },
+    {
+      "id": "column:ORDERS.AMOUNT",
+      "name": "AMOUNT",
+      "tableId": "table:ORDERS"
+    },
+    {
+      "id": "column:ORDERS.CUSTOMER_ID",
+      "name": "CUSTOMER_ID",
+      "tableId": "table:ORDERS"
+    },
+    {
+      "id": "column:ORDERS.ID",
+      "name": "ID",
+      "tableId": "table:ORDERS"
+    },
+    {
+      "id": "column:ORDERS.QUANTITY",
+      "name": "QUANTITY",
+      "tableId": "table:ORDERS"
+    },
+    {
+      "id": "column:ORDERS.SKU",
+      "name": "SKU",
+      "tableId": "table:ORDERS"
+    },
+    {
+      "id": "column:ORDERS.STATUS",
+      "name": "STATUS",
+      "tableId": "table:ORDERS"
+    },
+    {
+      "id": "column:ORDER_HOLDS.CUSTOMER_ID",
+      "name": "CUSTOMER_ID",
+      "tableId": "table:ORDER_HOLDS"
+    },
+    {
+      "id": "column:ORDER_HOLDS.HELD_AT",
+      "name": "HELD_AT",
+      "tableId": "table:ORDER_HOLDS"
+    },
+    {
+      "id": "column:ORDER_HOLDS.ORDER_ID",
+      "name": "ORDER_ID",
+      "tableId": "table:ORDER_HOLDS"
+    },
+    {
+      "id": "column:ORDER_HOLDS.REASON",
+      "name": "REASON",
+      "tableId": "table:ORDER_HOLDS"
+    },
+    {
+      "id": "column:STOCK.AVAILABLE",
+      "name": "AVAILABLE",
+      "tableId": "table:STOCK"
+    },
+    {
+      "id": "column:STOCK.SKU",
+      "name": "SKU",
+      "tableId": "table:STOCK"
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "dep:1",
+      "source": "procedure:BOOKORDER.SAVESTATUS",
+      "target": "column:ORDERS.ID",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 89,
+        "endLine": 92
+      }
+    },
+    {
+      "id": "dep:2",
+      "source": "procedure:BOOKORDER.SAVESTATUS",
+      "target": "column:ORDERS.STATUS",
+      "type": "UPDATES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 89,
+        "endLine": 92
+      }
+    },
+    {
+      "id": "dep:3",
+      "source": "procedure:BOOKORDER.SAVESTATUS",
+      "target": "table:ORDERS",
+      "type": "UPDATES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 89,
+        "endLine": 92
+      }
+    },
+    {
+      "id": "dep:4",
+      "source": "procedure:CREDITCHK.LOADLIMIT",
+      "target": "column:CUSTOMERS.CREDIT_LIMIT",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CREDITCHK.sqlrpgle",
+        "startLine": 45,
+        "endLine": 49
+      }
+    },
+    {
+      "id": "dep:5",
+      "source": "procedure:CREDITCHK.LOADLIMIT",
+      "target": "column:CUSTOMERS.CURRENT_BALANCE",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CREDITCHK.sqlrpgle",
+        "startLine": 45,
+        "endLine": 49
+      }
+    },
+    {
+      "id": "dep:6",
+      "source": "procedure:CREDITCHK.LOADLIMIT",
+      "target": "table:CUSTOMERS",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CREDITCHK.sqlrpgle",
+        "startLine": 45,
+        "endLine": 49
+      }
+    },
+    {
+      "id": "dep:7",
+      "source": "procedure:CREDITCHK.LOADLIMIT",
+      "target": "column:CUSTOMERS.ID",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CREDITCHK.sqlrpgle",
+        "startLine": 45,
+        "endLine": 49
+      }
+    },
+    {
+      "id": "dep:8",
+      "source": "procedure:EDI850.REMOVEMESSAGE",
+      "target": "table:EDI_STAGE",
+      "type": "DELETES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 79,
+        "endLine": 81
+      }
+    },
+    {
+      "id": "dep:9",
+      "source": "procedure:EDI850.REMOVEMESSAGE",
+      "target": "column:EDI_STAGE.MESSAGE_ID",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 79,
+        "endLine": 81
+      }
+    },
+    {
+      "id": "dep:10",
+      "source": "procedure:RECHECK.RELEASEORDER",
+      "target": "table:ORDER_HOLDS",
+      "type": "DELETES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 74,
+        "endLine": 76
+      }
+    },
+    {
+      "id": "dep:11",
+      "source": "procedure:RECHECK.RELEASEORDER",
+      "target": "column:ORDERS.ID",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 69,
+        "endLine": 72
+      }
+    },
+    {
+      "id": "dep:12",
+      "source": "procedure:RECHECK.RELEASEORDER",
+      "target": "column:ORDER_HOLDS.ORDER_ID",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 74,
+        "endLine": 76
+      }
+    },
+    {
+      "id": "dep:13",
+      "source": "procedure:RECHECK.RELEASEORDER",
+      "target": "column:ORDERS.STATUS",
+      "type": "UPDATES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 69,
+        "endLine": 72
+      }
+    },
+    {
+      "id": "dep:14",
+      "source": "procedure:RECHECK.RELEASEORDER",
+      "target": "table:ORDERS",
+      "type": "UPDATES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 69,
+        "endLine": 72
+      }
+    },
+    {
+      "id": "dep:15",
+      "source": "program:BOOKORDER",
+      "target": "procedure:BOOKORDER.SAVESTATUS",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 67,
+        "endLine": 67
+      }
+    },
+    {
+      "id": "dep:16",
+      "source": "program:BOOKORDER",
+      "target": "program:CREDITCHK",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 57,
+        "endLine": 57
+      }
+    },
+    {
+      "id": "dep:17",
+      "source": "program:BOOKORDER",
+      "target": "program:HOLDORDER",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 63,
+        "endLine": 63
+      }
+    },
+    {
+      "id": "dep:18",
+      "source": "program:BOOKORDER",
+      "target": "program:RESERVE",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 50,
+        "endLine": 50
+      }
+    },
+    {
+      "id": "dep:19",
+      "source": "program:BOOKORDER",
+      "target": "file:credit.rpgleinc",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 9,
+        "endLine": 9
+      }
+    },
+    {
+      "id": "dep:20",
+      "source": "program:BOOKORDER",
+      "target": "file:orders.rpgleinc",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 8,
+        "endLine": 8
+      }
+    },
+    {
+      "id": "dep:21",
+      "source": "program:BOOKORDER",
+      "target": "column:ORDERS.AMOUNT",
+      "type": "WRITES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 37,
+        "endLine": 40
+      }
+    },
+    {
+      "id": "dep:22",
+      "source": "program:BOOKORDER",
+      "target": "column:ORDERS.CUSTOMER_ID",
+      "type": "WRITES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 37,
+        "endLine": 40
+      }
+    },
+    {
+      "id": "dep:23",
+      "source": "program:BOOKORDER",
+      "target": "column:ORDERS.ID",
+      "type": "WRITES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 37,
+        "endLine": 40
+      }
+    },
+    {
+      "id": "dep:24",
+      "source": "program:BOOKORDER",
+      "target": "column:ORDERS.QUANTITY",
+      "type": "WRITES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 37,
+        "endLine": 40
+      }
+    },
+    {
+      "id": "dep:25",
+      "source": "program:BOOKORDER",
+      "target": "column:ORDERS.SKU",
+      "type": "WRITES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 37,
+        "endLine": 40
+      }
+    },
+    {
+      "id": "dep:26",
+      "source": "program:BOOKORDER",
+      "target": "column:ORDERS.STATUS",
+      "type": "WRITES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 37,
+        "endLine": 40
+      }
+    },
+    {
+      "id": "dep:27",
+      "source": "program:BOOKORDER",
+      "target": "table:ORDERS",
+      "type": "WRITES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "BOOKORDER.sqlrpgle",
+        "startLine": 37,
+        "endLine": 40
+      }
+    },
+    {
+      "id": "dep:28",
+      "source": "program:CREDITCHK",
+      "target": "procedure:CREDITCHK.LOADLIMIT",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CREDITCHK.sqlrpgle",
+        "startLine": 24,
+        "endLine": 24
+      }
+    },
+    {
+      "id": "dep:29",
+      "source": "program:CREDITCHK",
+      "target": "file:orders.rpgleinc",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "CREDITCHK.sqlrpgle",
+        "startLine": 8,
+        "endLine": 8
+      }
+    },
+    {
+      "id": "dep:30",
+      "source": "program:EDI850",
+      "target": "procedure:EDI850.REMOVEMESSAGE",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 56,
+        "endLine": 56
+      }
+    },
+    {
+      "id": "dep:31",
+      "source": "program:EDI850",
+      "target": "program:BOOKORDER",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 51,
+        "endLine": 52
+      }
+    },
+    {
+      "id": "dep:32",
+      "source": "program:EDI850",
+      "target": "file:orders.rpgleinc",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "dep:33",
+      "source": "program:EDI850",
+      "target": "column:EDI_STAGE.AMOUNT",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 36,
+        "endLine": 41
+      }
+    },
+    {
+      "id": "dep:34",
+      "source": "program:EDI850",
+      "target": "column:EDI_STAGE.CUSTOMER_ID",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 36,
+        "endLine": 41
+      }
+    },
+    {
+      "id": "dep:35",
+      "source": "program:EDI850",
+      "target": "column:EDI_STAGE.MESSAGE_ID",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 36,
+        "endLine": 41
+      }
+    },
+    {
+      "id": "dep:36",
+      "source": "program:EDI850",
+      "target": "column:EDI_STAGE.ORDER_ID",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 36,
+        "endLine": 41
+      }
+    },
+    {
+      "id": "dep:37",
+      "source": "program:EDI850",
+      "target": "column:EDI_STAGE.QUANTITY",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 36,
+        "endLine": 41
+      }
+    },
+    {
+      "id": "dep:38",
+      "source": "program:EDI850",
+      "target": "column:EDI_STAGE.SKU",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 36,
+        "endLine": 41
+      }
+    },
+    {
+      "id": "dep:39",
+      "source": "program:EDI850",
+      "target": "table:EDI_STAGE",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 36,
+        "endLine": 41
+      }
+    },
+    {
+      "id": "dep:40",
+      "source": "program:EDI850",
+      "target": "column:EDI_STAGE.MESSAGE_ID",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "EDI850.sqlrpgle",
+        "startLine": 36,
+        "endLine": 41
+      }
+    },
+    {
+      "id": "dep:41",
+      "source": "program:EDIIMPORT",
+      "target": "program:EDI850",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "EDIIMPORT.rpgle",
+        "startLine": 17,
+        "endLine": 17
+      }
+    },
+    {
+      "id": "dep:42",
+      "source": "program:EDIIMPORT",
+      "target": "file:orders.rpgleinc",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "EDIIMPORT.rpgle",
+        "startLine": 8,
+        "endLine": 8
+      }
+    },
+    {
+      "id": "dep:43",
+      "source": "program:HOLDORDER",
+      "target": "column:ORDER_HOLDS.CUSTOMER_ID",
+      "type": "WRITES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "HOLDORDER.sqlrpgle",
+        "startLine": 18,
+        "endLine": 21
+      }
+    },
+    {
+      "id": "dep:44",
+      "source": "program:HOLDORDER",
+      "target": "column:ORDER_HOLDS.HELD_AT",
+      "type": "WRITES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "HOLDORDER.sqlrpgle",
+        "startLine": 18,
+        "endLine": 21
+      }
+    },
+    {
+      "id": "dep:45",
+      "source": "program:HOLDORDER",
+      "target": "column:ORDER_HOLDS.ORDER_ID",
+      "type": "WRITES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "HOLDORDER.sqlrpgle",
+        "startLine": 18,
+        "endLine": 21
+      }
+    },
+    {
+      "id": "dep:46",
+      "source": "program:HOLDORDER",
+      "target": "column:ORDER_HOLDS.REASON",
+      "type": "WRITES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "HOLDORDER.sqlrpgle",
+        "startLine": 18,
+        "endLine": 21
+      }
+    },
+    {
+      "id": "dep:47",
+      "source": "program:HOLDORDER",
+      "target": "table:ORDER_HOLDS",
+      "type": "WRITES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "HOLDORDER.sqlrpgle",
+        "startLine": 18,
+        "endLine": 21
+      }
+    },
+    {
+      "id": "dep:48",
+      "source": "program:LIMITRPT",
+      "target": "column:CUSTOMERS.CREDIT_LIMIT",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:49",
+      "source": "program:LIMITRPT",
+      "target": "column:CUSTOMERS.CURRENT_BALANCE",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:50",
+      "source": "program:LIMITRPT",
+      "target": "column:CUSTOMERS.ID",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:51",
+      "source": "program:LIMITRPT",
+      "target": "column:CUSTOMERS.NAME",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:52",
+      "source": "program:LIMITRPT",
+      "target": "table:CUSTOMERS",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:53",
+      "source": "program:LIMITRPT",
+      "target": "column:CUSTOMERS.CREDIT_LIMIT",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:54",
+      "source": "program:LIMITRPT",
+      "target": "column:CUSTOMERS.CURRENT_BALANCE",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:55",
+      "source": "program:LIMITRPT",
+      "target": "column:CUSTOMERS.NAME",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "LIMITRPT.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:56",
+      "source": "program:NIGHTRUN",
+      "target": "program:RECHECK",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "NIGHTRUN.rpgle",
+        "startLine": 17,
+        "endLine": 17
+      }
+    },
+    {
+      "id": "dep:57",
+      "source": "program:NIGHTRUN",
+      "target": "file:orders.rpgleinc",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "NIGHTRUN.rpgle",
+        "startLine": 8,
+        "endLine": 8
+      }
+    },
+    {
+      "id": "dep:58",
+      "source": "program:ORDENTRY",
+      "target": "procedure:ORDENTRY.DESCRIBE",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "ORDENTRY.rpgle",
+        "startLine": 24,
+        "endLine": 24
+      }
+    },
+    {
+      "id": "dep:59",
+      "source": "program:ORDENTRY",
+      "target": "program:BOOKORDER",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "ORDENTRY.rpgle",
+        "startLine": 22,
+        "endLine": 22
+      }
+    },
+    {
+      "id": "dep:60",
+      "source": "program:ORDENTRY",
+      "target": "file:orders.rpgleinc",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "ORDENTRY.rpgle",
+        "startLine": 7,
+        "endLine": 7
+      }
+    },
+    {
+      "id": "dep:61",
+      "source": "program:RECHECK",
+      "target": "procedure:RECHECK.RELEASEORDER",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 48,
+        "endLine": 48
+      }
+    },
+    {
+      "id": "dep:62",
+      "source": "program:RECHECK",
+      "target": "program:CREDITCHK",
+      "type": "CALLS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 46,
+        "endLine": 46
+      }
+    },
+    {
+      "id": "dep:63",
+      "source": "program:RECHECK",
+      "target": "file:credit.rpgleinc",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 9,
+        "endLine": 9
+      }
+    },
+    {
+      "id": "dep:64",
+      "source": "program:RECHECK",
+      "target": "file:orders.rpgleinc",
+      "type": "INCLUDES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 8,
+        "endLine": 8
+      }
+    },
+    {
+      "id": "dep:65",
+      "source": "program:RECHECK",
+      "target": "column:ORDERS.AMOUNT",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:66",
+      "source": "program:RECHECK",
+      "target": "column:ORDER_HOLDS.CUSTOMER_ID",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:67",
+      "source": "program:RECHECK",
+      "target": "column:ORDER_HOLDS.ORDER_ID",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:68",
+      "source": "program:RECHECK",
+      "target": "table:ORDERS",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:69",
+      "source": "program:RECHECK",
+      "target": "table:ORDER_HOLDS",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:70",
+      "source": "program:RECHECK",
+      "target": "column:ORDERS.ID",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:71",
+      "source": "program:RECHECK",
+      "target": "column:ORDER_HOLDS.HELD_AT",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:72",
+      "source": "program:RECHECK",
+      "target": "column:ORDER_HOLDS.ORDER_ID",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:73",
+      "source": "program:RECHECK",
+      "target": "column:ORDER_HOLDS.REASON",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RECHECK.sqlrpgle",
+        "startLine": 29,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "dep:74",
+      "source": "program:RESERVE",
+      "target": "column:STOCK.AVAILABLE",
+      "type": "READS",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RESERVE.sqlrpgle",
+        "startLine": 18,
+        "endLine": 22
+      }
+    },
+    {
+      "id": "dep:75",
+      "source": "program:RESERVE",
+      "target": "column:STOCK.AVAILABLE",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RESERVE.sqlrpgle",
+        "startLine": 18,
+        "endLine": 22
+      }
+    },
+    {
+      "id": "dep:76",
+      "source": "program:RESERVE",
+      "target": "column:STOCK.SKU",
+      "type": "REFERENCES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RESERVE.sqlrpgle",
+        "startLine": 18,
+        "endLine": 22
+      }
+    },
+    {
+      "id": "dep:77",
+      "source": "program:RESERVE",
+      "target": "column:STOCK.AVAILABLE",
+      "type": "UPDATES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RESERVE.sqlrpgle",
+        "startLine": 18,
+        "endLine": 22
+      }
+    },
+    {
+      "id": "dep:78",
+      "source": "program:RESERVE",
+      "target": "table:STOCK",
+      "type": "UPDATES",
+      "resolution": "EXACT",
+      "allColumns": false,
+      "evidence": {
+        "file": "RESERVE.sqlrpgle",
+        "startLine": 18,
+        "endLine": 22
+      }
+    }
+  ],
+  "diagnostics": [],
+  "impact": null
+}

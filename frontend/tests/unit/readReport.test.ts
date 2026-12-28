@@ -145,6 +145,27 @@ describe('contradictions', () => {
     expect(error.details.join('\n')).toContain(detail);
   });
 
+  test('rejects a path that leads to another entity', () => {
+    const draft = draftOf(IMPACT);
+    const [first, ...others] = draft.impact.items.filter((item: Draft) => item.distance === 1);
+    const second = others.find((item: Draft) => item.path[0] !== first.path[0]);
+    [first.path, second.path] = [second.path, first.path];
+    expect(errorOf(() => read(draft)).details.join()).toContain(`The path to ${first.entityId} ends at `);
+  });
+
+  test('rejects an empty path of an entity that does not own the target', () => {
+    const draft = draftOf(IMPACT);
+    const [item] = draft.impact.items;
+    Object.assign(item, { distance: 0, path: [] });
+    expect(errorOf(() => read(draft)).details).toEqual([`The path to ${item.entityId} is empty.`]);
+  });
+
+  test('rejects equal identifiers of diagnostics', () => {
+    const draft = draftOf(fixture('03-program-calls'));
+    draft.diagnostics[1].id = draft.diagnostics[0].id;
+    expect(errorOf(() => read(draft)).details).toEqual([`The identifier ${draft.diagnostics[0].id} is used twice.`]);
+  });
+
   test('rejects a diagnostic of an unknown file', () => {
     const draft = draftOf(fixture('11-order-demo'));
     draft.diagnostics[0].fileId = 'file:NONE';

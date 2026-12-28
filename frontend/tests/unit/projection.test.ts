@@ -86,6 +86,8 @@ describe('Northstar Parts', () => {
     expect(ownerships).toHaveLength(5 + 22);
     expect(ownerships).toContainEqual({ id: 'owns column:STOCK.AVAILABLE', owner: 'table:STOCK', member: 'column:STOCK.AVAILABLE' });
     expect(project(index, DEFAULT_VIEW).ownerships).toEqual([]);
+    // Without an object for the owner, there is nothing to connect.
+    expect(project(index, { ...view('detailed', false), categories: new Set(['procedure', 'table']) }).ownerships).toEqual([]);
   });
 
   test('chooses dependencies before it groups them', () => {

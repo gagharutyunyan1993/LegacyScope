@@ -14,6 +14,8 @@ describe('search', () => {
     expect(names(demo, 'creditchk')).toEqual(['program:CREDITCHK', 'procedure:CREDITCHK.LOADLIMIT']);
     expect(names(demo, ' LoadLimit ')).toEqual(['procedure:CREDITCHK.LOADLIMIT']);
     expect(names(demo, 'orders')[0]).toBe('table:ORDERS');
+    // The procedure comes before all columns if both have the same rank.
+    expect(names(demo, 'status').slice(0, 2)).toEqual(['column:ORDERS.STATUS', 'procedure:BOOKORDER.SAVESTATUS']);
     expect(names(demo, 'orders.rpg')).toEqual(['file:orders.rpgleinc']);
   });
 
@@ -59,7 +61,7 @@ describe('relations', () => {
 
   test('show recursion once for each kind of entity', () => {
     const index = load(fixture('08-circular-dependencies'));
-    expect(relations(index, 'procedure:REORDER.ORDERPARTS')['Called by']).toEqual(['REORDER 1', 'ORDERPARTS 1']);
+    expect(relations(index, 'procedure:REORDER.ORDERPARTS')).toEqual({ 'Called by': ['REORDER 1', 'ORDERPARTS 1'] });
     expect(relations(index, 'program:REORDER')['Internal calls']).toEqual(['ORDERPARTS 2']);
   });
 

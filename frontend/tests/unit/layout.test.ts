@@ -1,7 +1,8 @@
+import type { ELK as Engine } from 'elkjs/lib/elk-api';
 import ELK from 'elkjs/lib/elk.bundled.js';
 import { expect, test } from 'vitest';
 import { arrange, labelBox, labelOf, overlap, pathThrough, sizeOf } from '../../src/graph/layout';
-import { CATEGORIES, DEFAULT_VIEW, project, type Projection } from '../../src/graph/projection';
+import { CATEGORIES, DEFAULT_VIEW, project, type Connection, type Projection } from '../../src/graph/projection';
 import { DEMO, fixture, load } from './helpers';
 
 const overview = project(load(DEMO), DEFAULT_VIEW);
@@ -42,6 +43,22 @@ test.each<[string, Projection]>([
   const boxes = [...labels, ...projection.objects.map((entity) => ({ ...sizeOf(entity), ...positions.get(entity.id)! }))];
   const overlaps = labels.flatMap((a, i) => boxes.slice(i + 1).filter((b) => overlap(a, b)));
   expect(overlaps).toEqual([]);
+});
+
+test('moves a label away from an arrow, another label and an object', async () => {
+  const [first, second, third] = overview.connections.filter((connection) => labelOf(connection) !== null) as [Connection, Connection, Connection];
+  const line = (id: string, y: number) => ({ id, sources: [], targets: [], sections: [{ id: `${id}s`, startPoint: { x: 0, y }, endPoint: { x: 200, y } }] });
+  const short = { id: third.id, sources: [], targets: [], sections: [{ id: 's', startPoint: { x: 0, y: 100 }, endPoint: { x: 40, y: 100 } }] };
+  const object = overview.objects[0]!;
+  const engine = {
+    layout: () => Promise.resolve({ id: '', children: [{ id: object.id, x: 60, y: 0, width: 20, height: 20 }], edges: [line(first.id, 0), line(second.id, 5), short] }),
+  } as unknown as Engine;
+  const { routes } = await arrange(engine, { ...overview, objects: [object], connections: [first, second, third] });
+  expect(routes.get(first.id)?.label).toEqual({ x: 100, y: 0 });
+  // Not at 100, where the first label is, and not at 70, where the object is.
+  expect(routes.get(second.id)?.label).toEqual({ x: 130, y: 5 });
+  // The label has a width of 30. At 20 and at 14, it would cover the arrow, which begins at 28.
+  expect(routes.get(third.id)?.label).toEqual({ x: 8, y: 100 });
 });
 
 test('is the same for the same projection', async () => {

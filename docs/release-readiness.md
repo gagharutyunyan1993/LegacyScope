@@ -146,7 +146,7 @@ A separate copy was changed to `0.1.0` with the [release procedure](release.md#p
 
 ### Changes after the audit
 
-ISSUE-094 to ISSUE-101 and ISSUE-103 to ISSUE-106 were corrected afterwards. The analyzer, the source code of the explorer, the samples, the libraries and the version are the same. The tables above still show the state of `a8d7fdb`.
+ISSUE-094 to ISSUE-101 and ISSUE-103 to ISSUE-109 were corrected afterwards. The analyzer, the source code of the explorer, the samples, the libraries and the version are the same. The tables above still show the state of `a8d7fdb`.
 
 **Release archives.** The commit `354a589` was checked again, as far as the change concerns it:
 
@@ -340,6 +340,24 @@ Now the files are read with the parser of Go, and the fuzz tool makes the compar
 
 Now the names come only from the source files; see [Fuzzing](continuous-integration.md#fuzzing).
 
+### ISSUE-107: A release accepts incomplete results of the checks
+
+**Corrected.** Priority: medium. The summary of a release only looked for results other than `success`. It did not know which jobs exist, so `browser=success` alone was enough for the whole CI, and so were unknown, repeated and empty names. The workflow has always named all eleven jobs, but a line that is deleted by mistake would not have been noticed.
+
+Now every expected job must be there exactly once. A test compares the list with both workflows.
+
+### ISSUE-108: An example in the changelog is taken for a section
+
+**Corrected.** Priority: medium. The check of the changelog read every line for itself. A section in a block of code or in a comment was therefore accepted, although a reader sees none, and a comment was enough as a description.
+
+Now blocks of code, comments and indented code are recognized. This is no complete parser of Markdown: it knows what a changelog needs.
+
+### ISSUE-109: A build is compared with itself
+
+**Corrected.** Priority: medium. `go run ./tools/release compare` accepted the same directory twice, and reported the same bytes in all files. The workflow has always named two directories, but a mistake there would have made the comparison useless.
+
+Now two paths to one directory are an error, however they are written, and the workflow makes sure that GitHub has given two different numbers to the files of the builds.
+
 ## Open limitations
 
 | Problem | Effect | What users are told | Priority | Blocks 0.1.0 |
@@ -349,6 +367,7 @@ Now the names come only from the source files; see [Fuzzing](continuous-integrat
 | **ISSUE-093:** version in the screenshots | Images show an old version | Nothing | Low | No, a step of the release |
 | **Notices of ELK.js:** a few facts are [not certain](third-party-notices.md#uncertainties) | A notice could name a wrong version or miss a small fragment | [Third-party notices](third-party-notices.md) | Low | No |
 | **ISSUE-102:** the build of the explorer accepts an unknown virtual module as a known tool if its code contains one of the known texts (`frontend/scripts/licenses.ts`) | Code of a new build tool could get into the page without its license. The present build contains no unknown module | Nothing | Low | No, but it must be corrected before the explorer is hosted publicly. Virtual modules must be recognized only by their identifier |
+| Whether two release runs, or two attempts of one run, can mix their files was not tried | A summary could describe files of another attempt. A proof for another archive is refused | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Low | No, but it must be tried with the first rehearsals |
 | The workflows of GitHub have never run | The first run can fail for reasons that no local check shows | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Medium | No, but it should pass before a release |
 | **ISSUE-066:** a copybook with only subfields | Wrong `UNKNOWN_SYMBOL`, and `complete` is `false` although nothing is missing | README, changelog, [MVP scope](mvp-scope.md#known-limitations), [audit](correctness-audit.md#known-defects) | Medium | No, the error is on the safe side |
 | **ISSUE-034:** thousands of different copybooks that lead to the same large tree | Calls are resolved in quadratic time; the result is correct | [MVP scope](mvp-scope.md#planned-for-v020) | Low | No |

@@ -229,7 +229,7 @@ A performance check fails if the time grows much faster than the input. [Testing
 | Start by a tag that begins with `v` | No | Yes |
 | Version | `X.Y.Z` or `X.Y.Z-dev` | Only `X.Y.Z` |
 | Tag | Not checked | Must be `v` and the version, if the run belongs to a tag |
-| Section of the version in the changelog | Not checked | Exactly one, with a date and a text: `## [0.1.0] - 2027-01-15` |
+| Section of the version in the changelog | Not checked | Exactly one, with a date and a description: `## [0.1.0] - 2027-01-15`. Headings in examples and comments do not count, and a comment, an empty line or another heading is no description |
 | All checks and builds | Yes | Yes |
 | Name of the result | `legacyscope-rehearsal-<version>` | `legacyscope-release-<version>` |
 | May be published | **No** | Yes |
@@ -251,9 +251,11 @@ GitHub starts no workflow if more than three tags are pushed at once.
 
 The last job starts only if all others have passed, so **after any failure there is no result**. No job has a condition of its own.
 
-- **One commit.** All jobs use the commit of the run and compare it with the one that they have checked out. The action `checkout` stops if the tag was moved in the meantime. The two other workflows come from the same commit.
-- **No mixed files.** The jobs get files by the number that GitHub gives them, and not by a name. A run cannot get the files of another run, and no run cancels another one.
-- **Nothing left out.** A job that is skipped does not make a workflow fail. The last job therefore gets the result of every single job of both workflows, and accepts only `success`. Whoever adds a job to `ci.yml` or `extended.yml` must add it to `results` at the top of the file.
+- **One commit.** The action `checkout` gets the commit of the run in every job, and stops if the tag was moved in the meantime. The jobs of `release.yml` itself also compare what they have checked out with `GITHUB_SHA`. The jobs of `ci.yml` and `extended.yml` have no such step; GitHub takes both files from the commit of the run.
+- **Two builds.** The files of the builds are handed on by the numbers that GitHub gives them, and not by a name. Before they are loaded, `go run ./tools/release builds` makes sure that there are two different numbers, and `compare` refuses two paths to the same directory. So a mistake in the workflow cannot compare one build with itself.
+- **Proofs of the platforms** are loaded by the pattern `proof-*`. Without other settings, `download-artifact` looks only at the current run. A proof names the SHA-256 of its archive, so one for other files is refused.
+- **Separate runs.** No run cancels another one. A new start has a new `run_id`. "Re-run" keeps the `run_id` and has a new `run_attempt`, so files of the attempt before can still be there. How this works together can only be seen [at GitHub](#what-was-checked-and-what-was-not).
+- **Nothing left out.** A job that is skipped does not make a workflow fail. The last job therefore gets the result of every single job of both workflows. The tool knows the names of all eleven: each must be there exactly once with `success`, and no other name is accepted. Whoever adds a job to `ci.yml` or `extended.yml` must add it to `results` at the top of the file and to the list in `backend/tools/release/verify.go`; `TestJobsOfWorkflows` in the default suite fails otherwise.
 
 ### Starting the programs
 
@@ -290,6 +292,7 @@ The other names belong to [`extended.yml`](#results-of-a-run) and [`ci.yml`](#af
 |---|---|
 | Check the version, the tag and the changelog | The message names all problems. See [Preparing a version](release.md#preparing-a-version). The workflow never changes a version, a document or a report |
 | Check the stored reports of the explorer | They were forgotten, see [Reports of the explorer](release.md#reports-of-the-explorer) |
+| Check that there are two builds | A mistake in the workflow: both numbers are the same, or one is missing |
 | Compare | Load `build-Linux` and `build-Windows` and compare their content. Do not publish either of them: find the reason |
 | Start the program | A real error on this platform, or a difference of the system. The output names the command |
 | Check all results | The message names the job, the platform or the file |
@@ -303,7 +306,7 @@ In `backend/`, after `go run ./tools/release`:
 ```bash
 go run ./tools/release check -mode Rehearsal
 go run ./tools/release check -mode "Release candidate" -tag v0.1.0
-go run ./tools/release compare ../dist /path/to/another/dist
+go run ./tools/release compare ../dist /path/to/another/dist      # two builds, not one directory twice
 LEGACYSCOPE_NATIVE=linux/amd64 LEGACYSCOPE_DIST=/absolute/path/to/dist \
   go test -tags=integration -count=1 -v -run '^TestNativeArtifact$' ./tools/release
 ```
@@ -394,6 +397,7 @@ And for `release.yml`:
   | The program names another version; the program writes another report. Both with the right checksums | Start |
   | A job of CI or of Extended CI fails; a program cannot be started (modelled) | No result, because the last job is skipped |
   | A job of Extended CI is skipped (modelled) | Keep the release |
+  | The workflow gives the number of one build twice | Compare the builds, before anything is loaded |
 
 Only the first run can show:
 
@@ -401,6 +405,7 @@ Only the first run can show:
 - the behavior of Ubuntu 24.04 and Windows Server 2025;
 - whether the program works on macOS and on arm64. It was **never started** there;
 - how files are handed on between jobs, the results of the called workflows, and a start by a tag;
+- **that runs do not mix their files:** two starts by hand, one after the other and at the same time, and "Re-run failed jobs" and "Re-run all jobs" of one run. Compare the summaries and the lists of files;
 - **links on Windows.** The runner has the right to create symbolic links, and the computer of the development has not. About 20 tests that were always skipped on Windows will run there for the first time. A failure would be a finding, not a defect of the workflow;
 - the real duration. The limits of the jobs are several times the local times;
 - whether the speed of the computers of GitHub is even enough for the [performance checks](#an-unstable-measurement).

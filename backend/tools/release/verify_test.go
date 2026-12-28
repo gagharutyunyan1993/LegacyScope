@@ -318,6 +318,72 @@ func TestCompare(t *testing.T) {
 	}
 }
 
+// TestCompareWithItself makes sure that one build is never taken for two.
+func TestCompareWithItself(t *testing.T) {
+	r, first, second := builds(t)
+	const same = "are the same directory"
+	parent, name := filepath.Split(first)
+	t.Chdir(parent)
+	paths := map[string]string{
+		"the same path":         first,
+		"with dots":             parent + "windows" + string(filepath.Separator) + ".." + string(filepath.Separator) + name,
+		"with a separator":      first + string(filepath.Separator),
+		"with a dot at the end": first + string(filepath.Separator) + ".",
+		"relative":              name,
+	}
+	if other := filepath.Join(parent, strings.ToUpper(name)); isSame(first, other) {
+		paths["in capital letters"] = other
+	}
+	for name, path := range paths {
+		for _, pair := range [][2]string{{first, path}, {path, first}} {
+			files, err := r.compare(pair[0], pair[1])
+			if files != nil || err == nil || !strings.Contains(err.Error(), same) {
+				t.Errorf("%s: got %x, %v", name, files, err)
+			}
+		}
+	}
+
+	// A copy in another directory is a second build, also with the same times.
+	if files, err := r.compare(first, second); err != nil || len(files) != 7 {
+		t.Errorf("got %x, %v", files, err)
+	}
+	if err := errors.Join(os.RemoveAll(second), os.CopyFS(second, os.DirFS(first))); err != nil {
+		t.Fatal(err)
+	}
+	if files, err := r.compare(first, second); err != nil || len(files) != 7 {
+		t.Errorf("copy: got %x, %v", files, err)
+	}
+
+	other, in := runs(t, rehearsal)
+	in.second = in.first
+	if text, err := other.summary(in); text != "" || err == nil || !strings.Contains(err.Error(), same) {
+		t.Errorf("summary: got %q, %v", text, err)
+	}
+
+	link := filepath.Join(parent, "link")
+	if err := os.Symlink(first, link); err != nil {
+		t.Skipf("no links: %v", err)
+	}
+	for path, want := range map[string]string{link: "it is not a directory", filepath.Join(link, "..", name): same} {
+		if files, err := r.compare(first, path); files != nil || err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %x, %v", path, files, err)
+		}
+	}
+	inside := filepath.Join(parent, "parent link")
+	if err := os.Symlink(parent, inside); err != nil {
+		t.Fatal(err)
+	}
+	if files, err := r.compare(first, filepath.Join(inside, name)); files != nil || err == nil || !strings.Contains(err.Error(), same) {
+		t.Errorf("link in the path: got %x, %v", files, err)
+	}
+}
+
+func isSame(a, b string) bool {
+	first, err := os.Stat(a)
+	second, secondErr := os.Stat(b)
+	return err == nil && secondErr == nil && os.SameFile(first, second)
+}
+
 // The jobs of both workflows. They are written out here, so that a job cannot
 // disappear from the tool without a failing test.
 var (
@@ -549,6 +615,16 @@ func TestCommands(t *testing.T) {
 	}
 	expect("version=0.1.0\nname=legacyscope-release-0.1.0\n", "check", "-mode", candidate, "-tag", "v0.1.0")
 	expect("version=0.1.0\nname=legacyscope-rehearsal-0.1.0\n", "check", "-mode", rehearsal, "-tag", "")
+	expect("Two builds: 101 and 102\n", "builds", "101", "102")
+	expect("Two builds: 9 and 12345678901234567890123\n", "builds", "9", "12345678901234567890123")
+	for _, ids := range [][]string{
+		{"101", "101"}, {"", "102"}, {"101", ""}, {"", ""}, {"101", " 102"}, {"101", "0102"}, {"0", "102"}, {"101", "+102"}, {"101", "-102"},
+		{"101", "1e2"}, {"101", "102,103"}, {"101", "build-Windows"}, {"101", "102\n"}, {"101", "١٠٢"}, {"101"}, {"101", "102", "103"}, {},
+	} {
+		if got, err := call(append([]string{"builds"}, ids...)...); err == nil || got != "" || !strings.HasPrefix(err.Error(), "builds: ") {
+			t.Errorf("builds %q: got %q, %v", ids, got, err)
+		}
+	}
 	files := readTree(t, in.first)
 	expect(files["checksums.txt"]+"The same bytes in all 7 files\n", "compare", in.first, in.second)
 	summary, err := r.summary(in)

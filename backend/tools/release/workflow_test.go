@@ -49,3 +49,18 @@ func TestJobsOfWorkflows(t *testing.T) {
 		}
 	}
 }
+
+// TestBuildsOfWorkflow makes sure that release.yml loads each build once.
+func TestBuildsOfWorkflow(t *testing.T) {
+	_, jobs := readWorkflow(t, "release.yml")
+	want := []string{"${{ needs.build-linux.outputs.files }}", "${{ needs.build-windows.outputs.files }}"}
+	for _, key := range []string{"artifact-ids", "LINUX|WINDOWS"} {
+		if got := matches(`^ +(?:`+key+`): (.*)$`, jobs); !slices.Equal(got, want) {
+			t.Errorf("%s: got %q instead of %q", key, got, want)
+		}
+	}
+	first := strings.Index(jobs, "artifact-ids:")
+	if check := strings.Index(jobs, "tools/release builds"); check < 0 || check > first {
+		t.Error("the numbers are not checked before the files are loaded")
+	}
+}

@@ -8,6 +8,7 @@
 // The workflow release.yml also uses these commands, which only read:
 //
 //	go run ./tools/release check -mode "Release candidate" -tag v0.1.0
+//	go run ./tools/release builds <number> <number>
 //	go run ./tools/release compare <directory> <directory>
 //	go run ./tools/release summary ...
 package main

@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -31,7 +32,7 @@ func (r release) command(args []string, out io.Writer) error {
 	case "check", "summary":
 		flags.StringVar(&in.mode, "mode", "", "")
 		flags.StringVar(&in.tag, "tag", "", "")
-	case "compare":
+	case "builds", "compare":
 	default:
 		return fmt.Errorf("unknown command %q", name)
 	}
@@ -54,6 +55,13 @@ func (r release) command(args []string, out io.Writer) error {
 			return err
 		}
 		_, err = fmt.Fprintf(out, "version=%s\nname=%s\n", r.version, artifact)
+		return err
+	}
+	if name == "builds" {
+		if err := checkBuilds(flags.Args()); err != nil {
+			return fmt.Errorf("builds: %w", err)
+		}
+		_, err := fmt.Fprintf(out, "Two builds: %s and %s\n", flags.Arg(0), flags.Arg(1))
 		return err
 	}
 	if flags.NArg() != 2 {
@@ -113,9 +121,32 @@ func checkVersion(version, mode, tag, changelog string) (string, error) {
 	return "legacyscope-release-" + version, nil
 }
 
-// compare makes sure that two directories contain the same complete release,
-// byte for byte.
+var artifactID = regexp.MustCompile(`^[1-9][0-9]*$`)
+
+// checkBuilds makes sure that GitHub has given two different numbers to the
+// files of the two builds. Otherwise the workflow would load the files of one
+// build twice, and compare them with themselves.
+func checkBuilds(ids []string) error {
+	if len(ids) != 2 {
+		return fmt.Errorf("the numbers of two artifacts are necessary, got %d", len(ids))
+	}
+	for _, id := range ids {
+		if !artifactID.MatchString(id) {
+			return fmt.Errorf("%q is not the number of an artifact", id)
+		}
+	}
+	if ids[0] == ids[1] {
+		return fmt.Errorf("both builds have the number %s", ids[0])
+	}
+	return nil
+}
+
+// compare makes sure that two different directories contain the same complete
+// release, byte for byte.
 func (r release) compare(first, second string) (bundle, error) {
+	if err := checkDifferent(first, second); err != nil {
+		return nil, err
+	}
 	var problems []error
 	var files bundle
 	for _, dir := range []string{first, second} {
@@ -148,6 +179,29 @@ func (r release) compare(first, second string) (bundle, error) {
 		return nil, err
 	}
 	return files, nil
+}
+
+// checkDifferent makes sure that two paths do not lead to the same directory,
+// however they are written. A missing directory is not its concern.
+func checkDifferent(first, second string) error {
+	var infos []fs.FileInfo
+	for _, dir := range []string{first, second} {
+		info, err := os.Lstat(dir) // inspect accepts no link
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err == nil && !os.SameFile(info, info) {
+			err = fmt.Errorf("cannot identify %s", dir) // SameFile hides its errors
+		}
+		if err != nil {
+			return err
+		}
+		infos = append(infos, info)
+	}
+	if os.SameFile(infos[0], infos[1]) {
+		return fmt.Errorf("%s and %s are the same directory, and not two builds", first, second)
+	}
+	return nil
 }
 
 // proof is written by TestNativeArtifact after it has started a program and

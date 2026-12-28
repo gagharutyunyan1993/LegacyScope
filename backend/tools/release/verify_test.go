@@ -66,6 +66,84 @@ func TestCheckVersion(t *testing.T) {
 	}
 }
 
+// TestSectionOfChangelog uses the version 0.1.0. Only headings that a reader
+// sees are sections, and only a text that a reader sees is a description.
+func TestSectionOfChangelog(t *testing.T) {
+	const section = "## [0.1.0] - 2027-01-15\n\nNews.\n"
+	const before = "# Changelog\n\n## [Unreleased]\n\n"
+	const missing, empty, repeated = "no section", "is empty", "2 sections"
+	for name, test := range map[string]struct{ changelog, problem string }{
+		"section":                    {before + section, ""},
+		"no line after the text":     {before + strings.TrimSpace(section), ""},
+		"up to three spaces":         {before + "   " + section, ""},
+		"text and an example":        {before + section + "\n```bash\nlegacyscope --version\n```\n", ""},
+		"text after an example":      {before + "## [0.1.0] - 2027-01-15\n```\n## [0.0.9]\n```\nNews\n", ""},
+		"example of the section":     {before + section + "\n```markdown\n" + section + "```\n", ""},
+		"example before the section": {before + "~~~\n" + section + "~~~\n" + section, ""},
+		"comment before the section": {before + "<!--\n" + section + "-->\n" + section, ""},
+		"comment in the text":        {before + "## [0.1.0] - 2027-01-15\nNews <!-- hidden --> and more\n", ""},
+		"text after a comment":       {before + "## [0.1.0] - 2027-01-15\n<!-- one --><!-- two --> News\n", ""},
+		"comment in code":            {before + "The text `<!--` begins a comment.\n" + section, ""},
+		"comment in an example":      {before + "```html\n<!--\n```\n" + section, ""},
+		"fence in a comment":         {before + "<!--\n```\n-->\n" + section, ""},
+		"short comment":              {before + "<!-->\n" + section, ""},
+		"other short comment":        {before + "<!--->\n" + section, ""},
+		"comment in indented code":   {before + "    <!--\n" + section, ""},
+		"code in a line":             {before + "```not a block```\n" + section, ""},
+		"example in a list":          {before + "- One\n\n  ```\n  ## [0.1.0]\n  ```\n\n" + section, ""},
+
+		"in backquotes":                {before + "```markdown\n" + section + "```\n", missing},
+		"in backquotes, indented":      {before + "  ```\n" + section + "   ```\n", missing},
+		"in tildes":                    {before + "~~~\n" + section + "~~~\n", missing},
+		"in tildes with backquotes":    {before + "~~~ a`b\n```\n" + section + "```\n~~~\n", missing},
+		"in tildes with a name":        {before + "~~~ a`b\n" + section + "~~~\n", missing},
+		"in a comment after a heading": {before + "## Later <!--\n" + section + "-->\n", missing},
+		"in backquotes with tildes":    {before + "```\n~~~\n" + section + "```\n", missing},
+		"in a longer fence":            {before + "`````\n```\n" + section + "```\n`````\n", missing},
+		"fence with a text at its end": {before + "```\n``` not the end\n" + section + "```\n", missing},
+		"fence with an indented end":   {before + "```\n    ```\n" + section + "```\n", missing},
+		"fence without an end":         {before + "```\n" + section, missing},
+		"in a comment":                 {before + "<!-- ## [0.1.0] - 2027-01-15 -->\nNews\n", missing},
+		"in a comment of many lines":   {before + "<!--\n" + section + "-->\n", missing},
+		"in a comment after a text":    {before + "Later: <!--\n" + section + "-->\n", missing},
+		"in a comment without an end":  {before + "<!--\n" + section, missing},
+		"in the second comment":        {before + "<!-- a --> <!--\n" + section + "-->\n", missing},
+		"behind a comment":             {before + "<!-- a --> " + section, missing},
+		"behind the end of a comment":  {before + "<!--\na --> " + section, missing},
+		"four spaces":                  {before + "    ## [0.1.0] - 2027-01-15\n    News\n", missing},
+		"tab":                          {before + "\t## [0.1.0] - 2027-01-15\n\tNews\n", missing},
+		"space and tab":                {before + "  \t## [0.1.0] - 2027-01-15\nNews\n", missing},
+		"quotation":                    {before + "> ## [0.1.0] - 2027-01-15\nNews\n", missing},
+		"other levels":                 {before + "# [0.1.0] - 2027-01-15\nNews\n### [0.1.0] - 2027-01-15\nNews\n", missing},
+		"no space":                     {before + "##[0.1.0] - 2027-01-15\nNews\n", missing},
+
+		"only a comment":            {before + "## [0.1.0] - 2027-01-15\n<!-- News -->\n", empty},
+		"only a long comment":       {before + "## [0.1.0] - 2027-01-15\n<!--\nNews\n\n-->\n", empty},
+		"only empty lines":          {before + "## [0.1.0] - 2027-01-15\n\n  \n\t\n", empty},
+		"only headings":             {before + "## [0.1.0] - 2027-01-15\n\n### Added\n\n### Fixed\n", empty},
+		"only an empty example":     {before + "## [0.1.0] - 2027-01-15\n```\n\n```\n", empty},
+		"text belongs to the next":  {before + "## [0.1.0] - 2027-01-15\n## [0.0.9] - 2027-01-01\nNews\n", empty},
+		"text belongs to a chapter": {before + "## [0.1.0] - 2027-01-15\n# Older versions\nNews\n", empty},
+
+		"two sections":              {before + section + section, repeated},
+		"second one is indented":    {before + section + "  " + section, repeated},
+		"second one after examples": {before + section + "```\n" + section + "```\n" + section, repeated},
+		"comment behind the date":   {before + "## [0.1.0] - 2027-01-15 <!-- planned -->\nNews\n", "no valid date"},
+	} {
+		for _, newline := range []string{"\n", "\r\n"} {
+			var problems []string
+			if test.problem != "" {
+				problems = []string{test.problem}
+			}
+			if _, err := checkVersion("0.1.0", candidate, "v0.1.0", strings.ReplaceAll(test.changelog, "\n", newline)); (err != nil) != (problems != nil) {
+				t.Errorf("%s, %q: got %v", name, newline, err)
+			} else {
+				checkProblems(t, err, problems)
+			}
+		}
+	}
+}
+
 func checkProblems(t *testing.T, err error, want []string) {
 	t.Helper()
 	if err == nil && want != nil || err != nil && want == nil {

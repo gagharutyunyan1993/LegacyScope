@@ -12,7 +12,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 )
 
 // The modes of the workflow, with the names that a person selects there.
@@ -112,39 +111,6 @@ func checkVersion(version, mode, tag, changelog string) (string, error) {
 		return "", err
 	}
 	return "legacyscope-release-" + version, nil
-}
-
-// checkChangelog makes sure that the changelog has exactly one section for the
-// version, with a date and a text.
-func checkChangelog(version, changelog string) error {
-	heading := "## [" + version + "]"
-	found, date, text := 0, "", ""
-	isInside := false
-	for line := range strings.Lines(changelog) {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "## ") {
-			var rest string
-			if rest, isInside = strings.CutPrefix(line, heading); isInside {
-				found++
-				date = rest
-			}
-		} else if isInside {
-			text += line
-		}
-	}
-	day, hasDay := strings.CutPrefix(date, " - ")
-	_, err := time.Parse(time.DateOnly, day)
-	switch {
-	case found == 0:
-		return fmt.Errorf("CHANGELOG.md has no section %q", heading+" - YYYY-MM-DD")
-	case found > 1:
-		return fmt.Errorf("CHANGELOG.md has %d sections %q", found, heading)
-	case !hasDay || err != nil:
-		return fmt.Errorf("the section %q in CHANGELOG.md has no valid date: %q", heading, date)
-	case text == "":
-		return fmt.Errorf("the section %q in CHANGELOG.md is empty", heading)
-	}
-	return nil
 }
 
 // compare makes sure that two directories contain the same complete release,

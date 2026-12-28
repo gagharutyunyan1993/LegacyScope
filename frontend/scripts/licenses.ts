@@ -50,6 +50,7 @@ export function noticeOf(item: Package): string {
   };
   if (text === '' && name === COMPILER_RUNTIME.name) {
     requireVersion(COMPILER_RUNTIME.version);
+    if (!/^MIT License\n\nCopyright \(c\) Meta Platforms, Inc\. and affiliates\.\n\nPermission [^]* OTHER DEALINGS IN THE\nSOFTWARE\.$/.test(COMPILER_RUNTIME.text)) throw new Error('scripts/licenses/react.txt is not the license of React');
     return `${COMPILER_RUNTIME.origin}\n\n${COMPILER_RUNTIME.text}`;
   }
   if (text === '') throw new Error(`${name} ${version}: the package contains no license file, see "Licenses of the libraries" in the README`);

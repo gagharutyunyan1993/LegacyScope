@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { build } from 'vite';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { checkNotices, licenseNotices, readPackage, type Package } from '../../scripts/licenses';
 
 const frontend = fileURLToPath(new URL('../..', import.meta.url));
@@ -181,6 +181,22 @@ describe('the build', () => {
 
   test('fails if there is no licenses.md at all', async () => {
     await expect(buildWith([other], false)).rejects.toThrow('Vite has not created licenses.md');
+  });
+
+  test.each<[problem: string, change: (text: string) => string]>([
+    ['empty', () => ''],
+    ['without the copyright notice', (text) => text.replace(/Copyright .*\n/, '')],
+    ['incomplete', (text) => text.slice(0, -20)],
+    ['another license', () => installed('zod').text],
+  ])('fails if the stored license of React is %s', async (_, change) => {
+    vi.resetModules();
+    vi.doMock('node:fs', async (original) => ({
+      ...(await original<typeof import('node:fs')>()),
+      readFileSync: (path: string | URL) => (String(path).endsWith('/react.txt') ? change(readFileSync(path, 'utf8')) : readFileSync(path, 'utf8')),
+    }));
+    const { noticeOf } = await import('../../scripts/licenses');
+    vi.doUnmock('node:fs');
+    expect(() => noticeOf(installed('react-compiler-runtime'))).toThrow('scripts/licenses/react.txt is not the license of React');
   });
 
   test('uses the license of the package as soon as it contains one', async () => {

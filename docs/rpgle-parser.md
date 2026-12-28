@@ -219,6 +219,24 @@ These are not candidates:
 
 In other places such words are ordinary names: `callp open(a);` calls `OPEN`, and `x = date(y);` calls `DATE`.
 
+### Indirect calls
+
+Some constructs pass a procedure or a program on, so that something else can call it. They prove no call, so they create no reference. But a call can be missing in the result, so the statement gets `UNSUPPORTED_SYNTAX`:
+
+| Construct | What it passes on |
+|---|---|
+| [`%paddr`](https://www.ibm.com/docs/en/i/7.5.0?topic=functions-paddr-get-procedure-address), also in `inz` and in constants | The address of a procedure |
+| [`%handler`](https://www.ibm.com/docs/en/i/7.5.0?topic=functions-handler-handlingprocedure-communicationarea) of `xml-sax`, `xml-into` and `data-into` | A procedure that is called for the parts of the document |
+| [`%parser`](https://www.ibm.com/docs/en/i/7.5.0?topic=functions-parser-parser-options) of `data-into` | A program or procedure that reads the document |
+| [`%gen`](https://www.ibm.com/docs/en/i/7.6.0?topic=functions-gen-generator-options) of `data-gen` | A program or procedure that writes the document |
+| [`handler`](https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/fkwhandler.htm) of a `dcl-f` for `WORKSTN` or `PRINTER` | A program or procedure that carries out the operations on the file |
+
+- There is one such diagnostic for each statement, however many targets it has. Its location is the whole statement.
+- Everything else in the statement is kept: `sortRows(%paddr(compare));` is still a candidate for a call of `SORTROWS`, and `dcl-s ptr pointer(*proc) inz(%paddr(compare));` still declares `PTR`.
+- A `DISK` file with a `handler` only gets its usual `UNSUPPORTED_NATIVE_IO`, which already says that something can be missing.
+- Damaged statements only get their `SYNTAX_ERROR`. What is inside a data structure that is [nested too deep](#scopes) gets no diagnostic of its own.
+- Only the built-in functions and the keyword count, not the same words in names, literals, comments or SQL. `handler();` is an ordinary candidate for a call.
+
 ### Includes
 
 `/copy` and `/include` create a reference of the type `INCLUDES` with the target kind `FILE`, in both source formats and also inside other declarations. The name is the argument as written, without quotes. `pathPatterns` says which files it can mean, in order of preference. For a directive in `src/orders/ORDER.rpgle`:
@@ -269,7 +287,7 @@ Other references in a procedure with an unreadable name are left out, because th
 | `dcl-f DATA disk(80);` | `DATA` |
 | `dcl-f IMPORT disk(120) extfile(importFile);` | Symbol `IMPORTFILE` |
 
-Every `DISK` declaration gets one `UNSUPPORTED_NATIVE_IO`. Files on `WORKSTN` and `PRINTER` devices create neither references nor diagnostics. `SEQ`, `SPECIAL`, `likefile` and `template` get `UNSUPPORTED_SYNTAX`.
+Every `DISK` declaration gets one `UNSUPPORTED_NATIVE_IO`. Files on `WORKSTN` and `PRINTER` devices create no references, and a diagnostic only with a [`handler`](#indirect-calls). `SEQ`, `SPECIAL`, `likefile` and `template` get `UNSUPPORTED_SYNTAX`.
 
 **External data structures.** `dcl-ds row extname('SALES/CUSTOMERS');` refers to the table that describes the structure. The owner is the enclosing procedure or the program, never the structure. The structure itself is given separately, as the [declaration](data-model.md#intermediate-representation) of the reference, so that the resolver can ignore the references of duplicates.
 
@@ -419,7 +437,7 @@ The first operand can always stand on the next line. An assignment to an indicat
   - the operation code `in` after an expression
   - statements on the same line, except as described under [damaged declarations](#damaged-declarations)
 - **Calls without parentheses.** [Free-form calls need them](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/zzcallp.htm), so `callp process;` is not found.
-- **Procedures that are passed on.** `%paddr(process)` and `%handler(process : area)` are not calls, so they create no reference. The same applies to `handler` and `pgmname` of `dcl-f`.
+- **Procedures that are passed on.** Which procedure or program an [indirect call](#indirect-calls) reaches is not analyzed, even if its name is a literal. One `%paddr` anywhere in the project is enough for `complete: false`. `pgmname` of a `SPECIAL` file is covered by the `UNSUPPORTED_SYNTAX` of the file.
 - **Conditional branches with their own blocks.** If two branches both contain a `dcl-proc` or `dcl-pr` that is closed after `/endif`, the first one gets a `SYNTAX_ERROR` although the code is valid.
 - **Missing `end-ds` of a qualified structure.** A `dcl-ds` after it is taken as nested, so its scope contains the name of the open structure, up to the next statement that ends both.
 - **Keywords are not checked further.** Combinations that a compiler rejects, and invalid parameters, are accepted.

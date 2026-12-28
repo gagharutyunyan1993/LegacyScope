@@ -289,12 +289,13 @@ LegacyScope looks for such a cause inside the error, from the outside to the ins
 | Circular includes | All, as usual | `CIRCULAR_INCLUDE` |
 | Unknown program | To an external program | `UNKNOWN_PROGRAM` |
 | Dynamic call | None | `DYNAMIC_CALL` |
+| [Procedure or program that is passed on](rpgle-parser.md#indirect-calls), such as `%paddr(process)` | All others of the statement | `UNSUPPORTED_SYNTAX` |
 | Constant that contains no valid name | None | `UNSUPPORTED_SYNTAX` |
 | Ambiguous reference | One for each candidate | `AMBIGUOUS_REFERENCE` |
 
 ### Unsupported syntax
 
-The parser skips the statement up to its closing semicolon and continues. The file is marked `PARTIAL`. A statement is never skipped without a diagnostic.
+The parser skips the statement up to its closing semicolon and continues. A statement with an [indirect call](rpgle-parser.md#indirect-calls) is not skipped: it gets the diagnostic, and the rest of it is analyzed. The file is marked `PARTIAL`. A statement is never skipped without a diagnostic.
 
 ### Native files
 
@@ -317,7 +318,7 @@ All these dependencies have `allColumns: true` as a conservative assumption: the
 
 `READ`, `CHAIN`, `WRITE`, `UPDATE` and other record operations are not analyzed. Every `DISK` declaration therefore also gets `UNSUPPORTED_NATIVE_IO`, which covers all operations on that file. The operations themselves get no diagnostic.
 
-Files on the `WORKSTN` and `PRINTER` devices are not tables. They create neither a dependency nor a diagnostic. Declarations with `SEQ`, `SPECIAL`, `likefile` or `template` get `UNSUPPORTED_SYNTAX`.
+Files on the `WORKSTN` and `PRINTER` devices are not tables. They create no dependency, and a diagnostic only with a [`handler`](rpgle-parser.md#indirect-calls). Declarations with `SEQ`, `SPECIAL`, `likefile` or `template` get `UNSUPPORTED_SYNTAX`.
 
 ### Included files that cannot be parsed
 

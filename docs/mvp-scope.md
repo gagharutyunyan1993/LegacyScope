@@ -37,12 +37,12 @@ Also in scope:
 | Declarations | `dcl-s`, `dcl-c`, `dcl-ds` with subfields, also `PSDS` and `INFDS` with [predefined subfields](rpgle-parser.md#declarations), `dcl-pi`, `dcl-pr`, `dcl-proc` | |
 | External data structures | `extname`, and `ext` with the name of the structure | `ext` without `extname` and without a name |
 | Native files | `dcl-f` for `DISK` files, with `extfile` and `extdesc` | Record operations (`READ`, `CHAIN`, `WRITE`, `UPDATE` and others), run-time file names, `SEQ`, `SPECIAL`, `likefile`, `template` |
-| Calls | `callp` and calls by name, to programs (`extpgm`) and procedures (`extproc`, local or exported) | Calls through a variable or procedure pointer |
+| Calls | `callp` and calls by name, to programs (`extpgm`) and procedures (`extproc`, local or exported) | Calls through a variable or procedure pointer; [indirect calls](rpgle-parser.md#indirect-calls) with `%paddr`, `%handler`, `%parser`, `%gen` or the `handler` of a file |
 | Includes | `/copy`, `/include`, `EXEC SQL INCLUDE` | Evaluation of `/if`, `/define` and similar directives |
 | SQL statements | `SELECT INTO`, `DECLARE CURSOR` for a `SELECT`, `INSERT`, `UPDATE`, `DELETE` | Dynamic SQL, `MERGE`, `CALL`, DDL |
 | SQL structure | One table, or joins with `ON` | Subqueries, common table expressions, `UNION` |
 
-SQL statements that access no table by name, such as `OPEN`, `FETCH`, `CLOSE`, `EXECUTE` and `COMMIT`, are accepted and ignored. A cursor's table access is recorded at its `DECLARE`. Files on the `WORKSTN` and `PRINTER` devices are accepted and ignored, because they are not tables.
+SQL statements that access no table by name, such as `OPEN`, `FETCH`, `CLOSE`, `EXECUTE` and `COMMIT`, are accepted and ignored. A cursor's table access is recorded at its `DECLARE`. Files on the `WORKSTN` and `PRINTER` devices are accepted and ignored, because they are not tables, unless they have a `handler`.
 
 Unsupported constructs always produce a diagnostic. They are never ignored silently. Record operations are covered by the diagnostic of the file declaration.
 

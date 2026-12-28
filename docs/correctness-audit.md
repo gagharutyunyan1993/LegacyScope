@@ -1,6 +1,6 @@
 # Correctness Audit
 
-This audit measures how well LegacyScope 0.1.0-dev understands RPGLE: how many dependencies it finds, misses and invents, and whether it says so when something is missing. It consists of 181 small projects in `backend/tests/correctness/testdata/`. Their expected results were worked out from the documentation of IBM and the contracts of this repository, never from the output of LegacyScope.
+This audit measures how well LegacyScope 0.1.0-dev understands RPGLE: how many dependencies it finds, misses and invents, and whether it says so when something is missing. It consists of 182 small projects in `backend/tests/correctness/testdata/`. Their expected results were worked out from the documentation of IBM and the contracts of this repository, never from the output of LegacyScope.
 
 The numbers describe these scenarios. They are not an estimate for any real code: the scenarios were written by the authors of LegacyScope, and none of them was [compiled on IBM i](#limitations).
 
@@ -12,21 +12,23 @@ The numbers describe these scenarios. They are not an estimate for any real code
 | How many dependencies are invented? | None |
 | How many ambiguous references are called `EXACT`? | None |
 | When is a dependency lost without a diagnostic? | Never |
-| When does `complete: true` promise too much? | In 3 impact results: a procedure or a program is passed on and called by someone else ([ISSUE-064](#issue-064-procedures-that-are-passed-on-get-no-diagnostic), [ISSUE-065](#issue-065-programs-in-handler-and-parser-get-no-diagnostic)) |
-| How correct is the impact of a change? | All 380 affected entities are found and none is added; `complete` is right in 251 of 255 results, wrongly `true` in 3 and wrongly `false` in 1 ([ISSUE-066](#issue-066-subfields-in-a-copybook-are-taken-for-calls)) |
+| When does `complete: true` promise too much? | Never |
+| How correct is the impact of a change? | All 380 affected entities are found and none is added; `complete` is right in 255 of 256 results and wrongly `false` in 1 ([ISSUE-066](#issue-066-subfields-in-a-copybook-are-taken-for-calls)) |
 
-A recall of 100 % means that the scenarios find no more missing dependencies, not that there are none.
+A recall of 100 % means that the scenarios find no more missing dependencies, not that there are none. The same applies to `complete`: ISSUE-070 was a wrong `true` that no scenario showed.
 
-5 of the 181 scenarios show [three defects](#known-defects) that are not corrected yet. ISSUE-064 and ISSUE-065 are to be corrected before the release. Two others are [corrected](#corrected-defects):
+1 of the 182 scenarios shows [a defect](#known-defects) that is not corrected yet: ISSUE-066, which is planned for after the first release. Five others are [corrected](#corrected-defects):
 
-| | First audit | After ISSUE-062 and ISSUE-063 |
-|---|---:|---:|
-| Scenarios without differences | 173 | 176 |
-| Dependencies: TP / FP / FN | 946 / 0 / 1 | 947 / 0 / 0 |
-| Recall | 99.89 % | 100.00 % |
-| Silent misses | 1 | 0 |
-| Impact items: TP / FP / FN | 379 / 0 / 1 | 380 / 0 / 0 |
-| `complete`: right / wrong `true` / wrong `false` / no result | 249 / 3 / 2 / 1 | 251 / 3 / 1 / 0 |
+| | First audit | After ISSUE-062 and ISSUE-063 | After ISSUE-064, ISSUE-065 and ISSUE-070 |
+|---|---:|---:|---:|
+| Scenarios | 181 | 181 | 182 |
+| Scenarios without differences | 173 | 176 | 181 |
+| Dependencies: TP / FP / FN | 946 / 0 / 1 | 947 / 0 / 0 | 947 / 0 / 0 |
+| Recall | 99.89 % | 100.00 % | 100.00 % |
+| Silent misses | 1 | 0 | 0 |
+| Missing diagnostics for code that is not supported | 4 | 4 | 0 |
+| Impact items: TP / FP / FN | 379 / 0 / 1 | 380 / 0 / 0 | 380 / 0 / 0 |
+| `complete`: right / wrong `true` / wrong `false` / no result | 249 / 3 / 2 / 1 | 251 / 3 / 1 / 0 | 255 / 0 / 1 / 0 |
 
 ## Metrics
 
@@ -134,7 +136,7 @@ Each scenario says how sure it is that its code is valid:
 | Status | Scenarios | Meaning |
 |---|---:|---|
 | `COMPILER_VERIFIED` | 0 | Compiled on IBM i |
-| `DOCUMENTATION_VERIFIED` | 107 | The important construct is described on the linked page of IBM |
+| `DOCUMENTATION_VERIFIED` | 108 | The important construct is described on the linked page of IBM |
 | `SYNTHETIC` | 55 | Written for a rule of LegacyScope, or without a page that settles every detail |
 | `INTENTIONALLY_INVALID` | 19 | Damaged on purpose |
 
@@ -165,8 +167,8 @@ UNSUPPORTED_SQL | APP.sqlrpgle:12
 impact: table:ORDERS | incomplete
 1 | program:APP
 
-known: ISSUE-062 | What is wrong
-missing dependency: ...
+known: ISSUE-066 | What is wrong
+extra diagnostic: ...
 ```
 
 - `AMBIGUOUS` and `ALL_COLUMNS` follow a dependency if they apply. A place is `file:line` or `file:first-last`; a diagnostic for a whole file has only the name of the file.
@@ -174,33 +176,6 @@ missing dependency: ...
 - `known` lists the exact differences that a defect causes. Any other difference fails the test. So does a known one that no longer occurs: whoever corrects a defect must remove it here.
 
 ## Known defects
-
-### ISSUE-064: Procedures that are passed on get no diagnostic
-
-Priority: high. `%paddr` returns the address of a procedure, which proves no call but makes one possible, and `%handler` names a procedure that the system calls. That this creates no dependency is a [documented limitation](rpgle-parser.md#limitations), but [unsupported constructs always produce a diagnostic](mvp-scope.md#supported-constructs). Without one, the impact of a change of the procedure is `complete: true`, although the caller is missing.
-
-```rpgle
-**FREE
-dcl-pr sortRows extpgm('SORTROWS');
-  compare pointer(*proc) const;
-end-pr;
-sortRows(%paddr(compareRows));
-dcl-proc compareRows;
-end-proc;
-```
-
-Expected: `UNSUPPORTED_SYNTAX` for `%paddr`, `complete: false`, all other dependencies of the statement, and no assumed `CALLS`. Actual: no diagnostic for `%paddr`, and `complete: true` if `SORTROWS` is in the project. Scenarios: `06-dynamic/callback`, `06-dynamic/xml-handler`.
-
-### ISSUE-065: Programs in `HANDLER` and `%PARSER` get no diagnostic
-
-Priority: high, because `complete: true` can be wrong. [`HANDLER`](https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/fkwhandler.htm) of `dcl-f` and [`%PARSER`](https://www.ibm.com/docs/en/i/7.5.0?topic=functions-parser-parser-options) of `DATA-INTO` name a program that the operation calls. The program is not mentioned anywhere in the report. A `DISK` file is not affected, because its declaration always gets `UNSUPPORTED_NATIVE_IO`.
-
-```rpgle
-**FREE
-dcl-f ORDERDSP workstn handler('WEBDSP');
-```
-
-Expected: `UNSUPPORTED_SYNTAX`, and `complete: false`. Actual: nothing. Scenarios: `04-native-files/open-access`, `06-dynamic/data-into-parser`.
 
 ### ISSUE-066: Subfields in a copybook are taken for calls
 
@@ -215,7 +190,7 @@ Expected: no diagnostic. Actual: `UNKNOWN_SYMBOL`, because `CHAR` is used like a
 
 ## Corrected defects
 
-The audit found these defects, too. Their scenarios have no known differences any more.
+These defects were found by the audit, except ISSUE-070. Their scenarios have no known differences any more.
 
 ### ISSUE-062: `EXT` without `EXTNAME` is lost
 
@@ -242,6 +217,50 @@ end-ds;
 
 Expected: no diagnostic. Actual before the correction: `SYNTAX_ERROR` in line 3. Now all 13 combinations that IBM documents for the [program status](https://www.ibm.com/docs/en/i/7.5.0?topic=exceptionerrors-program-status-data-structure) and the [file information data structure](https://www.ibm.com/docs/en/i/7.5.0?topic=structure-file-feedback-information) are [accepted](rpgle-parser.md#declarations). Scenarios: `04-native-files/feedback-structures`, `04-native-files/keywords`.
 
+### ISSUE-064: Procedures that are passed on get no diagnostic
+
+Priority: high. Corrected. `%paddr` returns the address of a procedure, which proves no call but makes one possible, and `%handler` names a procedure that the system calls. That this creates no dependency is a [documented limitation](rpgle-parser.md#limitations), but [unsupported constructs always produce a diagnostic](mvp-scope.md#supported-constructs). Without one, the impact of a change of the procedure was `complete: true`, although the caller was missing.
+
+```rpgle
+**FREE
+dcl-pr sortRows extpgm('SORTROWS');
+  compare pointer(*proc) const;
+end-pr;
+sortRows(%paddr(compareRows));
+dcl-proc compareRows;
+end-proc;
+```
+
+Expected: `UNSUPPORTED_SYNTAX` for `%paddr`, `complete: false`, all other dependencies of the statement, and no assumed `CALLS`. Actual before the correction: no diagnostic for `%paddr`, and `complete: true` if `SORTROWS` is in the project. Now the statement gets [one diagnostic](rpgle-parser.md#indirect-calls), also if it is a declaration. Scenarios: `06-dynamic/callback`, `06-dynamic/xml-handler`.
+
+### ISSUE-065: Programs in `HANDLER` and `%PARSER` get no diagnostic
+
+Priority: high, because `complete: true` could be wrong. Corrected. [`HANDLER`](https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/fkwhandler.htm) of `dcl-f` and [`%PARSER`](https://www.ibm.com/docs/en/i/7.5.0?topic=functions-parser-parser-options) of `DATA-INTO` name a program that the operation calls. The program was not mentioned anywhere in the report. A `DISK` file is not affected, because its declaration always gets `UNSUPPORTED_NATIVE_IO`.
+
+```rpgle
+**FREE
+dcl-f ORDERDSP workstn handler('WEBDSP');
+```
+
+Expected: `UNSUPPORTED_SYNTAX`, and `complete: false`. Actual before the correction: nothing. Scenarios: `04-native-files/open-access`, `06-dynamic/data-into-parser`.
+
+### ISSUE-070: `%GEN` gets no diagnostic
+
+Priority: high. Corrected. `DATA-GEN` calls the program or procedure that [`%GEN`](https://www.ibm.com/docs/en/i/7.6.0?topic=functions-gen-generator-options) names. This was found in the review and not by the audit, because no scenario contained the operation. The generator did not appear in the report, and its impact was `complete: true`.
+
+```rpgle
+**FREE
+dcl-ds row qualified;
+  id int(10);
+end-ds;
+
+data-gen row
+  %data('orders.json' : 'doc=file')
+  %gen('JSONGEN');
+```
+
+Expected: `UNSUPPORTED_SYNTAX`, and `complete: false`. Actual before the correction: nothing. Scenario: `06-dynamic/data-gen-generator`, written before the correction.
+
 ## How the audit was done
 
 1. 161 scenarios were written, sources and expectations together, before LegacyScope analyzed any of them.
@@ -258,6 +277,7 @@ Expected: no diagnostic. Actual before the correction: `SYNTAX_ERROR` in line 3.
 
 4. In `04-native-files/keywords` the reserved word `*file` was replaced with `*status`, because the pages of IBM that were read then show only the latter. The review found the [description of `*FILE`](https://www.ibm.com/docs/en/i/7.5.0?topic=structure-file-feedback-information), so both are valid. The difference stayed ([ISSUE-063](#issue-063-reserved-words-instead-of-data-types-are-a-syntax-error)). Three scenarios (`05-sql/count`, `06-dynamic/constant-or-variable`, `06-dynamic/subfield-and-parameter`) became `SYNTHETIC`, because they have no link to IBM.
 5. 20 scenarios were added after the first run, again with their expectations before their own first run. Two of them had differences, both true defects. Finally `ext-without-extname` got the lost table as an impact target, so that the audit shows the effect of ISSUE-062.
+6. `06-dynamic/data-gen-generator` was added after the review had found [ISSUE-070](#issue-070-gen-gets-no-diagnostic). It failed before the correction, as expected.
 
 ### Check of the audit
 
@@ -277,9 +297,9 @@ An audit that finds little must prove that it could find more. 30 artificial def
 | Ambiguous columns as `EXACT` | 3 |
 | Ambiguous tables as `EXACT` | 2 |
 | `allColumns` is lost | 28 |
-| `complete` is always `true` | 66 |
+| `complete` is always `true` | 70 |
 | `complete: true` despite dynamic SQL | 3 |
-| `complete` is always `false` | 115 |
+| `complete` is always `false` | 112 |
 | `DYNAMIC_CALL` is lost | 8 |
 | The last item of an impact result is lost | 18 |
 | A wrong dependency in the path of an impact item | 21 |
@@ -291,10 +311,10 @@ An audit that finds little must prove that it could find more. 30 artificial def
 | A copy only in reports with an impact | 180 |
 | Wrong evidence only in reports with an impact | 180 |
 | A resolution that does not exist | 179 |
-| Another target in impact results without items | 11 |
+| Another target in impact results without items | 12 |
 | Another target in impact results with items | 178 |
-| The report of `impact` contains no impact | 181 |
-| The report of `analyze` contains an impact | 181 |
+| The report of `impact` contains no impact | 182 |
+| The report of `analyze` contains an impact | 182 |
 
 The numbers of scenarios are those with an unexpected difference.
 

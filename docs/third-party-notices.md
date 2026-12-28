@@ -2,7 +2,7 @@
 
 The layout of the explorer comes from ELK.js. Its worker, `elk-worker.min.js`, was translated from Java to JavaScript and contains parts of further libraries. Neither the package `elkjs` nor the worker names them. This document lists what is inside, under which license, and which notices follow from that.
 
-It describes ELK.js 0.12.2 and states facts about files. It is no legal advice.
+It describes ELK.js 0.12.2 and states facts about files. It is no legal advice. The build adds the notices to `licenses.md` and checks them; the [README of the explorer](../frontend/README.md#licenses-of-the-libraries) describes how, and what to do [after an update of ELK.js](../frontend/README.md#updating-elkjs).
 
 ## How the contents were determined
 
@@ -43,7 +43,7 @@ All other package names in the worker begin with `java.` or `javaemul.` and belo
 | Xbase | Header; `about.html` in the archive; [`LICENSE`](https://github.com/eclipse-xtext/xtext/blob/v2.36.0/LICENSE) | [`NOTICE.md`](https://github.com/eclipse-xtext/xtext/blob/v2.36.0/NOTICE.md) describes the project and names libraries that are not in the worker. It asks for no further notice | [Tag v2.36.0](https://github.com/eclipse-xtext/xtext/tree/v2.36.0) |
 | ELK | Headers; [`LICENSE.md`](https://github.com/eclipse-elk/elk/blob/v0.12.2/LICENSE.md) | [`NOTICE.md`](https://github.com/eclipse-elk/elk/blob/v0.12.2/NOTICE.md), the same. libavoid (LGPL), which it names, is not in the worker | [Release v0.12.2](https://github.com/eclipse-elk/elk/releases/tag/v0.12.2) |
 
-What `licenses.md` therefore has to contain, in addition to the license of ELK.js and the place of its source code:
+What the section of ELK.js in `licenses.md` therefore contains, in addition to the license of ELK.js and the place of its source code:
 
 - **Apache License 2.0.** Section 4 requires a copy of the license. One copy is enough for GWT, Guava, Harmony and Android, if their names stand next to it.
 - **Eclipse Public License 1.0.** Section 3 requires a statement that the source code is available, and how to obtain it. The text is different from version 2.0.

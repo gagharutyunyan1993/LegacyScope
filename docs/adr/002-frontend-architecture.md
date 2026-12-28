@@ -70,4 +70,4 @@ Limitations and how to handle them:
 - **No source text.** The report only contains positions, so the explorer shows a file and lines, but no code.
 - **A web server is necessary.** Browsers do not start modules and workers from `file://`.
 - **Large graphs.** Above 150 objects or 400 connections, the explorer shows only a [neighborhood](../graph-projection.md#large-graphs).
-- **License of ELK.js.** It has the license EPL-2.0 (or GPL-3.0-or-later), all other libraries have permissive ones. It is used without changes, in a file of its own. The build writes the licenses of all libraries and fonts to `licenses.md`, which must stay with the application.
+- **License of ELK.js.** It has the license EPL-2.0 (or GPL-3.0-or-later), all other libraries have permissive ones. It is used without changes, in a file of its own. The build writes the licenses of all libraries and fonts to `licenses.md`, which must stay with the application. Its worker contains [other libraries](../third-party-notices.md) with licenses of their own.

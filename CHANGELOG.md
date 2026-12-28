@@ -29,7 +29,7 @@ The archives of a release contain the command line, its license, and the license
 - **Dependency evidence.** Every arrow and every step of a path shows its files and line numbers. Diagnostics that may hide dependencies are marked.
 - **Local report loading.** Reports are read in the browser. They are not uploaded and not stored.
 - **Northstar Parts demo.** A demo project with ten programs and five tables, and the impact results for all of its targets. [A walkthrough](docs/demo-walkthrough.md) shows it in three minutes.
-- **Licenses of all libraries** in the built files (`licenses.md`), with the place of the source code of ELK.js.
+- **Licenses of all libraries** in the built files (`licenses.md`), also of those inside of ELK.js, with the place of their source code.
 - **Large project exploration.** A graph with more than 150 objects or 400 connections shows the neighborhood of one object. Tested with a generated project of 1,002 files and 5,000 dependencies.
 
 ### Known limitations

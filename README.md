@@ -218,6 +218,7 @@ Start here:
 - [JSON report](docs/json-report.md): canonical format, errors, and safe replacement of report files
 - [Graph projection](docs/graph-projection.md): how a report becomes a graph, with control numbers
 - [Visual impact analysis](docs/visual-impact-analysis.md): how the explorer shows affected entities and their paths, and where its results come from
+- [Third-party notices](docs/third-party-notices.md): the libraries inside of ELK.js and their licenses
 - [Testing](docs/testing.md): functional, memory and performance checks, fuzzing, race detector and rules for new tests
 - [Correctness audit](docs/correctness-audit.md): how many dependencies are found, missed and invented, with known defects
 - [Integration testing](docs/integration-testing.md): generated large projects, their control numbers and changes between runs

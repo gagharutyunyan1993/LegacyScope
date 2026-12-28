@@ -146,7 +146,7 @@ A separate copy was changed to `0.1.0` with the [release procedure](release.md#p
 
 ### Changes after the audit
 
-ISSUE-094, ISSUE-095 and ISSUE-096 were corrected on the same day. The analyzer, the source code of the explorer, the samples, the libraries and the version are the same. The tables above still show the state of `a8d7fdb`.
+ISSUE-094 to ISSUE-098 were corrected afterwards. The analyzer, the source code of the explorer, the samples, the libraries and the version are the same. The tables above still show the state of `a8d7fdb`.
 
 **Release archives.** The commit `354a589` was checked again, as far as the change concerns it:
 
@@ -174,6 +174,20 @@ ISSUE-094, ISSUE-095 and ISSUE-096 were corrected on the same day. The analyzer,
 | Built files, two clones in different directories on Windows, and Linux | The same bytes in all 23 files |
 | Built files before and after the correction | Only `licenses.md` is different |
 | 12 kinds of missing or wrong notices | All found by the build or the tests |
+
+**Libraries inside of ELK.js, and stored license texts.** The commit `cf4f300` was checked again:
+
+| Check | Result |
+|---|---|
+| `npm run typecheck`, `npm run build`, Windows and Linux | Passed |
+| `npm test`, Windows | 619 passed, 1 skipped |
+| `npm test`, Linux | 605 passed, 15 skipped |
+| `npm run check:reports` | 27 files are up to date |
+| Built files, two clones in different directories on Windows, and Linux | The same bytes in all 23 files |
+| Built files before and after the correction | Only `licenses.md` is different, so the browser tests were not repeated |
+| 16 kinds of damage in each of the 5 stored texts | All 80 rejected |
+| Real builds in a copy: the 5 damages of ISSUE-098, and 4 damages in each of the other texts | All 21 stopped with the name of the file, without a `licenses.md` |
+| 21 changes of `scripts/licenses.ts`, such as a missing component, a wrong version, or a check that is switched off | All found by the build or the tests |
 
 The race detector, the performance checks and the large projects were not repeated.
 
@@ -215,7 +229,7 @@ The direct libraries are bold. Versions and licenses are those of the installed 
 
 - **Fonts.** The OFL allows them as a part of an application if its text stays with them. Neither font reserves its name.
 - **ELK.js and `react-compiler-runtime`:** the build [completes and checks](../frontend/README.md#licenses-of-the-libraries) their notices.
-- **Code inside of ELK.js:** see [ISSUE-097](#issue-097-code-of-others-inside-of-elkjs).
+- **Code inside of ELK.js:** GWT, Guava, EMF for GWT and Xbase, see [Third-party notices](third-party-notices.md).
 
 ## New defects
 
@@ -251,15 +265,17 @@ Now it compares the entries as they are stored. `TestMalformedArchives` damages 
 
 ### ISSUE-097: Code of others inside of ELK.js
 
-Priority: to be decided. ELK.js is generated from Java with GWT, and its worker also contains parts of the libraries GWT and Guava. Both are under the Apache License 2.0, which asks to give recipients a copy of it. Neither the package `elkjs` nor its worker names them, so neither does `licenses.md`:
+**Corrected.** Priority: medium. ELK.js is generated from Java, and its worker also contains parts of GWT and Guava (Apache License 2.0), EMF for GWT (EPL-1.0) and Xbase (EPL-2.0). Two of them contain code of Apache Harmony, Android and Apache Xerces in turn. Neither the package `elkjs` nor its worker names them, so `licenses.md` did not either.
 
-```bash
-cd frontend
-grep -oE "com\.google\.(gwt|common)[a-z.]*" node_modules/elkjs/lib/elk-worker.min.js   # names of their packages
-grep -rci "apache" node_modules/elkjs/LICENSE.md node_modules/elkjs/lib/elk-worker.min.js   # 0 in both
-```
+Now the section of ELK.js names them, with their versions, source code, licenses and notices. [Third-party notices](third-party-notices.md) lists where every statement comes from. The list belongs to exactly one worker: the build stops for any other one.
 
-The [build file of ELK.js 0.12.2](https://github.com/kieler/elkjs/blob/0.12.2/build.gradle) names the versions: GWT 2.13.0 and Guava 31.1. This concerns only those who publish the built explorer. Somebody has to decide whether a notice of our own is necessary.
+What [remains uncertain](third-party-notices.md#uncertainties) are the versions, which only the build file of ELK.js names, the version of Apache Harmony that GWT took over, and fragments that tools such as Browserify write into the files.
+
+### ISSUE-098: Damaged license texts are accepted
+
+**Corrected.** Priority: medium. The build looked only at the beginning and the end of the stored license of React. It accepted a missing paragraph, a changed character, `shall be excluded` instead of `shall be included`, another middle, and invalid UTF-8.
+
+Now every stored text must have an approved SHA-256; see [Explorer](../frontend/README.md#stored-texts).
 
 ## Open limitations
 
@@ -268,7 +284,7 @@ The [build file of ELK.js 0.12.2](https://github.com/kieler/elkjs/blob/0.12.2/bu
 | **Holder in `LICENSE`** is the placeholder "LegacyScope contributors" | It is not decided who gives the license | Nothing | High | **Yes**, a decision |
 | Name and email address of the author in the metadata of Git | Public forever after the first push | Nothing | High | **Yes**, a decision |
 | **ISSUE-093:** version in the screenshots | Images show an old version | Nothing | Low | No, a step of the release |
-| **ISSUE-097:** GWT and Guava inside of ELK.js have no notice | Notices may be incomplete if somebody publishes the built explorer | Nothing | To be decided | No. Decide before hosting the explorer |
+| **Notices of ELK.js:** a few facts are [not certain](third-party-notices.md#uncertainties) | A notice could name a wrong version or miss a small fragment | [Third-party notices](third-party-notices.md) | Low | No |
 | **ISSUE-066:** a copybook with only subfields | Wrong `UNKNOWN_SYMBOL`, and `complete` is `false` although nothing is missing | README, changelog, [MVP scope](mvp-scope.md#known-limitations), [audit](correctness-audit.md#known-defects) | Medium | No, the error is on the safe side |
 | **ISSUE-034:** thousands of different copybooks that lead to the same large tree | Calls are resolved in quadratic time; the result is correct | [MVP scope](mvp-scope.md#planned-for-v020) | Low | No |
 | **ISSUE-038:** `x char(` and `end-ds;` on the next line | A second `SYNTAX_ERROR` for damaged code | MVP scope | Low | No |

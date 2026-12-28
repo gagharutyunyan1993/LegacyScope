@@ -74,22 +74,56 @@ The stored reports are never edited by hand. If the analyzer, its [version](../d
 
 ## Licenses of the libraries
 
-Vite writes the license of every library in the built files to `dist/licenses.md`. `scripts/licenses.ts` adds two things that Vite cannot know:
+Vite writes the license of every library in the built files to `dist/licenses.md`. `scripts/licenses.ts` adds what Vite cannot know:
 
 - **`react-compiler-runtime`** contains no license file. Its notice comes from `scripts/licenses/react.txt`, a copy of the [license of React](https://github.com/facebook/react/blob/v19.3.1/LICENSE), whose repository contains this package.
 - **ELK.js** is distributed under the EPL-2.0, which requires a statement where its source code is. The notice names ELK.js and the Java project ELK, from which it is generated.
+- **The worker of ELK.js** contains parts of GWT, Guava, EMF for GWT and Xbase, which the package does not mention. The section of ELK.js lists them with their versions, licenses, source code and copyright notices. [Third-party notices](../docs/third-party-notices.md) explains where this list comes from and what is uncertain.
 
 The page never loads these addresses; they are only text in `licenses.md`. The build needs no network for them.
 
-`npm run build` fails and leaves no `licenses.md` if a library has no license, if one of the two libraries has a version that nobody has checked, or if a notice is missing, repeated or changed. `npm test` builds the explorer in a temporary directory and compares the file with the installed packages and with a list of all 22 libraries.
+`npm run build` fails and leaves no `licenses.md` if
 
-After an update or a new library:
+- a library has no license;
+- ELK.js has a version that nobody has checked, or its worker is not the file whose components are listed;
+- `react-compiler-runtime` has a version that nobody has checked and still contains no license. If a new version contains one, the build uses that text;
+- a text in `scripts/licenses/` is missing, damaged or changed;
+- a notice in `licenses.md` is missing, repeated or changed.
+
+`npm test` builds the explorer in a temporary directory and compares the file with the installed packages, with a list of all 22 libraries, and with a list of the components in the worker.
+
+### Stored texts
+
+`scripts/licenses/` holds the texts that no package contains. `APPROVED` in `scripts/licenses.ts` holds the SHA-256 of each file. The build compares all of them, byte by byte, and never repairs a file.
+
+| File | Source |
+|---|---|
+| `react.txt` | [React 19.3.1](https://github.com/facebook/react/blob/v19.3.1/LICENSE) |
+| `apache-2.0.txt` | [Apache Software Foundation](https://www.apache.org/licenses/LICENSE-2.0.txt), the same file as in Guava 31.1 |
+| `epl-1.0.txt` | [EMF for GWT](https://github.com/Axellience/emfgwt/blob/maven-central/LICENSE). The words are those of the [Eclipse Foundation](https://www.eclipse.org/legal/epl-v10.html) |
+| `apache-1.1-xerces.txt` | Header of `RegEx.java` in the [source code of `emf-ecore` 2.12.4](https://repo1.maven.org/maven2/com/genmymodel/emf/gwt/emf-ecore/2.12.4/emf-ecore-2.12.4-sources.jar), without the characters of the comment |
+| `harmony-notice.txt` | The first three paragraphs of the [`NOTICE` of Apache Harmony](https://github.com/apache/harmony/blob/02970cb7227a335edd2c8457ebdde0195a735733/classlib/NOTICE) |
+
+If the build says that a text is not the approved one, restore the file with Git. To change a text on purpose, or to add one: compare it with its source, read it, and only then put the new checksum (`sha256sum scripts/licenses/*`) into the same commit.
+
+### After an update or a new library
 
 1. Run `npm test`. It names every library, version or license that is not in the list of `tests/unit/licenses.test.ts`.
 2. Look at the license in the new package: is it still the same one, and may the library be distributed with the explorer? Then correct the list.
 3. For another version of `react-compiler-runtime`: if the package now contains a license file, the build uses it, and the entry and the copy in `scripts/` can be deleted. Otherwise compare the copy with the license in the repository of React, and change the version in `scripts/licenses.ts`.
-4. For another version of ELK.js: its [release](https://github.com/kieler/elkjs/releases) says which version of ELK it contains. The two numbers can be different. Open both addresses, and change the versions and addresses in `scripts/licenses.ts` and in the test.
+4. For another version of ELK.js: follow [Updating ELK.js](#updating-elkjs).
 5. Read the difference of `dist/licenses.md` before and after the update.
+
+### Updating ELK.js
+
+The worker is one generated file, and the package does not say what is inside. Every new version therefore has to be looked at, even if only the last number changes.
+
+1. Open the [release](https://github.com/kieler/elkjs/releases) of ELK.js. It says which version of ELK it contains; the two numbers can be different. Open both addresses.
+2. Compare `build.gradle` of the old and the new version. It names the versions of GWT, Guava, EMF for GWT and Xbase, and any new library.
+3. Run `npm test`. "the worker contains no library that is not in the list" names every new package. It cannot notice another version of a known library: that is only in `build.gradle`.
+4. For every component with another version, and for every new one: read the license, the `NOTICE` and the headers of the files in the source code of exactly this version, as in [Third-party notices](../docs/third-party-notices.md#how-the-contents-were-determined). Look for code of others, such as that of Apache Harmony and Apache Xerces.
+5. Update that document, the notices, versions and addresses in `scripts/licenses.ts`, and the lists in `tests/unit/licenses.test.ts`.
+6. At last, put the SHA-256 of `node_modules/elkjs/lib/elk-worker.min.js` into `scripts/licenses.ts` and into the document. It says that the steps before were done for this file.
 
 ## Structure
 
@@ -101,7 +135,7 @@ After an update or a new library:
 | `src/features/report/` | Opening and dropping files |
 | `src/components/` | Graph, explorer, inspector, impact and issues |
 | `scripts/reports.mjs` | Creates and checks reports with the real command line |
-| `scripts/licenses.ts` | Completes and checks the licenses of the built files |
+| `scripts/licenses.ts`, `scripts/licenses/` | Completes and checks the licenses of the built files; the texts that no package contains |
 | `public/demo/` | Report of the demo project and its impact results |
 | `tests/unit/`, `tests/e2e/`, `tests/performance/` | Unit tests, browser tests and measurements |
 | `tests/versions/` | Stored reports after a change of the version |

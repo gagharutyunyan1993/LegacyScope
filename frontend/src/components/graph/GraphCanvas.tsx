@@ -1,8 +1,8 @@
 // Draws objects and connections, and lets the user move and choose them. It does
 // not know what they mean, so all views of the application use it.
-import { MarkerType, ReactFlow, ReactFlowProvider, useReactFlow, useViewport, type EdgeChangeset, type NodeChangeset } from '@xyflow/react';
+import { getNodesBounds, getViewportForBounds, MarkerType, ReactFlow, ReactFlowProvider, useReactFlow, useViewport, type EdgeChangeset, type NodeChangeset } from '@xyflow/react';
 import { Maximize, Minus, Plus, RotateCcw } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { record } from '../../app/measure';
 import type { Reveal } from '../../app/state';
 import { isAmbiguous, type Layout, type Point, type Size } from '../../graph/layout';
@@ -20,7 +20,8 @@ type GraphEdge = ConnectionEdgeType | OwnershipEdgeType;
 const nodeTypes = { entity: EntityNode, impact: ImpactNode };
 const edgeTypes = { connection: ConnectionEdge, ownership: OwnershipEdge };
 const MARGIN = 28;
-const FIT = { padding: `${MARGIN}px`, maxZoom: 1.1 } as const;
+/** The user can choose every zoom between these. A graph that fits is never larger than its limit. */
+const ZOOM = { min: 0.05, max: 2.5, fitted: 1.1 };
 const NO_MOVES: ReadonlyMap<string, Point> = new Map();
 const LABELS = {
   'node.a11yDescription.default': 'Press Enter to select this object, and Escape to reset the selection.',
@@ -153,32 +154,38 @@ function Canvas({ label, diagram, layout, cards, activeNode, activeEdge, bright,
     [diagram, onSelectConnection],
   );
 
-  // Whether the graph still fits as the last call of fitView left it.
+  const latestNodes = useRef(nodes);
+  useLayoutEffect(() => {
+    latestNodes.current = nodes;
+  }, [nodes]);
+
+  // Whether the graph still fits as the program left it.
   const isFitted = useRef(true);
-  const fit = useCallback(() => {
-    isFitted.current = true;
-    void flow.fitView(FIT);
-  }, [flow]);
-  const lastFit = useRef<Promise<unknown>>(Promise.resolve());
-  const fitReadably = useCallback(() => {
-    isFitted.current = true;
-    lastFit.current = flow.fitView({ ...FIT, minZoom: smallestZoom }).then(async () => {
-      const node = start === undefined ? undefined : flow.getNode(start);
+  /**
+   * Shows the whole graph, or the part with the given object if the graph would be
+   * smaller than the smallest zoom. The sizes of all cards are known, so this ends
+   * at once. React Flow has "fitView" for this, but it waits for measurements and
+   * can still move the graph after the promise of the call is settled.
+   */
+  const fitTo = useCallback(
+    (smallest: number, first?: string) => {
       const area = canvas.current;
-      if (!node || !area) {
+      isFitted.current = true;
+      if (!area || latestNodes.current.length === 0) {
         return;
       }
-      const { position, width = 0, height = 0 } = node;
-      const { x, y, zoom } = flow.getViewport();
+      const { clientWidth, clientHeight } = area;
+      const { x, y, zoom } = getViewportForBounds(getNodesBounds(latestNodes.current), clientWidth, clientHeight, smallest, ZOOM.fitted, `${MARGIN}px`);
+      const node = latestNodes.current.find(({ id }) => id === first);
       const shift = (from: number, length: number, available: number) => Math.max(0, MARGIN - from) || Math.min(0, available - MARGIN - from - length);
-      const dx = shift(position.x * zoom + x, width * zoom, area.clientWidth);
-      const dy = shift(position.y * zoom + y, height * zoom, area.clientHeight);
-      // The fit leaves the same margin, apart from rounding.
-      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
-        await flow.setViewport({ x: x + dx, y: y + dy, zoom });
-      }
-    });
-  }, [flow, smallestZoom, start]);
+      const dx = node ? shift(node.position.x * zoom + x, (node.width ?? 0) * zoom, clientWidth) : 0;
+      const dy = node ? shift(node.position.y * zoom + y, (node.height ?? 0) * zoom, clientHeight) : 0;
+      void flow.setViewport({ x: x + dx, y: y + dy, zoom });
+    },
+    [flow],
+  );
+  const fit = useCallback(() => fitTo(ZOOM.min), [fitTo]);
+  const fitReadably = useCallback(() => fitTo(smallestZoom, start), [fitTo, smallestZoom, start]);
 
   // A new layout is shown completely. A selection never comes here.
   useEffect(fitReadably, [fitReadably, layout]);
@@ -197,43 +204,39 @@ function Canvas({ label, diagram, layout, cards, activeNode, activeEdge, bright,
       if (dx === 0 && dy === 0) {
         return;
       }
-      // React Flow has to notice the new size first.
-      requestAnimationFrame(() => {
-        if (isFitted.current) {
-          fitReadably();
-        } else {
-          const { x, y, zoom } = flow.getViewport();
-          void flow.setViewport({ x: x + dx, y: y + dy, zoom });
-        }
-      });
+      if (isFitted.current) {
+        fitReadably();
+      } else {
+        const { x, y, zoom } = flow.getViewport();
+        void flow.setViewport({ x: x + dx, y: y + dy, zoom });
+      }
     });
     observer.observe(element);
     return () => observer.disconnect();
   }, [fitReadably, flow]);
 
-  // An object from the search or a list comes into sight, once.
+  // An object from the search or a list comes into sight, once. If there is a new
+  // layout at the same time, it was fitted before.
   const revealed = useRef(0);
   useEffect(() => {
     const size = reveal && cards.get(reveal.id)?.size;
     const position = reveal && layout.positions.get(reveal.id);
-    const area = canvas.current?.getBoundingClientRect();
+    const area = canvas.current;
     if (!reveal || !size || !position || !area || reveal.request === revealed.current) {
       return;
     }
     revealed.current = reveal.request;
     const { width, height } = size;
-    const { x, y } = moved.get(reveal.id) ?? position;
-    // A new layout is fitted at the same time, which would move the object again.
-    void lastFit.current.then(() => {
-      const { zoom } = flow.getViewport();
-      const start = flow.flowToScreenPosition({ x, y });
-      const end = flow.flowToScreenPosition({ x: x + width, y: y + height });
-      const isVisible = start.x >= area.left && start.y >= area.top && end.x <= area.right && end.y <= area.bottom;
-      if (!isVisible || zoom < 0.6) {
-        isFitted.current = false;
-        void flow.setCenter(x + width / 2, y + height / 2, { zoom: Math.max(zoom, 0.9) });
-      }
-    });
+    const { clientWidth, clientHeight } = area;
+    const place = moved.get(reveal.id) ?? position;
+    const { x, y, zoom } = flow.getViewport();
+    const [left, top] = [place.x * zoom + x, place.y * zoom + y];
+    const isVisible = left >= 0 && top >= 0 && left + width * zoom <= clientWidth && top + height * zoom <= clientHeight;
+    if (!isVisible || zoom < 0.6) {
+      const next = Math.max(zoom, 0.9);
+      isFitted.current = false;
+      void flow.setViewport({ x: clientWidth / 2 - (place.x + width / 2) * next, y: clientHeight / 2 - (place.y + height / 2) * next, zoom: next });
+    }
   }, [flow, cards, layout, moved, reveal]);
 
   useEffect(() => {
@@ -277,8 +280,8 @@ function Canvas({ label, diagram, layout, cards, activeNode, activeEdge, bright,
           }}
           onPaneClick={onClear}
           forceColorMode="dark"
-          minZoom={0.05}
-          maxZoom={2.5}
+          minZoom={ZOOM.min}
+          maxZoom={ZOOM.max}
           nodesConnectable={false}
           edgesReconnectable={false}
           selectNodesOnDrag={false}

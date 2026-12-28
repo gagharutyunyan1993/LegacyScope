@@ -270,6 +270,8 @@ test('steps of a path of 400 steps decide which part is visible', async ({ app, 
   await expect(why(app, 'C00000S00399')).toBeVisible();
   await expect(onlyPath(app)).toHaveAttribute('aria-pressed', 'true');
   // An entity in the middle has a path of its own.
+  await expect(app.node('C00000S00010')).not.toBeInViewport();
+  await page.getByRole('button', { name: 'Fit' }).click();
   await app.node('C00000S00010').click();
   await expect(why(app, 'C00000S00010')).toBeVisible();
   await expect(app.path).toContainText('11 dependency steps');

@@ -11,6 +11,7 @@ This document describes the checks of the analysis core, how to run them, and th
 | Performance | Time, and its growth with the input | `TestPerformance...` in `performance_test.go` | Only with the build tag `performance` |
 | Correctness | Precision, recall and impact of 182 scenarios with [independent expectations](correctness-audit.md) | `tests/correctness/` | Always |
 | Integration | Complete reports of generated projects with up to 1,002 files, made by the compiled program | `tests/integration/` | Small projects always, large ones only with the build tag `integration` |
+| Release | Archives of all platforms, equal results of two builds, the unpacked program | `tools/release/` | Failures of the tool always, real archives only with the build tag `integration` |
 | Benchmarks | Exact figures for comparisons; they never fail | `Benchmark...` | Only with `-bench` |
 | Fuzzing | Rules that hold for any input | `Fuzz...` | The seeds always, new inputs only with `-fuzz` |
 
@@ -84,9 +85,12 @@ Run the test again alone, with `-v`. If it fails only sometimes, look for other 
 
 ```bash
 go test -tags=integration -count=1 ./tests/integration
+go test -tags=integration -count=1 ./tools/release
 ```
 
-This builds the program and analyzes generated projects with it, which takes about one minute. The default suite contains the same tests with small projects. The projects and their control numbers are described in [Integration Testing](integration-testing.md).
+The first command builds the program and analyzes generated projects with it, which takes about one minute. The default suite contains the same tests with small projects. The projects and their control numbers are described in [Integration Testing](integration-testing.md).
+
+The second command builds the [release](release.md) twice, once with an empty cache, and checks the archives. This takes about one and a half minutes.
 
 ## Benchmarks
 
@@ -124,7 +128,7 @@ CGO_ENABLED=1 GOOS=linux GOARCH=amd64 CC="zig cc -target x86_64-linux-gnu" go te
 go test -count=1 -cover ./...
 ```
 
-Every package under `internal/` has 100%, also without the tag `performance`: that code runs only in performance checks is a mistake. `cmd/legacyscope` has 80%, because its tests start the program as a process, which is not counted. Full coverage does not prove that a test finds an error. For important rules, damage the code in a copy of the repository and make sure that a test fails.
+Every package under `internal/` has 100%, also without the tag `performance`: that code runs only in performance checks is a mistake. `cmd/legacyscope` has 80%, because its tests start the program as a process, which is not counted. `tools/release` has 85% without the tag `integration`, because only the real tool runs its start. Full coverage does not prove that a test finds an error. For important rules, damage the code in a copy of the repository and make sure that a test fails.
 
 ## Tests of the program
 

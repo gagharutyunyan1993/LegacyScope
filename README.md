@@ -58,13 +58,13 @@ The performance checks run separately:
 go test -tags=performance -p 1 -count=1 -run '^TestPerformance' ./...
 ```
 
-So do the tests of large projects with the compiled program:
+So do the tests of large projects with the compiled program, and of the release archives:
 
 ```bash
-go test -tags=integration -count=1 ./tests/integration
+go test -tags=integration -count=1 ./tests/integration ./tools/release
 ```
 
-[Testing](docs/testing.md) describes all kinds of checks.
+[Testing](docs/testing.md) describes all kinds of checks. `go run ./tools/release` builds archives for Windows, Linux and macOS; see [Release](docs/release.md).
 
 ## Documentation
 
@@ -82,6 +82,8 @@ go test -tags=integration -count=1 ./tests/integration
 - [Testing](docs/testing.md): functional, memory and performance checks, fuzzing, race detector and rules for new tests
 - [Correctness audit](docs/correctness-audit.md): how many dependencies are found, missed and invented, with known defects
 - [Integration testing](docs/integration-testing.md): generated large projects, their control numbers and changes between runs
+- [Release](docs/release.md): preparing a version, building and checking the archives
+- [Changelog](CHANGELOG.md): what the versions contain, with known limitations
 - [MVP scope](docs/mvp-scope.md): what the first version supports
 - [Architecture decisions](docs/adr/): why the project is built the way it is
 - [Reference samples](samples/rpgle/README.md): RPGLE projects with expected analysis results
@@ -93,6 +95,7 @@ go test -tags=integration -count=1 ./tests/integration
 | `backend/cmd/` | Entry point of the command-line tool |
 | `backend/internal/` | Analysis core |
 | `backend/tests/` | Expected analysis results, the correctness audit and integration tests |
+| `backend/tools/` | The tool that builds the release archives |
 | `frontend/` | Web interface |
 | `samples/` | Sample RPGLE, COBOL and SQL sources |
 | `docs/` | Project documentation |

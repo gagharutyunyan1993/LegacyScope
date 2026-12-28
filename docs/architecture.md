@@ -234,6 +234,7 @@ The core is written in Go; [ADR-001](adr/001-go-implementation.md) explains why.
 | `internal/report/` | JSON Report; see [JSON Report](json-report.md) |
 | `internal/measure/` | Measures memory and time in tests; no other code imports it. See [Testing](testing.md) |
 | `internal/tempdir/` | Temporary directories for tests; no other code imports it |
+| `tools/release/` | Builds the archives of a release. It is no part of the product; see [Release](release.md) |
 | `tests/correctness/` | Scenarios with independent expectations and metrics; see [Correctness Audit](correctness-audit.md) |
 | `tests/integration/` | Tests with generated projects; see [Integration Testing](integration-testing.md) |
 | `tests/fixtures/expected/` | Expected results of the [reference samples](../samples/rpgle/README.md) |
@@ -246,6 +247,7 @@ Import rules:
 - `pipeline` connects the components. Only `cli` imports `pipeline`.
 - `cli` imports only `pipeline`, `report`, `model` and `version`.
 - `cmd/legacyscope` imports only `cli`, `failure` and `version`.
+- `tools/release` imports only `version`.
 - `os.Exit` is called only in `cmd/legacyscope`. All other code returns errors or exit codes.
 
 ## Adding a language

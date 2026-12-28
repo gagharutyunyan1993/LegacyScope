@@ -23,7 +23,7 @@ One row for every registered order.
 
 | Column | Type | Meaning |
 |---|---|---|
-| `ID` | `INTEGER` | Number of the order. Primary key, which also prevents that an order is booked twice |
+| `ID` | `INTEGER` | Number of the order. Primary key, so no number can be used twice |
 | `CUSTOMER_ID` | `INTEGER` | The customer, `CUSTOMERS.ID` |
 | `SKU` | `CHAR(15)` | The ordered part, `STOCK.SKU` |
 | `QUANTITY` | `INTEGER` | Number of pieces |
@@ -60,15 +60,15 @@ Changed by `RESERVE`.
 
 ## EDI_STAGE
 
-One row for every received EDI 850 message that is not booked yet. The EDI translator fills it and has already split the messages into columns.
+One row for every received EDI 850 message that is not booked yet or [needs a check](business-scenario.md#edi-messages-that-need-a-check). The EDI translator fills it and has already split the messages into columns.
 
 | Column | Type | Meaning |
 |---|---|---|
 | `MESSAGE_ID` | `CHAR(20)` | Number of the message. Primary key |
-| `ORDER_ID` | `INTEGER` | Number for the new order, given by the translator |
+| `ORDER_ID` | `INTEGER` | Number for the new order, given by the translator. It can already exist in `ORDERS` |
 | `CUSTOMER_ID` | `INTEGER` | The customer, `CUSTOMERS.ID` |
 | `SKU` | `CHAR(15)` | The ordered part |
 | `QUANTITY` | `INTEGER` | Number of pieces |
 | `AMOUNT` | `DECIMAL(9,2)` | Value of the order |
 
-`EDI850` reads the messages and deletes those whose orders are registered.
+`EDI850` reads the messages and deletes those whose orders it has booked. It never deletes a message with a number that already exists.

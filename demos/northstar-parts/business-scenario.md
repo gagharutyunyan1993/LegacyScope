@@ -14,7 +14,34 @@ Northstar Parts sells bearings, seals and drive belts to factories. About 4,000 
 
 Once a week, the credit department prints `LIMITRPT`: the customers who have used at least 80 % of their limit.
 
-An order is one transaction. If a step fails, the order, its stock and its hold are all undone. An EDI message is deleted only when its order is registered, so an interrupted import can simply run again: orders that are already there are recognized by their number.
+An order is one transaction. If a step fails, the order, its stock and its hold are all undone.
+
+## EDI messages that need a check
+
+An EDI message is deleted in a transaction of its own, after its order was booked. All other messages stay in `EDI_STAGE`:
+
+| Result of `BOOKORDER` | Message | Counted as |
+|---|---|---|
+| `APPROVED`, `ON_HOLD` | Deleted | Booked |
+| `APPROVED`, `ON_HOLD`, but the deletion fails | Stays | To check |
+| `DUPLICATE`, `REJECTED`, `NO_STOCK`, `NO_ACCOUNT`, `ERROR` | Stays | To check |
+
+`EDIIMPORT` shows both numbers after every run. A message that stays is tried again by the next run. This helps if, for example, new stock has arrived. It never helps with a `DUPLICATE`: the number of the order already exists, and the program cannot know why. An operator compares the message with the row in `ORDERS` that has the same number: customer, part, quantity and amount.
+
+**The same order was delivered twice.** All values are equal. Either the partner has sent the message again, or an earlier run was interrupted after it had booked the order and before it could delete the message. The order must not be booked a second time, so the operator deletes the message.
+
+**Two different orders have the same number.** At least one value is different:
+
+| | Registered order | New message |
+|---|---|---|
+| Order | 1001 | 1001 |
+| Customer | 500 | 900 |
+| Part | `BEARING-01` | `BELT-02` |
+| Amount | 250 | 8,500 |
+
+If the program deleted this message, the order of customer 900 would be lost without a trace. The operator finds out where the number comes from and gives the message a free one. The next run then books it.
+
+After an interrupted import, the next run books the remaining messages, but it does not repair everything by itself: a message whose order is already booked waits for the operator.
 
 ## The credit rule
 
@@ -62,5 +89,5 @@ LegacyScope shows what may be affected. The following conclusions are drawn by r
 
 - `CURRENT_BALANCE` belongs to the receivables system, which is not part of this project. No program here changes it. Several orders of one customer are therefore checked against the same balance until that system posts them. A real system would have to reserve the credit, too.
 - An order has one part and one currency.
-- Refused EDI orders stay in `EDI_STAGE` and are tried again by the next run. Nobody is informed about them.
+- `EDIIMPORT` only shows how many messages need a check. There is no list of them and no program for the operator, who works directly with the tables.
 - Clerks would use a display. Here, `ORDENTRY` receives the values as parameters.

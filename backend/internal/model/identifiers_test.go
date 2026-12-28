@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -269,6 +270,24 @@ func TestTableOfColumnWithSingleBytes(t *testing.T) {
 	for b := 0x80; b <= 0xFF; b++ {
 		if table, ok := TableOfColumn("column:CUSTOMERS." + string([]byte{byte(b)})); ok || table != "" {
 			t.Errorf("%#x: got %q", b, table)
+		}
+	}
+}
+
+// TestSharedColumns reads a table that the tests of the frontend read, too, so
+// both decide in the same way what the identifier of a column is.
+func TestSharedColumns(t *testing.T) {
+	text, err := os.ReadFile("testdata/columns.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tables map[string]*string
+	if err := json.Unmarshal(text, &tables); err != nil || len(tables) < 70 {
+		t.Fatalf("got %d columns, %v", len(tables), err)
+	}
+	for id, want := range tables {
+		if got, ok := TableOfColumn(id); ok != (want != nil) || ok && got != *want {
+			t.Errorf("%q: got %q, %t", id, got, ok)
 		}
 	}
 }

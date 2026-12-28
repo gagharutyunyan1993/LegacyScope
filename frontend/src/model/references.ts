@@ -17,17 +17,25 @@ const TARGETS: Record<Report['dependencies'][number]['type'], readonly Kind[]> =
 };
 
 /**
+ * A name in an identifier. The characters % : @ . and the control characters of
+ * ASCII are written as % with two upper-case digits, and no others are, so every
+ * name has one form only. Half of a surrogate pair is no character.
+ */
+const ESCAPED_NAME = /^(?:[^%:@.\0-\x1F\x7F\uD800-\uDFFF]|%(?:25|3A|40|2E|[01][0-9A-F]|7F))+$/u;
+
+/**
  * Returns the identifier of the table that has a column. This is the only place
  * that reads a meaning out of an identifier, and only for columns that are not in
  * the report: the target of an impact analysis can be a column that no code
- * names. In identifiers, a dot in a name is written as %2E.
+ * names. The rules are those of model.TableOfColumn in the analyzer; both are
+ * tested with backend/internal/model/testdata/columns.json.
  */
 export function tableOfColumn(id: string): string | undefined {
   if (!id.startsWith('column:')) {
     return undefined;
   }
   const names = id.slice('column:'.length).split('.');
-  if (names.length < 2 || names.length > 3 || names.includes('')) {
+  if (names.length < 2 || names.length > 3 || !names.every((name) => ESCAPED_NAME.test(name))) {
     return undefined;
   }
   return `table:${names.slice(0, -1).join('.')}`;

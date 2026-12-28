@@ -1,63 +1,12 @@
 // What the user can do while a new graph is being arranged, and how the choice
-// and the kind of paths fit together. The answers of the layout worker wait until
-// a test lets them go, so no test depends on the speed of the computer.
-import type { Page } from '@playwright/test';
+// and the kind of paths fit together.
 import { impactOf } from '../synthetic';
+import { Layouts } from './layouts';
 import { expect, fixturePath, test, type ExplorerPage } from './page';
 
 const LIMIT = 'column:CUSTOMERS.CREDIT_LIMIT';
 const BALANCE = 'column:CUSTOMERS.CURRENT_BALANCE';
 const STOCK = 'column:STOCK.AVAILABLE';
-
-interface Gate {
-  held: boolean;
-  waiting: (() => void)[];
-  failing: boolean;
-}
-type GatedWindow = Window & typeof globalThis & { layouts: Gate };
-
-/** Controls when the page receives an answer of the layout worker. */
-class Layouts {
-  constructor(private readonly page: Page) {}
-
-  async install() {
-    await this.page.addInitScript(() => {
-      const gate: Gate = { held: false, waiting: [], failing: false };
-      (window as unknown as GatedWindow).layouts = gate;
-      window.Worker = class extends Worker {
-        override set onmessage(receive: (answer: { data: unknown }) => void) {
-          super.onmessage = ({ data }: MessageEvent) => {
-            const answer = () => receive({ data: gate.failing ? { id: data.id, error: new Error('synthetic failure') } : data });
-            if (gate.held) {
-              gate.waiting.push(answer);
-            } else {
-              answer();
-            }
-          };
-        }
-      };
-    });
-  }
-
-  hold() {
-    return this.page.evaluate(() => void ((window as unknown as GatedWindow).layouts.held = true));
-  }
-
-  /** Lets the given number of layouts and all later ones go. */
-  async release(expected: number, { failing = false } = {}) {
-    await this.page.waitForFunction((count) => (window as unknown as GatedWindow).layouts.waiting.length === count, expected);
-    await this.page.evaluate((isFailing) => {
-      const gate = (window as unknown as GatedWindow).layouts;
-      gate.held = false;
-      gate.failing = isFailing;
-      gate.waiting.splice(0).forEach((answer) => answer());
-    }, failing);
-  }
-
-  succeed() {
-    return this.page.evaluate(() => void ((window as unknown as GatedWindow).layouts.failing = false));
-  }
-}
 
 const row = (app: ExplorerPage, name: string) => app.affected.locator('nav').getByRole('button', { name: new RegExp(`^${name} `) });
 const nodes = (app: ExplorerPage) => app.page.locator('.react-flow__node');
@@ -94,7 +43,7 @@ test.describe('while the graph of another target is arranged', () => {
     await expect(app.summary.getByRole('heading')).toContainText('STOCK.AVAILABLE');
     await expect(nodes(app)).toHaveCount(0);
     await expect(app.page.getByText('Arranging the graph')).toBeVisible();
-    await layouts.release(1);
+    await layouts.release();
     await expect(nodes(app)).toHaveCount(6);
     await expect(app.page.getByText('Arranging the graph')).toHaveCount(0);
     await expect(app.node('LIMITRPT')).toHaveCount(0);
@@ -108,7 +57,7 @@ test.describe('while the graph of another target is arranged', () => {
     await layouts.hold();
     await change(app, STOCK);
     await expectNothingChosen(app);
-    await layouts.release(1);
+    await layouts.release();
     await expect(nodes(app)).toHaveCount(6);
     await expectNothingChosen(app);
   });
@@ -121,7 +70,7 @@ test.describe('while the graph of another target is arranged', () => {
     // The evidence does not wait for the graph.
     await expect(app.path).toContainText('dep:5 → dep:16 → dep:31 → dep:41');
     await expect(nodes(app)).toHaveCount(0);
-    await layouts.release(1);
+    await layouts.release();
     await expect(nodes(app)).toHaveCount(10);
     await expect(app.page.locator('.react-flow__node.selected')).toHaveAttribute('data-id', 'program:EDIIMPORT');
     await expect(why(app, 'EDIIMPORT')).toBeVisible();
@@ -136,7 +85,7 @@ test.describe('while the graph of another target is arranged', () => {
     await expect(app.page.getByRole('heading', { name: 'No affected entities found' })).toHaveCount(0);
     // The last finished graph belongs to this target, so it needs no new layout.
     await expect(nodes(app)).toHaveCount(10);
-    await layouts.release(2);
+    await layouts.release();
     await expect(nodes(app)).toHaveCount(10);
     await expect(app.visible).toHaveText('10 visible nodes · 8 dependencies · 1 ownership');
   });
@@ -145,7 +94,7 @@ test.describe('while the graph of another target is arranged', () => {
     await layouts.hold();
     await change(app, 'program:CREDITCHK');
     await change(app, STOCK);
-    await layouts.release(2);
+    await layouts.release();
     await expect(nodes(app)).toHaveCount(6);
     await expect(app.node('AVAILABLE')).toContainText('Target');
     await expect(app.summary.getByRole('heading')).toContainText('STOCK.AVAILABLE');
@@ -154,7 +103,7 @@ test.describe('while the graph of another target is arranged', () => {
   test('a failure does not bring the old one back', async ({ app }) => {
     await layouts.hold();
     await change(app, STOCK);
-    await layouts.release(1, { failing: true });
+    await layouts.release({ failing: true });
     await expect(app.page.getByText('The graph could not be arranged: synthetic failure')).toBeVisible();
     await expect(nodes(app)).toHaveCount(0);
     await expect(app.page.getByText('Arranging the graph')).toHaveCount(0);
@@ -162,11 +111,10 @@ test.describe('while the graph of another target is arranged', () => {
     await row(app, 'EDIIMPORT').click();
     await expect(why(app, 'EDIIMPORT')).toBeVisible();
     // The message belongs to one graph and not to the next one.
-    await layouts.succeed();
     await layouts.hold();
     await change(app, BALANCE);
     await expect(app.page.getByText('could not be arranged')).toHaveCount(0);
-    await layouts.release(1);
+    await layouts.release();
     await expect(nodes(app)).toHaveCount(10);
   });
 
@@ -174,16 +122,15 @@ test.describe('while the graph of another target is arranged', () => {
     await row(app, 'EDIIMPORT').click();
     await layouts.hold();
     await onlyPath(app).click();
-    await layouts.release(1, { failing: true });
+    await layouts.release({ failing: true });
     await expect(app.page.getByText('could not be arranged')).toBeVisible();
     await expect(nodes(app)).toHaveCount(0);
     // The next try begins without the old message.
-    await layouts.succeed();
     await layouts.hold();
     await allPaths(app).click();
     await expect(app.page.getByText('could not be arranged')).toHaveCount(0);
     await expect(app.page.getByText('Arranging the graph')).toBeVisible();
-    await layouts.release(1);
+    await layouts.release();
     await expect(nodes(app)).toHaveCount(10);
   });
 

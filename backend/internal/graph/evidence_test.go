@@ -195,6 +195,7 @@ func FuzzResolvedProject(f *testing.F) {
 	}
 	f.Add("/copy b.rpgleinc\ndcl-pr q end-pr;\nq();\n/copy a.rpgle", "/copy a.rpgle\ndcl-proc q export;\nexec sql delete from T;\nend-proc;", "/copy d.cbl\n/copy c.rpgle")
 	f.Add("dcl-ds r extname('T') qualified; f char(1); end-ds;\ndcl-proc p; /copy b.rpgleinc\nend-proc;", "dcl-s = ;\n/include c.rpgle\nexec sql select * from T;", "dcl-f F;\ndcl-proc;\n/copy b.rpgleinc\nend-proc;")
+	f.Add("/copy b.rpgleinc\ndcl-ds T ext; x ind; end-ds;\ndcl-ds T ext end-ds;", "dcl-ds U ext end-ds;\ndcl-ds *n ext end-ds;", "dcl-proc p; dcl-ds T ext end-ds; dcl-ds i psds; s *status; end-ds; end-proc;")
 	f.Add("exec sql include d;", "**free\ndcl-s x char(1);\nx();", "     D x  S  1\n      /copy b.rpgleinc")
 	f.Fuzz(func(t *testing.T, first, second, third string) {
 		if len(first)+len(second)+len(third) > 2000 {

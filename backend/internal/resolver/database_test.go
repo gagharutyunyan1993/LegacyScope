@@ -238,6 +238,24 @@ func TestTableOfDuplicateStructure(t *testing.T) {
 	}
 }
 
+// ISSUE-062
+func TestExternalStructures(t *testing.T) {
+	reference := func(file string, line int, source, table string) string {
+		return fmt.Sprintf("%s:%d %s REFERENCES table:%s EXACT *", file, line, source, table)
+	}
+	checkDatabase(t, []databaseCase{
+		{"program", a("dcl-ds custinfo ext;\nend-ds;"), reference("A.rpgle", 2, "program:A", "CUSTINFO")},
+		{"procedure", a("dcl-proc p;\ndcl-ds T ext end-ds;\nend-proc;"), reference("A.rpgle", 3, "procedure:A.P", "T")},
+		{"copybook", a("/copy b.rpgleinc", source("b.rpgleinc", "dcl-ds T ext;\nend-ds;")), reference("b.rpgleinc", 2, "file:b.rpgleinc", "T")},
+		{"duplicate", a("dcl-ds T ext end-ds;\ndcl-ds T ext end-ds;"), reference("A.rpgle", 2, "program:A", "T")},
+		{"duplicate of a variable", a("dcl-s T ind;\ndcl-ds T ext end-ds;"), ""},
+		{"in a duplicate procedure", a("dcl-proc p;\nend-proc;\ndcl-proc p;\ndcl-ds T ext end-ds;\nend-proc;"), ""},
+		// The same as with extname('T'): the structure can mean both tables.
+		{"known schema", a("dcl-ds T ext end-ds;\nexec sql delete from S.T;"), "A.rpgle:2 program:A REFERENCES table:S.T AMBIGUOUS *\nA.rpgle:2 program:A REFERENCES table:T AMBIGUOUS *\nA.rpgle:3 program:A DELETES table:S.T EXACT\nA.rpgle:2 AMBIGUOUS_REFERENCE"},
+		{"known schema with extname", a("dcl-ds x extname('T') end-ds;\nexec sql delete from S.T;"), "A.rpgle:2 program:A REFERENCES table:S.T AMBIGUOUS *\nA.rpgle:2 program:A REFERENCES table:T AMBIGUOUS *\nA.rpgle:3 program:A DELETES table:S.T EXACT\nA.rpgle:2 AMBIGUOUS_REFERENCE"},
+	})
+}
+
 func TestNativeFiles(t *testing.T) {
 	references := func(tables ...string) string {
 		var lines []string

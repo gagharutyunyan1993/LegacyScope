@@ -21,6 +21,7 @@ func FuzzDeclarationParser(f *testing.F) {
 		"dcl-s a packed(11:2)\nrealCall();", "dcl-ds a qualified;\ndcl-ds b;\nc ind;\nend-ds;", "dcl-proc a export;\ndcl-pi *n extproc(*dclcase) end-pi;", "dcl-pr a extpgm('B/C');\nd ind;",
 		"dcl-c a const('b');", "dcl-c a\n'b'\n*inlr = *on;", "dcl-proc;\ndcl-s a ind;\nend-proc\nb();", "dcl-enum a;\nb 1;", "dcl-pr a overload(b);", "dcl-ds a len(5 end-ds;\nend-ds;", "dcl-s a char(b...\n  c\n:d);",
 		"dcl-pi *n\nvalue int(10);", "dcl-subf a ind;", "dcl-pr a extproc(*java:'b':'c') end-pr;", "dcl-ds a;\n5 ind;\n*n ind;", "dcl-s", "end-proc)", "dcl-s a ind\n*b", "dcl-c a\n*b\n*c d", "dcl-s a? ind;", "dcl-proc\na();\nend-proc;\ndcl-proc a;", "dcl-ds\na ?= 1;", "dcl-c\na.b = 1;",
+		"dcl-ds a psds;\nb *status;\n*n *proc;\nc\n*file;\nend-ds;", "dcl-ds a;\nb ind\nvalue *mode\nc *inp;\nd *unknown;", "dcl-pi *n;\na *parms;", "dcl-s a *size;", "dcl-ds a ext;\nb *out char(1);",
 	} {
 		f.Add(freeLine + code)
 		f.Add("       " + strings.ReplaceAll(code, "\n", "\n       "))
@@ -49,9 +50,10 @@ func FuzzDeclarationParser(f *testing.F) {
 		if unit.CopybookOnly || strings.LastIndex(text, "**") > 0 || last >= 0 && statements[last].Kind == statementInvalid {
 			return // the new text could belong to compile-time data or to a damaged statement
 		}
-		more := Parse(sourceFile("a.rpgle"), text+"\ndcl-proc newProc;\ndcl-s local ind;\nend-proc;\ndcl-s global ind;").Declarations
+		more := Parse(sourceFile("a.rpgle"), text+"\ndcl-proc newProc;\ndcl-s local ind;\nend-proc;\ndcl-s global ind;\ndcl-ds info;\nword *Status;\ndcl-subf open *file;\nend-ds;").Declarations
 		line := strings.Count(text, "\n") + 2
-		want := describeDeclarations(unit.Declarations) + fmt.Sprintf("\nPROCEDURE NEWPROC @%d-%d\nVARIABLE NEWPROC/LOCAL ind @%d-%d\nVARIABLE GLOBAL ind @%d-%d", line, line+2, line+1, line+1, line+3, line+3)
+		want := describeDeclarations(unit.Declarations) + fmt.Sprintf("\nPROCEDURE NEWPROC @%d-%d\nVARIABLE NEWPROC/LOCAL ind @%d-%d\nVARIABLE GLOBAL ind @%d-%d", line, line+2, line+1, line+1, line+3, line+3) +
+			fmt.Sprintf("\nDATA_STRUCTURE INFO @%d-%[1]d\nSUBFIELD INFO/WORD @%d-%[2]d\nSUBFIELD INFO/OPEN @%d-%[3]d", line+4, line+5, line+6)
 		if got := describeDeclarations(more); got != strings.TrimPrefix(want, "\n") {
 			t.Fatalf("%q: after adding declarations got\n%s\nwant\n%s", text, got, want)
 		}
@@ -66,7 +68,7 @@ func FuzzScopeTracking(f *testing.F) {
 	statements := []string{
 		"dcl-proc p#;", "end-proc;", "dcl-s v#\n ind;", "call#();", "dcl-ds d# qualified;", "end-ds;", "dcl-pi *n;", "end-pi;", "dcl-pr r#;", "end-pr;", "m# int(10);", "exec sql commit;",
 		"dcl-ds e# likeds(x);", "dcl-s x# int(10;", "dcl-ds g# len(5;", "dcl-pi *n int(5;", "dcl-pr h# extpgm);", "m# int(10;", "dcl-enum n#;", "end-enum;", "dcl-s x# ind\nother#();", "dcl-ds *n;", "end-proc\nother#();", "/copy a", ";", "end-ds);",
-		"?m# int(10);", "5 int(10);", "m#. int(10);",
+		"?m# int(10);", "5 int(10);", "m#. int(10);", "m# *status;", "m#\n*file;", "m# *unknown;", "dcl-ds e# ext end-ds;",
 	}
 	const damagedProcedure = "dcl-proc p# export);"
 	statements = append(statements, damagedProcedure,
@@ -107,7 +109,7 @@ func FuzzScopeTracking(f *testing.F) {
 			switch statement {
 			case "dcl-ds d# qualified;", "dcl-ds *n;", "dcl-ds g# len(5;", "dcl-pi *n;", "dcl-pi *n int(5;", "dcl-pr r#;", "dcl-pr h# extpgm);":
 				inBlock = true
-			case "m# int(10);":
+			case "m# int(10);", "m# *status;", "m#\n*file;", "m# *unknown;":
 				members[fmt.Sprintf("m%d", i)] = inBlock
 			case "m# int(10;", "?m# int(10);", "5 int(10);", "m#. int(10);", "/copy a", ";":
 			default:

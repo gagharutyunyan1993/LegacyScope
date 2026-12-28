@@ -68,6 +68,7 @@ func TestExtWithoutExtname(t *testing.T) {
 		{"nested", "dcl-ds a qualified;\n  dcl-ds CUSTOMER ext end-ds;\nend-ds;", []string{"REFERENCES CUSTOMER @3-3"}, nil},
 		{"several lines", "dcl-ds cust...\n  omer // CLIENTS\n\n  Ext\n  qualified;\n  b ind;\nend-ds;", []string{"REFERENCES CUSTOMER @2-6"}, nil},
 		{"order", "a(); dcl-ds CUSTOMER ext end-ds; b();", []string{"CALLS A @2-2", "REFERENCES CUSTOMER @2-2", "CALLS B @2-2"}, nil},
+		{"directive after the name", "dcl-ds CUSTOMER\n/copy b\n  ext end-ds;", []string{"REFERENCES CUSTOMER @2-4", "INCLUDES b @3-3"}, nil},
 		{"in a procedure without a name", "dcl-proc;\ndcl-ds a ext end-ds;\nend-proc;", nil, []string{"SYNTAX_ERROR@2-2 " + missingName}},
 		{"without a name", "dcl-ds ext;\nend-ds;", nil, nil}, // the name is EXT
 		{"damaged", "dcl-ds CUSTOMER ext 5;\nend-ds;", nil, []string{"SYNTAX_ERROR@2-2 " + malformedDeclaration}},

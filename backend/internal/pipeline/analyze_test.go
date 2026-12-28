@@ -317,6 +317,51 @@ func TestImpact(t *testing.T) {
 	}
 }
 
+// ISSUE-062: the table has the name of the structure, and all columns count.
+func TestExternalStructures(t *testing.T) {
+	files := map[string]string{"APP.rpgle": "**FREE\ndcl-ds CUSTINFO ext;\nend-ds;\n\ndcl-ds rates ext extname('TAXRATES') end-ds;\n\ndcl-ds defaults ext inz(*extdft)\n  extname('DEFAULTS') qualified end-ds;\n\n*inlr = *on;\n"}
+	result := analyzeFiles(t, files, Options{Target: new("column:CUSTINFO.UNKNOWN")})
+	var got []string
+	for _, d := range result.Dependencies {
+		got = append(got, fmt.Sprintf("%s %s %s %s %v %d-%d", d.Source, d.Type, d.Target, d.Resolution, d.AllColumns, d.Evidence.StartLine, d.Evidence.EndLine))
+	}
+	if want := []string{
+		"program:APP REFERENCES table:CUSTINFO EXACT true 2-2", "program:APP REFERENCES table:DEFAULTS EXACT true 7-8", "program:APP REFERENCES table:TAXRATES EXACT true 5-5",
+	}; !slices.Equal(got, want) || len(result.Diagnostics) != 0 {
+		t.Errorf("got %q and %+v", got, result.Diagnostics)
+	}
+	if i := result.Impact; !i.Complete || len(i.Items) != 1 || i.Items[0].EntityID != "program:APP" || i.Items[0].Distance != 1 {
+		t.Errorf("got the impact %+v", i)
+	}
+}
+
+// ISSUE-063: subfields with a predefined word are known, but have no type.
+func TestPredefinedSubfields(t *testing.T) {
+	for name, tt := range map[string]struct {
+		text      string
+		subfields []string
+	}{
+		"program status": {"**FREE\ndcl-ds programInfo psds;\n  programName *proc;\n  statusCode  *status;\n  routineName *routine;\n  parmCount   *parms;\nend-ds;\n\n*inlr = *on;\n",
+			[]string{"PROGRAMNAME", "STATUSCODE", "ROUTINENAME", "PARMCOUNT"}},
+		"file information": {"**FREE\ndcl-f ORDERDSP workstn infds(fileInfo);\n\ndcl-ds fileInfo qualified;\n  fileName   *file;\n  statusCode *status;\n  lastOp     *opcode;\n  routine    *routine;\n  recordName *record;\n  screenSize *size;\n  inputFlag  *inp;\n  outputFlag *out;\n  nlsMode    *mode;\nend-ds;\n\n*inlr = *on;\n",
+			[]string{"FILENAME", "STATUSCODE", "LASTOP", "ROUTINE", "RECORDNAME", "SCREENSIZE", "INPUTFLAG", "OUTPUTFLAG", "NLSMODE"}},
+	} {
+		result := analyzeFiles(t, map[string]string{"APP.rpgle": tt.text}, Options{})
+		if files, codes := states(result); !slices.Equal(files, []string{"APP.rpgle PARSED"}) || len(codes) != 0 || len(result.Dependencies) != 0 || len(result.Variables) != 1+len(tt.subfields) {
+			t.Errorf("%s: got %q, %q and %+v", name, files, codes, result.Variables)
+			continue
+		}
+		slices.SortFunc(result.Variables, func(a, b model.Variable) int { return a.Location.StartLine - b.Location.StartLine })
+		structure := result.Variables[0]
+		for i, v := range result.Variables {
+			if v.DataType != nil || v.Location.StartLine != structure.Location.StartLine+i || v.Location.EndLine != v.Location.StartLine ||
+				i == 0 && v.Kind != model.VariableKindDataStructure || i > 0 && (v.Kind != model.VariableKindSubfield || v.Name != tt.subfields[i-1] || v.OwnerID != structure.ID) {
+				t.Errorf("%s: got %+v", name, v)
+			}
+		}
+	}
+}
+
 // Missing knowledge about the project makes the impact incomplete.
 func TestIncompleteImpact(t *testing.T) {
 	result := analyzeFiles(t, mixed, Options{Target: new("program:PAYMENT")})

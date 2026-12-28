@@ -30,6 +30,11 @@ test-results/
 playwright-report/
 /frontend/tests/generated/
 
+# Reports created by the documented examples
+/backend/analysis.json
+/backend/impact.json
+/backend/native-files.json
+
 # Editors and OS
 .idea/
 .vscode/

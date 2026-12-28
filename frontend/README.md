@@ -59,13 +59,14 @@ legacyscope impact ./project --name ERP --target column:CUSTOMERS.CREDIT_LIMIT -
 | `npm run preview` | Serves `dist/` |
 | `npm test` | Unit tests. Those that run the command for a missing result need Bash and Go, and are skipped without them |
 | `npm run test:browser` | Browser tests with the built files. Once before: `npx playwright install chromium` |
+| `npm run test:versions` | Creates the stored reports with another version of the command line and back, in a copy, and checks that only the version and the checksums change. Needs Go |
 | `npm run test:performance` | Checks that the time for lists grows with the size of the report and not with its square. Nothing else should run at the same time |
 | `npm run test:large` | Creates a project with 1,002 files and measures how the explorer opens it and shows an impact. Needs Go |
 | `npm run check:reports` | Checks that all stored reports are what LegacyScope reports now. Needs Go |
 | `npm run generate:demo` | Creates the demo report and its impact results again. Needs Go |
 | `npm run generate:fixtures` | Creates the reports and impact results for the tests again. Needs Go |
 
-The stored reports are never edited by hand. If the analyzer or a sample changes, run `check:reports`, generate the reports and look at the difference. Old reports are only replaced after all new ones are complete and checked, so they survive a failure. The environment variable `LEGACYSCOPE_BINARY` can name a compiled program instead of Go.
+The stored reports are never edited by hand. If the analyzer, its [version](../docs/release.md#reports-of-the-explorer) or a sample changes, run `check:reports`, generate the reports and look at the difference. Old reports are only replaced after all new ones are complete and checked, so they survive a failure. The environment variable `LEGACYSCOPE_BINARY` can name a compiled program instead of Go.
 
 ## Publishing the files
 
@@ -83,6 +84,7 @@ The stored reports are never edited by hand. If the analyzer or a sample changes
 | `scripts/reports.mjs` | Creates and checks reports with the real command line |
 | `public/demo/` | Report of the demo project and its impact results |
 | `tests/unit/`, `tests/e2e/`, `tests/performance/` | Unit tests, browser tests and measurements |
+| `tests/versions/` | Stored reports after a change of the version |
 | `tests/synthetic.ts` | Reports of any size for tests of long lists |
 | `tests/fixtures/` | Reports of the [reference samples](../samples/rpgle/README.md) |
 | `tests/impacts/` | Impact results for all targets of these samples |

@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "typecheck": "tsc",
     "test": "vitest run",
+    "test:versions": "vitest run --config vitest.versions.config.ts",
     "test:performance": "vitest run --config vitest.performance.config.ts",
     "test:browser": "playwright test --project=explorer",
     "test:large": "npm run generate:large && playwright test --project=large",

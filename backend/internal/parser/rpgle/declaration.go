@@ -17,12 +17,13 @@ type definition struct {
 	complete   bool // ends with its own end keyword, as in "dcl-pi *n end-pi;"
 }
 
-// nameRule says whether *n can stand in place of a name.
-type nameRule bool
+// nameRule says what can stand at the start of a declaration.
+type nameRule int
 
 const (
-	nameRequired nameRule = false
-	nameOptional nameRule = true
+	nameRequired   nameRule = iota
+	nameOptional            // *n can stand in place of the name
+	nameOfSubfield          // the same, and a predefined word such as *status can follow
 )
 
 // define reads the declaration at the start of s, whose name is token first,
@@ -33,7 +34,7 @@ func (p *parser) define(s statement, first int, rule nameRule) (d definition, re
 	isConstant := strings.EqualFold(s.Tokens[0].Lexeme, "dcl-c")
 	tokens := s.Tokens
 	if !d.damaged {
-		end := declarationEnd(tokens, first, isConstant)
+		end := declarationEnd(tokens, first, isConstant, rule)
 		tokens, rest = tokens[:end], tokens[end:]
 	}
 	d.location = p.locate(tokens)
@@ -44,7 +45,7 @@ func (p *parser) define(s statement, first int, rule nameRule) (d definition, re
 		case name.Kind == lexer.TokenIdentifier && !isTorn(tokens, first) && !startsExpression(tokens, first):
 			d.name = name.Lexeme
 		case name.Kind == lexer.TokenSpecialValue:
-			unnamed = bool(rule) && strings.EqualFold(name.Lexeme, "*n")
+			unnamed = rule != nameRequired && strings.EqualFold(name.Lexeme, "*n")
 		case name.Kind == lexer.TokenKeyword:
 			d.complete = true // only the end of this declaration can stand here
 		}
@@ -70,13 +71,20 @@ func (p *parser) define(s statement, first int, rule nameRule) (d definition, re
 	if d.damaged {
 		return d, nil
 	}
+	keywords := d.attributes
+	if rule == nameOfSubfield {
+		// The word stands in place of a data type, so none can follow.
+		if n := predefinedWord(keywords, 0); n == len(keywords) || n > 0 && !isDataType(keywords[n]) {
+			keywords = keywords[n:]
+		}
+	}
 	problem := ""
 	switch {
 	case d.name == "" && !unnamed:
 		problem = missingName
 	case len(rest) > 0:
 		problem = missingSemicolon
-	case !isConstant && !areKeywords(d.attributes, keywordsAfter(s.Tokens[0])), isConstant && !isValue(d.attributes):
+	case !isConstant && !areKeywords(keywords, keywordsAfter(s.Tokens[0])), isConstant && !isValue(d.attributes):
 		problem = malformedDeclaration
 	}
 	if problem != "" {
@@ -89,7 +97,7 @@ func (p *parser) define(s statement, first int, rule nameRule) (d definition, re
 // declarationEnd returns the index of the first token that cannot belong to
 // the declaration whose name is token name. Usually that is the end of the
 // statement. If a semicolon is missing, the rest belongs to other statements.
-func declarationEnd(tokens []lexer.Token, name int, isConstant bool) int {
+func declarationEnd(tokens []lexer.Token, name int, isConstant bool, rule nameRule) int {
 	keywords := keywordsAfter(tokens[0])
 	depth := 0
 	for i := name + 1; i < len(tokens); i++ {
@@ -104,7 +112,8 @@ func declarationEnd(tokens []lexer.Token, name int, isConstant bool) int {
 				return i
 			}
 		case lexer.TokenIdentifier, lexer.TokenSpecialValue, lexer.TokenBuiltin:
-			if depth > 0 || !startsLine(tokens, i) || tokens[i-1].Kind == lexer.TokenDot {
+			if depth > 0 || !startsLine(tokens, i) || tokens[i-1].Kind == lexer.TokenDot ||
+				rule == nameOfSubfield && i == name+1 && predefinedWord(tokens, i) > 0 {
 				continue
 			}
 			if isConstant && startsAfterConstant(tokens, name, i) || !isConstant && startsAfterKeywords(tokens, i, keywords) {
@@ -120,7 +129,7 @@ func declarationEnd(tokens []lexer.Token, name int, isConstant bool) int {
 func startsAfterKeywords(tokens []lexer.Token, i int, keywords map[string]bool) bool {
 	next := tokens[i+1] // at least the semicolon
 	return !keywords[strings.ToLower(tokens[i].Lexeme)] ||
-		isAssignment(next) || isDataType(next) // a name that is also a keyword
+		isAssignment(next) || isDataType(next) || predefinedWord(tokens, i+1) > 0 // a name that is also a keyword
 }
 
 // startsAfterConstant is the same for the declaration of a constant, whose

@@ -37,7 +37,7 @@ const (
 func codeEnd(tokens []lexer.Token) int {
 	word := strings.ToLower(tokens[0].Lexeme)
 	if word == "ctl-opt" {
-		return declarationEnd(tokens, 0, false)
+		return declarationEnd(tokens, 0, false, nameRequired)
 	}
 	form, first := formExpression, 0 // first is the index of the first operand
 	if (operationCodes[word] || tokens[0].Kind == lexer.TokenKeyword) && !isAssignment(tokens[1]) {

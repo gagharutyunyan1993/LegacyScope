@@ -8,9 +8,3 @@ program:APP | CALLS | program:WRITELOG | APP.rpgle:15
 
 impact: program:WRITELOG | complete
 1 | program:APP
-
-known: ISSUE-063 | Reserved words such as *STATUS in place of a data type are taken for a syntax error
-extra diagnostic: SYNTAX_ERROR | APP.rpgle:3
-extra diagnostic: SYNTAX_ERROR | APP.rpgle:4
-extra diagnostic: SYNTAX_ERROR | APP.rpgle:9
-impact of program:WRITELOG: incomplete

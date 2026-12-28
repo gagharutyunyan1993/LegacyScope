@@ -10,6 +10,3 @@ UNSUPPORTED_NATIVE_IO | APP.rpgle:2-11
 
 impact: table:ORDERS | incomplete
 1 | program:APP
-
-known: ISSUE-063 | Reserved words such as *STATUS in place of a data type are taken for a syntax error
-extra diagnostic: SYNTAX_ERROR | APP.rpgle:13

@@ -115,13 +115,13 @@ func (p *parser) addMember(s statement, inside blockKind) (rest []lexer.Token) {
 			return nil
 		}
 	}
-	d, rest := p.define(s, name, nameOptional)
+	kind, rule := model.VariableKindParameter, nameOptional
+	if inside == blockDataStructure {
+		kind, rule = model.VariableKindSubfield, nameOfSubfield
+	}
+	d, rest := p.define(s, name, rule)
 	if d.damaged || d.name == "" {
 		return rest
-	}
-	kind := model.VariableKindParameter
-	if inside == blockDataStructure {
-		kind = model.VariableKindSubfield
 	}
 	p.declareVariable(d, kind, p.dataType(d.attributes), nil)
 	return rest

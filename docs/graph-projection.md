@@ -1,6 +1,6 @@
 # Graph Projection
 
-The [explorer](../frontend/README.md) shows a report as a graph. This document defines how the entities and dependencies of a report become objects and connections on the screen. The code is `frontend/src/graph/projection.ts`.
+The [explorer](../frontend/README.md) shows a report as a graph. This document defines how the entities and dependencies of a report become objects and connections on the screen. The code is `frontend/src/graph/projection.ts`. The third view, Impact, has [rules of its own](visual-impact-analysis.md).
 
 A projection is a pure function of the report and the view. The view consists of the mode, the visible categories of objects and the visible types of dependencies. The report never changes, and the same input gives the same result, in the same order.
 
@@ -94,7 +94,7 @@ With copybooks, both modes contain all 78 dependencies. In the overview, 5 of th
 
 ELK places the objects from left to right in layers and leads the lines around them. The labels are placed afterwards: each one gets the first free place on its line, beginning with the middle of the longest part.
 
-The layout depends on the objects and on all their connections, but not on the filter for types of dependencies. So objects stay where they are if the user changes this filter, and also if something is selected. Another mode, other categories or another report need a new layout. Objects that the user moved go back to their places then.
+The layout depends on the objects and on all their connections, but not on the filter for types of dependencies. So objects stay where they are if the user changes this filter, and also if something is selected. Another mode, other categories or another report need a new layout, and the view of an impact has its own. Objects that the user moved go back to their places then.
 
 ## Large graphs
 

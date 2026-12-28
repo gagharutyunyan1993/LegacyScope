@@ -2,7 +2,7 @@
 
 An open, local-first analyzer for understanding and modernizing legacy enterprise codebases.
 
-> **Status:** early development. The command line analyzes [a defined subset of RPGLE](docs/mvp-scope.md) and writes a JSON report with programs, procedures, tables, their dependencies and the impact of a change. A [web application](frontend/README.md) shows this report as an interactive graph.
+> **Status:** early development. The command line analyzes [a defined subset of RPGLE](docs/mvp-scope.md) and writes a JSON report with programs, procedures, tables, their dependencies and the impact of a change. A [web application](frontend/README.md) shows this report as an interactive graph and explains the impact of a change.
 
 ## What it does
 
@@ -22,7 +22,7 @@ The options, exit codes and messages are described in [Command line](docs/cli.md
 
 ## Explore the graph
 
-The [explorer](frontend/README.md) shows a report as a graph. Select an arrow to see the lines of code behind it. It runs in your browser, and reports never leave your computer. You need Node.js 22.12 or later:
+The [explorer](frontend/README.md) shows a report as a graph. Select an arrow to see the lines of code behind it, or choose **Impact** to see what a change can affect and why. It runs in your browser, and reports never leave your computer. You need Node.js 22.12 or later:
 
 ```bash
 cd frontend
@@ -34,7 +34,6 @@ It starts with the demo project [Northstar Parts](demos/northstar-parts/README.m
 
 ## What it will do
 
-- impact analysis in the graph
 - generated documentation and business-rule explanations
 - modernization recommendations
 - answers to questions about the code
@@ -93,6 +92,7 @@ go test -tags=integration -count=1 ./tests/integration ./tools/release
 - [JSON report](docs/json-report.md): canonical format, errors, and safe replacement of report files
 - [Explorer](frontend/README.md): the web application, its commands and structure
 - [Graph projection](docs/graph-projection.md): how a report becomes a graph, with control numbers
+- [Visual impact analysis](docs/visual-impact-analysis.md): how the explorer shows affected entities and their paths, and where its results come from
 - [Testing](docs/testing.md): functional, memory and performance checks, fuzzing, race detector and rules for new tests
 - [Correctness audit](docs/correctness-audit.md): how many dependencies are found, missed and invented, with known defects
 - [Integration testing](docs/integration-testing.md): generated large projects, their control numbers and changes between runs

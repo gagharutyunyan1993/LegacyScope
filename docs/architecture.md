@@ -256,7 +256,7 @@ Import rules:
 
 The explorer in `frontend/` is a separate web application. It reads JSON reports and nothing else: it does not call the core, and the core does not know it. Therefore the [JSON format](data-model.md#json-format) is the only contract between them.
 
-The explorer adds no facts. It groups dependencies for display, and every arrow leads back to the original dependencies and their evidence. See [Graph projection](graph-projection.md), [ADR-002](adr/002-frontend-architecture.md) and the [README of the explorer](../frontend/README.md).
+The explorer adds no facts. It groups dependencies for display, and every arrow leads back to the original dependencies and their evidence. It also calculates no impact: it shows results of the [Impact Analyzer](#impact-analyzer), and gives the command for a missing one. See [Graph projection](graph-projection.md), [Visual impact analysis](visual-impact-analysis.md), [ADR-002](adr/002-frontend-architecture.md) and the [README of the explorer](../frontend/README.md).
 
 ## Adding a language
 

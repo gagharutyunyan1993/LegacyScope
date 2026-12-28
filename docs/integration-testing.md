@@ -34,7 +34,7 @@ On a computer without Go, build the tests with `go test -c -tags=integration` an
 | `changes_test.go` | One directory that changes between the runs |
 | `decode_test.go` | What counts as a report: exactly one JSON document |
 | `determinism_test.go` | Order of creation, place of the project, line ends |
-| `export_test.go` | Writes the largest report for the [explorer](../frontend/README.md#commands) to the new file that `LEGACYSCOPE_EXPORT` names, and is skipped without it. The other tests check that files, directories and links that exist are never changed |
+| `export_test.go` | Writes the largest report for the [explorer](../frontend/README.md#commands) to the new file that `LEGACYSCOPE_EXPORT` names, and is skipped without it. With `LEGACYSCOPE_EXPORT_TARGET`, the report contains the impact of this target. The other tests check that files, directories and links that exist are never changed |
 
 ### Generators
 

@@ -9,7 +9,7 @@ on:
       checks:
         description: Which checks to run
         type: choice
-        options: [all, race, integration]
+        options: [all, race, integration, fuzz]
         default: all
         required: true
 
@@ -133,3 +133,21 @@ jobs:
           path: frontend/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  fuzz:
+    name: Fuzzing
+    if: github.event_name == 'schedule' || inputs.checks == 'all' || inputs.checks == 'fuzz'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    defaults: *in-backend
+    steps:
+      - *checkout
+      - *install-go
+      - *check-go
+      - name: Test the tool
+        run: go test -tags=integration -count=1 ./tools/fuzz
+      # The tool begins no target after 85 minutes, so the limit of the step is
+      # only for the case that the tool itself does not end.
+      - name: Fuzz all targets
+        timeout-minutes: 95
+        run: go run ./tools/fuzz -time 60s -parallel 4 -limit 85m -out "$RUNNER_TEMP/fuzz"

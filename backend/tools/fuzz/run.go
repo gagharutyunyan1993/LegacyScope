@@ -1,0 +1,244 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// grace is the time that a target can need in addition, for example to compile
+// its package and to make an input smaller. A target that needs more is stopped.
+const grace = 5 * time.Minute
+
+type runner struct {
+	budget   time.Duration // for each target
+	limit    time.Duration // for all targets
+	parallel int
+	results  string // the directory
+	out      io.Writer
+	command  func(ctx context.Context, out io.Writer, args ...string) error // runs Go
+}
+
+type target struct {
+	pkg  string // the path relative to the current directory, for example "./internal/lexer"
+	name string
+}
+
+// id is a name for files.
+func (t target) id() string {
+	return strings.ReplaceAll(strings.TrimPrefix(t.pkg, "./"), "/", "_") + "." + t.name
+}
+
+func (t target) corpus() string {
+	return filepath.Join(filepath.FromSlash(t.pkg), "testdata", "fuzz", t.name)
+}
+
+// minimize limits the work on one input. If Go finds an input that reaches new
+// code, it makes the input smaller, by default for up to a minute. For a target
+// whose steps are not always the same, for example because of the order of a map,
+// this never succeeds and takes the whole time, so nothing else is tested.
+const minimize = "100x"
+
+func (r runner) arguments(t target) []string {
+	return []string{"test", t.pkg, "-run", "^$", "-fuzz", "^" + t.name + "$", "-fuzztime", r.budget.String(), "-fuzzminimizetime", minimize, "-parallel", strconv.Itoa(r.parallel)}
+}
+
+// run tests all targets of the packages. The error is nil only if all packages
+// were searched, at least one target was found, and all targets passed.
+func (r runner) run(ctx context.Context, patterns []string) error {
+	if err := os.MkdirAll(r.results, 0o777); err != nil {
+		return err
+	}
+	if entries, err := os.ReadDir(r.results); err != nil || len(entries) > 0 {
+		return errors.Join(err, fmt.Errorf("%s is not an empty directory", r.results))
+	}
+	if runtime.GOOS == "windows" {
+		fmt.Fprint(r.out, "On Windows, an input that never ends is not noticed. Use Linux to look for one.\n\n")
+	}
+	begin := time.Now()
+	targets, problem := r.discover(ctx, patterns)
+	if problem != nil {
+		fmt.Fprintf(r.out, "%v\n\n", problem)
+	}
+	if len(targets) == 0 {
+		return errors.Join(problem, errors.New("no fuzz targets were found"), r.finish("Discovered: 0\n"))
+	}
+
+	var lines strings.Builder
+	passed, failed, skipped := 0, 0, 0
+	for i, t := range targets {
+		status, text := "", ""
+		if ctx.Err() != nil || time.Since(begin) >= r.limit {
+			skipped++
+			status, text = "SKIPPED", "the time for all targets was over, or the run was interrupted"
+		} else if inputs, reason, err := r.test(ctx, t); err != nil {
+			return err // the results cannot be written
+		} else if reason != "" {
+			failed++
+			status, text = "FAILED", reason
+		} else {
+			passed++
+			status, text = "passed", fmt.Sprintf("%d inputs", inputs)
+		}
+		line := fmt.Sprintf("%-7s %s %s: %s\n", status, t.pkg, t.name, text)
+		lines.WriteString(line)
+		fmt.Fprintf(r.out, "[%d/%d] %s", i+1, len(targets), line)
+	}
+
+	discovery := "complete"
+	if problem != nil {
+		discovery = "INCOMPLETE, some packages could not be searched"
+	}
+	summary := fmt.Sprintf("%s\nDiscovery:  %s\nDiscovered: %d\nExecuted:   %d\nPassed:     %d\nFailed:     %d\nSkipped:    %d\n",
+		lines.String(), discovery, len(targets), passed+failed, passed, failed, skipped)
+	if err := r.finish(summary); err != nil {
+		return err
+	}
+	if passed < len(targets) {
+		problem = errors.Join(problem, fmt.Errorf("%d of %d targets have not passed", len(targets)-passed, len(targets)))
+	}
+	return problem
+}
+
+func (r runner) finish(summary string) error {
+	fmt.Fprintf(r.out, "\n%s", summary[strings.LastIndex(summary, "\n\n")+1:])
+	return os.WriteFile(filepath.Join(r.results, "summary.txt"), []byte(summary), 0o666)
+}
+
+// discover asks Go for the fuzz targets. If a package cannot be compiled, it
+// returns the targets of all others together with an error.
+func (r runner) discover(ctx context.Context, patterns []string) ([]target, error) {
+	var module, list bytes.Buffer
+	if err := r.command(ctx, &module, "list", "-m"); err != nil {
+		return nil, fmt.Errorf("the module was not found: %w\n%s", err, &module)
+	}
+	failure := r.command(ctx, &list, append([]string{"test", "-json", "-list", "^Fuzz"}, patterns...)...)
+	var targets []target
+	var output strings.Builder // everything that is no target, for the message
+	for line := range strings.Lines(list.String()) {
+		var event struct{ Package, Output string }
+		if json.Unmarshal([]byte(line), &event) != nil {
+			output.WriteString(line)
+			continue
+		}
+		name := strings.TrimRight(event.Output, "\r\n")
+		if event.Package != "" && strings.HasPrefix(name, "Fuzz") && !strings.ContainsAny(name, " \t") {
+			targets = append(targets, target{pkg: "." + strings.TrimPrefix(event.Package, strings.TrimSpace(module.String())), name: name})
+		} else {
+			output.WriteString(event.Output)
+		}
+	}
+	slices.SortStableFunc(targets, func(a, b target) int { return strings.Compare(a.pkg, b.pkg) })
+	if failure != nil {
+		failure = fmt.Errorf("not all fuzz targets could be found: %w\n%s", failure, &output)
+	}
+	return targets, failure
+}
+
+// test runs one target. The reason is empty if it has passed.
+func (r runner) test(ctx context.Context, t target) (inputs int, reason string, err error) {
+	path := filepath.Join(r.results, "logs", t.id()+".log")
+	if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil {
+		return 0, "", err
+	}
+	log, err := os.Create(path)
+	if err != nil {
+		return 0, "", err
+	}
+	before := inputsOf(t)
+	limited, cancel := context.WithTimeout(ctx, r.budget+grace)
+	failure := r.command(limited, log, r.arguments(t)...)
+	if err := log.Close(); err != nil {
+		cancel()
+		return 0, "", err
+	}
+	text, err := os.ReadFile(path)
+	if err != nil {
+		cancel()
+		return 0, "", err
+	}
+	found := slices.DeleteFunc(inputsOf(t), func(name string) bool { return slices.Contains(before, name) })
+	switch {
+	case ctx.Err() != nil:
+		reason = "the run was interrupted"
+	case limited.Err() != nil:
+		reason = fmt.Sprintf("it was stopped, because it had not ended after %v", r.budget+grace)
+	case failure != nil:
+		reason = failure.Error()
+	default:
+		inputs, reason = judge(string(text), r.budget)
+	}
+	cancel()
+	if len(found) > 0 {
+		reason = "an input fails: " + strings.Join(found, ", ")
+	}
+	if reason == "" {
+		return inputs, "", nil
+	}
+	fmt.Fprintf(r.out, "\n%s\n", text)
+	return 0, reason, nil
+}
+
+var (
+	seedsLine    = regexp.MustCompile(`(?m)^fuzz: elapsed: \S+, [a-z ]+: (\d+)/\d+ completed, now fuzzing`)
+	progressLine = regexp.MustCompile(`(?m)^fuzz: elapsed: (\S+), (?:execs: (\d+) )?`)
+)
+
+// judge looks for the proof that a target was tested, because Go also reports a
+// success if it was not: if no target has the name, if the target skips itself,
+// if there was no time for the seeds, and if an input never ends. In the last
+// case, Go waits a second for the process, then asks it to stop, and kills it
+// after another second, so the time is too long by two seconds. An input that
+// ends needs hardly more than one. On Windows, Go kills the process after the
+// first second, so there is no difference.
+func judge(log string, budget time.Duration) (inputs int, reason string) {
+	lines := progressLine.FindAllStringSubmatch(log, -1)
+	if len(lines) == 0 {
+		return 0, "no input was tried"
+	}
+	last := lines[len(lines)-1]
+	elapsed, err := time.ParseDuration(last[1])
+	if err != nil {
+		return 0, "the output of Go is not understood: " + last[0]
+	}
+	if elapsed >= budget+2*time.Second {
+		return 0, "an input did not end"
+	}
+	if last[2] == "" {
+		return 0, "the time was over before all seeds were tried"
+	}
+	inputs, _ = strconv.Atoi(last[2])
+	seeds := 0 // without any, there is no line about them
+	if line := seedsLine.FindStringSubmatch(log); line != nil {
+		seeds, _ = strconv.Atoi(line[1])
+	}
+	if inputs <= seeds {
+		return 0, "no input was tried besides the seeds"
+	}
+	if elapsed < budget {
+		return 0, fmt.Sprintf("it ended after %v", elapsed)
+	}
+	return inputs, ""
+}
+
+// inputsOf returns the names of the inputs in testdata, where Go also writes an
+// input that fails.
+func inputsOf(t target) []string {
+	entries, _ := os.ReadDir(t.corpus()) // usually, there is no such directory
+	var names []string
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	return names
+}

@@ -1,0 +1,236 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"legacyscope/internal/tempdir"
+)
+
+// good is the output of Go for a target that was tested for four seconds.
+const good = `fuzz: elapsed: 0s, gathering baseline coverage: 0/3 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 3/3 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 120 (40/sec), new interesting: 1 (total: 4)
+fuzz: elapsed: 4s, execs: 170 (50/sec), new interesting: 1 (total: 4)
+PASS
+ok  	trial/a	4.012s
+`
+
+func TestJudge(t *testing.T) {
+	const seeds = "fuzz: elapsed: 0s, gathering baseline coverage: 3/3 completed, now fuzzing with 2 workers\n"
+	for _, test := range []struct{ name, log, want string }{
+		{"tested", good, ""},
+		{"an input that ends a little late", strings.Replace(good, "elapsed: 4s", "elapsed: 5s", 1), ""},
+		{"without coverage", "fuzz: elapsed: 0s, testing seed corpus: 3/3 completed, now fuzzing with 2 workers\nfuzz: elapsed: 4s, execs: 170 (50/sec)\nPASS\n", ""},
+		{"without seeds", "warning: starting with empty corpus\nfuzz: elapsed: 0s, execs: 0 (0/sec), new interesting: 0 (total: 0)\nfuzz: elapsed: 4s, execs: 170 (50/sec), new interesting: 1 (total: 1)\nPASS\n", ""},
+		{"without seeds, and nothing was tried", "warning: starting with empty corpus\nfuzz: elapsed: 0s, execs: 0 (0/sec), new interesting: 0 (total: 0)\nfuzz: elapsed: 4s, execs: 0 (0/sec), new interesting: 0 (total: 0)\nPASS\n", "no input was tried besides the seeds"},
+		{"no output", "", "no input was tried"},
+		{"no target with this name", "testing: warning: no fuzz tests to fuzz\nPASS\nok  \ttrial/a\t0.004s\n", "no input was tried"},
+		{"skipped", "PASS\nok  \ttrial/a\t0.004s\n", "no input was tried"},
+		{"a seed that does not end", "fuzz: elapsed: 0s, gathering baseline coverage: 0/3 completed\nfuzz: elapsed: 6s, gathering baseline coverage: 2/3 completed\nPASS\n", "an input did not end"},
+		{"too many seeds", "fuzz: elapsed: 0s, gathering baseline coverage: 0/3 completed\nfuzz: elapsed: 4s, gathering baseline coverage: 2/3 completed\nPASS\n", "the time was over before all seeds were tried"},
+		{"nothing after the seeds", seeds + "PASS\n", "the time was over before all seeds were tried"},
+		{"only seeds", seeds + "fuzz: elapsed: 4s, execs: 3 (0/sec), new interesting: 0 (total: 3)\nPASS\n", "no input was tried besides the seeds"},
+		{"an input that does not end in one of the processes", strings.Replace(good, "elapsed: 4s", "elapsed: 6s", 1), "an input did not end"},
+		{"too short", strings.Replace(good, "elapsed: 4s", "elapsed: 3s", 1), "it ended after 3s"},
+		{"another format", strings.Replace(good, "elapsed: 4s", "elapsed: soon", 1), "the output of Go is not understood: fuzz: elapsed: soon, execs: 170 "},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			inputs, reason := judge(test.log, 4*time.Second)
+			if reason != test.want || (reason == "") != (inputs == 170) {
+				t.Errorf("judge() = %d, %q, want %q", inputs, reason, test.want)
+			}
+		})
+	}
+}
+
+// fake answers the commands of a module "trial" without Go.
+type fake struct {
+	list    string // the names of targets, like "a.FuzzOne", or other lines
+	listErr error
+	tests   map[string]func(ctx context.Context, out io.Writer) error // all others pass
+	calls   []string
+}
+
+func (f *fake) command(ctx context.Context, out io.Writer, args ...string) error {
+	line := strings.Join(args, " ")
+	f.calls = append(f.calls, line)
+	if line == "list -m" {
+		fmt.Fprintln(out, "trial")
+		return nil
+	}
+	if args[1] == "-json" {
+		for _, item := range strings.Fields(f.list) {
+			if pkg, name, isTarget := strings.Cut(item, "."); isTarget {
+				fmt.Fprintf(out, "{\"Action\":\"output\",\"Package\":\"trial/%s\",\"Output\":\"%s\\n\"}\n", pkg, name)
+			} else {
+				fmt.Fprintf(out, "{\"Action\":\"output\",\"Package\":\"trial/%s\",\"Output\":\"FAIL\\ttrial/%[1]s [build failed]\\n\"}\n", item)
+			}
+		}
+		return f.listErr
+	}
+	if test := f.tests[strings.Trim(args[5], "^$")]; test != nil {
+		return test(ctx, out)
+	}
+	io.WriteString(out, good)
+	return nil
+}
+
+// trial runs the targets in an empty directory.
+func trial(t *testing.T, ctx context.Context, f *fake, limit time.Duration) (output, results string, err error) {
+	t.Helper()
+	dir := tempdir.New(t)
+	t.Chdir(dir)
+	t.Cleanup(func() { os.Chdir(os.TempDir()) }) // Windows cannot remove the current directory
+	results = filepath.Join(dir, "каталог with space")
+	var out bytes.Buffer
+	err = runner{budget: 4 * time.Second, limit: limit, parallel: 2, results: results, out: &out, command: f.command}.run(ctx, []string{"./..."})
+	return out.String(), results, err
+}
+
+func read(t *testing.T, elements ...string) string {
+	t.Helper()
+	content, err := os.ReadFile(filepath.Join(elements...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(content)
+}
+
+func totals(discovery string, discovered, executed, passed, failed, skipped int) string {
+	return fmt.Sprintf("\nDiscovery:  %s\nDiscovered: %d\nExecuted:   %d\nPassed:     %d\nFailed:     %d\nSkipped:    %d\n", discovery, discovered, executed, passed, failed, skipped)
+}
+
+func TestAllTargetsPass(t *testing.T) {
+	f := &fake{list: "b.FuzzThree a.FuzzOne a.FuzzTwo"}
+	output, results, err := trial(t, t.Context(), f, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"list -m",
+		"test -json -list ^Fuzz ./...",
+		"test ./a -run ^$ -fuzz ^FuzzOne$ -fuzztime 4s -fuzzminimizetime 100x -parallel 2",
+		"test ./a -run ^$ -fuzz ^FuzzTwo$ -fuzztime 4s -fuzzminimizetime 100x -parallel 2",
+		"test ./b -run ^$ -fuzz ^FuzzThree$ -fuzztime 4s -fuzzminimizetime 100x -parallel 2",
+	}
+	if !slices.Equal(f.calls, want) {
+		t.Errorf("commands:\n%s", strings.Join(f.calls, "\n"))
+	}
+	summary := "passed  ./a FuzzOne: 170 inputs\npassed  ./a FuzzTwo: 170 inputs\npassed  ./b FuzzThree: 170 inputs\n" + totals("complete", 3, 3, 3, 0, 0)
+	if got := read(t, results, "summary.txt"); got != summary {
+		t.Errorf("summary:\n%s", got)
+	}
+	if !strings.HasSuffix(output, totals("complete", 3, 3, 3, 0, 0)) {
+		t.Errorf("output:\n%s", output)
+	}
+	if read(t, results, "logs", "a.FuzzOne.log") != good {
+		t.Error("the log is not complete")
+	}
+}
+
+func TestFailureDoesNotStopTheOthers(t *testing.T) {
+	const saved = "testdata/fuzz/FuzzOne/"
+	f := &fake{list: "a.FuzzOne a.FuzzTwo b.FuzzThree", tests: map[string]func(context.Context, io.Writer) error{
+		"FuzzOne": func(_ context.Context, out io.Writer) error {
+			io.WriteString(out, "--- FAIL: FuzzOne (0.01s)\n")
+			return errors.Join(os.MkdirAll("a/"+saved, 0o777), os.WriteFile("a/"+saved+"0123abcd", []byte("go test fuzz v1\nstring(\"x\")\n"), 0o666), errors.New("exit status 1"))
+		},
+	}}
+	output, _, err := trial(t, t.Context(), f, time.Hour)
+	if err == nil || err.Error() != "1 of 3 targets have not passed" {
+		t.Errorf("error: %v", err)
+	}
+	if !strings.HasSuffix(output, totals("complete", 3, 3, 2, 1, 0)) || !strings.Contains(output, "[1/3] FAILED  ./a FuzzOne: an input fails: 0123abcd\n") || !strings.Contains(output, "--- FAIL: FuzzOne") {
+		t.Errorf("output:\n%s", output)
+	}
+}
+
+func TestSuccessWithoutProof(t *testing.T) {
+	f := &fake{list: "a.FuzzOne a.FuzzTwo", tests: map[string]func(context.Context, io.Writer) error{
+		"FuzzOne": func(_ context.Context, out io.Writer) error { io.WriteString(out, "PASS\n"); return nil },
+	}}
+	_, results, err := trial(t, t.Context(), f, time.Hour)
+	if err == nil || !strings.HasPrefix(read(t, results, "summary.txt"), "FAILED  ./a FuzzOne: no input was tried\npassed ") {
+		t.Errorf("error %v, summary:\n%s", err, read(t, results, "summary.txt"))
+	}
+}
+
+func TestDiscoveryFails(t *testing.T) {
+	broken := errors.New("exit status 1")
+	for _, test := range []struct {
+		name    string
+		f       *fake
+		message string
+		summary string
+	}{
+		{"no targets", &fake{}, "no fuzz targets were found", "Discovered: 0\n"},
+		{"the command fails", &fake{listErr: broken}, "not all fuzz targets could be found: exit status 1", "Discovered: 0\n"},
+		{"one package cannot be compiled", &fake{list: "a.FuzzOne broken", listErr: broken}, "[build failed]", "passed  ./a FuzzOne: 170 inputs\n" + totals("INCOMPLETE, some packages could not be searched", 1, 1, 1, 0, 0)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			output, results, err := trial(t, t.Context(), test.f, time.Hour)
+			if err == nil || !strings.Contains(err.Error(), test.message) {
+				t.Errorf("error %v\n%s", err, output)
+			}
+			if got := read(t, results, "summary.txt"); got != test.summary {
+				t.Errorf("summary:\n%s", got)
+			}
+		})
+	}
+	t.Run("no module", func(t *testing.T) {
+		err := runner{results: tempdir.New(t), out: io.Discard, command: func(context.Context, io.Writer, ...string) error { return broken }}.run(t.Context(), nil)
+		if err == nil || !strings.Contains(err.Error(), "the module was not found") {
+			t.Error(err)
+		}
+	})
+}
+
+func TestTargetsAreLeftOut(t *testing.T) {
+	const left = ": the time for all targets was over, or the run was interrupted\n"
+	t.Run("the time is over", func(t *testing.T) {
+		_, results, err := trial(t, t.Context(), &fake{list: "a.FuzzOne a.FuzzTwo"}, 0)
+		if err == nil || read(t, results, "summary.txt") != "SKIPPED ./a FuzzOne"+left+"SKIPPED ./a FuzzTwo"+left+totals("complete", 2, 0, 0, 0, 2) {
+			t.Errorf("error %v, summary:\n%s", err, read(t, results, "summary.txt"))
+		}
+	})
+	t.Run("the run is interrupted", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		f := &fake{list: "a.FuzzOne a.FuzzTwo", tests: map[string]func(context.Context, io.Writer) error{
+			"FuzzOne": func(_ context.Context, out io.Writer) error { cancel(); io.WriteString(out, good); return nil },
+		}}
+		_, results, err := trial(t, ctx, f, time.Hour)
+		if err == nil || read(t, results, "summary.txt") != "FAILED  ./a FuzzOne: the run was interrupted\nSKIPPED ./a FuzzTwo"+left+totals("complete", 2, 1, 0, 1, 1) {
+			t.Errorf("error %v, summary:\n%s", err, read(t, results, "summary.txt"))
+		}
+	})
+}
+
+func TestResultsAreNeverMixed(t *testing.T) {
+	dir := tempdir.New(t)
+	if err := os.WriteFile(filepath.Join(dir, "summary.txt"), []byte("old"), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	f := &fake{list: "a.FuzzOne"}
+	err := runner{results: dir, out: io.Discard, command: f.command}.run(t.Context(), nil)
+	if err == nil || !strings.Contains(err.Error(), "is not an empty directory") || len(f.calls) > 0 || read(t, dir, "summary.txt") != "old" {
+		t.Errorf("error %v, commands %q", err, f.calls)
+	}
+}
+
+func TestArguments(t *testing.T) {
+	for _, args := range [][]string{{}, {"-out", "x", "-time", "0s"}, {"-out", "x", "-time", "1500ms"}, {"-out", "x", "-parallel", "0"}, {"-unknown"}} {
+		if err := start(t.Context(), args, io.Discard, io.Discard); err == nil {
+			t.Errorf("%q is accepted", args)
+		}
+	}
+}

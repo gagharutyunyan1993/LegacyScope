@@ -2,7 +2,7 @@
 
 An open, local-first analyzer for understanding and modernizing legacy enterprise codebases.
 
-> **Status:** early development. The command line analyzes [a defined subset of RPGLE](docs/mvp-scope.md) and writes a JSON report with programs, procedures, tables, their dependencies and the impact of a change. There is no web interface yet.
+> **Status:** early development. The command line analyzes [a defined subset of RPGLE](docs/mvp-scope.md) and writes a JSON report with programs, procedures, tables, their dependencies and the impact of a change. A [web application](frontend/README.md) shows this report as an interactive graph.
 
 ## What it does
 
@@ -20,9 +20,21 @@ legacyscope impact ./project --target column:CUSTOMERS.CUSTOMER_ID --output impa
 
 The options, exit codes and messages are described in [Command line](docs/cli.md).
 
+## Explore the graph
+
+The [explorer](frontend/README.md) shows a report as a graph. Select an arrow to see the lines of code behind it. It runs in your browser, and reports never leave your computer. You need Node.js 22.12 or later:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+It starts with the demo project [Northstar Parts](demos/northstar-parts/README.md).
+
 ## What it will do
 
-- an interactive map of the system
+- impact analysis in the graph
 - generated documentation and business-rule explanations
 - modernization recommendations
 - answers to questions about the code
@@ -36,7 +48,7 @@ COBOL is planned for later.
 
 ## Building
 
-You need [Go](https://go.dev/dl/) 1.27 or later. There are no other dependencies.
+The command line needs [Go](https://go.dev/dl/) 1.27 or later. There are no other dependencies.
 
 ```bash
 cd backend
@@ -79,6 +91,8 @@ go test -tags=integration -count=1 ./tests/integration ./tools/release
 - [Dependency graph](docs/dependency-graph.md): nodes, edges, ownership, queries and checks
 - [Impact analysis](docs/impact-analysis.md): targets, reverse search, choice of the path and completeness
 - [JSON report](docs/json-report.md): canonical format, errors, and safe replacement of report files
+- [Explorer](frontend/README.md): the web application, its commands and structure
+- [Graph projection](docs/graph-projection.md): how a report becomes a graph, with control numbers
 - [Testing](docs/testing.md): functional, memory and performance checks, fuzzing, race detector and rules for new tests
 - [Correctness audit](docs/correctness-audit.md): how many dependencies are found, missed and invented, with known defects
 - [Integration testing](docs/integration-testing.md): generated large projects, their control numbers and changes between runs
@@ -97,7 +111,7 @@ go test -tags=integration -count=1 ./tests/integration ./tools/release
 | `backend/internal/` | Analysis core |
 | `backend/tests/` | Expected analysis results, the correctness audit and integration tests |
 | `backend/tools/` | The tool that builds the release archives |
-| `frontend/` | Web interface |
+| `frontend/` | Explorer: the web application that shows reports |
 | `demos/` | Demo project with a business scenario |
 | `samples/` | Sample RPGLE, COBOL and SQL sources |
 | `docs/` | Project documentation |

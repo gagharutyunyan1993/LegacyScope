@@ -1,0 +1,83 @@
+# LegacyScope Explorer
+
+A web application that shows a [JSON report](../docs/json-report.md) of LegacyScope as an interactive graph: which programs use which tables, and which lines of code prove it.
+
+Reports are read in the browser. They are not uploaded, not stored, and there is no server to send them to.
+
+## Quick start
+
+You need [Node.js](https://nodejs.org/) 22.12 or later. Go is not necessary.
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the address that the command prints. The explorer starts with the demo project [Northstar Parts](../demos/northstar-parts/README.md).
+
+To see your own project, create a report and open it with **Open report**, or drop the file on the page:
+
+```bash
+legacyscope analyze ./project --name ERP --output analysis.json
+```
+
+Reports of `analyze` and `impact` with the schema version `1.0` are accepted. The explorer does not show the impact analysis itself yet. If a file cannot be read, the page says why, and the current project stays open.
+
+## What you see
+
+- **Overview** shows programs and tables. Procedures belong to their programs and columns to their tables. An arrow leads from the code to what it uses, and its number says how many dependencies it stands for.
+- **Detailed** shows procedures and columns as objects of their own.
+- **Explorer** lists all objects. The search finds names and identifiers, for example `creditchk`, `CUSTOMERS.ID` or `dep:4`, and switches the view if the object is hidden.
+- **Inspector** shows the relations of the selected object, or every dependency behind the selected arrow with its file and lines. Reports contain no source text, so the explorer cannot show code.
+- **Issues** lists the diagnostics. The page warns if one of them can hide dependencies.
+
+`Escape` resets the selection. Objects can be moved, and **Reset** puts them back. [Graph projection](../docs/graph-projection.md) defines all rules.
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Checks the types and creates `dist/` |
+| `npm run preview` | Serves `dist/` |
+| `npm test` | Unit tests |
+| `npm run test:browser` | Browser tests with the built files. Once before: `npx playwright install chromium` |
+| `npm run test:large` | Creates a project with 1,002 files and measures how the explorer opens it. Needs Go |
+| `npm run check:reports` | Checks that all stored reports are what LegacyScope reports now. Needs Go |
+| `npm run generate:demo` | Creates the demo report again. Needs Go |
+| `npm run generate:fixtures` | Creates the reports for the tests again. Needs Go |
+
+The stored reports are never edited by hand. If the analyzer or a sample changes, run `check:reports`, generate the reports and look at the difference. The environment variable `LEGACYSCOPE_BINARY` can name a compiled program instead of Go.
+
+## Publishing the files
+
+`dist/` contains everything, including the fonts and the licenses of all libraries (`licenses.md`). Any static web server can serve it from any path. Opening `index.html` directly does not work, because browsers do not load modules from `file://`.
+
+## Structure
+
+| Path | Contents |
+|---|---|
+| `src/model/` | Format and validation of reports, index of entities, search, relations. No React |
+| `src/graph/` | Projection, layout and neighborhood. Only `useGraph.ts` knows React |
+| `src/app/` | State, page and measurement of times |
+| `src/features/report/` | Opening and dropping files |
+| `src/components/` | Graph, explorer, inspector and issues |
+| `scripts/reports.mjs` | Creates and checks reports with the real command line |
+| `public/demo/` | Report of the demo project |
+| `tests/unit/`, `tests/e2e/` | Unit and browser tests |
+| `tests/fixtures/` | Reports of the [reference samples](../samples/rpgle/README.md) |
+
+## Privacy
+
+The built page has a content security policy: it can load only its own files and cannot connect to other servers. There are no trackers, cookies or stored data. Names, messages and paths of a report are always shown as text. The browser tests check all of this, and every browser test fails if the page sends anything but `GET` requests to its own server.
+
+The page contains one link to another site: the name of React Flow in the corner of the graph.
+
+## Performance
+
+The four steps from a file to a picture are recorded as `legacyscope:load`, `projection`, `layout` and `render`; the developer tools of the browser show them. `npm run test:large` prints them for a project with 1,002 files and 5,000 dependencies and fails if one takes several times as long as usual.
+
+ELK.js works in a web worker, so the page stays usable during the layout.
+
+[ADR-002](../docs/adr/002-frontend-architecture.md) explains the architecture and the choice of the libraries.

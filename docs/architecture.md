@@ -8,6 +8,7 @@ Related documents:
 - [Analysis pipeline](analysis-pipeline.md): what happens at each stage, including failures
 - [MVP scope](mvp-scope.md): what the first version supports
 - [ADR-001](adr/001-go-implementation.md): why the core is written in Go
+- [ADR-002](adr/002-frontend-architecture.md): why the explorer is a separate web application
 
 ## Principles
 
@@ -250,6 +251,12 @@ Import rules:
 - `cmd/legacyscope` imports only `cli`, `failure` and `version`.
 - `tools/release` imports only `version`.
 - `os.Exit` is called only in `cmd/legacyscope`. All other code returns errors or exit codes.
+
+## Explorer
+
+The explorer in `frontend/` is a separate web application. It reads JSON reports and nothing else: it does not call the core, and the core does not know it. Therefore the [JSON format](data-model.md#json-format) is the only contract between them.
+
+The explorer adds no facts. It groups dependencies for display, and every arrow leads back to the original dependencies and their evidence. See [Graph projection](graph-projection.md), [ADR-002](adr/002-frontend-architecture.md) and the [README of the explorer](../frontend/README.md).
 
 ## Adding a language
 

@@ -12,6 +12,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -28,10 +29,24 @@ var (
 	sources = filepath.Join(project, "src")
 )
 
-// step is a dependency without its number, written as in dependencies.txt.
-type step struct{ source, kind, target, evidence string }
+// projectName is the name in the commands of the README.
+const projectName = "Northstar Parts"
 
-// analyze runs the command line, which must succeed without a warning.
+// step is a dependency without its number.
+type step struct {
+	source, kind, target, evidence string // written as in dependencies.txt
+	resolution                     model.Resolution
+	allColumns                     bool
+}
+
+// exact returns an expected dependency. Nothing in the project is ambiguous or
+// uses columns that it does not name.
+func exact(source, kind, target, evidence string) step {
+	return step{source, kind, target, evidence, model.ResolutionExact, false}
+}
+
+// analyze runs the command line, which must succeed without a warning. An
+// impact must be there if the command asks for it, and only then.
 func analyze(t *testing.T, args ...string) *model.AnalysisResult {
 	t.Helper()
 	var out, messages bytes.Buffer
@@ -41,6 +56,16 @@ func analyze(t *testing.T, args ...string) *model.AnalysisResult {
 	report, err := decode(out.String())
 	if err != nil {
 		t.Fatalf("%q: %v", args, err)
+	}
+	if (report.Impact != nil) != (args[0] == "impact") {
+		t.Fatalf("%q: got the impact %+v", args, report.Impact)
+	}
+	numbers := map[string]bool{}
+	for _, d := range report.Dependencies {
+		if numbers[d.ID] {
+			t.Errorf("%q: there are several dependencies %s", args, d.ID)
+		}
+		numbers[d.ID] = true
 	}
 	return report
 }
@@ -78,7 +103,7 @@ func stepOf(d model.Dependency) step {
 	if d.Evidence.EndLine != d.Evidence.StartLine {
 		evidence += fmt.Sprintf("-%d", d.Evidence.EndLine)
 	}
-	return step{d.Source, string(d.Type), d.Target, evidence}
+	return step{d.Source, string(d.Type), d.Target, evidence, d.Resolution, d.AllColumns}
 }
 
 // sameElements reports the differences between two lists in any order.
@@ -101,10 +126,7 @@ func sameElements[T comparable](t *testing.T, what string, got, want []T) {
 }
 
 func TestProject(t *testing.T) {
-	report := analyze(t, "analyze", sources, "--name", "Northstar Parts")
-	if report.Project.Name == nil || *report.Project.Name != "Northstar Parts" {
-		t.Errorf("got the project %v", report.Project)
-	}
+	report := analyze(t, "analyze", sources)
 	for _, d := range report.Diagnostics {
 		t.Errorf("diagnostic: %s %s", d.Code, d.Message)
 	}
@@ -164,7 +186,7 @@ func TestDependencies(t *testing.T) {
 		if len(parts) != 4 {
 			t.Fatalf("wrong line %q", line)
 		}
-		want = append(want, step{parts[0], parts[1], parts[2], parts[3]})
+		want = append(want, exact(parts[0], parts[1], parts[2], parts[3]))
 	}
 
 	var got []step
@@ -172,12 +194,6 @@ func TestDependencies(t *testing.T) {
 	for _, d := range analyze(t, "analyze", sources).Dependencies {
 		got = append(got, stepOf(d))
 		kinds[d.Type] = true
-		if d.Resolution != model.ResolutionExact {
-			t.Errorf("%v is %s", stepOf(d), d.Resolution)
-		}
-		if d.AllColumns {
-			t.Errorf("%v can concern columns that the code does not name", stepOf(d))
-		}
 	}
 	sameElements(t, "dependency", got, want)
 
@@ -226,7 +242,7 @@ func readImpact(t *testing.T) map[string][]item {
 			evidence := evidenceOf(t, m[5])
 			path := slices.Clone(before)
 			if reason != "contains" {
-				path = append(path, step{entity, reason, previous, evidence})
+				path = append(path, exact(entity, reason, previous, evidence))
 			} else if len(path) > 0 && path[len(path)-1].evidence != evidence || len(path) == 0 && evidence != "" {
 				t.Errorf("%s: %s has other evidence than its procedure", target, entity)
 			}
@@ -260,59 +276,49 @@ func evidenceOf(t *testing.T, link string) string {
 	return m[1]
 }
 
+// mainTarget is the change that the project is about.
+const mainTarget = "column:CUSTOMERS.CREDIT_LIMIT"
+
+// These numbers were given with the task, before the project existed.
+var targets = []struct {
+	target          string
+	items, distance int
+}{
+	{mainTarget, 9, 4},
+	{"program:CREDITCHK", 6, 3},
+	{"procedure:CREDITCHK.LOADLIMIT", 7, 3},
+	{"column:STOCK.AVAILABLE", 5, 4},
+	{"file:credit.rpgleinc", 6, 3},
+	{"program:EDIIMPORT", 0, 0},
+}
+
 func TestImpact(t *testing.T) {
 	expected := readImpact(t)
 	document := read(t, filepath.Join(project, "expected-impact.md"))
-	// These numbers were given with the task, before the project existed.
-	for _, tt := range []struct {
-		target           string
-		items, distances int
-	}{
-		{"column:CUSTOMERS.CREDIT_LIMIT", 9, 4},
-		{"program:CREDITCHK", 6, 3},
-		{"procedure:CREDITCHK.LOADLIMIT", 7, 3},
-		{"column:STOCK.AVAILABLE", 5, 4},
-		{"file:credit.rpgleinc", 6, 3},
-		{"program:EDIIMPORT", 0, 0},
-	} {
+	plain := analyze(t, "analyze", sources)
+	named := analyze(t, "analyze", sources, "--name", projectName)
+	checkName(t, plain, "")
+	checkName(t, named, projectName)
+	if !reflect.DeepEqual(withoutName(plain), withoutName(named)) {
+		t.Error("the name of the project changes the analysis")
+	}
+
+	for _, tt := range targets {
 		t.Run(tt.target, func(t *testing.T) {
 			want, isThere := expected[tt.target]
 			delete(expected, tt.target)
-			if !isThere || len(want) != tt.items {
-				t.Errorf("the document has %d items", len(want))
+			if !isThere || len(want) != tt.items || tt.items > 0 && want[tt.items-1].distance != tt.distance {
+				t.Errorf("the document has other items: %v", want)
 			}
-			if row := fmt.Sprintf("| `%s` | %d | %d |\n", tt.target, tt.items, tt.distances); !strings.Contains(document, row) {
+			if row := fmt.Sprintf("| `%s` | %d | %d |\n", tt.target, tt.items, tt.distance); !strings.Contains(document, row) {
 				t.Errorf("the document does not contain %s", row)
 			}
-
-			report := analyze(t, "impact", sources, "--target", tt.target)
-			if report.Impact == nil || report.Impact.Target != tt.target || !report.Impact.Complete {
-				t.Fatalf("got %+v", report.Impact)
-			}
-			dependencies := map[string]step{}
-			for _, d := range report.Dependencies {
-				dependencies[d.ID] = stepOf(d)
-			}
-			got, last := []item{}, 0
-			for _, i := range report.Impact.Items {
-				path := []step(nil)
-				for _, id := range i.Path {
-					d, isKnown := dependencies[id]
-					if !isKnown {
-						t.Errorf("%s: there is no dependency %s", i.EntityID, id)
-					}
-					path = append(path, d)
-				}
-				got = append(got, item{i.EntityID, i.Distance, path})
-				last = i.Distance
-			}
-			if last != tt.distances {
-				t.Errorf("the greatest distance is %d", last)
-			}
-			for n := range max(len(got), len(want)) {
-				if n >= len(got) || n >= len(want) || got[n].entity != want[n].entity || got[n].distance != want[n].distance || !slices.Equal(got[n].path, want[n].path) {
-					t.Errorf("item %d is different\ngot  %v\nwant %v", n+1, at(got, n), at(want, n))
-				}
+			plainImpact := analyze(t, "impact", sources, "--target", tt.target)
+			checkImpact(t, plainImpact, plain, tt.target, want)
+			namedImpact := analyze(t, "impact", sources, "--name", projectName, "--target", tt.target)
+			checkImpact(t, namedImpact, named, tt.target, want)
+			if !reflect.DeepEqual(withoutName(plainImpact), withoutName(namedImpact)) {
+				t.Error("the name of the project changes the result")
 			}
 		})
 	}
@@ -321,11 +327,96 @@ func TestImpact(t *testing.T) {
 	}
 }
 
+// checkImpact compares the complete report of an impact analysis. Apart from the
+// impact, it must be the report of analyze.
+func checkImpact(t *testing.T, report, analysis *model.AnalysisResult, target string, want []item) {
+	t.Helper()
+	rest := *report
+	rest.Impact = nil
+	if !reflect.DeepEqual(&rest, analysis) {
+		t.Errorf("%s: the rest of the report is not that of analyze", target)
+	}
+	if report.Impact.Target != target || !report.Impact.Complete {
+		t.Errorf("%s: got the target %s, complete %v", target, report.Impact.Target, report.Impact.Complete)
+	}
+	dependencies := map[string]step{}
+	for _, d := range report.Dependencies {
+		dependencies[d.ID] = stepOf(d)
+	}
+	got := []item{}
+	for _, i := range report.Impact.Items {
+		path := []step(nil)
+		for _, id := range i.Path {
+			d, isKnown := dependencies[id]
+			if !isKnown {
+				t.Errorf("%s: %s has the unknown dependency %s", target, i.EntityID, id)
+			}
+			path = append(path, d)
+		}
+		got = append(got, item{i.EntityID, i.Distance, path})
+	}
+	for n := range max(len(got), len(want)) {
+		if g, w := at(got, n), at(want, n); g.entity != w.entity || g.distance != w.distance || !slices.Equal(g.path, w.path) {
+			t.Errorf("%s: item %d is different\ngot  %v\nwant %v", target, n+1, g, w)
+		}
+	}
+}
+
+// checkName compares the name of the project; it is empty if there is none.
+func checkName(t *testing.T, report *model.AnalysisResult, want string) {
+	t.Helper()
+	if got := report.Project.Name; (got != nil) != (want != "") || got != nil && *got != want {
+		t.Errorf("got the project %+v instead of %q", report.Project, want)
+	}
+}
+
+func withoutName(report *model.AnalysisResult) model.AnalysisResult {
+	result := *report
+	result.Project.Name = nil
+	return result
+}
+
 func at(items []item, n int) item {
 	if n < len(items) {
 		return items[n]
 	}
 	return item{}
+}
+
+// TestAllTargets analyzes every entity that can be a target. The two numbers come
+// from the review of the project, in which an independent program followed the
+// dependencies.
+func TestAllTargets(t *testing.T) {
+	analysis := analyze(t, "analyze", sources)
+	var all []string
+	for _, f := range analysis.Files {
+		if f.Role != nil && *f.Role == model.SourceRoleCopybook {
+			all = append(all, f.ID)
+		}
+	}
+	for _, p := range analysis.Programs {
+		all = append(all, p.ID)
+	}
+	for _, p := range analysis.Procedures {
+		all = append(all, p.ID)
+	}
+	for _, table := range analysis.Tables {
+		all = append(all, table.ID)
+	}
+	for _, c := range analysis.Columns {
+		all = append(all, c.ID)
+	}
+	items := 0
+	for _, target := range all {
+		report := analyze(t, "impact", sources, "--name", projectName, "--target", target)
+		if report.Impact.Target != target || !report.Impact.Complete {
+			t.Errorf("%s: got %+v", target, report.Impact)
+		}
+		items += len(report.Impact.Items)
+	}
+	if len(all) != 44 || items != 195 {
+		t.Errorf("got %d targets and %d items", len(all), items)
+	}
 }
 
 // TestDictionary compares the tables and columns that the code uses with the
@@ -356,12 +447,15 @@ func TestDictionary(t *testing.T) {
 	}
 }
 
-// TestCommands runs the commands of the README as they are, in backend/.
+// TestCommands runs the commands of the README as they are, in backend/, and
+// compares the complete results.
 func TestCommands(t *testing.T) {
+	want := readImpact(t)[mainTarget]
+	plain := analyze(t, "analyze", sources)
 	readme := strings.ReplaceAll(read(t, filepath.Join(project, "README.md")), "\\\n", " ")
 	t.Chdir(filepath.Join("..", ".."))
 	word := regexp.MustCompile(`"([^"]*)"|\S+`)
-	var targets []string
+	var reports []*model.AnalysisResult
 	for _, block := range strings.Split(readme, "```bash\n")[1:] {
 		block, _, _ = strings.Cut(block, "```")
 		arguments, isKnown := strings.CutPrefix(strings.TrimSpace(block), "go run ./cmd/legacyscope ")
@@ -376,18 +470,18 @@ func TestCommands(t *testing.T) {
 				args = append(args, m[0])
 			}
 		}
-		report := analyze(t, args...)
-		if report.Project.Name == nil || *report.Project.Name != "Northstar Parts" || len(report.Programs) != 10 {
-			t.Errorf("%q: got another project", args)
-		}
-		target := ""
-		if report.Impact != nil {
-			target = report.Impact.Target
-		}
-		targets = append(targets, target)
+		reports = append(reports, analyze(t, args...))
 	}
-	if want := []string{"", "column:CUSTOMERS.CREDIT_LIMIT"}; !slices.Equal(targets, want) {
-		t.Errorf("got the targets %q", targets)
+	if len(reports) != 2 || reports[0].Impact != nil || reports[1].Impact == nil {
+		t.Fatalf("the README has other commands: %d", len(reports))
+	}
+	checkName(t, reports[0], projectName)
+	if !reflect.DeepEqual(withoutName(reports[0]), *plain) {
+		t.Error("the README analyzes another project")
+	}
+	checkImpact(t, reports[1], reports[0], mainTarget, want)
+	if len(want) != 9 {
+		t.Errorf("the document has %d items", len(want))
 	}
 }
 
@@ -404,7 +498,7 @@ func TestSourcesAreUnchanged(t *testing.T) {
 		t.Errorf("got %d files", len(original))
 	}
 	analyze(t, "analyze", sources)
-	analyze(t, "impact", sources, "--target", "column:CUSTOMERS.CREDIT_LIMIT")
+	analyze(t, "impact", sources, "--target", mainTarget)
 	if after := readTree(t, sources); !maps.Equal(original, after) {
 		t.Error("the analysis has changed the project")
 	}

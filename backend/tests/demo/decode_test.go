@@ -42,7 +42,7 @@ func TestDecode(t *testing.T) {
 		if (err == nil) != tt.isValid {
 			t.Errorf("%s: got the error %v", tt.name, err)
 		}
-		if tt.isValid && len(result.Dependencies) != 78 {
+		if err == nil && tt.isValid && len(result.Dependencies) != 78 {
 			t.Errorf("%s: got %d dependencies", tt.name, len(result.Dependencies))
 		}
 	}

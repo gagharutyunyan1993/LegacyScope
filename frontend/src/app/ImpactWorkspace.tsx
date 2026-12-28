@@ -1,9 +1,10 @@
-import { PanelLeft } from 'lucide-react';
+import { PanelLeft, PanelRight } from 'lucide-react';
 import { useMemo } from 'react';
 import common from '../components/common/common.module.css';
 import { count } from '../components/common/kinds';
 import { AffectedList } from '../components/impact/AffectedList';
 import { ImpactGraphView } from '../components/impact/ImpactGraphView';
+import { ImpactPath } from '../components/impact/ImpactPath';
 import { ImpactSummary } from '../components/impact/ImpactSummary';
 import { arrangementOf, type ImpactGraph } from '../graph/impact';
 import { useDrawing, useImpactGraph } from '../graph/useGraph';
@@ -68,6 +69,11 @@ function Result({ index, state, dispatch, panels, onPanels, issues, target, resu
           </button>
         </div>
       )}
+      {!panels.right && (
+        <button type="button" className={`${common.icon} ${styles.showRight}`} aria-label="Show impact path" title="Show impact path" onClick={() => onPanels({ ...panels, right: true })}>
+          <PanelRight size={16} />
+        </button>
+      )}
     </>
   );
   return (
@@ -95,6 +101,11 @@ function Result({ index, state, dispatch, panels, onPanels, issues, target, resu
           {error && <p className={styles.message}>The graph could not be arranged: {error}</p>}
           {issues}
         </section>
+        {panels.right && (
+          <aside className={styles.right} aria-label="Impact path">
+            <ImpactPath index={index} target={target} result={result} impact={impact} steps={steps} dispatch={dispatch} onCollapse={() => onPanels({ ...panels, right: false })} />
+          </aside>
+        )}
       </main>
       <Footer index={index}>
         {isEmpty ? 'No affected entities' : `${count(graph.objects.length, 'visible node')} · ${count(dependencies, 'dependency')} · ${count(graph.ownerships.length, 'ownership')}`}

@@ -99,3 +99,25 @@ export const SCENARIOS: Record<string, (n: number) => Scenario> = {
     };
   },
 };
+
+/**
+ * The impact on a table that the first program of each chain reads. The others
+ * call the one before them. The number of path elements grows with the square of
+ * the length.
+ */
+export function impactOf(length: number, chains: number): Report {
+  const nameOfProgram = (chain: number, step: number) => `C${String(chain).padStart(5, '0')}S${String(step).padStart(5, '0')}`;
+  const programs = Array.from({ length: chains * length }, (_, i) => nameOfProgram(Math.floor(i / length), i % length));
+  const uses = programs.map((name, i): Uses => {
+    const step = i % length;
+    return { source: `program:${name}`, target: step === 0 ? 'table:T' : `program:${programs[i - 1]}`, type: step === 0 ? 'READS' : 'CALLS', times: 1 };
+  });
+  const items = Array.from({ length }, (_, step) =>
+    Array.from({ length: chains }, (_, chain) => ({
+      entityId: `program:${nameOfProgram(chain, step)}`,
+      distance: step + 1,
+      path: numbers(chain * length + 1, chain * length + step + 1),
+    })),
+  ).flat();
+  return { ...reportOf(programs, uses), impact: { target: 'table:T', complete: true, items } };
+}

@@ -37,12 +37,18 @@ export interface Ownership {
   readonly id: string;
   readonly owner: string;
   readonly member: string;
+  /** Whether the line leads from the member to its owner, as a change can do. */
+  readonly isReversed?: boolean;
 }
 
-export interface Projection {
+/** What can be arranged and drawn. */
+export interface Diagram {
   readonly objects: readonly Entity[];
   readonly connections: readonly Connection[];
   readonly ownerships: readonly Ownership[];
+}
+
+export interface Projection extends Diagram {
   /** Dependencies between parts of the same object, which have no connection. */
   readonly internal: ReadonlyMap<string, readonly Dependency[]>;
   /** Objects of this mode that the filters or the neighborhood leave out. */
@@ -58,6 +64,10 @@ export function isGrouped(entity: Entity, mode: Mode): boolean {
 export function objectFor(index: ReportIndex, id: string, mode: Mode): Entity | undefined {
   const entity = index.byId.get(id);
   return entity && isGrouped(entity, mode) ? index.byId.get(entity.ownerId ?? '') : entity;
+}
+
+export function ownershipId(member: string): string {
+  return `owns ${member}`;
 }
 
 export function connectionId(source: string, target: string): string {
@@ -102,7 +112,7 @@ export function project(index: ReportIndex, view: View): Projection {
 
   const ownerships = objects
     .filter((entity) => entity.ownerId !== null && visible.has(entity.ownerId))
-    .map((entity) => ({ id: `owns ${entity.id}`, owner: entity.ownerId ?? '', member: entity.id }));
+    .map((entity) => ({ id: ownershipId(entity.id), owner: entity.ownerId ?? '', member: entity.id }));
 
   return { objects, connections, ownerships, internal, hiddenObjects: candidates.length - objects.length };
 }

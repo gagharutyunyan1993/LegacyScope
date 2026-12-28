@@ -2,7 +2,7 @@
 // depends only on the projection.
 import type { ELK, ElkNode } from 'elkjs/lib/elk-api';
 import type { Entity } from '../model/index';
-import type { Connection, Projection } from './projection';
+import type { Connection, Diagram } from './projection';
 
 export interface Point {
   readonly x: number;
@@ -62,14 +62,14 @@ const OPTIONS = {
   'elk.aspectRatio': '1.6',
 };
 
-export async function arrange(elk: Pick<ELK, 'layout'>, projection: Projection): Promise<Layout> {
+export async function arrange(elk: Pick<ELK, 'layout'>, projection: Diagram, sizeOfObject: (entity: Entity) => Size = sizeOf): Promise<Layout> {
   const graph: ElkNode = {
     id: 'graph',
     layoutOptions: OPTIONS,
-    children: projection.objects.map((entity) => ({ id: entity.id, ...sizeOf(entity) })),
+    children: projection.objects.map((entity) => ({ id: entity.id, ...sizeOfObject(entity) })),
     edges: [
       ...projection.connections.map(({ id, source, target }) => ({ id, sources: [source], targets: [target] })),
-      ...projection.ownerships.map(({ id, owner, member }) => ({ id, sources: [owner], targets: [member] })),
+      ...projection.ownerships.map(({ id, owner, member, isReversed }) => ({ id, sources: [isReversed ? member : owner], targets: [isReversed ? owner : member] })),
     ],
   };
   const result = await elk.layout(graph);

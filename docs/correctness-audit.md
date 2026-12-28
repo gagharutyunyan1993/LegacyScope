@@ -27,12 +27,12 @@ The test compares these tables with its own results, so they cannot become outda
 | `01-calls` | 27 | 27 | 115 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `02-procedures` | 24 | 24 | 58 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `03-copybooks` | 21 | 20 | 75 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
-| `04-native-files` | 18 | 14 | 44 | 0 | 1 | 100.00 % | 97.77 % | 98.87 % |
+| `04-native-files` | 18 | 15 | 45 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `05-sql` | 45 | 45 | 326 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `06-dynamic` | 12 | 9 | 15 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `07-recovery` | 21 | 21 | 45 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `08-business` | 13 | 13 | 268 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
-| **All** | **181** | **173** | 946 | 0 | 1 | 100.00 % | 99.89 % | 99.94 % |
+| **All** | **181** | **174** | 947 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 
 | Type | TP | FP | FN | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -40,7 +40,7 @@ The test compares these tables with its own results, so they cannot become outda
 | `DELETES` | 24 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `INCLUDES` | 73 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `READS` | 245 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
-| `REFERENCES` | 213 | 0 | 1 | 100.00 % | 99.53 % | 99.76 % |
+| `REFERENCES` | 214 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `UPDATES` | 47 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `WRITES` | 59 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 
@@ -52,21 +52,21 @@ The test compares these tables with its own results, so they cannot become outda
 | Repeated at the same place | 0 |
 | Wrong owner | 0 |
 | Wrong evidence | 0 |
-| Silent miss: no warning at the place | 1 |
-| Silent miss in a report without any warning | 1 |
+| Silent miss: no warning at the place | 0 |
+| Silent miss in a report without any warning | 0 |
 
 | Other results | Right | Additional | Missing or wrong |
 |---|---:|---:|---:|
 | Diagnostics for supported and damaged code | 85 | 6 | 0 |
 | Diagnostics for code that is not supported | 59 | 0 | 4 |
-| Items of the impact analysis | 379 | 0 | 1 |
+| Items of the impact analysis | 380 | 0 | 0 |
 
 | `complete` of the impact analysis | Results |
 |---|---:|
-| Right | 249 |
+| Right | 250 |
 | Wrong `true`: something is missing without a warning | 3 |
 | Wrong `false`: nothing is missing | 2 |
-| No result for the target | 1 |
+| No result for the target | 0 |
 <!-- metrics: end -->
 
 | Metric | Meaning |

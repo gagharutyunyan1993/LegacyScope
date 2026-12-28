@@ -37,11 +37,55 @@ func TestExternalDataStructures(t *testing.T) {
 	}
 }
 
+// ISSUE-062: without extname, a structure with ext has the name of its file.
+func TestExtWithoutExtname(t *testing.T) {
+	customer := []string{"REFERENCES CUSTOMER @2-2"}
+	unreadable := []string{"UNSUPPORTED_SYNTAX@2-2 " + unsupportedExternalName}
+	checkReferencesFree(t, []referenceCase{
+		{"table", "dcl-ds CUSTOMER ext end-ds;", customer, nil},
+		{"with subfields", "dcl-ds CUSTOMER ext;\n  extra ind;\nend-ds;", customer, nil},
+		{"case", "DCL-DS customer EXT END-DS;", customer, nil},
+		{"qualified", "dcl-ds CUSTOMER ext qualified end-ds;", customer, nil},
+		{"other keywords", "dcl-ds CUSTOMER ext inz(*extdft) end-ds;", customer, nil},
+		{"extname wins", "dcl-ds CUSTOMER ext extname('CLIENTS') end-ds;", []string{"REFERENCES CLIENTS @2-2"}, nil},
+		{"extname wins before ext", "dcl-ds CUSTOMER extname('CLIENTS') ext end-ds;", []string{"REFERENCES CLIENTS @2-2"}, nil},
+		{"only extname", "dcl-ds CUSTOMER extname('LIB/CLIENTS') end-ds;", []string{"REFERENCES LIB/CLIENTS @2-2"}, nil},
+		{"extname in a constant", "dcl-ds CUSTOMER ext extname(CLIENTS) end-ds;", []string{"REFERENCES SYMBOL(CLIENTS) @2-2"}, nil},
+		{"empty extname", "dcl-ds CUSTOMER ext extname('') end-ds;", nil, unreadable},
+		{"extname without a parameter", "dcl-ds CUSTOMER ext extname end-ds;", nil, unreadable},
+		{"extname with a member", "dcl-ds CUSTOMER ext extname('LIB/FILE(MEMBER)') end-ds;", nil, unreadable},
+		{"not external", "dcl-ds CUSTOMER qualified end-ds;", nil, nil},
+		{"ext as a name", "dcl-ds EXT qualified end-ds;", nil, nil},
+		{"ext as a name and a keyword", "dcl-ds EXT ext end-ds;", []string{"REFERENCES EXT @2-2"}, nil},
+		{"ext as a parameter", "dcl-ds CUSTOMER len(ext) prefix(ext) end-ds;", nil, nil},
+		{"ext as a subfield", "dcl-ds CUSTOMER;\n  ext ind;\nend-ds;", nil, nil},
+		{"ext as a variable", "dcl-s ext ind;", nil, nil},
+		{"likeds", "dcl-ds CUSTOMER likeds(template);", nil, nil},
+		{"unnamed with extname", "dcl-ds *n extname('CLIENTS') end-ds;", []string{"REFERENCES CLIENTS @2-2"}, nil},
+		{"unnamed", "dcl-ds *n ext end-ds;", nil, unreadable},
+		{"unnamed in a structure", "dcl-ds a qualified;\n  dcl-ds *n ext end-ds;\nend-ds;", nil, []string{"UNSUPPORTED_SYNTAX@3-3 " + unsupportedExternalName}},
+		{"in a procedure", "dcl-proc p;\n  dcl-ds CUSTOMER ext;\n  end-ds;\nend-proc;", []string{"P: REFERENCES CUSTOMER @3-3"}, nil},
+		{"nested", "dcl-ds a qualified;\n  dcl-ds CUSTOMER ext end-ds;\nend-ds;", []string{"REFERENCES CUSTOMER @3-3"}, nil},
+		{"several lines", "dcl-ds cust...\n  omer // CLIENTS\n\n  Ext\n  qualified;\n  b ind;\nend-ds;", []string{"REFERENCES CUSTOMER @2-6"}, nil},
+		{"order", "a(); dcl-ds CUSTOMER ext end-ds; b();", []string{"CALLS A @2-2", "REFERENCES CUSTOMER @2-2", "CALLS B @2-2"}, nil},
+		{"in a procedure without a name", "dcl-proc;\ndcl-ds a ext end-ds;\nend-proc;", nil, []string{"SYNTAX_ERROR@2-2 " + missingName}},
+		{"without a name", "dcl-ds ext;\nend-ds;", nil, nil}, // the name is EXT
+		{"damaged", "dcl-ds CUSTOMER ext 5;\nend-ds;", nil, []string{"SYNTAX_ERROR@2-2 " + malformedDeclaration}},
+		{"too deep", strings.TrimSuffix(open30, "\n") + "\ndcl-ds x ext;\nend-ds;\n" + strings.Repeat("end-ds;", 30), nil, []string{"UNSUPPORTED_SYNTAX@32-32 " + unsupportedNesting}},
+	})
+
+	unit := Parse(sourceFile("a.rpgleinc"), "       dcl-ds CUSTOMER ext;\n       end-ds;")
+	if got, want := describeReferences(unit.References), "REFERENCES CUSTOMER @1-1"; got != want || len(unit.Diagnostics) != 0 || !unit.References[0].AllColumns {
+		t.Errorf("got %s", got)
+	}
+}
+
 // Two structures can have the same name, and even the same line. The number
 // says which of them a reference belongs to.
 func TestDeclarationsOfReferences(t *testing.T) {
 	for _, tt := range []struct{ name, code, want string }{
 		{"duplicates", "dcl-ds row extname('T1') end-ds; dcl-ds row extname('T2') end-ds;", "T1 1 ROW, T2 2 ROW"},
+		{"duplicates without extname", "dcl-ds row ext end-ds; dcl-ds row ext end-ds;", "ROW 1 ROW, ROW 2 ROW"},
 		{"with subfields", "dcl-s a ind;\ndcl-ds row extname('T') qualified;\nb ind;\nend-ds;", "T 2 ROW"},
 		{"in a procedure", "dcl-proc p;\ndcl-ds row extname('T') end-ds;\nend-proc;", "T 2 ROW"},
 		{"nested", "dcl-ds a qualified;\ndcl-ds b extname('T') end-ds;\nend-ds;", "T 2 B"},

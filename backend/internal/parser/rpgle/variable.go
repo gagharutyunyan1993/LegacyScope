@@ -95,7 +95,7 @@ func (p *parser) addDataStructure(s statement) (rest []lexer.Token) {
 		})
 	}
 	if !d.damaged && !b.skipping {
-		p.addExternalStructure(d, declaration)
+		p.addExternalStructure(d, s.Tokens[1], declaration)
 	}
 	if hasSubfields {
 		p.open(b, normalize(d.name))

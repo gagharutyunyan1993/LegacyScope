@@ -15,7 +15,3 @@ impact: table:TAXRATES | complete
 
 impact: column:DEFAULTS.CODE | complete
 1 | program:APP
-
-known: ISSUE-062 | EXT without EXTNAME creates no dependency on the file and no diagnostic
-missing dependency: program:APP | REFERENCES | table:CUSTINFO | APP.rpgle:2 | ALL_COLUMNS
-impact of table:CUSTINFO: legacyscope: cannot analyze the impact: the target "table:CUSTINFO" does not exist, and it is not a column of a table

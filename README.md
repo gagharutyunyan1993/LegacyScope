@@ -20,7 +20,7 @@ A text search finds the programs that name the column. It does not find the prog
 - Why exactly, and in which lines of code?
 - What belongs in the regression test?
 
-LegacyScope answers them from the source code. It runs on your computer, needs no IBM i, and sends nothing anywhere.
+LegacyScope answers them from the source code. Analysis runs locally, requires no IBM i connection, and does not upload your source code or reports.
 
 ## See it in action
 
@@ -178,7 +178,7 @@ Sources must be files in UTF-8 in a directory. LegacyScope does not connect to I
 - **A complete result is not a guarantee.** `complete: true` means that the analysis detected nothing that could hide a dependency. It does not cover what it cannot detect: values that pass through variables, logical files and views, and tables with several names.
 - **Names that are known only at run time are not resolved.** Dynamic calls, dynamic SQL and run-time file names get a diagnostic, and the impact of every target in the project counts as incomplete.
 - **Subqueries, common table expressions and `UNION`** in SQL statements are reported, but not analyzed.
-- **An empty result is no permission.** It says that nothing in the analyzed sources depends on the target. A job scheduler, a CL program or another system still can.
+- **An empty result does not guarantee a safe change.** It says that nothing in the analyzed sources depends on the target. A job scheduler, a CL program or another system still can.
 
 [MVP scope](docs/mvp-scope.md#known-limitations) has the complete list.
 
@@ -250,7 +250,7 @@ npm test
 | `backend/tools/` | The tool that builds the release archives |
 | `frontend/` | Explorer: the web application that shows reports |
 | `demos/` | Demo project with a business scenario |
-| `samples/` | Sample RPGLE, COBOL and SQL sources |
+| `samples/` | Reference RPGLE projects with documented results |
 | `docs/` | Project documentation |
 
 ## License

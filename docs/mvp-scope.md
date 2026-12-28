@@ -18,7 +18,7 @@ The first version, v0.1.0, is a command-line tool that analyzes fully free-form 
 | Fixed-format RPG | ❌ |
 | COBOL | ❌ |
 | AI | ❌ |
-| Web interface | ❌ |
+| Interactive web explorer | Available separately |
 | PostgreSQL | ❌ |
 | Authentication | ❌ |
 

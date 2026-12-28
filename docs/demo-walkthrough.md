@@ -66,8 +66,8 @@ The company has a new customer with a credit limit of 15 million, and the column
 |---:|---:|---:|---:|---:|---:|
 | 9 | 8 | 1 | 3 | 6 | 4 |
 
-- **Direct** entities use the column themselves. `LOADLIMIT` and `LIMITRPT` read it, and the program `CREDITCHK` contains `LOADLIMIT`.
-- **Indirect** entities depend on a direct one, over two or more steps. They do not name the column, so a text search does not find them.
+- **Direct** impact means a distance of one dependency step. It also includes the owner of a directly affected procedure. `LOADLIMIT` and `LIMITRPT` read the column, and the program `CREDITCHK` owns `LOADLIMIT`.
+- **Indirect** impact means two or more steps. These entities do not name the column, so a text search does not find them.
 
 3. Select **EDIIMPORT** at the end of the list. This program starts the import of electronic orders. Nobody would expect it to depend on a credit limit. The panel on the right explains why it does:
 

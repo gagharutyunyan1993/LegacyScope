@@ -43,5 +43,6 @@ The archives of a release contain the command line. The explorer is not part of 
 - **Never checked with a compiler of IBM i.** The rules and the test sources were derived from the documentation of IBM. There are no measurements with production code yet.
 - **Only UTF-8 sources** are read.
 - The programs are not signed, and only those for Windows amd64 and Linux amd64 have been started so far.
+- The explorer has been tested with Chromium only.
 
 The complete list is in [MVP scope](docs/mvp-scope.md#known-limitations).

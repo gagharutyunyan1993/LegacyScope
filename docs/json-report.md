@@ -90,7 +90,7 @@ Text that is not valid UTF-8 is an error, in any field. JSON cannot represent it
 
 ## Versions
 
-Both versions come from the result, never from this package. A real run will use the constants of `internal/version`. Tests with expected reports use the fixed version `0.1.0`, so a new version of LegacyScope does not change these files.
+Both versions come from the result, never from this package. A real run uses the constants of `internal/version`. Tests with expected reports use the fixed version `0.1.0`, so a new version of LegacyScope does not change these files.
 
 ## Errors
 

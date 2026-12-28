@@ -14,7 +14,7 @@ npm ci
 npm run dev
 ```
 
-Open the address that the command prints. The explorer starts with the demo project [Northstar Parts](../demos/northstar-parts/README.md).
+Open the address that the command prints. The explorer starts with the demo project [Northstar Parts](../demos/northstar-parts/README.md). It is tested with Chromium; other browsers have not been checked yet.
 
 To see your own project, create a report and open it with **Open report**, or drop the file on the page:
 

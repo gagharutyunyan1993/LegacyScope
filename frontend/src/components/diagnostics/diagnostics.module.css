@@ -46,6 +46,23 @@
   text-decoration: line-through;
 }
 
+.only {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.only input {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
 .nothing {
   padding: 4px 14px 14px;
   color: var(--text-secondary);

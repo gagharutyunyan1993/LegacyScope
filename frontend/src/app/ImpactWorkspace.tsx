@@ -1,16 +1,19 @@
-import { PanelLeft, PanelRight } from 'lucide-react';
+import { PanelLeft, PanelRight, TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
 import common from '../components/common/common.module.css';
-import { count } from '../components/common/kinds';
+import { CategoryIcon, count } from '../components/common/kinds';
 import { AffectedList } from '../components/impact/AffectedList';
 import { ImpactGraphView } from '../components/impact/ImpactGraphView';
 import { ImpactPath } from '../components/impact/ImpactPath';
 import { ImpactSummary } from '../components/impact/ImpactSummary';
+import impactStyles from '../components/impact/impact.module.css';
+import { MissingResult } from '../components/impact/MissingResult';
 import { arrangementOf, type ImpactGraph } from '../graph/impact';
 import { useDrawing, useImpactGraph } from '../graph/useGraph';
 import { entityOf, stepsOf } from '../model/impact';
 import type { Entity } from '../model/index';
 import type { ImpactResult } from '../model/schema';
+import { fullName } from '../model/search';
 import styles from './App.module.css';
 import { Footer, Modes, Toolbar } from './controls';
 import type { WorkspaceProps } from './Workspace';
@@ -32,7 +35,7 @@ export function ImpactWorkspace(props: WorkspaceProps) {
             <Toolbar>
               <Modes state={state} dispatch={dispatch} />
             </Toolbar>
-            <p className={styles.message}>This report has no result for this target.</p>
+            <MissingResult index={index} target={target} impacts={impacts} dispatch={dispatch} />
           </section>
         </main>
       )}
@@ -41,7 +44,7 @@ export function ImpactWorkspace(props: WorkspaceProps) {
   );
 }
 
-function Result({ index, state, dispatch, panels, onPanels, issues, target, result }: WorkspaceProps & { target: Entity; result: ImpactResult }) {
+function Result({ index, state, dispatch, panels, onPanels, onIssues, issues, target, result }: WorkspaceProps & { target: Entity; result: ImpactResult }) {
   const { impact } = state;
   const { entityId, onlyPath } = impact;
   const chosen = useMemo(() => result.items.find((item) => item.entityId === entityId), [result, entityId]);
@@ -78,6 +81,17 @@ function Result({ index, state, dispatch, panels, onPanels, issues, target, resu
   );
   return (
     <>
+      {!result.complete && (
+        <p className={impactStyles.warning} role="status">
+          <TriangleAlert size={15} aria-hidden />
+          <span>
+            <strong>Impact analysis may be incomplete.</strong> Some dependencies could not be resolved.
+          </span>
+          <button type="button" className={common.button} onClick={() => onIssues('hiding')}>
+            Show issues
+          </button>
+        </p>
+      )}
       <main className={styles.workspace}>
         {panels.left && (
           <aside className={styles.left} aria-label="Affected entities">
@@ -88,7 +102,7 @@ function Result({ index, state, dispatch, panels, onPanels, issues, target, resu
           {isEmpty ? (
             <>
               <Toolbar>{controls}</Toolbar>
-              <p className={styles.message}>No affected entities found</p>
+              <NothingFound target={target} isComplete={result.complete} />
             </>
           ) : drawing ? (
             <ImpactGraphView index={index} result={result} impact={impact} steps={steps} drawing={drawing} dispatch={dispatch}>
@@ -111,6 +125,18 @@ function Result({ index, state, dispatch, panels, onPanels, issues, target, resu
         {isEmpty ? 'No affected entities' : `${count(graph.objects.length, 'visible node')} · ${count(dependencies, 'dependency')} · ${count(graph.ownerships.length, 'ownership')}`}
       </Footer>
     </>
+  );
+}
+
+/** An empty result says what was found, and never that a change is safe. */
+function NothingFound({ target, isComplete }: { target: Entity; isComplete: boolean }) {
+  return (
+    <div className={impactStyles.empty}>
+      <CategoryIcon category={target.category} size={30} />
+      <h3>No affected entities found</h3>
+      <p>No dependencies on {fullName(target)} were found in the analyzed project.</p>
+      {!isComplete && <p className={impactStyles.problem}>Some dependencies of this project could not be resolved, so affected entities may be missing here.</p>}
+    </div>
   );
 }
 

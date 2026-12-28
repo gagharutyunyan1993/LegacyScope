@@ -14,10 +14,20 @@ const APPEARANCE: Record<Severity, { icon: LucideIcon; color: string; name: stri
   INFO: { icon: Info, color: 'var(--accent)', name: 'Info' },
 };
 
-export function Diagnostics({ index, dispatch, onClose }: { index: ReportIndex; dispatch: Dispatch<Action>; onClose: () => void }) {
+interface Props {
+  readonly index: ReportIndex;
+  /** Whether the list begins with the issues that can hide dependencies. */
+  readonly onlyHiding: boolean;
+  readonly dispatch: Dispatch<Action>;
+  readonly onClose: () => void;
+}
+
+export function Diagnostics({ index, onlyHiding, dispatch, onClose }: Props) {
+  const [showsOnlyHiding, setOnlyHiding] = useState(onlyHiding);
   const [hidden, setHidden] = useState<ReadonlySet<Severity>>(new Set());
   const { diagnostics, files } = index.report;
-  const shown = diagnostics.filter(({ severity }) => !hidden.has(severity));
+  const shown = diagnostics.filter(({ severity, mayHideDependencies }) => !hidden.has(severity) && (mayHideDependencies || !showsOnlyHiding));
+  const hiding = diagnostics.filter(({ mayHideDependencies }) => mayHideDependencies).length;
   const paths = new Map(files.map(({ id, path }) => [id, path]));
   return (
     <section className={styles.panel} aria-label="Issues">
@@ -43,6 +53,11 @@ export function Diagnostics({ index, dispatch, onClose }: { index: ReportIndex; 
             </button>
           );
         })}
+        {hiding > 0 && (
+          <label className={styles.only}>
+            <input type="checkbox" checked={showsOnlyHiding} onChange={() => setOnlyHiding(!showsOnlyHiding)} /> Only those that may hide dependencies ({hiding})
+          </label>
+        )}
         <button type="button" className={common.icon} aria-label="Close issues" onClick={onClose}>
           <X size={15} />
         </button>

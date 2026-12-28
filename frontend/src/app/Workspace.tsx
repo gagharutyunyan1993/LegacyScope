@@ -42,7 +42,7 @@ export function Workspace({ index, state, dispatch }: Props) {
   const [issuesOf, setIssuesOf] = useState<{ index: ReportIndex; shown: 'all' | 'hiding' } | null>(null);
   const shown = issuesOf?.index === index ? issuesOf.shown : null;
   const onIssues = (next: typeof shown) => setIssuesOf(next && { index, shown: next });
-  const issues = shown && <Diagnostics key={shown} index={index} dispatch={dispatch} onClose={() => onIssues(null)} />;
+  const issues = shown && <Diagnostics key={shown} index={index} onlyHiding={shown === 'hiding'} dispatch={dispatch} onClose={() => onIssues(null)} />;
   const props = { index, state, dispatch, panels, onPanels, issues, onIssues };
   return state.showsImpact ? <ImpactWorkspace {...props} /> : <DependencyWorkspace {...props} query={query} onQuery={setQuery} />;
 }

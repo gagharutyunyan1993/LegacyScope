@@ -103,6 +103,26 @@
   font: 12px var(--font-code);
 }
 
+.warning {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--warning);
+  background: #231d10;
+}
+
+.warning > svg {
+  flex: none;
+  color: var(--warning);
+}
+
+.warning strong {
+  color: var(--warning);
+  font-weight: 600;
+}
+
 .total {
   margin-left: 4px;
   color: var(--text);
@@ -317,4 +337,144 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 14px;
+}
+
+.empty,
+.missing {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.empty h3,
+.missing h3 {
+  color: var(--text);
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.empty h3 {
+  margin-top: 8px;
+}
+
+.problem {
+  max-width: 560px;
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--warning);
+  border-radius: 6px;
+  color: var(--warning);
+  overflow-wrap: anywhere;
+}
+
+.missing {
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+  padding-top: 48px;
+}
+
+.missing > p {
+  margin: 10px 0;
+  color: var(--text-secondary);
+}
+
+.missing > p strong,
+.missing > p code {
+  color: var(--text);
+}
+
+.commandHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  margin: 16px 0 8px;
+}
+
+.commandHead label {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 8px;
+  min-width: 260px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.commandHead input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--text);
+  font: 12px var(--font-code);
+}
+
+.commandHead input::placeholder {
+  color: var(--text-secondary);
+}
+
+.shells {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.shells button {
+  height: 23px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text-secondary);
+}
+
+.shells button[aria-pressed='true'] {
+  background: var(--card-hover);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.command {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 0 12px;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.command pre {
+  /* The font would join two dashes to one. */
+  font-variant-ligatures: none;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.command p {
+  grid-column: 1 / -1;
+  color: var(--text-secondary);
 }

@@ -1,0 +1,53 @@
+**FREE
+// Order processing: results, reasons and the programs that handle orders.
+
+// Results of an order. The first two are also values of ORDERS.STATUS.
+dcl-c ORDER_APPROVED   'APPROVED';
+dcl-c ORDER_ON_HOLD    'ON_HOLD';
+dcl-c ORDER_DUPLICATE  'DUPLICATE';   // the order is already registered
+dcl-c ORDER_REJECTED   'REJECTED';    // quantity or amount is not positive
+dcl-c ORDER_NO_STOCK   'NO_STOCK';
+dcl-c ORDER_NO_ACCOUNT 'NO_ACCOUNT';  // the customer cannot be read
+dcl-c ORDER_ERROR      'ERROR';       // the database refused a change
+
+// Reasons for a hold, stored in ORDER_HOLDS.REASON.
+dcl-c HOLD_CREDIT 'CREDIT';
+
+// Registers one order as one transaction.
+dcl-pr bookOrder extpgm('BOOKORDER');
+  orderId int(10) const;
+  customerId int(10) const;
+  sku char(15) const;
+  quantity int(10) const;
+  amount packed(9:2) const;
+  result char(10);
+end-pr;
+
+// Takes stock for an order. The caller ends the transaction.
+dcl-pr reserveStock extpgm('RESERVE');
+  sku char(15) const;
+  quantity int(10) const;
+  isReserved ind;
+end-pr;
+
+// Puts an order on hold. The caller ends the transaction.
+dcl-pr holdOrder extpgm('HOLDORDER');
+  orderId int(10) const;
+  customerId int(10) const;
+  reason char(10) const;
+  isHeld ind;
+end-pr;
+
+// Books all EDI 850 orders that wait in EDI_STAGE.
+dcl-pr importOrders extpgm('EDI850');
+  bookedOrders int(10);
+  failedOrders int(10);
+  isComplete ind;
+end-pr;
+
+// Checks all orders again that are on hold because of the credit limit.
+dcl-pr recheckHolds extpgm('RECHECK');
+  releasedOrders int(10);
+  heldOrders int(10);
+  isComplete ind;
+end-pr;

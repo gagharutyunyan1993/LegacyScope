@@ -1,0 +1,9 @@
+**FREE
+// Credit management: the only way to ask for a credit decision.
+
+// The decision is ORDER_APPROVED, ORDER_ON_HOLD or ORDER_NO_ACCOUNT.
+dcl-pr checkCredit extpgm('CREDITCHK');
+  customerId int(10) const;
+  amount packed(9:2) const;
+  decision char(10);
+end-pr;

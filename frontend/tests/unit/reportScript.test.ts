@@ -5,6 +5,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { crc32 } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 const SCRIPT = fileURLToPath(new URL('../../scripts/reports.mjs', import.meta.url));
@@ -119,5 +120,39 @@ describe('generate:fixtures', () => {
     expect(program(`if (last.endsWith('02-other')) { ${code} } else console.log(JSON.stringify(report))`).status).toBe(1);
     expect(readFileSync(fixture('01-basic'), 'utf8')).toBe('old');
     expect(existsSync(fixture('northstar-impact'))).toBe(false);
+  });
+});
+
+describe('generate:demo', () => {
+  const REPORT = `{ schemaVersion: '1.0', files: [{ id: 'file:B', role: 'COPYBOOK' }, { id: 'file:C', role: null }], programs: [{ id: 'program:A' }], dependencies: [], impact: null }`;
+  /** The code can change the report of one target before it is printed. */
+  const program = (code = '') => {
+    writeFileSync(inside('bin/analyze'), `console.log(JSON.stringify(${REPORT}, null, 2))`);
+    writeFileSync(inside('bin/impact'), `const target = process.argv.at(-1);\nconst report = { ...${REPORT}, impact: { target, complete: true, items: [] } };\n${code}\nconsole.log(JSON.stringify(report, null, 2))`);
+    return run('demo', { LEGACYSCOPE_BINARY: process.execPath });
+  };
+  const file = (name: string) => inside('frontend/public/demo', name);
+
+  test('creates one compact result for every target', () => {
+    expect(program().status).toBe(0);
+    const text = readFileSync(file('northstar-impact.json'), 'utf8');
+    expect(text.split('\n').slice(1)).toEqual(['{"target":"program:A","complete":true,"items":[]},', '{"target":"file:B","complete":true,"items":[]}', ']}', '']);
+    const checksum = crc32(JSON.stringify(JSON.parse(readFileSync(file('northstar-parts.json'), 'utf8'))));
+    expect(JSON.parse(text).report).toEqual({ file: 'northstar-parts.json', crc32: checksum.toString(16).padStart(8, '0') });
+  });
+
+  test.each([
+    ['fails', 'process.exit(1)'],
+    ['belongs to another target', `report.impact.target = 'program:B'`],
+    ['has no result', 'report.impact = null'],
+    ['belongs to another report', `report.programs = []`],
+  ])('keeps the old files if the impact report of the last target %s', (_, code) => {
+    writeFileSync(file('northstar-parts.json'), 'old');
+    writeFileSync(file('northstar-impact.json'), 'old');
+    const { status, stderr } = program(`if (target === 'file:B') { ${code} }`);
+    expect(status).toBe(1);
+    expect(stderr).not.toBe('');
+    expect([readFileSync(file('northstar-parts.json'), 'utf8'), readFileSync(file('northstar-impact.json'), 'utf8')]).toEqual(['old', 'old']);
+    expect(readdirSync(inside('frontend/public/demo'))).toHaveLength(2);
   });
 });

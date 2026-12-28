@@ -70,7 +70,8 @@ const diagnostic = z.strictObject({
   location: location.nullable(),
 });
 
-const impact = z.strictObject({
+/** One result of the impact analysis. */
+export const impactSchema = z.strictObject({
   target: id,
   complete: z.boolean(),
   items: z.array(z.strictObject({ entityId: id, distance: z.int().min(0), path: z.array(id) })),
@@ -88,10 +89,10 @@ export const reportSchema = z.strictObject({
   columns: z.array(column),
   dependencies: z.array(dependency),
   diagnostics: z.array(diagnostic),
-  impact: impact.nullable(),
+  impact: impactSchema.nullable(),
 });
 
-type DeepReadonly<T> = T extends (infer E)[]
+export type DeepReadonly<T> = T extends (infer E)[]
   ? readonly DeepReadonly<E>[]
   : T extends object
     ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
@@ -102,6 +103,8 @@ export type SourceFile = Report['files'][number];
 export type Variable = Report['variables'][number];
 export type Dependency = Report['dependencies'][number];
 export type Diagnostic = Report['diagnostics'][number];
+export type ImpactResult = NonNullable<Report['impact']>;
+export type ImpactItem = ImpactResult['items'][number];
 export type DependencyType = Dependency['type'];
 export type Severity = Diagnostic['severity'];
 export type Location = Dependency['evidence'];

@@ -1,0 +1,16 @@
+{"report":{"file":"04-copybooks.json","crc32":"9ba646d6"},"results":[
+{"target":"program:BONUS","complete":false,"items":[]},
+{"target":"program:CUSTINQ","complete":false,"items":[{"entityId":"program:ORDERS","distance":1,"path":["dep:4"]}]},
+{"target":"program:ORDERS","complete":false,"items":[]},
+{"target":"program:PRICING","complete":false,"items":[{"entityId":"program:ORDERS","distance":1,"path":["dep:5"]}]},
+{"target":"program:ROUNDTOT","complete":false,"items":[{"entityId":"program:ORDERS","distance":1,"path":["dep:6"]}]},
+{"target":"program:TAXCALC","complete":false,"items":[{"entityId":"program:ORDERS","distance":1,"path":["dep:7"]}]},
+{"target":"file:QRPGLEREF/CUSTPR.rpgleinc","complete":false,"items":[{"entityId":"program:ORDERS","distance":1,"path":["dep:8"]}]},
+{"target":"file:QRPGLEREF/REASONS.rpgle","complete":false,"items":[{"entityId":"file:copybooks/returns.rpgleinc","distance":1,"path":["dep:3"]}]},
+{"target":"file:QRPGLEREF/ROUNDPR.rpgle","complete":false,"items":[{"entityId":"file:QRPGLEREF/TAXPR.rpgle","distance":1,"path":["dep:1"]},{"entityId":"program:ORDERS","distance":2,"path":["dep:1","dep:9"]}]},
+{"target":"file:QRPGLEREF/TAXPR.rpgle","complete":false,"items":[{"entityId":"program:ORDERS","distance":1,"path":["dep:9"]}]},
+{"target":"file:copybooks/currency.rpgleinc","complete":false,"items":[{"entityId":"file:copybooks/pricing.rpgleinc","distance":1,"path":["dep:2"]},{"entityId":"program:ORDERS","distance":2,"path":["dep:2","dep:10"]}]},
+{"target":"file:copybooks/pricing.rpgleinc","complete":false,"items":[{"entityId":"program:ORDERS","distance":1,"path":["dep:10"]}]},
+{"target":"file:copybooks/returns.rpgleinc","complete":false,"items":[]},
+{"target":"file:legacy/rates.rpg","complete":false,"items":[{"entityId":"program:ORDERS","distance":1,"path":["dep:11"]}]}
+]}

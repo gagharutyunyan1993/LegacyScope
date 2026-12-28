@@ -1,0 +1,9 @@
+{"report":{"file":"11-order-demo.json","crc32":"20b14b72"},"results":[
+{"target":"program:INVOICE","complete":false,"items":[{"entityId":"procedure:ORDER.NOTIFYCUSTOMER","distance":1,"path":["dep:1"]},{"entityId":"program:ORDER","distance":1,"path":["dep:1"]}]},
+{"target":"program:ORDER","complete":false,"items":[]},
+{"target":"procedure:ORDER.NOTIFYCUSTOMER","complete":false,"items":[{"entityId":"program:ORDER","distance":0,"path":[]}]},
+{"target":"table:CUSTOMERS","complete":false,"items":[{"entityId":"program:ORDER","distance":1,"path":["dep:4"]}]},
+{"target":"column:CUSTOMERS.CUSTOMER_ID","complete":false,"items":[{"entityId":"program:ORDER","distance":1,"path":["dep:6"]}]},
+{"target":"column:CUSTOMERS.NAME","complete":false,"items":[{"entityId":"program:ORDER","distance":1,"path":["dep:4"]}]},
+{"target":"file:copybooks/invoice.rpgleinc","complete":false,"items":[{"entityId":"program:ORDER","distance":1,"path":["dep:3"]}]}
+]}

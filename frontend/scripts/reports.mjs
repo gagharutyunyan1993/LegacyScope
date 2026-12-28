@@ -1,8 +1,8 @@
 // Creates the reports that the explorer and its tests use, with the real
 // command line of LegacyScope. Reports are never edited by hand.
 //
-//   node scripts/reports.mjs demo        the demo report in public/demo
-//   node scripts/reports.mjs fixtures    the reports in tests/fixtures
+//   node scripts/reports.mjs demo        the demo report and its impact results in public/demo
+//   node scripts/reports.mjs fixtures    the reports in tests/fixtures and impact results in tests/impacts
 //   node scripts/reports.mjs check       fails if one of these files is out of date
 //   node scripts/reports.mjs large       a project with 1,002 files, in tests/generated
 //
@@ -13,22 +13,33 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { crc32 } from 'node:zlib';
 
 const frontend = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const root = resolve(frontend, '..');
 const backend = join(root, 'backend');
 const northstar = [join(root, 'demos/northstar-parts/src'), '--name', 'Northstar Parts'];
 
-const demo = [{ file: 'public/demo/northstar-parts.json', args: ['analyze', ...northstar] }];
+const samples = readdirSync(join(root, 'samples/rpgle'), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map(({ name }) => name);
+
+// An entry with args is one report. An entry with project contains the results
+// of the impact analysis for all targets of a report, see createImpacts. With
+// unnamed, there is also a column that no code names for every table whose
+// columns are all used.
+const demo = [
+  { file: 'public/demo/northstar-parts.json', args: ['analyze', ...northstar] },
+  { file: 'public/demo/northstar-impact.json', project: northstar, report: 'northstar-parts.json' },
+];
 const fixtures = [
   { file: 'tests/fixtures/northstar-impact.json', args: ['impact', ...northstar, '--target', 'column:CUSTOMERS.CREDIT_LIMIT'] },
   // The owner of a procedure is affected without a dependency of its own.
   { file: 'tests/fixtures/northstar-impact-procedure.json', args: ['impact', ...northstar, '--target', 'procedure:CREDITCHK.LOADLIMIT'] },
   // No code names this column, so it is not in the list of columns.
   { file: 'tests/fixtures/06-native-files-impact.json', args: ['impact', join(root, 'samples/rpgle/06-native-files'), '--target', 'column:CURRATES.NOT_NAMED'] },
-  ...readdirSync(join(root, 'samples/rpgle'), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map(({ name }) => ({ file: `tests/fixtures/${name}.json`, args: ['analyze', join(root, 'samples/rpgle', name)] })),
+  ...samples.map((name) => ({ file: `tests/fixtures/${name}.json`, args: ['analyze', join(root, 'samples/rpgle', name)] })),
+  ...samples.map((name) => ({ file: `tests/impacts/${name}.json`, project: [join(root, 'samples/rpgle', name)], report: `${name}.json`, unnamed: true })),
 ];
 
 function go() {
@@ -72,6 +83,9 @@ function renew(reports, create) {
   }
   const contents = reports.map((report) => {
     const content = create(report);
+    if (report.project) {
+      return content; // createImpacts has checked every result
+    }
     try {
       checkReport(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(content)), report);
     } catch (error) {
@@ -110,15 +124,44 @@ function replace(path, content) {
   }
 }
 
+/**
+ * Returns the results of the impact analysis for every target of a project, one
+ * per line. The rest of the reports is the same for all targets, so it is left
+ * out. The checksum tells which report the results belong to: it is that of the
+ * report without spaces.
+ */
+function createImpacts(run, { project, report: file, unnamed = false }) {
+  const read = (args) => JSON.parse(run(args).toString('utf8'));
+  const report = read(['analyze', ...project]);
+  checkReport(report, { args: ['analyze'] });
+  const text = JSON.stringify(report);
+  const targets = [report.programs, report.procedures, report.tables, report.columns, report.files.filter(({ role }) => role === 'COPYBOOK')].flatMap((entities) => (entities ?? []).map(({ id }) => id));
+  if (unnamed) {
+    const tables = new Set(report.dependencies.filter(({ allColumns }) => allColumns).map(({ target }) => target));
+    targets.push(...[...tables].map((id) => `${id.replace('table:', 'column:')}.NOT_NAMED`));
+  }
+  const results = targets.map((target) => {
+    const { impact, ...rest } = read(['impact', ...project, '--target', target]);
+    if (impact?.target !== target || JSON.stringify({ ...rest, impact: null }) !== text) {
+      throw new Error(`The impact report for ${target} does not belong to ${file}.`);
+    }
+    return JSON.stringify(impact);
+  });
+  const origin = JSON.stringify({ file, crc32: crc32(text).toString(16).padStart(8, '0') });
+  return Buffer.from(`{"report":${origin},"results":[${results.map((result) => `\n${result}`).join(',')}\n]}\n`);
+}
+
+const create = (run) => (entry) => (entry.project ? createImpacts(run, entry) : run(entry.args));
+
 function generate(reports) {
-  withProgram((run) => renew(reports, ({ args }) => run(args)));
+  withProgram((run) => renew(reports, create(run)));
 }
 
 function check(reports) {
   withProgram((run) => {
-    const old = reports.filter(({ file, args }) => {
-      const path = join(frontend, file);
-      return !existsSync(path) || !readFileSync(path).equals(run(args));
+    const old = reports.filter((entry) => {
+      const path = join(frontend, entry.file);
+      return !existsSync(path) || !readFileSync(path).equals(create(run)(entry));
     });
     for (const { file } of old) {
       console.error(`${file} is not what LegacyScope reports now.`);
@@ -127,7 +170,7 @@ function check(reports) {
       console.error('Run "npm run generate:demo" and "npm run generate:fixtures", and look at the changes.');
       process.exitCode = 1;
     } else {
-      console.log(`${reports.length} reports are up to date.`);
+      console.log(`${reports.length} files are up to date.`);
     }
   });
 }

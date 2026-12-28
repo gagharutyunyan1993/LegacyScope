@@ -27,6 +27,7 @@ export interface ReportIndex {
   readonly byId: ReadonlyMap<string, Entity>;
   /** Procedures and columns by owner. */
   readonly members: ReadonlyMap<string, readonly Entity[]>;
+  readonly dependencyById: ReadonlyMap<string, Dependency>;
   /** Dependencies by source and by target, in the order of the report. */
   readonly outgoing: ReadonlyMap<string, readonly Dependency[]>;
   readonly incoming: ReadonlyMap<string, readonly Dependency[]>;
@@ -106,6 +107,7 @@ export function buildIndex(report: Report): ReportIndex {
     entities,
     byId: new Map(entities.map((entity) => [entity.id, entity])),
     members: groupBy(entities.filter((entity) => entity.ownerId !== null), (entity) => entity.ownerId ?? ''),
+    dependencyById: new Map(report.dependencies.map((dependency) => [dependency.id, dependency])),
     outgoing: groupBy(report.dependencies, (dependency) => dependency.source),
     incoming: groupBy(report.dependencies, (dependency) => dependency.target),
     variables: groupBy(report.variables, scopeOf),

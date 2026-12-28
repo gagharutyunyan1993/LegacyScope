@@ -84,7 +84,7 @@ export function reduce(state: ExplorerState, action: Action): ExplorerState {
       };
     }
     case 'showDependency': {
-      const dependency = index.report.dependencies.find(({ id }) => id === action.id);
+      const dependency = index.dependencyById.get(action.id);
       if (!dependency) {
         return state;
       }

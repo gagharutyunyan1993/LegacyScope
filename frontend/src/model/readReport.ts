@@ -15,7 +15,7 @@ export class ReportError extends Error {
 
 /** Reads a report and checks it completely. Throws a ReportError. */
 export function readReport(bytes: ArrayBuffer | Uint8Array): Report {
-  const value = parse(decode(bytes));
+  const value = parseJson(bytes);
   if (typeof value !== 'object' || value === null || !('schemaVersion' in value)) {
     throw new ReportError('This file is not a LegacyScope report.', ['The field schemaVersion is missing.']);
   }
@@ -33,6 +33,11 @@ export function readReport(bytes: ArrayBuffer | Uint8Array): Report {
     throw new ReportError('The report contradicts itself.', contradictions);
   }
   return report;
+}
+
+/** Reads JSON in UTF-8. Throws a ReportError. */
+export function parseJson(bytes: ArrayBuffer | Uint8Array): unknown {
+  return parse(decode(bytes));
 }
 
 function decode(bytes: ArrayBuffer | Uint8Array): string {
@@ -54,7 +59,7 @@ function parse(text: string): unknown {
 }
 
 /** For example: dependencies[3].type: Invalid option ... */
-function describe(issue: z.core.$ZodIssue): string {
+export function describe(issue: z.core.$ZodIssue): string {
   const path = issue.path.map((key) => (typeof key === 'number' ? `[${key}]` : `.${String(key)}`)).join('');
   return `${path.replace(/^\./, '') || 'report'}: ${issue.message}`;
 }

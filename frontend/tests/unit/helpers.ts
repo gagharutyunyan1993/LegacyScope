@@ -6,6 +6,7 @@ import type { Report } from '../../src/model/schema';
 const root = new URL('../../', import.meta.url);
 
 export const DEMO = 'public/demo/northstar-parts.json';
+export const DEMO_IMPACT = 'public/demo/northstar-impact.json';
 export const fixture = (name: string) => `tests/fixtures/${name}.json`;
 
 export const bytesOf = (path: string): Uint8Array => readFileSync(new URL(path, root));

@@ -1,0 +1,8 @@
+{"report":{"file":"07-dynamic-references.json","crc32":"db091d3c"},"results":[
+{"target":"program:BATCHRUN","complete":false,"items":[]},
+{"target":"program:FILELOAD","complete":false,"items":[]},
+{"target":"program:NIGHTRPT","complete":false,"items":[{"entityId":"program:BATCHRUN","distance":1,"path":["dep:1"]}]},
+{"target":"program:QCMDEXC","complete":false,"items":[{"entityId":"program:BATCHRUN","distance":1,"path":["dep:2"]}]},
+{"target":"table:INBOUND","complete":false,"items":[{"entityId":"program:FILELOAD","distance":1,"path":["dep:3"]}]},
+{"target":"column:INBOUND.NOT_NAMED","complete":false,"items":[{"entityId":"program:FILELOAD","distance":1,"path":["dep:3"]}]}
+]}

@@ -1,0 +1,9 @@
+{"report":{"file":"02-procedures.json","crc32":"eec19bb2"},"results":[
+{"target":"program:ORDERCALC","complete":false,"items":[]},
+{"target":"program:TAXLIB","complete":false,"items":[{"entityId":"program:ORDERCALC","distance":1,"path":["dep:4"]}]},
+{"target":"procedure:ORDERCALC.LINETOTAL","complete":false,"items":[{"entityId":"program:ORDERCALC","distance":0,"path":[]}]},
+{"target":"procedure:ORDERCALC.LOGTOTAL","complete":false,"items":[{"entityId":"program:ORDERCALC","distance":0,"path":[]}]},
+{"target":"procedure:TAXLIB.CALCTAX","complete":false,"items":[{"entityId":"program:TAXLIB","distance":0,"path":[]},{"entityId":"program:ORDERCALC","distance":1,"path":["dep:4"]}]},
+{"target":"procedure:TAXLIB.ROUNDAMOUNT","complete":false,"items":[{"entityId":"program:TAXLIB","distance":0,"path":[]},{"entityId":"procedure:TAXLIB.CALCTAX","distance":1,"path":["dep:1"]},{"entityId":"program:ORDERCALC","distance":1,"path":["dep:5"]}]},
+{"target":"procedure:sendInvoiceMail","complete":false,"items":[{"entityId":"program:ORDERCALC","distance":1,"path":["dep:6"]}]}
+]}

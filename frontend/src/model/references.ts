@@ -24,11 +24,11 @@ const TARGETS: Record<Report['dependencies'][number]['type'], readonly Kind[]> =
 const ESCAPED_NAME = /^(?:[^%:@.\0-\x1F\x7F\uD800-\uDFFF]|%(?:25|3A|40|2E|[01][0-9A-F]|7F))+$/u;
 
 /**
- * Returns the identifier of the table that has a column. This is the only place
- * that reads a meaning out of an identifier, and only for columns that are not in
- * the report: the target of an impact analysis can be a column that no code
- * names. The rules are those of model.TableOfColumn in the analyzer; both are
- * tested with backend/internal/model/testdata/columns.json.
+ * Returns the identifier of the table that has a column. Only this function and
+ * nameOfColumn read a meaning out of an identifier, and only for columns that are
+ * not in the report: the target of an impact analysis can be a column that no
+ * code names. The rules are those of model.TableOfColumn in the analyzer; both
+ * are tested with backend/internal/model/testdata/columns.json.
  */
 export function tableOfColumn(id: string): string | undefined {
   if (!id.startsWith('column:')) {
@@ -39,6 +39,11 @@ export function tableOfColumn(id: string): string | undefined {
     return undefined;
   }
   return `table:${names.slice(0, -1).join('.')}`;
+}
+
+/** The name of a column that is only known by its identifier. */
+export function nameOfColumn(id: string): string {
+  return id.slice(id.lastIndexOf('.') + 1).replace(/%(..)/g, (_, digits: string) => String.fromCharCode(parseInt(digits, 16)));
 }
 
 /** Returns all contradictions, in the order of the report. */

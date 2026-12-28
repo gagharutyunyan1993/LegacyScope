@@ -35,9 +35,24 @@ type target struct {
 	name string
 }
 
-// id is a name for files.
-func (t target) id() string {
-	return strings.ReplaceAll(strings.TrimPrefix(t.pkg, "./"), "/", "_") + "." + t.name
+// places gives every target a path of its own for its results, for example
+// "internal/lexer@FuzzLexer", and "@FuzzRoot" in the package ".". Go does not
+// allow "@" in the path of a package, so no path is equal to another one or lies
+// inside of it. Names that differ only in upper and lower case get a number,
+// because Windows and macOS do not distinguish them.
+func places(targets []target) []string {
+	var result []string
+	used := map[string]int{}
+	for _, t := range targets {
+		place := strings.TrimPrefix(strings.TrimPrefix(t.pkg, "."), "/") + "@" + t.name
+		key := strings.ToLower(place)
+		used[key]++
+		if used[key] > 1 {
+			place += "-" + strconv.Itoa(used[key])
+		}
+		result = append(result, place)
+	}
+	return result
 }
 
 func (t target) corpus() string {
@@ -77,12 +92,13 @@ func (r runner) run(ctx context.Context, patterns []string) error {
 
 	var lines strings.Builder
 	passed, failed, skipped := 0, 0, 0
+	places := places(targets)
 	for i, t := range targets {
 		status, text := "", ""
 		if ctx.Err() != nil || time.Since(begin) >= r.limit {
 			skipped++
 			status, text = "SKIPPED", "the time for all targets was over, or the run was interrupted"
-		} else if inputs, reason, err := r.test(ctx, t); err != nil {
+		} else if inputs, reason, err := r.test(ctx, t, places[i]); err != nil {
 			return err // the results cannot be written
 		} else if reason != "" {
 			failed++
@@ -147,8 +163,8 @@ func (r runner) discover(ctx context.Context, patterns []string) ([]target, erro
 }
 
 // test runs one target. The reason is empty if it has passed.
-func (r runner) test(ctx context.Context, t target) (inputs int, reason string, err error) {
-	path := filepath.Join(r.results, "logs", t.id()+".log")
+func (r runner) test(ctx context.Context, t target, place string) (inputs int, reason string, err error) {
+	path := filepath.Join(r.results, "logs", filepath.FromSlash(place)+".log")
 	if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil {
 		return 0, "", err
 	}
@@ -187,7 +203,7 @@ func (r runner) test(ctx context.Context, t target) (inputs int, reason string, 
 		return inputs, "", nil
 	}
 	fmt.Fprintf(r.out, "\n%s\n", text)
-	return 0, reason, r.keep(t, reason, text, found)
+	return 0, reason, r.keep(t, place, reason, text, found)
 }
 
 var (
@@ -250,8 +266,8 @@ func inputsOf(t target) []string {
 }
 
 // keep stores everything that is needed to repeat a failure.
-func (r runner) keep(t target, reason string, log []byte, inputs []string) error {
-	directory := filepath.Join(r.results, "failures", t.id())
+func (r runner) keep(t target, place, reason string, log []byte, inputs []string) error {
+	directory := filepath.Join(r.results, "failures", filepath.FromSlash(place))
 	command := strings.Join(r.arguments(t), " ")
 	command = strings.NewReplacer("^$", "'^$'", "^"+t.name+"$", "'^"+t.name+"$'").Replace(command)
 	text := fmt.Sprintf("Package: %s\nTarget:  %s\nReason:  %s\n\nCommand, in the directory backend:\n\n  go %s\n", t.pkg, t.name, reason, command)

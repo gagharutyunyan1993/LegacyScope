@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -25,12 +26,7 @@ func module(t *testing.T, files map[string]string) {
 	dir := tempdir.New(t)
 	files["go.mod"] = "module trial\n\ngo 1.27.0\n"
 	for name, text := range files {
-		if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0o777); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o666); err != nil {
-			t.Fatal(err)
-		}
+		add(t, filepath.Join(dir, name), text)
 	}
 	t.Chdir(dir)
 	t.Cleanup(func() { os.Chdir(os.TempDir()) })
@@ -85,19 +81,27 @@ $`)
 	if err := os.RemoveAll("a/testdata"); err != nil {
 		t.Fatal(err)
 	}
-	failure := "results/failures/a.FuzzAlwaysFails"
+	failure := "results/failures/a@FuzzAlwaysFails"
 	if err := os.CopyFS(".", os.DirFS(failure+"/input")); err != nil {
 		t.Fatal(err)
 	}
+	if output, err := repeat(t, ".", failure); err == nil || !strings.Contains(output, "too long") {
+		t.Errorf("the failure is not repeated:\n%s", output)
+	}
+}
+
+// repeat runs the last command in failure.txt.
+func repeat(t *testing.T, directory, failure string) (string, error) {
+	t.Helper()
 	text := read(t, failure, "failure.txt")
 	line := strings.Fields(text[strings.LastIndex(text, "go test"):])
 	for i := range line {
 		line[i] = strings.Trim(line[i], "'")
 	}
-	output, err := exec.Command(line[0], line[1:]...).CombinedOutput()
-	if err == nil || !strings.Contains(string(output), "too long") {
-		t.Errorf("%q does not repeat the failure:\n%s", line, output)
-	}
+	cmd := exec.Command(line[0], line[1:]...)
+	cmd.Dir = directory
+	output, err := cmd.CombinedOutput()
+	return string(output), err
 }
 
 func TestRealSuccess(t *testing.T) {
@@ -142,6 +146,41 @@ func TestCommandStopsAllProcesses(t *testing.T) {
 	if read(t, "a/alive") != before {
 		t.Error("the test still runs")
 	}
+}
+
+// All packages of samePlaces at once. Every failure is repeated in a copy that
+// contains nothing but the sources and the input of this failure.
+func TestRealResultsAreNotMixed(t *testing.T) {
+	files := map[string]string{}
+	var packages []string
+	for _, pkg := range slices.Concat(samePlaces...) {
+		if !slices.Contains(packages, pkg) {
+			packages = append(packages, pkg)
+			files[path.Join(pkg, "a_test.go")] = header + fuzzTarget("FuzzSame", `if len(s) > 5 { t.Fatal("this is \"`+pkg+`\"") }`)
+		}
+	}
+	module(t, files)
+	err := start(t.Context(), []string{"-out", "results", "-time", "5s", "-parallel", "2"}, io.Discard, io.Discard)
+	if summary := read(t, "results/summary.txt"); err == nil || !strings.HasSuffix(summary, totals("complete", len(packages), len(packages), 0, len(packages), 0)) {
+		t.Errorf("error %v, summary:\n%s", err, summary)
+	}
+	checkPlaces(t, "results", packages, func(pkg, log, _ string) {
+		name := strings.TrimPrefix(strings.TrimPrefix(pkg, "."), "/")
+		if strings.Count(log, "this is ") != 1 || !strings.Contains(log, `this is "`+name+`"`) {
+			t.Errorf("%s: another log:\n%s", pkg, log)
+		}
+		failure := "results/failures/" + name + "@FuzzSame"
+		clean := tempdir.New(t)
+		for file, text := range files {
+			add(t, filepath.Join(clean, file), text)
+		}
+		if err := os.CopyFS(clean, os.DirFS(failure+"/input")); err != nil {
+			t.Fatal(err)
+		}
+		if output, err := repeat(t, clean, failure); err == nil || !strings.Contains(output, `this is "`+name+`"`) {
+			t.Errorf("%s: the failure is not repeated:\n%s", pkg, output)
+		}
+	})
 }
 
 // A target that Go does not list, for example because of a build tag, would

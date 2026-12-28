@@ -69,6 +69,7 @@ type fake struct {
 	list    string // the names of targets, like "a.FuzzOne", or other lines
 	listErr error
 	tests   map[string]func(ctx context.Context, out io.Writer) error // all others pass
+	fail    func(pkg string, out io.Writer) error                     // if set, answers for all targets
 	calls   []string
 }
 
@@ -82,12 +83,15 @@ func (f *fake) command(ctx context.Context, out io.Writer, args ...string) error
 	if args[1] == "-json" {
 		for _, item := range strings.Fields(f.list) {
 			if pkg, name, isTarget := strings.Cut(item, "."); isTarget {
-				fmt.Fprintf(out, "{\"Action\":\"output\",\"Package\":\"trial/%s\",\"Output\":\"%s\\n\"}\n", pkg, name)
+				fmt.Fprintf(out, "{\"Action\":\"output\",\"Package\":\"%s\",\"Output\":\"%s\\n\"}\n", strings.TrimSuffix("trial/"+pkg, "/"), name)
 			} else {
 				fmt.Fprintf(out, "{\"Action\":\"output\",\"Package\":\"trial/%s\",\"Output\":\"FAIL\\ttrial/%[1]s [build failed]\\n\"}\n", item)
 			}
 		}
 		return f.listErr
+	}
+	if f.fail != nil {
+		return f.fail(args[1], out)
 	}
 	if test := f.tests[strings.Trim(args[5], "^$")]; test != nil {
 		return test(ctx, out)
@@ -96,16 +100,28 @@ func (f *fake) command(ctx context.Context, out io.Writer, args ...string) error
 	return nil
 }
 
-// trial runs the targets in an empty directory.
+// trial runs the targets in a directory with nothing but their source files.
 func trial(t *testing.T, ctx context.Context, f *fake, limit time.Duration) (output, results string, err error) {
 	t.Helper()
 	dir := tempdir.New(t)
 	t.Chdir(dir)
 	t.Cleanup(func() { os.Chdir(os.TempDir()) }) // Windows cannot remove the current directory
+	for _, item := range strings.Fields(f.list) {
+		if pkg, name, isTarget := strings.Cut(item, "."); isTarget {
+			add(t, filepath.Join(pkg, name+"_test.go"), "package a\n\nimport \"testing\"\n\nfunc "+name+"(f *testing.F) {}\n")
+		}
+	}
 	results = filepath.Join(dir, "каталог with space")
 	var out bytes.Buffer
 	err = runner{budget: 4 * time.Second, limit: limit, parallel: 2, results: results, out: &out, command: f.command}.run(ctx, []string{"./..."})
 	return out.String(), results, err
+}
+
+func add(t *testing.T, path, text string) {
+	t.Helper()
+	if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o777), os.WriteFile(path, []byte(text), 0o666)); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func read(t *testing.T, elements ...string) string {
@@ -144,7 +160,7 @@ func TestAllTargetsPass(t *testing.T) {
 	if !strings.HasSuffix(output, totals("complete", 3, 3, 3, 0, 0)) {
 		t.Errorf("output:\n%s", output)
 	}
-	if read(t, results, "logs", "a.FuzzOne.log") != good {
+	if read(t, results, "logs", "a@FuzzOne.log") != good {
 		t.Error("the log is not complete")
 	}
 	if _, err := os.Stat(filepath.Join(results, "failures")); !errors.Is(err, os.ErrNotExist) {
@@ -167,7 +183,7 @@ func TestFailureDoesNotStopTheOthers(t *testing.T) {
 	if !strings.HasSuffix(output, totals("complete", 3, 3, 2, 1, 0)) || !strings.Contains(output, "[1/3] FAILED  ./a FuzzOne: an input fails: 0123abcd\n") || !strings.Contains(output, "--- FAIL: FuzzOne") {
 		t.Errorf("output:\n%s", output)
 	}
-	failure := filepath.Join(results, "failures", "a.FuzzOne")
+	failure := filepath.Join(results, "failures", "a@FuzzOne")
 	want := `Package: ./a
 Target:  FuzzOne
 Reason:  an input fails: 0123abcd
@@ -196,11 +212,10 @@ func TestOnlyNewInputsAreKept(t *testing.T) {
 	dir := tempdir.New(t)
 	t.Chdir(dir)
 	t.Cleanup(func() { os.Chdir(os.TempDir()) })
-	if err := errors.Join(os.MkdirAll("a/testdata/fuzz/FuzzOne", 0o777), os.WriteFile("a/testdata/fuzz/FuzzOne/old", nil, 0o666)); err != nil {
-		t.Fatal(err)
-	}
-	err := runner{budget: time.Second, limit: time.Hour, parallel: 1, results: "results", out: io.Discard, command: f.command}.run(t.Context(), nil)
-	if text := read(t, "results/failures/a.FuzzOne/failure.txt"); err == nil || !strings.Contains(text, "Reason:  exit status 1\n") || !strings.Contains(text, "Go has not saved an input.") {
+	add(t, "a/a_test.go", "package a\n\nfunc FuzzOne(f *testing.F) {}\n")
+	add(t, "a/testdata/fuzz/FuzzOne/old", "")
+	err := runner{budget: time.Second, limit: time.Hour, parallel: 1, results: "results", out: io.Discard, command: f.command}.run(t.Context(), []string{"./..."})
+	if text := read(t, "results/failures/a@FuzzOne/failure.txt"); err == nil || !strings.Contains(text, "Reason:  exit status 1\n") || !strings.Contains(text, "Go has not saved an input.") {
 		t.Errorf("error %v, failure.txt:\n%s", err, text)
 	}
 }
@@ -243,6 +258,104 @@ func TestDiscoveryFails(t *testing.T) {
 			t.Error(err)
 		}
 	})
+}
+
+// samePlaces are packages whose results could be mixed up. All have a target
+// FuzzSame. The last two would lie inside of the results of "a".
+var samePlaces = [][]string{
+	{"a/b", "a_b"},
+	{"a/b/c", "a_b/c", "a/b_c", "a_b_c"},
+	{"", "root"},
+	{"a", "a/b"},
+	{"internal/parser/sql", "internal/parser_sql"},
+	{"a", "a/FuzzSame", "a/FuzzSame/input"},
+}
+
+func TestResultsOfPackagesAreNotMixed(t *testing.T) {
+	for _, packages := range samePlaces {
+		t.Run(strings.Join(packages, " "), func(t *testing.T) {
+			f := &fake{list: strings.Join(packages, ".FuzzSame ") + ".FuzzSame"}
+			f.fail = func(pkg string, out io.Writer) error {
+				fmt.Fprintf(out, "this is %s\n", pkg)
+				add(t, filepath.Join(pkg, "testdata/fuzz/FuzzSame/0123abcd"), "input of "+pkg)
+				return errors.New("exit status 1")
+			}
+			_, results, err := trial(t, t.Context(), f, time.Hour)
+			if err == nil {
+				t.Error("no error")
+			}
+			checkPlaces(t, results, packages, func(pkg, log, input string) {
+				if log != "this is "+pkg+"\n" || input != "input of "+pkg {
+					t.Errorf("%s: log %q, input %q", pkg, log, input)
+				}
+			})
+		})
+	}
+}
+
+// checkPlaces makes sure that the results consist of exactly one log and one
+// failure with one input for every package, and that no name is hidden, because
+// the action that uploads them leaves hidden files out.
+func checkPlaces(t *testing.T, results string, packages []string, check func(pkg, log, input string)) {
+	t.Helper()
+	want := []string{"summary.txt"}
+	for _, name := range packages {
+		pkg := "."
+		if name != "" {
+			pkg = "./" + name
+		}
+		place := name + "@FuzzSame"
+		failure := "failures/" + place
+		inputs, err := filepath.Glob(filepath.Join(results, failure, "input", name, "testdata/fuzz/FuzzSame/*"))
+		if err != nil || len(inputs) != 1 {
+			t.Fatalf("%s: inputs %q, %v", pkg, inputs, err)
+		}
+		if text := read(t, results, failure, "failure.txt"); !strings.HasPrefix(text, "Package: "+pkg+"\nTarget:  FuzzSame\n") {
+			t.Errorf("%s: failure.txt:\n%s", pkg, text)
+		}
+		log := read(t, results, "logs", place+".log")
+		if read(t, results, failure, "output.log") != log {
+			t.Errorf("%s: the logs are different", pkg)
+		}
+		check(pkg, log, read(t, inputs[0]))
+		input, _ := filepath.Rel(results, inputs[0])
+		want = append(want, "logs/"+place+".log", failure+"/failure.txt", failure+"/output.log", filepath.ToSlash(input))
+	}
+	var got []string
+	err := filepath.WalkDir(results, func(path string, entry os.DirEntry, err error) error {
+		if path != results && strings.HasPrefix(entry.Name(), ".") {
+			t.Errorf("%s is hidden", path)
+		}
+		if err == nil && !entry.IsDir() {
+			name, _ := filepath.Rel(results, path)
+			got = append(got, filepath.ToSlash(name))
+		}
+		return err
+	})
+	slices.Sort(got)
+	slices.Sort(want)
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("files %v:\n%s\nwant:\n%s", err, strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// Windows and macOS do not distinguish these names, also when the results of a
+// run on Linux are unpacked there.
+func TestNamesThatDifferOnlyInCase(t *testing.T) {
+	f := &fake{list: "a.FuzzID a.FuzzId a.FuzzOther"}
+	f.fail = func(string, io.Writer) error { return errors.New("exit status 1") }
+	t.Chdir(tempdir.New(t))
+	t.Cleanup(func() { os.Chdir(os.TempDir()) })
+	add(t, "a/a_test.go", "package a\n\nfunc FuzzID(f *testing.F) {}\nfunc FuzzId(f *testing.F) {}\nfunc FuzzOther(f *testing.F) {}\n")
+	err := runner{limit: time.Hour, results: "results", out: io.Discard, command: f.command}.run(t.Context(), []string{"./..."})
+	if err == nil {
+		t.Error("no error")
+	}
+	for place, name := range map[string]string{"a@FuzzID": "FuzzID", "a@FuzzId-2": "FuzzId", "a@FuzzOther": "FuzzOther"} {
+		if text := read(t, "results/failures", place, "failure.txt"); !strings.Contains(text, "Target:  "+name+"\n") {
+			t.Errorf("%s:\n%s", place, text)
+		}
+	}
 }
 
 func TestTargetsAreLeftOut(t *testing.T) {

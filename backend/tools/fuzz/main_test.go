@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -66,8 +67,10 @@ func TestJudge(t *testing.T) {
 
 // fake answers the commands of a module "trial" without Go.
 type fake struct {
-	list    string // the names of targets, like "a.FuzzOne", or other lines
-	listErr error
+	list    string                                                    // the targets, like "a.FuzzOne", and packages with an error
+	prints  []string                                                  // the output of every package that is searched
+	listErr error                                                     // of the search in all packages
+	fileErr error                                                     // of the list of files
 	tests   map[string]func(ctx context.Context, out io.Writer) error // all others pass
 	fail    func(pkg string, out io.Writer) error                     // if set, answers for all targets
 	calls   []string
@@ -80,15 +83,8 @@ func (f *fake) command(ctx context.Context, out io.Writer, args ...string) error
 		fmt.Fprintln(out, "trial")
 		return nil
 	}
-	if args[1] == "-json" {
-		for _, item := range strings.Fields(f.list) {
-			if pkg, name, isTarget := strings.Cut(item, "."); isTarget {
-				fmt.Fprintf(out, "{\"Action\":\"output\",\"Package\":\"%s\",\"Output\":\"%s\\n\"}\n", strings.TrimSuffix("trial/"+pkg, "/"), name)
-			} else {
-				fmt.Fprintf(out, "{\"Action\":\"output\",\"Package\":\"trial/%s\",\"Output\":\"FAIL\\ttrial/%[1]s [build failed]\\n\"}\n", item)
-			}
-		}
-		return f.listErr
+	if args[0] == "list" || args[1] == "-json" {
+		return f.answer(out, args[0] == "list")
 	}
 	if f.fail != nil {
 		return f.fail(args[1], out)
@@ -100,6 +96,34 @@ func (f *fake) command(ctx context.Context, out io.Writer, args ...string) error
 	return nil
 }
 
+// answer names the test files that Go uses, or the packages that it has compiled.
+func (f *fake) answer(out io.Writer, isList bool) error {
+	return errors.Join(filepath.WalkDir(".", func(file string, _ os.DirEntry, err error) error {
+		if err != nil || !strings.HasSuffix(file, "_test.go") {
+			return err
+		}
+		text, err := os.ReadFile(file)
+		if strings.HasPrefix(string(text), "//go:build never") {
+			return err
+		}
+		name := path.Join("trial", filepath.ToSlash(file))
+		if isList {
+			fmt.Fprintln(out, name)
+			return err
+		}
+		pkg := path.Dir(name)
+		if strings.Contains(string(text), "undefined()") {
+			fmt.Fprintf(out, "{\"Action\":\"output\",\"Package\":%q,\"Output\":\"FAIL\\t%s [build failed]\\n\"}\n{\"Action\":\"fail\",\"Package\":%[1]q}\n", pkg, pkg)
+			return err
+		}
+		for _, line := range f.prints {
+			fmt.Fprintf(out, "{\"Action\":\"output\",\"Package\":%q,\"Output\":%q}\n", pkg, line)
+		}
+		fmt.Fprintf(out, "{\"Action\":\"pass\",\"Package\":%q}\n", pkg)
+		return err
+	}), map[bool]error{true: f.fileErr, false: f.listErr}[isList])
+}
+
 // trial runs the targets in a directory with nothing but their source files.
 func trial(t *testing.T, ctx context.Context, f *fake, limit time.Duration, hidden ...string) (output, results string, err error) {
 	t.Helper()
@@ -109,6 +133,8 @@ func trial(t *testing.T, ctx context.Context, f *fake, limit time.Duration, hidd
 	for _, item := range strings.Fields(f.list) {
 		if pkg, name, isTarget := strings.Cut(item, "."); isTarget {
 			add(t, filepath.Join(pkg, name+"_test.go"), "package a\n\nimport \"testing\"\n\nfunc "+name+"(f *testing.F) {}\n")
+		} else {
+			add(t, filepath.Join(pkg, "a_test.go"), "package a\n\nimport \"testing\"\n\nfunc FuzzBroken(f *testing.F) { undefined() }\n")
 		}
 	}
 	for _, text := range hidden {
@@ -148,6 +174,7 @@ func TestAllTargetsPass(t *testing.T) {
 	}
 	want := []string{
 		"list -m",
+		"list -e -f " + testFiles + " ./...",
 		"test -json -list ^Fuzz ./...",
 		"test ./a -run ^$ -fuzz ^FuzzOne$ -fuzztime 4s -fuzzminimizetime 100x -parallel 2",
 		"test ./a -run ^$ -fuzz ^FuzzTwo$ -fuzztime 4s -fuzzminimizetime 100x -parallel 2",
@@ -248,10 +275,12 @@ func TestDiscoveryFails(t *testing.T) {
 	}{
 		{"no targets", &fake{}, nil,
 			totals(incomplete, 0, 0, 0, 0, 0) + "\nno fuzz targets were found\n"},
+		{"the files are not listed", &fake{list: "a.FuzzOne", fileErr: broken}, nil,
+			passed + totals(incomplete, 1, 1, 1, 0, 0) + "\nGo could not list the test files: exit status 1\ntrial/a/FuzzOne_test.go\n"},
 		{"the command fails", &fake{listErr: broken}, nil,
 			totals(incomplete, 0, 0, 0, 0, 0) + "\nGo could not search all packages: exit status 1\nno fuzz targets were found\n"},
-		{"one package cannot be compiled", &fake{list: "a.FuzzOne broken", listErr: broken}, nil,
-			passed + totals(incomplete, 1, 1, 1, 0, 0) + "\nGo could not search all packages: exit status 1\nFAIL\ttrial/broken [build failed]\n"},
+		{"one package cannot be compiled", &fake{list: "a.FuzzOne broken", listErr: broken, prints: []string{"not important\n"}}, nil,
+			passed + totals(incomplete, 1, 1, 1, 0, 0) + "\nGo could not search all packages: exit status 1\nFAIL\ttrial/broken [build failed]\nthese targets are in the source files, but Go does not use them, for example because of a build tag or an error in their package:\n  ./broken FuzzBroken\n"},
 		{"Go does not use a file", &fake{list: "a.FuzzOne"}, []string{"func FuzzTagged(f *testing.F) {}"},
 			passed + totals(incomplete, 1, 1, 1, 0, 0) + "\nthese targets are in the source files, but Go does not use them, for example because of a build tag or an error in their package:\n  ./b FuzzTagged\n"},
 		{"Go uses no file", &fake{}, []string{"func FuzzTagged(f *testing.F) {}"},
@@ -277,14 +306,39 @@ func TestDiscoveryFails(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	t.Run("a target without a source file", func(t *testing.T) {
-		t.Chdir(tempdir.New(t))
-		t.Cleanup(func() { os.Chdir(os.TempDir()) })
-		f := &fake{list: "a.FuzzOne"}
-		if targets, err := (runner{command: f.command}).discover(t.Context(), []string{"./..."}); len(targets) != 1 || err == nil || !strings.Contains(err.Error(), "Go has found these targets, but they are not in the source files:\n  ./a FuzzOne") {
-			t.Errorf("%v, error %v", targets, err)
+}
+
+// What a package prints never adds, hides or confirms a target.
+func TestOutputIsNoTarget(t *testing.T) {
+	for _, prints := range [][]string{
+		{"Fuzz:\n"}, {"Fuzzing...\n"}, {"FuzzStatus\n"}, {"Fuzz[1]\n"}, {"Fuzz\n"}, {"FuzzGood\n"}, {"FuzzGood\n", "FuzzGood\n", "FuzzGood\n"},
+		{"Fuzz123\n"}, {"Fuzz: starting\n"}, {"FuzzОшибка\n"}, {"Fuzz:\n", "FuzzStatus\n", "Fuzz[1]\n"},
+		{"loading FuzzGood\n"}, {"FAIL\n", "PASS\n", "ok  \ttrial/a\t0.1s\n"}, {"{\"Action\":\"fail\",\"Package\":\"trial/a\"}\n"},
+	} {
+		output, _, err := trial(t, t.Context(), &fake{list: "a.FuzzGood", prints: prints}, time.Hour)
+		if err != nil || !strings.HasSuffix(output, totals("complete", 1, 1, 1, 0, 0)) {
+			t.Errorf("%q: error %v\n%s", prints, err, output)
 		}
-	})
+		for _, printed := range []string{"FuzzStatus\n", "FuzzTagged\n"} {
+			f := &fake{list: "a.FuzzGood b.FuzzGood", prints: append(prints, printed)}
+			_, results, err := trial(t, t.Context(), f, time.Hour, "func FuzzTagged(f *testing.F) {}")
+			if summary := read(t, results, "summary.txt"); err == nil || !strings.HasPrefix(summary, "passed  ./a FuzzGood: 170 inputs\npassed  ./b FuzzGood: 170 inputs\n"+totals("INCOMPLETE, the reasons are below", 2, 2, 2, 0, 0)) || !strings.HasSuffix(summary, ":\n  ./b FuzzTagged\n") {
+				t.Errorf("%q: error %v\n%s", prints, err, summary)
+			}
+		}
+	}
+	output, results, err := trial(t, t.Context(), &fake{prints: []string{"FuzzStatus\n"}}, time.Hour)
+	if err == nil || !strings.HasSuffix(read(t, results, "summary.txt"), "\nno fuzz targets were found\n") {
+		t.Errorf("error %v\n%s", err, output)
+	}
+}
+
+// The same target in files for different systems is not missing.
+func TestTargetInSeveralFiles(t *testing.T) {
+	output, _, err := trial(t, t.Context(), &fake{list: "b.FuzzOne"}, time.Hour, "func FuzzOne(f *testing.F) {}")
+	if err != nil || !strings.HasSuffix(output, totals("complete", 1, 1, 1, 0, 0)) {
+		t.Errorf("error %v\n%s", err, output)
+	}
 }
 
 // samePlaces are packages whose results could be mixed up. All have a target
@@ -435,8 +489,8 @@ func TestWritten(t *testing.T) {
 		{"./alias ./alias/... ./lines", "./alias FuzzSame|./lines FuzzLines"},
 		{"./none", ""},
 	} {
-		if targets, err := written(strings.Fields(test.patterns)); err != nil || names(targets) != test.want {
-			t.Errorf("%s: %s, error %v", test.patterns, names(targets), err)
+		if declared, err := written(strings.Fields(test.patterns)); err != nil || names(targetsOf(declared)) != test.want {
+			t.Errorf("%s: %s, error %v", test.patterns, names(targetsOf(declared)), err)
 		}
 	}
 	for path, text := range excluded {
@@ -444,14 +498,14 @@ func TestWritten(t *testing.T) {
 	}
 	all := strings.Split(syntaxTargets+"|./plain FuzzTagged|./alias FuzzTagged|./hidden FuzzTagged", "|")
 	slices.Sort(all)
-	if targets, err := written([]string{"./..."}); err != nil || names(targets) != strings.Join(all, "|") {
-		t.Errorf("%s, error %v", names(targets), err)
+	if declared, err := written([]string{"./..."}); err != nil || names(targetsOf(declared)) != strings.Join(all, "|") {
+		t.Errorf("%s, error %v", names(targetsOf(declared)), err)
 	}
 
 	// A file with an error is a problem, but what can be read still counts.
 	add(t, "damaged/a_test.go", "package a\n\nfunc FuzzBefore(f *testing.F) {}\n\nfunc {\n")
-	if targets, err := written([]string{"./damaged"}); err == nil || names(targets) != "./damaged FuzzBefore" {
-		t.Errorf("%s, error %v", names(targets), err)
+	if declared, err := written([]string{"./damaged"}); err == nil || names(targetsOf(declared)) != "./damaged FuzzBefore" {
+		t.Errorf("%s, error %v", names(targetsOf(declared)), err)
 	}
 	if _, err := written([]string{"./missing"}); err == nil {
 		t.Error("a missing directory is no error")

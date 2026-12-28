@@ -132,43 +132,79 @@ func (r runner) run(ctx context.Context, patterns []string) error {
 	return problem
 }
 
-// discover asks Go for the fuzz targets and compares them with the source files.
-// The error says why the list is not complete, for example because a package
-// cannot be compiled. The targets that were found are returned nevertheless.
+// testFiles makes "go list" print the test files that Go uses, for example
+// "legacyscope/internal/lexer/fuzz_test.go".
+const testFiles = `{{range .TestGoFiles}}{{$.ImportPath}}/{{.}}{{"\n"}}{{end}}{{range .XTestGoFiles}}{{$.ImportPath}}/{{.}}{{"\n"}}{{end}}`
+
+// discover returns the fuzz targets in all files that Go uses, if their package
+// can be compiled and started. The error says why the list is not complete. The
+// targets that were found are returned nevertheless.
+//
+// The names come only from the source files. "go test -list" also prints them,
+// but together with everything that the package itself prints, for example in a
+// function init, so its lines prove nothing.
 func (r runner) discover(ctx context.Context, patterns []string) ([]target, error) {
-	var module, list bytes.Buffer
+	var module, files, list bytes.Buffer
 	if err := r.command(ctx, &module, "list", "-m"); err != nil {
-		return nil, fmt.Errorf("the module was not found: %w\n%s", err, &module)
+		return nil, message("the module was not found", err, module.String())
+	}
+	var problems []error
+	if err := r.command(ctx, &files, append([]string{"list", "-e", "-f", testFiles}, patterns...)...); err != nil {
+		problems = append(problems, message("Go could not list the test files", err, files.String()))
 	}
 	failure := r.command(ctx, &list, append([]string{"test", "-json", "-list", "^Fuzz"}, patterns...)...)
-	var targets []target
-	var output strings.Builder // everything that is no target, for the message
-	for line := range strings.Lines(list.String()) {
-		var event struct{ Package, Output string }
-		if json.Unmarshal([]byte(line), &event) != nil {
-			output.WriteString(line)
-			continue
-		}
-		name := strings.TrimRight(event.Output, "\r\n")
-		if event.Package != "" && strings.HasPrefix(name, "Fuzz") && !strings.ContainsAny(name, " \t") {
-			targets = append(targets, target{pkg: "." + strings.TrimPrefix(event.Package, strings.TrimSpace(module.String())), name: name})
-		} else if !strings.HasPrefix(name, "ok  \t") && !strings.HasPrefix(name, "?   \t") {
-			output.WriteString(event.Output)
-		}
-	}
-	targets = unique(targets)
+	works, output := packagesThatWork(list.String())
 	if failure != nil {
-		failure = errors.New(strings.TrimSpace(fmt.Sprintf("Go could not search all packages: %v\n%s", failure, &output)))
+		problems = append(problems, message("Go could not search all packages", failure, output))
 	}
-	inFiles, err := written(patterns)
-	problems := []error{failure, err}
-	if missing := without(inFiles, targets); missing != "" {
+	declared, err := written(patterns)
+	problems = append(problems, err)
+
+	isUsed := map[string]bool{}
+	for line := range strings.Lines(files.String()) {
+		isUsed[strings.TrimSpace(line)] = true
+	}
+	var used []declaration
+	for _, d := range declared {
+		importPath := strings.TrimSpace(module.String()) + strings.TrimPrefix(d.pkg, ".")
+		if works[importPath] && isUsed[importPath+"/"+d.file] {
+			used = append(used, d)
+		}
+	}
+	targets := targetsOf(used)
+	if missing := without(targetsOf(declared), targets); missing != "" {
 		problems = append(problems, errors.New("these targets are in the source files, but Go does not use them, for example because of a build tag or an error in their package:"+missing))
 	}
-	if unknown := without(targets, inFiles); unknown != "" {
-		problems = append(problems, errors.New("Go has found these targets, but they are not in the source files:"+unknown))
-	}
 	return targets, errors.Join(problems...)
+}
+
+func message(text string, err error, output string) error {
+	return errors.New(strings.TrimSpace(fmt.Sprintf("%s: %v\n%s", text, err, output)))
+}
+
+// packagesThatWork reads the events of "go test -json" and returns the packages
+// without an error, and the output of all others.
+func packagesThatWork(events string) (works map[string]bool, output string) {
+	type event struct{ Action, Package, Output string }
+	var all []event
+	works = map[string]bool{}
+	for line := range strings.Lines(events) {
+		var e event
+		if json.Unmarshal([]byte(line), &e) != nil {
+			e = event{Output: line} // Go itself has an error
+		}
+		if e.Action == "pass" || e.Action == "skip" {
+			works[e.Package] = true
+		}
+		all = append(all, e)
+	}
+	var text strings.Builder
+	for _, e := range all {
+		if !works[e.Package] {
+			text.WriteString(e.Output)
+		}
+	}
+	return works, text.String()
 }
 
 // test runs one target. The reason is empty if it has passed.

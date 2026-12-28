@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"maps"
 	"os"
@@ -202,5 +203,85 @@ func TestRealDiscovery(t *testing.T) {
 	targets, err := r.discover(t.Context(), []string{"./..."})
 	if names(targets) != syntaxTargets || err == nil || !strings.HasSuffix(err.Error(), ":\n  ./alias FuzzTagged\n  ./hidden FuzzTagged\n  ./plain FuzzTagged") {
 		t.Errorf("%s, error %v", names(targets), err)
+	}
+}
+
+// Every package prints something that looks like a fuzz target when it starts.
+// Go lists the targets in the same output.
+func TestRealOutputIsNoTarget(t *testing.T) {
+	prints := []string{
+		`"Fuzz:\n"`, `"Fuzzing...\n"`, `"FuzzStatus\n"`, `"Fuzz[1]\n"`, `"Fuzz\n"`, `"FuzzGood\n"`, `"FuzzGood\nFuzzGood\nFuzzGood\n"`,
+		`"Fuzz123\n"`, `"Fuzz: starting\n"`, `"FuzzОшибка\n"`, `"Fuzz:\nFuzzing...\nFuzzStatus\nFuzz[1]\n"`, `"loading "`, `"FAIL\nPASS\n"`,
+	}
+	const good = "func FuzzGood(f *testing.F) {\n\tf.Add(\"seed\")\n\tf.Fuzz(func(t *testing.T, s string) {})\n}\n"
+	files, packages := map[string]string{}, []string{}
+	for i, text := range prints {
+		pkg := fmt.Sprintf("p%02d", i)
+		stream := []string{"os.Stdout", "os.Stderr"}[i%2]
+		files[pkg+"/a_test.go"] = "package a\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc init() { " + stream + ".WriteString(" + text + ") }\n\n" + good
+		packages = append(packages, "./"+pkg+" FuzzGood")
+	}
+	for i, stream := range []string{"os.Stdout", "os.Stderr"} {
+		pkg := fmt.Sprintf("main%d", i)
+		files[pkg+"/a_test.go"] = "package a\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestMain(m *testing.M) {\n\t" + stream + ".WriteString(\"FuzzStatus\\n\")\n\tm.Run()\n\t" + stream + ".WriteString(\"Fuzz:\\n\")\n}\n\n" + good
+		packages = append(packages, "./"+pkg+" FuzzGood")
+	}
+	files["unicode/a_test.go"] = header + strings.Replace(good, "FuzzGood", "FuzzОшибка", 1) + strings.Replace(good, "FuzzGood", "Fuzz世界", 1)
+	packages = append(packages, "./unicode FuzzОшибка", "./unicode Fuzz世界")
+	slices.Sort(packages)
+	module(t, files)
+
+	fuzz := func(results string, wantErr bool) string {
+		t.Helper()
+		err := start(t.Context(), []string{"-out", results, "-time", "1s", "-parallel", "2"}, io.Discard, io.Discard)
+		summary := read(t, results+"/summary.txt")
+		if (err != nil) != wantErr {
+			t.Errorf("error %v, summary:\n%s", err, summary)
+		}
+		return summary
+	}
+	summary := fuzz("results", false)
+	var passed []string
+	for line := range strings.Lines(summary) {
+		if text, ok := strings.CutPrefix(line, "passed  "); ok {
+			name, _, _ := strings.Cut(text, ":")
+			passed = append(passed, name)
+		}
+	}
+	if n := len(packages); !slices.Equal(passed, packages) || !strings.HasSuffix(summary, totals("complete", n, n, n, 0, 0)) {
+		t.Errorf("summary:\n%s", summary)
+	}
+	logs, err := filepath.Glob("results/logs/*")
+	if err != nil || len(logs) != len(packages) {
+		t.Errorf("logs %q, %v", logs, err)
+	}
+
+	// Now with real problems. A printed name does not confirm a target behind a
+	// build tag, and the package without targets still has none.
+	for name := range files {
+		if name != "p02/a_test.go" {
+			os.RemoveAll(filepath.Dir(name))
+		}
+	}
+	const print = "package a\n\nimport \"fmt\"\n\nfunc init() { fmt.Println(\"FuzzTagged\") }\n"
+	add(t, "tagged/a.go", print)
+	add(t, "tagged/a_test.go", header+good)
+	add(t, "tagged/b_test.go", "//go:build never\n\n"+header+strings.Replace(good, "FuzzGood", "FuzzTagged", 1))
+	add(t, "broken/a_test.go", header+good+"func init() { undefined() }\n")
+	add(t, "damaged/a_test.go", header+good+"func {\n")
+	summary = fuzz("results2", true)
+	if !strings.HasPrefix(summary, "passed  ./p02 FuzzGood: ") || !strings.Contains(summary, "\npassed  ./tagged FuzzGood: ") ||
+		!strings.Contains(summary, totals("INCOMPLETE, the reasons are below", 2, 2, 2, 0, 0)) ||
+		!strings.HasSuffix(summary, ":\n  ./broken FuzzGood\n  ./damaged FuzzGood\n  ./tagged FuzzTagged\n") {
+		t.Errorf("summary:\n%s", summary)
+	}
+
+	add(t, "alone/a.go", strings.Replace(print, "FuzzTagged", "FuzzStatus", 1))
+	add(t, "alone/a_test.go", "package a\n")
+	for _, name := range []string{"p02", "tagged", "broken", "damaged"} {
+		os.RemoveAll(name)
+	}
+	if summary = fuzz("results3", true); summary != totals("INCOMPLETE, the reasons are below", 0, 0, 0, 0, 0)+"\nno fuzz targets were found\n" {
+		t.Errorf("summary:\n%s", summary)
 	}
 }

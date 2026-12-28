@@ -28,13 +28,27 @@ func checkPattern(pattern string) error {
 	return nil
 }
 
+// declaration is a fuzz target in a source file of its package.
+type declaration struct {
+	target
+	file string
+}
+
+func targetsOf(declared []declaration) []target {
+	var targets []target
+	for _, d := range declared {
+		targets = append(targets, d.target)
+	}
+	return unique(targets)
+}
+
 // written returns the fuzz targets in the source files of the packages. Unlike
 // Go, it also reads files that Go leaves out because of a build tag or the name
 // of a system, so the comparison shows targets that would never be tested. It
 // also leaves out what Go never uses: files and directories that begin with "_"
 // or ".", directories "testdata", and other modules.
-func written(patterns []string) ([]target, error) {
-	var targets []target
+func written(patterns []string) ([]declaration, error) {
+	var declared []declaration
 	var problems []error
 	read := func(file string) {
 		// Also after an error, the result contains everything before it.
@@ -49,9 +63,9 @@ func written(patterns []string) ([]target, error) {
 		if directory := filepath.ToSlash(filepath.Dir(file)); directory != "." {
 			pkg = "./" + directory
 		}
-		for _, declaration := range syntax.Decls {
-			if function, ok := declaration.(*ast.FuncDecl); ok && isTarget(function) {
-				targets = append(targets, target{pkg: pkg, name: function.Name.Name})
+		for _, d := range syntax.Decls {
+			if function, ok := d.(*ast.FuncDecl); ok && isTarget(function) {
+				declared = append(declared, declaration{target{pkg: pkg, name: function.Name.Name}, filepath.Base(file)})
 			}
 		}
 	}
@@ -75,7 +89,7 @@ func written(patterns []string) ([]target, error) {
 		})
 		problems = append(problems, err)
 	}
-	return unique(targets), errors.Join(problems...)
+	return declared, errors.Join(problems...)
 }
 
 // isTarget follows the rule of Go, which looks at the name of the type only,

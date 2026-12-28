@@ -1,11 +1,12 @@
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { checkNotices, readPackage, type Package } from '../../scripts/licenses';
+import { checkNotices, licenseNotices, readPackage, type Package } from '../../scripts/licenses';
 
 const frontend = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -105,5 +106,85 @@ describe('licenses.md of the built explorer', () => {
 
   test('is accepted by the check of the build', () => {
     expect(checkNotices(bytes.toString(), LIBRARIES.map(([name]) => installed(name)))).toEqual([]);
+  });
+});
+
+describe('a damaged licenses.md is rejected', () => {
+  const replaced = (old: string | RegExp, text: string) => (file: string) => file.replace(old, () => text);
+  const without = (name: string) => (file: string) => file.replace(section(name).trim(), () => '');
+  const mit = () => installed('react').text;
+
+  test.each<[problem: string, library: string, change: (file: string) => string]>([
+    ['no MIT text', 'react-compiler-runtime', (file) => file.replace(section('react-compiler-runtime'), (text) => text.replace(mit(), () => ''))],
+    ['no copyright notice', 'react-compiler-runtime', (file) => file.replace(section('react-compiler-runtime'), (text) => text.replace(/Copyright .*\n/, ''))],
+    ['another license', 'react-compiler-runtime', (file) => file.replace(section('react-compiler-runtime'), (text) => text.replace(mit(), () => installed('d3-color').text))],
+    ['no link to the sources of ELK.js', 'elkjs', replaced('https://github.com/kieler/elkjs/releases/tag/0.12.2', '')],
+    ['no link to the sources of ELK', 'elkjs', replaced('https://github.com/eclipse-elk/elk/releases/tag/v0.12.2', '')],
+    ['sources of another version', 'elkjs', replaced('elkjs/releases/tag/0.12.2', 'elkjs/releases/tag/0.12.1')],
+    ['no EPL text', 'elkjs', (file) => file.replace(installed('elkjs').text, () => '')],
+    ['no license of a font', '@fontsource-variable/inter', without('@fontsource-variable/inter')],
+    ['no license of the other font', '@fontsource-variable/jetbrains-mono', without('@fontsource-variable/jetbrains-mono')],
+    ['a repeated section', 'react-compiler-runtime', (file) => `${file}\n## react-compiler-runtime - 1.0.0 (MIT)\n${section('react-compiler-runtime')}`],
+    ['a missing section', 'zustand', (file) => file.slice(0, file.indexOf('\n## zustand'))],
+    ['an additional section', 'left-pad', (file) => `${file}\n## left-pad - 1.3.0 (MIT)\n\n${mit()}\n`],
+    ['another version in a heading', 'zod', replaced('## zod - 4.6.7', '## zod - 4.6.6')],
+  ])('%s: %s', (_, library, change) => {
+    const file = bytes.toString();
+    const damaged = change(file);
+    expect(damaged).not.toBe(file);
+    const problems = checkNotices(damaged, LIBRARIES.map(([name]) => installed(name)));
+    expect(problems.length).toBeGreaterThan(0);
+    for (const problem of problems) expect(problem).toContain(`"## ${library} - `);
+  });
+});
+
+// A small project with invented packages and the real Vite.
+describe('the build', () => {
+  const directories: string[] = [];
+  afterAll(() => directories.forEach((directory) => rmSync(directory, { recursive: true, force: true })));
+
+  interface Library { name: string; version?: string; text?: string; code?: string }
+  const buildWith = async (libraries: Library[], license: { fileName: string } | false = { fileName: 'licenses.md' }) => {
+    const root = mkdtempSync(join(tmpdir(), 'licenses-'));
+    directories.push(root);
+    const write = (path: string, text: string) => {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    };
+    for (const { name, version = '1.0.0', text, code = `console.log('${name}');` } of libraries) {
+      write(`node_modules/${name}/package.json`, JSON.stringify({ name, version, license: 'MIT', type: 'module', main: 'index.js' }));
+      write(`node_modules/${name}/index.js`, code);
+      write(`node_modules/${name}/style.woff2`, name);
+      if (text !== undefined) write(`node_modules/${name}/LICENSE`, text);
+    }
+    write('main.js', libraries.map(({ name }) => `import '${name}';`).join('\n'));
+    write('index.html', '<script type="module" src="./main.js"></script>');
+    await build({ root, configFile: false, logLevel: 'silent', plugins: [licenseNotices('licenses.md')], build: { license, assetsInlineLimit: 0 } });
+    return readFileSync(join(root, 'dist/licenses.md'), 'utf8');
+  };
+  const other = { name: 'other', text: 'License of other' };
+
+  test('keeps the texts of all other libraries', async () => {
+    expect(await buildWith([other, { name: '@scope/first', text: 'License of first' }])).toMatch(/\n## @scope\/first - 1\.0\.0 \(MIT\)\n\nLicense of first\n\n## other - 1\.0\.0 \(MIT\)\n\nLicense of other\n$/);
+  });
+
+  test.each<[problem: string, libraries: Library[], message: RegExp]>([
+    ['a new library without a license', [other, { name: 'new' }], /new 1\.0\.0: the package contains no license file/],
+    ['a new library with an empty license', [other, { name: 'new', text: ' \n' }], /new 1\.0\.0: the package contains no license file/],
+    ['another version of the package whose license is stored here', [{ name: 'react-compiler-runtime', version: '1.0.1' }], /react-compiler-runtime 1\.0\.1: its notice was checked for version 1\.0\.0 only/],
+    ['another version of ELK.js', [{ name: 'elkjs', version: '0.12.3', text: 'EPL' }], /elkjs 0\.12\.3: its notice was checked for version 0\.12\.2 only/],
+    ['ELK.js without its license', [{ name: 'elkjs', version: '0.12.2' }], /elkjs 0\.12\.2: the package contains no license file/],
+    ['a library that is only used as a file, which Vite does not notice', [{ ...other, code: `console.log(new URL('../font/style.woff2', import.meta.url).href);` }, { name: 'font', text: 'License of font', code: '' }], /"## font - 1\.0\.0 \(MIT\)": 0 sections instead of one/],
+  ])('fails for %s', async (_, libraries, message) => {
+    await expect(buildWith(libraries)).rejects.toThrow(message);
+  });
+
+  test('fails if there is no licenses.md at all', async () => {
+    await expect(buildWith([other], false)).rejects.toThrow('Vite has not created licenses.md');
+  });
+
+  test('uses the license of the package as soon as it contains one', async () => {
+    const file = await buildWith([{ name: 'react-compiler-runtime', version: '1.1.0', text: 'Its own license' }]);
+    expect(file).toMatch(/\n## react-compiler-runtime - 1\.1\.0 \(MIT\)\n\nIts own license\n$/);
   });
 });

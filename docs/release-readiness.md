@@ -146,7 +146,7 @@ A separate copy was changed to `0.1.0` with the [release procedure](release.md#p
 
 ### Changes after the audit
 
-ISSUE-094 to ISSUE-098 were corrected afterwards. The analyzer, the source code of the explorer, the samples, the libraries and the version are the same. The tables above still show the state of `a8d7fdb`.
+ISSUE-094 to ISSUE-101 were corrected afterwards. The analyzer, the source code of the explorer, the samples, the libraries and the version are the same. The tables above still show the state of `a8d7fdb`.
 
 **Release archives.** The commit `354a589` was checked again, as far as the change concerns it:
 
@@ -197,6 +197,22 @@ The race detector, the performance checks and the large projects were not repeat
 - After a change of the filters, React Flow measures the objects in the next picture and only then draws the connections. A test could read the page in between, when a user cannot see it. Now it waits for the picture.
 
 With the commit `ef917d2`, all 145 passed in two complete runs on Linux and two on Windows. If the graph is made empty on purpose during a change, the corrected tests still fail.
+
+**Worker of ELK.js, code of build tools, and opening a report in a test.** The commit `dd06506` was checked again:
+
+| Check | Result |
+|---|---|
+| `npm ci`, `npm run typecheck`, `npm run build`, Windows and Linux | Passed |
+| `npm test`, Windows | 683 passed, 1 skipped |
+| `npm test`, Linux with Go | 684 passed |
+| `npm run test:browser`, two complete runs on Windows and two on Linux | 153 passed in each |
+| `npm run check:reports` | 27 files are up to date |
+| Built files, two clones in different directories on Windows, and Linux | The same bytes in all 23 files |
+| Built files before and after the corrections | Only `licenses.md` is different |
+| 13 cases of right and wrong files for the worker | 5 accepted, 8 rejected, as intended |
+| 16 changes of `scripts/licenses.ts`, such as a missing tool or a check that is switched off | All found by the tests |
+
+The first complete run on Windows found another test that did not wait: after "Load demo", three tests could press a button of the project before. With a file that is read 400 ms later, all three failed. They wait now, and the runs above are later.
 
 ## Libraries and licenses
 
@@ -286,11 +302,19 @@ Now every stored text must have an approved SHA-256; see [Explorer](../frontend/
 
 ### ISSUE-099: The check of the layout worker accepts another file
 
-Priority: low. The build looks for the approved worker of ELK.js among all files that it creates, and not only at the one that the page starts. If the approved file is also there under another name, a changed worker is accepted. The build of this repository contains exactly one worker, the approved one. To be corrected before the explorer is hosted.
+**Corrected.** Priority: low. The build looked for the approved worker of ELK.js among all files that it creates. If the approved file was also there under another name, a changed worker was accepted.
+
+Now the build checks the file that comes from the import of the worker, and that the code uses it. No such file, or more than one, is an error.
 
 ### ISSUE-100: No notices for the code of build tools
 
-Priority: low. The built explorer contains fragments that tools write into it: the module loader of Browserify (`browser-pack`), the wrapper of `umd`, helper functions of Babel, and code of Rolldown and Vite. Their licenses, all MIT, are not in `licenses.md`. The origin of the code of Rolldown has to be checked, because its package also names Rollup and Evan Wallace. The section "Only used to build" of [Third-party notices](third-party-notices.md#only-used-to-build) has to be corrected as well: it says that no development package is in the built explorer. To be corrected before the explorer is hosted.
+**Corrected.** Priority: low. The built explorer contains code of `browser-pack`, `umd`, Babel, Rolldown and Vite. Their licenses, all MIT, were not in `licenses.md`. The check of the origin added two more names: esbuild, from which Rolldown took its functions, and es-module-shims, from which Vite took the code that loads modules in advance.
+
+Now `licenses.md` names all of them; see [Third-party notices](third-party-notices.md#code-of-build-tools).
+
+### ISSUE-101: A project named "Loading…" stops a test
+
+**Corrected.** Priority: low. The browser tests waited until the text "Loading…" was nowhere on the page. A report of a project or a file with this name therefore failed. The explorer itself was correct. Now the tests look only next to the buttons that open a report, and wait in the same way when the demo project is loaded again.
 
 ## Open limitations
 
@@ -300,8 +324,6 @@ Priority: low. The built explorer contains fragments that tools write into it: t
 | Name and email address of the author in the metadata of Git | Public forever after the first push | Nothing | High | **Yes**, a decision |
 | **ISSUE-093:** version in the screenshots | Images show an old version | Nothing | Low | No, a step of the release |
 | **Notices of ELK.js:** a few facts are [not certain](third-party-notices.md#uncertainties) | A notice could name a wrong version or miss a small fragment | [Third-party notices](third-party-notices.md) | Low | No |
-| **ISSUE-099:** the check of the layout worker accepts another file next to the approved one | None in the build of this repository | Nothing | Low | No. Correct before hosting the explorer |
-| **ISSUE-100:** no notices for fragments of build tools | `licenses.md` is not complete | [Third-party notices](third-party-notices.md#uncertainties) | Low | No. Correct before hosting the explorer |
 | The workflow of GitHub has never run | The first run can fail for reasons that no local check shows | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Medium | No, but it should pass before a release |
 | **ISSUE-066:** a copybook with only subfields | Wrong `UNKNOWN_SYMBOL`, and `complete` is `false` although nothing is missing | README, changelog, [MVP scope](mvp-scope.md#known-limitations), [audit](correctness-audit.md#known-defects) | Medium | No, the error is on the safe side |
 | **ISSUE-034:** thousands of different copybooks that lead to the same large tree | Calls are resolved in quadratic time; the result is correct | [MVP scope](mvp-scope.md#planned-for-v020) | Low | No |

@@ -28,11 +28,11 @@ Every job first compares the versions of its tools with the expected ones:
 | Node.js | 22.22.1 | `NODE_VERSION` in the workflow |
 | Playwright, which brings its own Chromium | 1.66.1 | `frontend/package-lock.json` |
 
-The unit tests number 620 and the browser tests 145 at the moment.
+At the moment there are 684 unit tests and 153 browser tests.
 
 The job Explorer has two more checks:
 
-- **No unit test was skipped.** 15 tests run the real command line in Bash and are skipped on a computer without Go, and one needs links. Here everything exists, so a skipped test is an error.
+- **No unit test was skipped.** 15 tests run the real command line in Bash and are skipped on a computer without Go, and one needs links. Here everything exists, so a skipped test is an error. The check sees only tests that Vitest finds, so it does not notice a file of tests that is missing.
 - **No file was changed.** The commands must leave the repository as it was.
 
 There is no cache, so an old one can never influence a result.
@@ -131,4 +131,3 @@ Only the first run can show:
 - the behavior of Ubuntu 24.04 and Windows Server 2025;
 - **links on Windows.** The runner has the right to create symbolic links, and the computer of the development has not. About 20 tests that were always skipped on Windows will run there for the first time. A failure would be a finding, not a defect of the workflow;
 - the real duration. The limits of the jobs are several times the local times.
-

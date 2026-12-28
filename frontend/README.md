@@ -79,18 +79,21 @@ Vite writes the license of every library in the built files to `dist/licenses.md
 - **`react-compiler-runtime`** contains no license file. Its notice comes from `scripts/licenses/react.txt`, a copy of the [license of React](https://github.com/facebook/react/blob/v19.3.1/LICENSE), whose repository contains this package.
 - **ELK.js** is distributed under the EPL-2.0, which requires a statement where its source code is. The notice names ELK.js and the Java project ELK, from which it is generated.
 - **The worker of ELK.js** contains parts of GWT, Guava, EMF for GWT and Xbase, which the package does not mention. The section of ELK.js lists them with their versions, licenses, source code and copyright notices. [Third-party notices](../docs/third-party-notices.md) explains where this list comes from and what is uncertain.
+- **Build tools** write parts of their own code into the files. The section "Runtime code included by build tools" names them; see [Code of build tools](../docs/third-party-notices.md#code-of-build-tools).
 
 The page never loads these addresses; they are only text in `licenses.md`. The build needs no network for them.
 
 `npm run build` fails and leaves no `licenses.md` if
 
 - a library has no license;
-- ELK.js has a version that nobody has checked, or its worker is not the file whose components are listed;
+- ELK.js has a version that nobody has checked, or the worker that the page starts is not the file whose components are listed. Another file with the right content does not help;
+- it is not clear which file the page starts as the worker;
+- a tool adds code that nobody has looked at;
 - `react-compiler-runtime` has a version that nobody has checked and still contains no license. If a new version contains one, the build uses that text;
 - a text in `scripts/licenses/` is missing, damaged or changed;
 - a notice in `licenses.md` is missing, repeated or changed.
 
-`npm test` builds the explorer in a temporary directory and compares the file with the installed packages, with a list of all 22 libraries, and with a list of the components in the worker.
+`npm test` builds the explorer in a temporary directory and compares the file with the installed packages, with a list of all 22 libraries, with a list of the build tools, and with a list of the components in the worker.
 
 ### Stored texts
 
@@ -102,6 +105,7 @@ The page never loads these addresses; they are only text in `licenses.md`. The b
 | `apache-2.0.txt` | [Apache Software Foundation](https://www.apache.org/licenses/LICENSE-2.0.txt), the same file as in Guava 31.1 |
 | `epl-1.0.txt` | [EMF for GWT](https://github.com/Axellience/emfgwt/blob/maven-central/LICENSE). The words are those of the [Eclipse Foundation](https://www.eclipse.org/legal/epl-v10.html) |
 | `apache-1.1-xerces.txt` | Header of `RegEx.java` in the [source code of `emf-ecore` 2.12.4](https://repo1.maven.org/maven2/com/genmymodel/emf/gwt/emf-ecore/2.12.4/emf-ecore-2.12.4-sources.jar), without the characters of the comment |
+| `mit.txt` | The license of [Vite](https://github.com/vitejs/vite/blob/v8.4.6/LICENSE) without the heading and the copyright notice. The words are the same for all build tools |
 | `harmony-notice.txt` | The first three paragraphs of the [`NOTICE` of Apache Harmony](https://github.com/apache/harmony/blob/02970cb7227a335edd2c8457ebdde0195a735733/classlib/NOTICE) |
 
 If the build says that a text is not the approved one, restore the file with Git. To change a text on purpose, or to add one: compare it with its source, read it, and only then put the new checksum (`sha256sum scripts/licenses/*`) into the same commit.
@@ -112,7 +116,8 @@ If the build says that a text is not the approved one, restore the file with Git
 2. Look at the license in the new package: is it still the same one, and may the library be distributed with the explorer? Then correct the list.
 3. For another version of `react-compiler-runtime`: if the package now contains a license file, the build uses it, and the entry and the copy in `scripts/` can be deleted. Otherwise compare the copy with the license in the repository of React, and change the version in `scripts/licenses.ts`.
 4. For another version of ELK.js: follow [Updating ELK.js](#updating-elkjs).
-5. Read the difference of `dist/licenses.md` before and after the update.
+5. For another version of Vite, or if the build finds code of an unknown tool: look at the code and its origin as in [Code of build tools](../docs/third-party-notices.md#code-of-build-tools), and update that table, `TOOLS` in `scripts/licenses.ts` and the list in `tests/unit/licenses.test.ts`.
+6. Read the difference of `dist/licenses.md` before and after the update.
 
 ### Updating ELK.js
 

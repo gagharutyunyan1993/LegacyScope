@@ -67,9 +67,8 @@ export function projectImpact(index: ReportIndex, result: ImpactResult, view: Im
   // An object that is not affected itself is always the start of a path: apart from
   // the target and its parts, a change only reaches what is affected.
   const first = chosen ?? wanted.find(({ path }) => view.entityId !== null && index.dependencyById.get(path[0] ?? '')?.target === view.entityId);
-  const step = chosen ? view.step : 0;
-  const complete = collect(index, result, { ...view, step }, wanted, first, MAX_OBJECTS);
-  return complete.omitted > 0 || complete.part ? collect(index, result, { ...view, step }, wanted, first, MAX_NEIGHBORHOOD) : complete;
+  const complete = collect(index, result, view, wanted, first, MAX_OBJECTS);
+  return complete.omitted > 0 || complete.part ? collect(index, result, view, wanted, first, MAX_NEIGHBORHOOD) : complete;
 }
 
 /** The first step of the page with a step. */

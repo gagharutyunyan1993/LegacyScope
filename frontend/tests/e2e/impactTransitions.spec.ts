@@ -177,6 +177,14 @@ test.describe('while the graph of another target is arranged', () => {
     await layouts.release(1, { failing: true });
     await expect(app.page.getByText('could not be arranged')).toBeVisible();
     await expect(nodes(app)).toHaveCount(0);
+    // The next try begins without the old message.
+    await layouts.succeed();
+    await layouts.hold();
+    await allPaths(app).click();
+    await expect(app.page.getByText('could not be arranged')).toHaveCount(0);
+    await expect(app.page.getByText('Arranging the graph')).toBeVisible();
+    await layouts.release(1);
+    await expect(nodes(app)).toHaveCount(10);
   });
 
   test('a click on an object that a filter has just hidden chooses nothing wrong', async ({ app }) => {
@@ -255,6 +263,22 @@ test('a procedure as target keeps its owner and the kind of paths apart', async 
   await app.path.getByRole('button', { name: 'Clear selection' }).click();
   await expectNothingChosen(app);
   await expect(nodes(app)).toHaveCount(8);
+});
+
+test('the graph fits again after a change of the window, but not if the user chose another zoom', async ({ app, page }) => {
+  const zoom = page.getByLabel('Zoom', { exact: true });
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await app.mode('Impact').click();
+  await expect(zoom).toHaveText('84%');
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect(zoom).toHaveText('110%');
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(zoom).toHaveText('84%');
+  await page.getByRole('button', { name: 'Zoom out' }).click();
+  await expect(zoom).toHaveText('70%');
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect(nodes(app).first()).toBeInViewport();
+  await expect(zoom).toHaveText('70%');
 });
 
 test('steps of a path of 400 steps decide which part is visible', async ({ app, page }) => {

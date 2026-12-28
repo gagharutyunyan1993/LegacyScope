@@ -279,7 +279,7 @@ describe('neighborhood', () => {
 });
 
 describe('restrict', () => {
-  const index = buildIndex(fixture(DEMO));
+  const index = load(DEMO);
   const projection = project(index, { ...DEFAULT_VIEW, mode: 'detailed', types: new Set<DependencyType>(['READS']) });
 
   test('keeps the chosen objects and everything between them', () => {
@@ -288,7 +288,8 @@ describe('restrict', () => {
     expect(part.connections.map(({ source, target }) => [source, target])).toEqual([
       ['procedure:CREDITCHK.LOADLIMIT', 'column:CUSTOMERS.CREDIT_LIMIT'],
       ['procedure:CREDITCHK.LOADLIMIT', 'column:CUSTOMERS.CURRENT_BALANCE'],
-      ['procedure:CREDITCHK.LOADLIMIT', 'column:CUSTOMERS.ID'],
+      // The column ID is only referenced.
+      ['procedure:CREDITCHK.LOADLIMIT', 'table:CUSTOMERS'],
     ]);
     expect(part.ownerships.every(({ owner }) => /CREDITCHK|CUSTOMERS/.test(owner))).toBe(true);
     expect(part.objects.length + part.hiddenObjects).toBe(projection.objects.length + projection.hiddenObjects);

@@ -16,7 +16,7 @@ The third view of the [explorer](../frontend/README.md) answers two questions ab
 
 `frontend/public/demo/northstar-impact.json` contains the results for all entities of the demo project that can be a target. `npm run generate:demo` creates it with the real command line, once for each target, and keeps only the part `impact` of each report. `npm run check:reports` repeats this and compares.
 
-The file names the report that it belongs to and contains its checksum (CRC-32 of the report without spaces). The explorer refuses the results if the checksum is different or if a path contradicts the report. The demo project then still opens, without results, and the page says why. The checksum finds mistakes; it is no protection against an attack.
+The file names the report that it belongs to and contains its checksum (CRC-32 of the report without spaces). The explorer refuses the results if the checksum is different or if a path contradicts the report. The demo project then still opens, without results, and the page says why. The checksum finds files that do not belong together by mistake. It is no proof that two reports are equal and no protection against an attack.
 
 ### Reports of users
 
@@ -24,7 +24,7 @@ The file names the report that it belongs to and contains its checksum (CRC-32 o
 - The results of the demo project are never used for an opened file, not even for a copy of the demo report. Equal identifiers do not mean equal code.
 - **Analyze impact** in the inspector exists for programs, procedures, tables, columns and copybooks, also for external ones. Variables cannot be a target.
 
-The command is written for Bash or PowerShell. All values are quoted, so spaces, quotes and `$` in names have no effect. Versions of PowerShell before 7.3 damage arguments with double quotes; the page says so if this matters. There is no command for `cmd.exe`, because it has no safe way to write `%`.
+The command is written for Bash or PowerShell. All values are quoted, so spaces, quotes and `$` in names have no effect. In Bash, `~` at the start of the project directory is the home directory; in the name of the project and in the target it is an ordinary character. Versions of PowerShell before 7.3 damage arguments with double quotes; the page says so if this matters. There is no command for `cmd.exe`, because it has no safe way to write `%`. Git Bash on Windows changes a project name that looks like a path of Unix, for example `/Northstar`, whatever the quotes are; use PowerShell for such a name.
 
 A report does not contain the directory of the sources, so the user enters it. The page does not store or send it.
 
@@ -79,7 +79,24 @@ A click on an affected entity shows its whole path and dims everything else. The
 
 The sentences are made from the type of each dependency. A click on a step marks its connection in the graph, and a click on a connection marks its step.
 
+### Selection and kind of paths
+
+**Selected path** needs an affected entity, because only an affected entity has a path in the result.
+
+| Action | Selection | Paths |
+|---|---|---|
+| Select an affected entity | The entity | As before |
+| Select an object between | The object, with the reason why it is there | All paths |
+| Select the target, or clear the selection | None | All paths |
+| Select a step | The entity stays | As before. If the path is too long for the graph, the part with this step appears |
+| Hide distances | An affected entity stays. An object between stays as long as a visible path leads through it | As before for an affected entity, otherwise all paths |
+| Change the target | Stays only if the new target affects the entity as well | As before if the selection stays, otherwise all paths |
+
 There can be other paths to the same entity. The analysis reports [one shortest path](impact-analysis.md), so no affected entity is missing for this reason, but the graph does not show every way that a change can take.
+
+## Change of the target
+
+The numbers, the list and the path belong to the new target at once. The graph needs a moment for its layout. Until then, the old graph is gone, so nobody can select an object that has nothing to do with the new target. If the layout fails, the page says so and shows no graph. The list and the evidence still work.
 
 ## List and filters
 
@@ -87,7 +104,7 @@ The list on the left groups the affected entities by distance. The search finds 
 
 The buttons `D0` to `D4` hide distances. If the path of a visible entity needs a hidden one, it stays in the graph with a dashed border and the text "Hidden, but on the path".
 
-The filters, the selection and the target stay if the user switches to another view and comes back. The other views keep their own state in the same way. If the target changes, the selected entity stays selected if it is affected by the new target as well.
+The filters, the selection and the target stay if the user switches to another view and comes back. The other views keep their own state in the same way.
 
 ## Incomplete and empty results
 
@@ -99,7 +116,9 @@ An empty result says that no dependencies were found. It never says that a chang
 
 If the paths need more than 150 objects, the graph shows at most 25: the path of the selected entity, and then the nearest entities whose complete path still fits. A path with more than 24 steps is shown in parts, and the selected step decides which part. A message says how much is missing. The limits are those of the [other views](graph-projection.md#large-graphs).
 
-This limits only the picture. The list, the numbers and the steps of a path contain the whole result, and a selected entity is always in the graph.
+This limits only the picture. The list, the numbers and the steps of a path contain the whole result.
+
+A selected entity is in the graph when it is selected. The only exception is a path that is shown in parts: if a step at its beginning is selected, the graph shows the part with this step, and the entity at the end of the path is not in it. The entity stays selected, and its last step leads back to it.
 
 ## Control numbers
 

@@ -57,7 +57,7 @@ legacyscope impact ./project --name ERP --target column:CUSTOMERS.CREDIT_LIMIT -
 | `npm run dev` | Development server |
 | `npm run build` | Checks the types and creates `dist/` |
 | `npm run preview` | Serves `dist/` |
-| `npm test` | Unit tests |
+| `npm test` | Unit tests. Those that run the command for a missing result need Bash and Go, and are skipped without them |
 | `npm run test:browser` | Browser tests with the built files. Once before: `npx playwright install chromium` |
 | `npm run test:performance` | Checks that the time for lists grows with the size of the report and not with its square. Nothing else should run at the same time |
 | `npm run test:large` | Creates a project with 1,002 files and measures how the explorer opens it and shows an impact. Needs Go |

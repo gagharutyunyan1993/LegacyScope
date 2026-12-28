@@ -12,9 +12,10 @@ const resultsSchema = z.strictObject({
 
 /**
  * Reads results and makes sure that they belong to the report. Throws a
- * ReportError. The checksum finds any difference between the report and the one
- * that the results were made of. The results are also checked like those of any
- * report, so a path never leads to the wrong place.
+ * ReportError. The checksum finds results that were made of another report by
+ * mistake. Two reports can have the same checksum, although this is very unlikely.
+ * The results are also checked like those of any report, so a path never leads to
+ * the wrong place.
  */
 export function readImpactResults(report: Report, bytes: ArrayBuffer | Uint8Array): ReadonlyMap<string, ImpactResult> {
   const parsed = resultsSchema.safeParse(parseJson(bytes));

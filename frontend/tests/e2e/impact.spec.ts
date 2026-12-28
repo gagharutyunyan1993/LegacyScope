@@ -237,6 +237,9 @@ test('marks an ambiguous dependency of a complete result', async ({ app, page })
   await expect(page.locator('.react-flow__edgelabel-renderer button')).toHaveText('?');
   const color = (element: Element) => getComputedStyle(element).stroke;
   expect(await arrow(app, 'STATUS', 'BILLING').locator('.react-flow__edge-path').evaluate(color)).toBe('rgb(210, 153, 34)');
+  const head = await arrow(app, 'STATUS', 'BILLING').locator('.react-flow__edge-path').getAttribute('marker-end');
+  const marker = page.locator(`marker[id="${head!.replace(/^url\(['"]?#|['"]?\)$/g, '')}"] polyline`);
+  expect(await marker.evaluate(color)).toBe('rgb(210, 153, 34)');
   await page.locator('.react-flow__edgelabel-renderer button').click();
   await expect(app.path.getByTestId('dep:8')).toContainText('AMBIGUOUS');
 });
@@ -313,6 +316,14 @@ test('sends nothing during an impact analysis', async ({ app, page }) => {
   await page.getByLabel('Project directory').fill('secret');
   await expect(page.getByTestId('command')).toContainText('secret');
   expect(requests.filter((url) => !url.endsWith('.woff2'))).toEqual([]);
+});
+
+test('begins with the target if the graph is larger than its area', async ({ app, page }) => {
+  await app.openReport('impact.json', impactOf(1, 40));
+  await expect(app.visible).toContainText('41 visible nodes');
+  await expect(app.node('T')).toBeInViewport({ ratio: 1 });
+  await expect(app.node('C00000S00000')).toBeVisible();
+  await expect(page.locator('.react-flow__node').last()).not.toBeInViewport();
 });
 
 test('shows a part of a very long path and lists all of it', async ({ app, page }) => {

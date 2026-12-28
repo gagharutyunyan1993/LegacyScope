@@ -96,6 +96,21 @@ describe('the picture', () => {
     expect(arrangementOf(projectImpact(buildIndex(wide), wide.impact!, ALL)).direction).toBe('right');
   });
 
+  test.each<[string, Partial<ImpactView>, wanted: number]>([
+    ['all distances', {}, 300],
+    // Each path needs four new objects, which is one too many at the end.
+    ['only the largest distances', { entityId: 'program:C00059S00000', hiddenLevels: new Set<Level>([1, 2, 3]) }, 121],
+  ])('never has more than 25 objects if it is too large, and only complete paths: %s', (_, view, wanted) => {
+    const report = impactOf(5, 60);
+    const index = buildIndex(report);
+    const { objects, details, connections, omitted, part } = projectImpact(index, report.impact!, { ...ALL, ...view });
+    expect(objects.length).toBeLessThanOrEqual(25);
+    expect([connections.length, part]).toEqual([objects.length - 1, null]);
+    const ends = new Set(connections.map(({ target }) => target));
+    expect(objects.filter(({ id }) => !ends.has(id)).map(({ id }) => id)).toEqual([report.impact!.target]);
+    expect([...details.values()].filter(({ role, entity, isExtra }) => role === 'affected' && (!isExtra || entity.id === view.entityId)).length + omitted).toBe(wanted);
+  });
+
   test('knows the step behind a connection', () => {
     const find = (id: string, entityId: string | null) => {
       const connection = projectImpact(demo, LIMIT, ALL).connections.find(({ dependencies }) => dependencies[0]!.id === id)!;

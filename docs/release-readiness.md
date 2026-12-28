@@ -146,7 +146,7 @@ A separate copy was changed to `0.1.0` with the [release procedure](release.md#p
 
 ### Changes after the audit
 
-ISSUE-094 to ISSUE-101 were corrected afterwards. The analyzer, the source code of the explorer, the samples, the libraries and the version are the same. The tables above still show the state of `a8d7fdb`.
+ISSUE-094 to ISSUE-101 and ISSUE-103 to ISSUE-105 were corrected afterwards. The analyzer, the source code of the explorer, the samples, the libraries and the version are the same. The tables above still show the state of `a8d7fdb`.
 
 **Release archives.** The commit `354a589` was checked again, as far as the change concerns it:
 
@@ -315,6 +315,24 @@ Now `licenses.md` names all of them; see [Third-party notices](third-party-notic
 ### ISSUE-101: A project named "Loading…" stops a test
 
 **Corrected.** Priority: low. The browser tests waited until the text "Loading…" was nowhere on the page. A report of a project or a file with this name therefore failed. The explorer itself was correct. Now the tests look only next to the buttons that open a report, and wait in the same way when the demo project is loaded again.
+
+### ISSUE-103: One damaged package stops all fuzzing
+
+**Corrected.** Priority: medium. The weekly workflow tests its fuzz tool before it uses it. This test also looked for the targets of the whole repository, so an error in any package ended the job before the first target. The job was red, but the results of all other targets were missing.
+
+Now the test of the tool uses only projects of its own. The tool compares the targets with the source files itself, tests all that it knows, and fails at the end.
+
+### ISSUE-104: Fuzz results overwrite each other
+
+**Corrected.** Priority: medium. The results of the packages `a/b` and `a_b` had the same name, so the second failure replaced the first one. The results of a target in the root of the module began with a dot, and GitHub does not upload such files. No package of this repository was concerned.
+
+Now every target has a [place of its own](continuous-integration.md#results-of-a-run).
+
+### ISSUE-105: The check of the list of fuzz targets has gaps
+
+**Corrected.** Priority: medium. The check compared the list of Go with a search by a regular expression. It did not see a target if `testing` was imported under another name, so a target behind a build tag could be missing without an error. It also rejected correct targets in the root of the module.
+
+Now the files are read with the parser of Go, and the fuzz tool makes the comparison in every run. All 47 targets were on the list before and are on it now.
 
 ## Open limitations
 

@@ -145,12 +145,19 @@ Failed:     0
 Skipped:    0
 ```
 
-The job is green only if all targets were found and all of them passed. `go test -fuzz` alone is not enough for that, because **Go also reports a success for a target that was not tested**. The tool reads the output of Go and also counts these cases as failures:
+The job is green only if the list of targets is complete and all of them passed.
 
-- a package cannot be compiled, or there is no target at all;
+**The list.** The tool reads all test files itself and compares their targets with those of Go. It also reads files that Go leaves out, for example because of a build tag. If anything is missing, or if a package cannot be compiled, all known targets are still tested. The job then fails, with `Discovery:  INCOMPLETE` and the reasons at the end of the summary. The same happens if there is no target at all.
+
+The step `Test the tool` before it uses only small projects of its own, so an error in another package does not stop the fuzzing. The one exception is `internal/tempdir`, which the tests of the tool use.
+
+**The targets.** `go test -fuzz` alone is not enough for that, because **Go also reports a success for a target that was not tested**. The tool reads the output of Go and also counts these cases as failures:
+
 - the target skips itself, or tries nothing but its seeds;
 - an input never ends. Go stops it at the end of the time and says `PASS`. The tool notices that the time was exceeded by two seconds. Windows stops such an input earlier, so **it is only noticed on Linux and macOS**;
-- the time for all targets (`-limit`, 85 minutes) is over before the last one. The rest counts as skipped.
+- the time for all targets (`-limit`, 85 minutes) is over before the last one, or the run is cancelled. The rest counts as skipped.
+
+**What it cannot see.** Go only says how many inputs it has tried, not what the target did with them. If a target calls `t.Skip()` or returns early for every input, the tool counts thousands of inputs and reports a success. Whether a target checks anything useful must be seen in its code, or tried by damaging the code that it tests.
 
 The tool passes `-fuzzminimizetime 100x` to Go. By default, Go spends up to a minute on making one interesting input smaller. For targets whose steps differ from run to run, this used up the whole time: `FuzzResolve` tried 9 inputs in 6 seconds, and about 24,000 with the limit. The disadvantage is that a failing input is made less small.
 
@@ -160,23 +167,31 @@ They are kept for seven days on the page of the run, and contain no other files 
 
 | Name | When | Content |
 |---|---|---|
-| `fuzz-results` | Always | `summary.txt`, the output of Go for every target in `logs/`, and for every failure a directory in `failures/` |
+| `fuzz-results` | Always | `summary.txt`, the output of Go for every target, for example `logs/internal/lexer@FuzzLexer.log`, and a directory for every failure, for example `failures/internal/lexer@FuzzLexer/`. Go does not allow `@` in the path of a package, so the results of two targets never get into the same place |
 | `performance` | Always | The measurements (`go.txt`, `explorer.txt`, `explorer.json`), and the computer and versions they belong to (`system.txt`) |
 | `playwright-traces` | After a failure in Explorer integration | As in the job [Browser](#after-a-failure) |
 
 ### An input that fails
 
-1. Load `fuzz-results` and open `failures/<package>.<target>/failure.txt`. It names the package, the target, the reason and the commands.
+1. Load `fuzz-results` and open `failures/<package>@<target>/failure.txt`. It names the package, the target, the reason and the commands.
 2. If there is a directory `input`, copy its content over `backend/`. It contains `testdata/fuzz/<target>/<name>`, where Go looks for it. Run the last command in `failure.txt`: it tries only this input.
 3. Correct the error. Add the case to an ordinary test with a name that explains it.
 4. Commit the input only if it says more than this test. All files in `testdata/fuzz/` are tried by every `go test`.
 
-**An input that did not end** is not saved by Go. To get it, run the target on Linux with one process, and end this process as soon as the number behind `execs` stops growing:
+**An input that did not end** is not saved by Go. To get it, run the target on Linux with one process for the inputs:
 
 ```bash
-go test ./internal/lexer -run '^$' -fuzz '^FuzzLexer$' -fuzztime 10m -parallel 1
-pkill -QUIT -f test.fuzzworker          # in a second terminal
+go test ./internal/lexer -run '^$' -fuzz '^FuzzLexer$' -fuzztime 10m -parallel 1 &
+run=$!
 ```
+
+As soon as the number behind `execs` stops growing, end this process in the same terminal. The command starts the test program, and the test program starts the process for the inputs, so its number is found from `$run`:
+
+```bash
+kill -QUIT "$(pgrep -P "$(pgrep -P "$run")")"
+```
+
+Do not look for the process by its name: this would also end other checks that run at the same time.
 
 Go then reports `fuzzing process hung or terminated unexpectedly` and saves the input as usual.
 

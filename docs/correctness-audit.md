@@ -1,6 +1,6 @@
 # Correctness Audit
 
-This audit measures how well LegacyScope 0.1.0 understands RPGLE: how many dependencies it finds, misses and invents, and whether it says so when something is missing. It consists of 181 small projects in `backend/tests/correctness/testdata/`. Their expected results were worked out from the documentation of IBM and the contracts of this repository, never from the output of LegacyScope.
+This audit measures how well LegacyScope 0.1.0-dev understands RPGLE: how many dependencies it finds, misses and invents, and whether it says so when something is missing. It consists of 181 small projects in `backend/tests/correctness/testdata/`. Their expected results were worked out from the documentation of IBM and the contracts of this repository, never from the output of LegacyScope.
 
 The numbers describe these scenarios. They are not an estimate for any real code: the scenarios were written by the authors of LegacyScope, and none of them was [compiled on IBM i](#limitations).
 
@@ -13,7 +13,7 @@ The numbers describe these scenarios. They are not an estimate for any real code
 | How many ambiguous references are called `EXACT`? | None |
 | When is a dependency lost without a diagnostic? | Once: `EXT` without `EXTNAME` ([ISSUE-062](#issue-062-ext-without-extname-is-lost)) |
 | When does `complete: true` promise too much? | In 3 impact results: a procedure or a program is passed on and called by someone else ([ISSUE-064](#issue-064-procedures-that-are-passed-on-get-no-diagnostic), [ISSUE-065](#issue-065-programs-in-handler-and-parser-get-no-diagnostic)) |
-| How correct is the impact of a change? | 379 of 380 affected entities are found and none is added; `complete` is right in 249 of 255 results |
+| How correct is the impact of a change? | 379 of 380 affected entities are found and none is added; `complete` is right in 249 of 255 results, wrongly `true` in 3 and wrongly `false` in 2. One result does not exist, because the lost table of ISSUE-062 is no valid target |
 
 8 of the 181 scenarios show [five defects](#known-defects). They are not corrected yet.
 
@@ -49,6 +49,7 @@ The test compares these tables with its own results, so they cannot become outda
 | Wrong `EXACT` | 0 |
 | Wrong `AMBIGUOUS` | 0 |
 | Wrong `allColumns` | 0 |
+| Repeated at the same place | 0 |
 | Wrong owner | 0 |
 | Wrong evidence | 0 |
 | Silent miss: no warning at the place | 1 |
@@ -59,9 +60,13 @@ The test compares these tables with its own results, so they cannot become outda
 | Diagnostics for supported and damaged code | 85 | 6 | 0 |
 | Diagnostics for code that is not supported | 59 | 0 | 4 |
 | Items of the impact analysis | 379 | 0 | 1 |
-| `complete` of the impact analysis | 249 | 0 | 6 |
 
-3 of the wrong values of `complete` are `true`.
+| `complete` of the impact analysis | Results |
+|---|---:|
+| Right | 249 |
+| Wrong `true`: something is missing without a warning | 3 |
+| Wrong `false`: nothing is missing | 2 |
+| No result for the target | 1 |
 <!-- metrics: end -->
 
 | Metric | Meaning |
@@ -70,8 +75,10 @@ The test compares these tables with its own results, so they cannot become outda
 | Precision, Recall, F1 | TP / (TP + FP), TP / (TP + FN) and 2·TP / (2·TP + FP + FN), rounded down. `N/A` if there is nothing to divide by; F1 also without any TP |
 | Wrong `EXACT` | Reported as `EXACT`, but expected as `AMBIGUOUS` or not at all |
 | Wrong `AMBIGUOUS`, wrong `allColumns` | A dependency that is found, with a wrong property |
+| Repeated | Further copies of a dependency, whatever their numbers, resolution and `allColumns` are. A report must not contain any. Copies do not change TP and FP |
 | Wrong owner, wrong evidence | A missing dependency that is reported with another source or at another place. It counts as FN and FP, too |
 | Silent miss | A missing dependency without a diagnostic with `mayHideDependencies` at its lines or for its whole file. The second row counts those in reports where no diagnostic at all has this property, so that the impact would be `complete: true` |
+| No result for the target | The command fails, or the report has no impact or one for another target. All expected items are missing then, and `complete` is neither right nor wrong |
 
 Constructs that are [not supported](mvp-scope.md#supported-constructs) have no expected dependencies and are not part of precision and recall. Their scenarios expect the right diagnostic instead, which has its own row.
 
@@ -152,7 +159,7 @@ missing dependency: ...
 ```
 
 - `AMBIGUOUS` and `ALL_COLUMNS` follow a dependency if they apply. A place is `file:line` or `file:first-last`; a diagnostic for a whole file has only the name of the file.
-- An impact item is a distance and an entity. The test also follows the path of each item through the dependencies of the report.
+- An impact item is a distance and an entity. The test also follows the path of each item, from the target that it asked for, through the dependencies of the report. Everything except the impact must be equal to the report of `analyze`, which has no impact.
 - `known` lists the exact differences that a defect causes. Any other difference fails the test. So does a known one that no longer occurs: whoever corrects a defect must remove it here.
 
 ## Known defects
@@ -239,7 +246,7 @@ Expected: no diagnostic. Actual: `UNKNOWN_SYMBOL`, because `CHAR` is used like a
 
 ### Check of the audit
 
-An audit that finds little must prove that it could find more. 18 artificial defects were built into LegacyScope, one at a time and without changing the files of the project (`go test -overlay`). The audit found all of them:
+An audit that finds little must prove that it could find more. 30 artificial defects were built into LegacyScope, one at a time and without changing the files of the project (`go test -overlay`). The audit found all of them:
 
 | Artificial defect | Scenarios that fail |
 |---|---:|
@@ -261,8 +268,32 @@ An audit that finds little must prove that it could find more. 18 artificial def
 | `DYNAMIC_CALL` is lost | 8 |
 | The last item of an impact result is lost | 18 |
 | A wrong dependency in the path of an impact item | 21 |
+| A copy of the first dependency with a new number | 180 |
+| The same with the same number | 180 |
+| A copy of the last dependency before all others | 180 |
+| A copy with another resolution | 180 |
+| A copy with another `allColumns` | 180 |
+| A copy only in reports with an impact | 180 |
+| Wrong evidence only in reports with an impact | 180 |
+| A resolution that does not exist | 179 |
+| Another target in impact results without items | 11 |
+| Another target in impact results with items | 178 |
+| The report of `impact` contains no impact | 181 |
+| The report of `analyze` contains an impact | 181 |
 
 The numbers of scenarios are those with an unexpected difference.
+
+### Defects of the audit
+
+The review of the audit found three defects in the audit itself. They are corrected and had no influence on the measured results:
+
+| Defect | Correction |
+|---|---|
+| ISSUE-067: a repeated dependency replaced the first one, so only the last copy was compared | Every copy is compared, and every repetition is an error, in any order |
+| ISSUE-068: the target of an impact result was not compared. A result without items could belong to any target | The target must be the one that the test asked for. A missing impact, and one in the report of `analyze`, are errors |
+| ISSUE-069: the table of a column was recognized by the beginning of its name, so the schema `SALES` of `column:SALES.ORDERS.ID` was taken for its table | The test splits the identifier at its dots. It does not use the functions of LegacyScope for that |
+
+While these were corrected, two more gaps were found with artificial defects and closed: the dependencies in the report of `impact` were not compared with those of `analyze`, and an unknown resolution was read as `EXACT`.
 
 ## Limitations
 

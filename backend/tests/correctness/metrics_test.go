@@ -16,6 +16,7 @@ type metrics struct {
 	SilentMiss     int // FN without a warning at its place
 	HiddenMiss     int // FN in a report that promises to be complete
 	WrongOwner     int // FN and FP that differ only in the source
+	Repeated       int // additional copies of a dependency with the same place
 	WrongEvidence  int // FN and FP that differ only in the place
 }
 
@@ -28,6 +29,7 @@ func (m *metrics) add(other metrics) {
 	m.WrongColumns += other.WrongColumns
 	m.SilentMiss += other.SilentMiss
 	m.HiddenMiss += other.HiddenMiss
+	m.Repeated += other.Repeated
 	m.WrongOwner += other.WrongOwner
 	m.WrongEvidence += other.WrongEvidence
 }
@@ -65,7 +67,8 @@ func (d dependency) key() dependency {
 	return d
 }
 
-// compareDependencies compares by source, type, target and evidence. The
+// compareDependencies compares by source, type, target and evidence. The order
+// of the lists does not matter. The
 // resolution and allColumns are properties of a dependency that was found.
 // The function isWarned says whether there is a warning at a place.
 func compareDependencies(want, got []dependency, isWarned func(place string) bool, promisesComplete bool) comparison {
@@ -76,45 +79,59 @@ func compareDependencies(want, got []dependency, isWarned func(place string) boo
 		}
 		return c.byKind[kind]
 	}
-	found := map[dependency]dependency{}
-	for _, d := range got {
-		found[d.key()] = d
+	// A place depends on a target only once, so further copies are errors. All
+	// of them are compared: none may hide another one.
+	copies := map[dependency][]dependency{}
+	for _, g := range got {
+		copies[g.key()] = append(copies[g.key()], g)
 	}
+	for key, same := range copies {
+		for range same[1:] {
+			of(key.kind).Repeated++
+			c.differences = append(c.differences, "repeated dependency: "+key.String())
+		}
+	}
+	isExact := func(d dependency) bool { return !d.ambiguous }
+	isAmbiguous := func(d dependency) bool { return d.ambiguous }
 	expected := map[dependency]bool{}
 	var missing, extra []dependency
 	for _, w := range want {
 		expected[w.key()] = true
-		g, ok := found[w.key()]
-		if !ok {
+		found := copies[w.key()]
+		if len(found) == 0 {
 			missing = append(missing, w)
 			continue
 		}
 		m := of(w.kind)
 		m.TP++
-		if g == w {
-			continue
-		}
-		if w.ambiguous && !g.ambiguous {
+		if w.ambiguous && slices.ContainsFunc(found, isExact) {
 			m.WrongExact++
 		}
-		if !w.ambiguous && g.ambiguous {
+		if !w.ambiguous && slices.ContainsFunc(found, isAmbiguous) {
 			m.WrongAmbiguous++
 		}
-		if w.allColumns != g.allColumns {
+		if slices.ContainsFunc(found, func(g dependency) bool { return g.allColumns != w.allColumns }) {
 			m.WrongColumns++
 		}
-		c.differences = append(c.differences, "changed dependency: "+g.String())
-	}
-	for _, g := range got {
-		if !expected[g.key()] {
-			extra = append(extra, g)
-			m := of(g.kind)
-			m.FP++
-			if !g.ambiguous {
-				m.WrongExact++
+		for _, g := range found {
+			if g != w {
+				c.differences = append(c.differences, "changed dependency: "+g.String())
 			}
-			c.differences = append(c.differences, "extra dependency: "+g.String())
 		}
+	}
+	for key, found := range copies {
+		if expected[key] {
+			continue
+		}
+		extra = append(extra, key)
+		m := of(key.kind)
+		m.FP++
+		if slices.ContainsFunc(found, isExact) {
+			m.WrongExact++
+		}
+		// The first one by its text, whatever the order of the report is.
+		g := slices.MinFunc(found, func(a, b dependency) int { return strings.Compare(a.String(), b.String()) })
+		c.differences = append(c.differences, "extra dependency: "+g.String())
 	}
 	for _, w := range missing {
 		m := of(w.kind)
@@ -141,6 +158,7 @@ func compareDependencies(want, got []dependency, isWarned func(place string) boo
 		}
 		c.differences = append(c.differences, "missing dependency: "+w.String())
 	}
+	slices.Sort(c.differences)
 	return c
 }
 
@@ -228,5 +246,44 @@ func TestCompareLists(t *testing.T) {
 	equal, missing, extra := compareLists([]string{"a", "a", "b"}, []string{"a", "c", "b", "c"})
 	if equal != 2 || !slices.Equal(missing, []string{"a"}) || !slices.Equal(extra, []string{"c", "c"}) {
 		t.Errorf("got %d, %q, %q", equal, missing, extra)
+	}
+}
+
+// TestRepeatedDependencies compares in every order, because no copy may hide
+// another one.
+func TestRepeatedDependencies(t *testing.T) {
+	d := dependency{source: "program:A", kind: "READS", target: "table:T", evidence: "A.rpgle:3"}
+	ambiguous, allColumns, below, other := d, d, d, d
+	ambiguous.ambiguous = true
+	allColumns.allColumns = true
+	below.evidence = "A.rpgle:4"
+	other.source = "procedure:A.P"
+	for _, tt := range []struct {
+		name        string
+		want, got   []dependency
+		metrics     metrics
+		differences int
+	}{
+		{"equal", []dependency{d}, []dependency{d, d}, metrics{TP: 1, Repeated: 1}, 1},
+		{"three times", []dependency{d}, []dependency{d, d, d}, metrics{TP: 1, Repeated: 2}, 2},
+		{"another resolution", []dependency{d}, []dependency{d, ambiguous}, metrics{TP: 1, Repeated: 1, WrongAmbiguous: 1}, 2},
+		{"exact instead of ambiguous", []dependency{ambiguous}, []dependency{ambiguous, d}, metrics{TP: 1, Repeated: 1, WrongExact: 1}, 2},
+		{"other columns", []dependency{d}, []dependency{d, allColumns}, metrics{TP: 1, Repeated: 1, WrongColumns: 1}, 2},
+		{"repeated and not expected", nil, []dependency{ambiguous, d}, metrics{FP: 1, Repeated: 1, WrongExact: 1}, 2},
+		{"other lines", []dependency{d, below}, []dependency{d, below}, metrics{TP: 2}, 0},
+		{"other owners", []dependency{d, other}, []dependency{d, other}, metrics{TP: 2}, 0},
+	} {
+		var first []string
+		for _, got := range [][]dependency{tt.got, slices.Concat(tt.got[1:], tt.got[:1])} {
+			c := compareDependencies(tt.want, got, func(string) bool { return false }, true)
+			slices.Sort(c.differences)
+			if len(c.byKind) != 1 || *c.byKind["READS"] != tt.metrics || len(c.differences) != tt.differences {
+				t.Errorf("%s: got %+v and %q", tt.name, c.byKind["READS"], c.differences)
+			}
+			if first != nil && !slices.Equal(first, c.differences) {
+				t.Errorf("%s: the order changes %q to %q", tt.name, first, c.differences)
+			}
+			first = c.differences
+		}
 	}
 }

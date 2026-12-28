@@ -1,0 +1,282 @@
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 14px 20px;
+}
+
+.legend {
+  color: var(--text-secondary);
+}
+
+.legend ul {
+  margin-top: 16px;
+}
+
+.legend li {
+  display: grid;
+  grid-template-columns: 38px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 5px 0;
+}
+
+.number {
+  justify-self: center;
+  padding: 0 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font: 600 11px/18px var(--font-ui);
+}
+
+.note {
+  color: var(--text-secondary);
+}
+
+.note {
+  margin: 10px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.head h3 {
+  overflow-wrap: anywhere;
+  font: 600 15px/1.3 var(--font-code);
+}
+
+.head p,
+.connection p {
+  color: var(--text-secondary);
+}
+
+.connection h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.connection p {
+  margin: 4px 0 10px;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: 5px 10px;
+  margin: 14px 0;
+}
+
+.fields dt {
+  color: var(--text-secondary);
+}
+
+.fields dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 12px/1.6 var(--font-code);
+}
+
+.section {
+  margin-top: 16px;
+}
+
+.section h4 {
+  margin: 0 0 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.section h4 span {
+  margin-left: 4px;
+  font-weight: 400;
+}
+
+.members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.entity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: 500 12.5px/1.5 var(--font-code);
+  text-align: left;
+}
+
+.entity span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entity:hover span {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.relation summary,
+.variables summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.relation summary::-webkit-details-marker,
+.variables summary::-webkit-details-marker {
+  display: none;
+}
+
+.relation summary:hover,
+.variables summary:hover {
+  background: var(--card);
+}
+
+.relation summary > svg:first-child,
+.variables summary > svg {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.relation[open] summary > svg:first-child,
+.variables[open] summary > svg {
+  transform: rotate(90deg);
+}
+
+.relation summary small {
+  overflow: hidden;
+  min-width: 40px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count {
+  flex: none;
+  min-width: 20px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--card-hover);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.evidence {
+  margin: 6px 0;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--card);
+}
+
+.evidence[data-active='true'] {
+  border-color: var(--accent);
+}
+
+.evidenceHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.evidenceHead strong {
+  font-weight: 600;
+}
+
+.evidenceHead code {
+  font-size: 12.5px;
+}
+
+.place {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin: 3px 0 7px;
+  overflow-wrap: anywhere;
+}
+
+.place code {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.place span {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.variables {
+  margin-top: 16px;
+}
+
+.variables summary {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.variables summary span {
+  font-weight: 400;
+}
+
+.variables li {
+  padding: 3px 0 3px 19px;
+  overflow-wrap: anywhere;
+}
+
+.variables li code {
+  font-size: 12px;
+}
+
+.variables li small {
+  display: block;
+  color: var(--text-secondary);
+}

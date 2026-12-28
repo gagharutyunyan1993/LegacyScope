@@ -127,7 +127,7 @@ jobs:
           fi
       - name: Keep the traces of failed tests
         if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: &upload actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-traces
           path: frontend/test-results/
@@ -151,3 +151,11 @@ jobs:
       - name: Fuzz all targets
         timeout-minutes: 95
         run: go run ./tools/fuzz -time 60s -parallel 4 -limit 85m -out "$RUNNER_TEMP/fuzz"
+      - name: Keep the summary, the logs and the inputs that failed
+        if: always()
+        uses: *upload
+        with:
+          name: fuzz-results
+          path: ${{ runner.temp }}/fuzz/
+          if-no-files-found: warn
+          retention-days: 7

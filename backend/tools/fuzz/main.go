@@ -1,6 +1,6 @@
-// Command fuzz runs all fuzz targets of the module, one after the other. It
-// fails if a target finds an error, and also if any target was not really tested.
-// Run it in the directory backend:
+// Command fuzz runs all fuzz targets of the module, one after the other, and
+// keeps what is needed to repeat a failure. It fails if a target finds an error,
+// and also if any target was not really tested. Run it in the directory backend:
 //
 //	go run ./tools/fuzz -out ../build/fuzz
 package main
@@ -39,7 +39,7 @@ func start(ctx context.Context, args []string, out, messages io.Writer) error {
 	flags.DurationVar(&r.budget, "time", time.Minute, "time for each target, in whole seconds")
 	flags.DurationVar(&r.limit, "limit", 85*time.Minute, "time after which no other target begins")
 	flags.IntVar(&r.parallel, "parallel", min(4, runtime.NumCPU()), "processes that test one target")
-	flags.StringVar(&r.results, "out", "", "new or empty directory for the summary and the logs")
+	flags.StringVar(&r.results, "out", "", "new or empty directory for the summary, the logs and the inputs that failed")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}

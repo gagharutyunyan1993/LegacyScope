@@ -7,6 +7,7 @@ import (
 	"context"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -77,6 +78,25 @@ Skipped:    0
 $`)
 	if !want.MatchString(summary) || !strings.Contains(out.String(), "undefined: undefined") {
 		t.Errorf("summary:\n%s\noutput:\n%s", summary, &out)
+	}
+
+	// The stored failure can be repeated with the command in failure.txt, in a
+	// directory that does not contain the input.
+	if err := os.RemoveAll("a/testdata"); err != nil {
+		t.Fatal(err)
+	}
+	failure := "results/failures/a.FuzzAlwaysFails"
+	if err := os.CopyFS(".", os.DirFS(failure+"/input")); err != nil {
+		t.Fatal(err)
+	}
+	text := read(t, failure, "failure.txt")
+	line := strings.Fields(text[strings.LastIndex(text, "go test"):])
+	for i := range line {
+		line[i] = strings.Trim(line[i], "'")
+	}
+	output, err := exec.Command(line[0], line[1:]...).CombinedOutput()
+	if err == nil || !strings.Contains(string(output), "too long") {
+		t.Errorf("%q does not repeat the failure:\n%s", line, output)
 	}
 }
 

@@ -136,6 +136,9 @@ func TestAllTargetsPass(t *testing.T) {
 	if read(t, results, "logs", "a.FuzzOne.log") != good {
 		t.Error("the log is not complete")
 	}
+	if _, err := os.Stat(filepath.Join(results, "failures")); !errors.Is(err, os.ErrNotExist) {
+		t.Error("there are failures")
+	}
 }
 
 func TestFailureDoesNotStopTheOthers(t *testing.T) {
@@ -146,12 +149,48 @@ func TestFailureDoesNotStopTheOthers(t *testing.T) {
 			return errors.Join(os.MkdirAll("a/"+saved, 0o777), os.WriteFile("a/"+saved+"0123abcd", []byte("go test fuzz v1\nstring(\"x\")\n"), 0o666), errors.New("exit status 1"))
 		},
 	}}
-	output, _, err := trial(t, t.Context(), f, time.Hour)
+	output, results, err := trial(t, t.Context(), f, time.Hour)
 	if err == nil || err.Error() != "1 of 3 targets have not passed" {
 		t.Errorf("error: %v", err)
 	}
 	if !strings.HasSuffix(output, totals("complete", 3, 3, 2, 1, 0)) || !strings.Contains(output, "[1/3] FAILED  ./a FuzzOne: an input fails: 0123abcd\n") || !strings.Contains(output, "--- FAIL: FuzzOne") {
 		t.Errorf("output:\n%s", output)
+	}
+	failure := filepath.Join(results, "failures", "a.FuzzOne")
+	want := `Package: ./a
+Target:  FuzzOne
+Reason:  an input fails: 0123abcd
+
+Command, in the directory backend:
+
+  go test ./a -run '^$' -fuzz '^FuzzOne$' -fuzztime 4s -fuzzminimizetime 100x -parallel 2
+
+To repeat the failure, copy the directory "input" of this place over the directory backend, and run there:
+
+  go test ./a -count=1 -run '^FuzzOne$/^0123abcd$'
+`
+	if got := read(t, failure, "failure.txt"); got != want {
+		t.Errorf("failure.txt:\n%s", got)
+	}
+	if read(t, failure, "output.log") != "--- FAIL: FuzzOne (0.01s)\n" || read(t, failure, "input/a", saved, "0123abcd") != "go test fuzz v1\nstring(\"x\")\n" {
+		t.Error("the log or the input is not complete")
+	}
+}
+
+// Inputs that are a part of the repository are no result of the run.
+func TestOnlyNewInputsAreKept(t *testing.T) {
+	f := &fake{list: "a.FuzzOne", tests: map[string]func(context.Context, io.Writer) error{
+		"FuzzOne": func(context.Context, io.Writer) error { return errors.New("exit status 1") },
+	}}
+	dir := tempdir.New(t)
+	t.Chdir(dir)
+	t.Cleanup(func() { os.Chdir(os.TempDir()) })
+	if err := errors.Join(os.MkdirAll("a/testdata/fuzz/FuzzOne", 0o777), os.WriteFile("a/testdata/fuzz/FuzzOne/old", nil, 0o666)); err != nil {
+		t.Fatal(err)
+	}
+	err := runner{budget: time.Second, limit: time.Hour, parallel: 1, results: "results", out: io.Discard, command: f.command}.run(t.Context(), nil)
+	if text := read(t, "results/failures/a.FuzzOne/failure.txt"); err == nil || !strings.Contains(text, "Reason:  exit status 1\n") || !strings.Contains(text, "Go has not saved an input.") {
+		t.Errorf("error %v, failure.txt:\n%s", err, text)
 	}
 }
 

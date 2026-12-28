@@ -187,7 +187,7 @@ func (r runner) test(ctx context.Context, t target) (inputs int, reason string, 
 		return inputs, "", nil
 	}
 	fmt.Fprintf(r.out, "\n%s\n", text)
-	return 0, reason, nil
+	return 0, reason, r.keep(t, reason, text, found)
 }
 
 var (
@@ -241,4 +241,27 @@ func inputsOf(t target) []string {
 		names = append(names, entry.Name())
 	}
 	return names
+}
+
+// keep stores everything that is needed to repeat a failure.
+func (r runner) keep(t target, reason string, log []byte, inputs []string) error {
+	directory := filepath.Join(r.results, "failures", t.id())
+	command := strings.Join(r.arguments(t), " ")
+	command = strings.NewReplacer("^$", "'^$'", "^"+t.name+"$", "'^"+t.name+"$'").Replace(command)
+	text := fmt.Sprintf("Package: %s\nTarget:  %s\nReason:  %s\n\nCommand, in the directory backend:\n\n  go %s\n", t.pkg, t.name, reason, command)
+	if len(inputs) == 0 {
+		text += "\nGo has not saved an input.\n"
+	} else {
+		text += "\nTo repeat the failure, copy the directory \"input\" of this place over the directory backend, and run there:\n\n"
+	}
+	errs := []error{os.MkdirAll(directory, 0o777)}
+	for _, name := range inputs {
+		text += fmt.Sprintf("  go test %s -count=1 -run '^%s$/^%s$'\n", t.pkg, t.name, regexp.QuoteMeta(name))
+		content, err := os.ReadFile(filepath.Join(t.corpus(), name))
+		path := filepath.Join(directory, "input", t.corpus(), name)
+		errs = append(errs, err, os.MkdirAll(filepath.Dir(path), 0o777), os.WriteFile(path, content, 0o666))
+	}
+	return errors.Join(append(errs,
+		os.WriteFile(filepath.Join(directory, "output.log"), log, 0o666),
+		os.WriteFile(filepath.Join(directory, "failure.txt"), []byte(text), 0o666))...)
 }

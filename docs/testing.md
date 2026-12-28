@@ -2,6 +2,8 @@
 
 This document describes the checks of the analysis core, how to run them, and the rules for new ones. All commands run in `backend/` and need nothing but Go, apart from the [race detector](#race-detector). The [explorer](../frontend/README.md#commands) has its own tests.
 
+[Continuous integration](continuous-integration.md) runs the default suite on Linux and Windows, also for 32 bits, and the tests of the explorer for every change. Everything else on this page is run by hand.
+
 ## Kinds of checks
 
 | Kind | What it checks | Where | When it runs |

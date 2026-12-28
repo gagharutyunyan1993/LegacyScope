@@ -139,7 +139,7 @@ A separate copy was changed to `0.1.0` with the [release procedure](release.md#p
 
 - The programs for macOS (amd64, arm64), Linux arm64 and Windows arm64 were **never started**. Their format, architecture, settings and archives were checked.
 - Windows and Linux other than the two systems above, and all tests on macOS.
-- Firefox, Safari and Edge, and the browser tests on Linux.
+- Firefox, Safari and Edge, and the browser tests on Linux. Linux was [checked later](#changes-after-the-audit).
 - New inputs for the 47 fuzz targets. Their stored seeds are a part of the default suite.
 - Known vulnerabilities of the Go library, with a tool such as `govulncheck`. For the explorer, `npm ci` reported none.
 - The README on GitHub itself. It was only rendered locally with the styles of GitHub.
@@ -190,6 +190,13 @@ ISSUE-094 to ISSUE-098 were corrected afterwards. The analyzer, the source code 
 | 21 changes of `scripts/licenses.ts`, such as a missing component, a wrong version, or a check that is switched off | All found by the build or the tests |
 
 The race detector, the performance checks and the large projects were not repeated.
+
+**Browser tests on Linux.** They ran there for the first time while the [workflow](continuous-integration.md) was written. One of 145 failed in some runs, and another one failed once on Windows. The explorer was correct, and the tests read it too early:
+
+- After opening a report, 24 tests did not wait until the page showed it. If the file was read 400 ms later, they used the report before. Now opening a report in a test waits for the end of the loading.
+- After a change of the filters, React Flow measures the objects in the next picture and only then draws the connections. A test could read the page in between, when a user cannot see it. Now it waits for the picture.
+
+With the commit `ef917d2`, all 145 passed in two complete runs on Linux and two on Windows. If the graph is made empty on purpose during a change, the corrected tests still fail.
 
 ## Libraries and licenses
 
@@ -277,6 +284,14 @@ What [remains uncertain](third-party-notices.md#uncertainties) are the versions,
 
 Now every stored text must have an approved SHA-256; see [Explorer](../frontend/README.md#stored-texts).
 
+### ISSUE-099: The check of the layout worker accepts another file
+
+Priority: low. The build looks for the approved worker of ELK.js among all files that it creates, and not only at the one that the page starts. If the approved file is also there under another name, a changed worker is accepted. The build of this repository contains exactly one worker, the approved one. To be corrected before the explorer is hosted.
+
+### ISSUE-100: No notices for the code of build tools
+
+Priority: low. The built explorer contains fragments that tools write into it: the module loader of Browserify (`browser-pack`), the wrapper of `umd`, helper functions of Babel, and code of Rolldown and Vite. Their licenses, all MIT, are not in `licenses.md`. The origin of the code of Rolldown has to be checked, because its package also names Rollup and Evan Wallace. The section "Only used to build" of [Third-party notices](third-party-notices.md#only-used-to-build) has to be corrected as well: it says that no development package is in the built explorer. To be corrected before the explorer is hosted.
+
 ## Open limitations
 
 | Problem | Effect | What users are told | Priority | Blocks 0.1.0 |
@@ -285,6 +300,9 @@ Now every stored text must have an approved SHA-256; see [Explorer](../frontend/
 | Name and email address of the author in the metadata of Git | Public forever after the first push | Nothing | High | **Yes**, a decision |
 | **ISSUE-093:** version in the screenshots | Images show an old version | Nothing | Low | No, a step of the release |
 | **Notices of ELK.js:** a few facts are [not certain](third-party-notices.md#uncertainties) | A notice could name a wrong version or miss a small fragment | [Third-party notices](third-party-notices.md) | Low | No |
+| **ISSUE-099:** the check of the layout worker accepts another file next to the approved one | None in the build of this repository | Nothing | Low | No. Correct before hosting the explorer |
+| **ISSUE-100:** no notices for fragments of build tools | `licenses.md` is not complete | [Third-party notices](third-party-notices.md#uncertainties) | Low | No. Correct before hosting the explorer |
+| The workflow of GitHub has never run | The first run can fail for reasons that no local check shows | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Medium | No, but it should pass before a release |
 | **ISSUE-066:** a copybook with only subfields | Wrong `UNKNOWN_SYMBOL`, and `complete` is `false` although nothing is missing | README, changelog, [MVP scope](mvp-scope.md#known-limitations), [audit](correctness-audit.md#known-defects) | Medium | No, the error is on the safe side |
 | **ISSUE-034:** thousands of different copybooks that lead to the same large tree | Calls are resolved in quadratic time; the result is correct | [MVP scope](mvp-scope.md#planned-for-v020) | Low | No |
 | **ISSUE-038:** `x char(` and `end-ds;` on the next line | A second `SYNTAX_ERROR` for damaged code | MVP scope | Low | No |
@@ -299,24 +317,15 @@ Now every stored text must have an approved SHA-256; see [Explorer](../frontend/
 | Only Chromium was tested | Errors in Firefox and Safari | Changelog, [Explorer](../frontend/README.md#quick-start) | Medium | No |
 | Git Bash changes a project name such as `/Northstar` | The report has another name; its results are correct | [Visual impact analysis](visual-impact-analysis.md#reports-of-users) | Low | No |
 
-## Proposal for continuous integration
+## Continuous integration
 
-No configuration exists yet. This is the proposed structure.
+The fast group exists as a [workflow](continuous-integration.md) that GitHub has not run yet. The other two are proposals.
 
 | Group | When | Purpose |
 |---|---|---|
-| Fast | Every pull request and every push to `main` | Is the change correct? Must pass before a merge |
+| Fast, exists | Every pull request and every push to `main` | Is the change correct? Must pass before a merge |
 | Long | Once a night or week, and by hand | Rare inputs and the time. A failure creates work, but blocks nothing |
 | Release | By hand or for a tag | The complete matrix and the archives. It publishes nothing by itself |
-
-### Fast
-
-| Job | System | Commands |
-|---|---|---|
-| Go | Linux and Windows, amd64 | `go vet ./...`, `gofmt -l .`, `go test -count=1 -shuffle=on ./...` |
-| Go, 32 bits | Linux | `GOARCH=386 go test -count=1 ./...` |
-| Explorer | Linux | `npm ci`, `npm run typecheck`, `npm run build`, `npm test`, `npm run check:reports`, with Go installed |
-| Browser | Linux | `npx playwright install --with-deps chromium`, `npm run test:browser` |
 
 ### Long
 

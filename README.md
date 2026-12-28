@@ -220,6 +220,7 @@ Start here:
 - [Visual impact analysis](docs/visual-impact-analysis.md): how the explorer shows affected entities and their paths, and where its results come from
 - [Third-party notices](docs/third-party-notices.md): the libraries inside of ELK.js and their licenses
 - [Testing](docs/testing.md): functional, memory and performance checks, fuzzing, race detector and rules for new tests
+- [Continuous integration](docs/continuous-integration.md): the checks of every change, and how to run them yourself
 - [Correctness audit](docs/correctness-audit.md): how many dependencies are found, missed and invented, with known defects
 - [Integration testing](docs/integration-testing.md): generated large projects, their control numbers and changes between runs
 - [Release](docs/release.md): preparing a version, building and checking the archives
@@ -242,10 +243,11 @@ The explorer uses React, React Flow and ELK.js. Run its tests in `frontend/`:
 npm test
 ```
 
-[Testing](docs/testing.md) describes all other checks, for example of performance and of large projects, and [Explorer](frontend/README.md#commands) lists those of the web application. `go run ./tools/release` builds archives of the command line for Windows, Linux and macOS; see [Release](docs/release.md).
+GitHub Actions runs these tests for [every change](docs/continuous-integration.md). [Testing](docs/testing.md) describes all other checks, for example of performance and of large projects, and [Explorer](frontend/README.md#commands) lists those of the web application. `go run ./tools/release` builds archives of the command line for Windows, Linux and macOS; see [Release](docs/release.md).
 
 | Path | Purpose |
 |---|---|
+| `.github/workflows/` | The checks of every change |
 | `backend/cmd/` | Entry point of the command-line tool |
 | `backend/internal/` | Analysis core |
 | `backend/tests/` | Expected analysis results, the correctness audit and integration tests |

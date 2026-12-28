@@ -34,7 +34,8 @@ Also in scope:
 |---|---|---|
 | Source format | Files that start with `**FREE` | Column-limited program sources |
 | Column-limited copybooks | `dcl-pr`, `dcl-s`, `dcl-c`, `dcl-ds`, `/copy`, `/include` | Everything else, including fixed-format specifications |
-| Declarations | `dcl-s`, `dcl-c`, `dcl-ds` with subfields, `dcl-pi`, `dcl-pr`, `dcl-proc` | |
+| Declarations | `dcl-s`, `dcl-c`, `dcl-ds` with subfields, also `PSDS` and `INFDS` with [predefined subfields](rpgle-parser.md#declarations), `dcl-pi`, `dcl-pr`, `dcl-proc` | |
+| External data structures | `extname`, and `ext` with the name of the structure | `ext` without `extname` and without a name |
 | Native files | `dcl-f` for `DISK` files, with `extfile` and `extdesc` | Record operations (`READ`, `CHAIN`, `WRITE`, `UPDATE` and others), run-time file names, `SEQ`, `SPECIAL`, `likefile`, `template` |
 | Calls | `callp` and calls by name, to programs (`extpgm`) and procedures (`extproc`, local or exported) | Calls through a variable or procedure pointer |
 | Includes | `/copy`, `/include`, `EXEC SQL INCLUDE` | Evaluation of `/if`, `/define` and similar directives |
@@ -65,6 +66,7 @@ The complete contract, with the rules for arguments, exit codes and messages, is
 - **Table definitions are not read.** Columns are known only if the code names them, and long and short names of the same table are treated as different tables.
 - **Variable uses are not tracked.** Impact analysis does not follow a value from a column through variables.
 - **Binding is not known.** Sources do not say which modules form a program, so a call to an exported procedure is matched by name across the whole project.
+- **Subfields in a copybook of their own (ISSUE-066).** A copybook that contains only subfields and is included inside a `dcl-ds` is read alone. Data types with a length, such as `char(10)`, are then reported as `UNKNOWN_SYMBOL`. No dependency is lost, but `ImpactResult.complete` is `false`.
 - **Only UTF-8 files are read.** Sources in other encodings must be converted first. LF, CRLF and CR line endings are accepted.
 - **Hidden files and links are skipped.** Files and directories whose names start with a dot, and symbolic links, are not analyzed and do not appear in the report. See [Discover files](analysis-pipeline.md#1-discover-files).
 

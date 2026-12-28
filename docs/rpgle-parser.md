@@ -6,7 +6,7 @@ The package `internal/parser/rpgle` turns the tokens of the [lexer](lexer.md) in
 |---|---|
 | [Statements](#statements): group tokens, set damaged statements apart | Done |
 | [Declarations](#declarations) and [scopes](#scopes) | Done |
-| [References](#references): calls, `/copy` and `/include`, `dcl-f`, `extname` | Done |
+| [References](#references): calls, `/copy` and `/include`, `dcl-f`, `extname` and `ext` | Done |
 | References: [SQL](#sql) | Done, by the [SQL parser](sql-parser.md) |
 
 
@@ -102,6 +102,7 @@ func (r Result) Literal(token Token) (prefix, text string)
 - **Names** are stored in upper case. Members with the name `*n` create no declaration.
 - **Location** is the statement that declares the name. For `dcl-ds` and `dcl-pr` this is only the first statement, as for [evidence](data-model.md#dependency). Procedures reach from `dcl-proc` to `end-proc`.
 - **Data types** are the [data-type keywords](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/datatypekw.htm) and `sqltype`, with their parameters as written in the source. A type on several lines is joined to one. `like`, `likeds` and `likerec` name another declaration and not a type, so `dataType` is `null`.
+- **Predefined subfields** have a reserved word in place of the data type, as in `statusCode *status;`. They are `SUBFIELD` declarations with the `dataType` `null`; the types and lengths behind the words are not determined. The words, in any case, are those of the [program status](https://www.ibm.com/docs/en/i/7.5.0?topic=exceptionerrors-program-status-data-structure) (`*PROC`, `*STATUS`, `*ROUTINE`, `*PARMS`) and the [file information data structure](https://www.ibm.com/docs/en/i/7.5.0?topic=structure-file-feedback-information) (`*FILE`, `*STATUS`, `*OPCODE`, `*ROUTINE`, `*RECORD`, `*SIZE`, `*INP`, `*OUT`, `*MODE`). They are accepted only for subfields and only as the first word. Any other special value there is a `SYNTAX_ERROR`.
 - **Qualified** is `true` for data structures with `qualified`, [`likeds`](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/dlikeds.htm) or [`likerec`](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/dlikerec.htm), because the last two imply it, and for [structures inside others](https://www.ibm.com/docs/en/i/7.5.0?topic=structures-qualifying-data-structure-names). The names of their subfields can only be used together with that of the structure.
 - **Values** of constants are stored only for character literals, directly or in `const(...)`. The text is not changed: it is not known yet whether it will be used as a program name. An empty text is stored, too, because it is known, unlike the value of an expression. Expressions are not evaluated.
 
@@ -193,7 +194,7 @@ x = first()
 | 2 | `INCLUDES A` | 2 |
 | 3 | `CALLS SECOND` | 1–3 |
 
-- A call stands at its name, an include at its directive, and `extname` at its first parameter.
+- A call stands at its name, an include at its directive, and `extname` at its first parameter. Without `extname`, the reference of an external data structure stands at the name of the structure.
 - Both tables of a `dcl-f` stand at the name of the file. The one used at compile time comes first.
 
 ### Calls
@@ -254,7 +255,7 @@ Other references in a procedure with an unreadable name are left out, because th
 
 ### Tables
 
-`dcl-f` and `extname` create references of the type `REFERENCES` with the target kind `TABLE`. `allColumns` is always `true`, because the declaration does not show which columns are used. The location is the declaration itself, for a data structure only its first statement.
+`dcl-f`, `extname` and `ext` create references of the type `REFERENCES` with the target kind `TABLE`. `allColumns` is always `true`, because the declaration does not show which columns are used. The location is the declaration itself, for a data structure only its first statement.
 
 **Native files.** A file on the `DISK` device, which is the default, has a [compile-time and a run-time name](analysis-pipeline.md#native-files). The references have this order; if both names are the same, there is only one.
 
@@ -271,6 +272,16 @@ Other references in a procedure with an unreadable name are left out, because th
 Every `DISK` declaration gets one `UNSUPPORTED_NATIVE_IO`. Files on `WORKSTN` and `PRINTER` devices create neither references nor diagnostics. `SEQ`, `SPECIAL`, `likefile` and `template` get `UNSUPPORTED_SYNTAX`.
 
 **External data structures.** `dcl-ds row extname('SALES/CUSTOMERS');` refers to the table that describes the structure. The owner is the enclosing procedure or the program, never the structure. The structure itself is given separately, as the [declaration](data-model.md#intermediate-representation) of the reference, so that the resolver can ignore the references of duplicates.
+
+With `ext` and without `extname`, [the name of the structure is that of the file](https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/dkwext.htm):
+
+| Declaration | Reference |
+|---|---|
+| `dcl-ds customers ext;` | `CUSTOMERS` |
+| `dcl-ds customers ext extname('CLIENTS');` | `CLIENTS` |
+| `dcl-ds customers ext extname('');` | None, but `UNSUPPORTED_SYNTAX`: an unreadable `extname` is never replaced with the name of the structure |
+| `dcl-ds *n ext;` | None, but `UNSUPPORTED_SYNTAX`: there is no name. The pages of IBM that were read do not mention this case |
+| `dcl-ds customers qualified;` | None: the program itself describes the structure |
 
 **Names** are read in the same way in `extfile`, `extdesc` and `extname`:
 
@@ -326,7 +337,7 @@ The last rule has two exceptions, because these lines clearly continue the damag
 `x = 1` without a semicolon looks like a part of the next statement, but the form of a declaration is known. A declaration without a semicolon ends before the first line that starts with:
 
 - a word that is not a keyword of declarations: `realCall();`
-- any name that is followed by an assignment, a dot or a data type: `value = 1;` or `value int(10);`
+- any name that is followed by an assignment, a dot, a data type or the word of a predefined subfield: `value = 1;` or `value int(10);`
 - a special value or a built-in function; for a constant, only after a complete value
 
 The declaration gets `SYNTAX_ERROR`, and the rest is a statement of its own.
@@ -412,6 +423,7 @@ The first operand can always stand on the next line. An assignment to an indicat
 - **Conditional branches with their own blocks.** If two branches both contain a `dcl-proc` or `dcl-pr` that is closed after `/endif`, the first one gets a `SYNTAX_ERROR` although the code is valid.
 - **Missing `end-ds` of a qualified structure.** A `dcl-ds` after it is taken as nested, so its scope contains the name of the open structure, up to the next statement that ends both.
 - **Keywords are not checked further.** Combinations that a compiler rejects, and invalid parameters, are accepted.
+- **Predefined subfields are not checked against their structure.** `*opcode` is accepted in any data structure, not only in one that `infds` of a `dcl-f` names, because both can be in different copybooks. Words of the program status and of a file information data structure are not told apart.
 - **`*inlr` after a missing semicolon.** The lexer reads the asterisk as a multiplication, so the statement contains `*` and `inlr` as two tokens.
 - **Conditional branches with their own parentheses.** If two branches of one statement each contain its closing parenthesis, the statement gets a `SYNTAX_ERROR` although it is valid.
 - **Lost end of a literal.** If a damaged literal is followed by a line that looks like a statement but is not one, such as `dim(5);`, this line becomes a statement.

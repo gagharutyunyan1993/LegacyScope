@@ -294,7 +294,7 @@ A declared variable, constant or parameter.
 | `id` | string | yes | Identifier |
 | `name` | string | yes | Variable name |
 | `kind` | enum | yes | `VARIABLE`, `CONSTANT`, `DATA_STRUCTURE`, `SUBFIELD`, `PARAMETER` |
-| `dataType` | string | no | Type keyword as written in the source, without other keywords such as `inz` or `dim`; `null` if the declaration has none |
+| `dataType` | string | no | Type keyword as written in the source, without other keywords such as `inz` or `dim`; `null` if the declaration has none, also for a [predefined subfield](rpgle-parser.md#declarations) such as `code *status`, whose type is not determined |
 | `ownerId` | string | yes | Owning `Program`, `Procedure`, copybook `SourceFile` or, for a subfield, `Variable` |
 | `location` | SourceLocation | yes | Declaration |
 
@@ -325,7 +325,7 @@ A table or view used by the code.
 | `name` | string | yes | Table name |
 | `schema` | string | no | Schema or library; `null` if the code does not qualify the name |
 
-Relations: has columns. Tables are derived from references in SQL, `extname` and `dcl-f`, because table definitions are not parsed in the MVP.
+Relations: has columns. Tables are derived from references in SQL, `extname`, `ext` and `dcl-f`, because table definitions are not parsed in the MVP.
 
 ```json
 {
@@ -376,7 +376,7 @@ One place in the code where the source entity depends on the target entity.
 | `WRITES` | DatabaseTable, DatabaseColumn | `INSERT` and its column list |
 | `UPDATES` | DatabaseTable, DatabaseColumn | `UPDATE` and the columns assigned in `SET` |
 | `DELETES` | DatabaseTable | `DELETE` |
-| `REFERENCES` | DatabaseTable, DatabaseColumn | Use without data access: columns in `WHERE`, `ON`, `GROUP BY`, `HAVING`, `ORDER BY` or `FOR UPDATE OF`; a data structure declared with `extname`; a [native file](analysis-pipeline.md#native-files) declared with `dcl-f` |
+| `REFERENCES` | DatabaseTable, DatabaseColumn | Use without data access: columns in `WHERE`, `ON`, `GROUP BY`, `HAVING`, `ORDER BY` or `FOR UPDATE OF`; a data structure declared with `extname` or `ext`; a [native file](analysis-pipeline.md#native-files) declared with `dcl-f` |
 | `INCLUDES` | SourceFile | `/copy`, `/include`, `EXEC SQL INCLUDE` |
 
 Relations and rules:
@@ -384,7 +384,7 @@ Relations and rules:
 - The source is the innermost entity that contains the code: the procedure, otherwise the program, otherwise the copybook file. This also applies to `INCLUDES`. If the name of a procedure cannot be read, its includes belong to the program or the copybook file.
 - The evidence is in the file that contains the code of the source: the file of the program, or the copybook. For a procedure, this is the file of its owner.
 - The combination of `source`, `type`, `target` and `evidence` is unique. Two identical calls on one line are one dependency.
-- `allColumns` is `true` for `SELECT *`, for `INSERT` without a column list, for `UPDATE ... SET ROW`, for `extname` and for `dcl-f`. It is always `false` for targets other than tables.
+- `allColumns` is `true` for `SELECT *`, for `INSERT` without a column list, for `UPDATE ... SET ROW`, for `extname` and `ext`, and for `dcl-f`. It is always `false` for targets other than tables.
 - A dependency without a known target is not created. It becomes a [diagnostic](#diagnostic) instead.
 
 ```json
@@ -763,7 +763,7 @@ Parsers produce these types and only the Symbol Resolver reads them. They are in
 | `scope` | string[] | Names of the enclosing declarations |
 | `owner` | integer | Number of the enclosing procedure in `declarations`, counted from 1; 0 at file level or if `unknownOwner` is `true` |
 | `unknownOwner` | boolean | Includes only: `true` if the directive is in a procedure whose name cannot be read. This tells it apart from a directive at file level |
-| `declaration` | integer | `extname` only: number of the data structure that the reference belongs to, counted from 1. A structure without a name belongs to the one around it. 0 if there is none. If the structure is a [duplicate](symbol-resolver.md#duplicate-declarations), the reference does not count |
+| `declaration` | integer | `extname` and `ext` only: number of the data structure that the reference belongs to, counted from 1. A structure without a name belongs to the one around it. 0 if there is none. If the structure is a [duplicate](symbol-resolver.md#duplicate-declarations), the reference does not count |
 | `location` | SourceLocation | Whole statement; becomes the evidence |
 | `name` | NameExpression | Referenced name |
 | `targetKind` | enum | `CALLABLE`, `TABLE`, `COLUMN`, `FILE` |

@@ -8,14 +8,25 @@ The numbers describe these scenarios. They are not an estimate for any real code
 
 | Question | Answer |
 |---|---|
-| How many existing dependencies are found? | 946 of 947 |
+| How many existing dependencies are found? | All 947 |
 | How many dependencies are invented? | None |
 | How many ambiguous references are called `EXACT`? | None |
-| When is a dependency lost without a diagnostic? | Once: `EXT` without `EXTNAME` ([ISSUE-062](#issue-062-ext-without-extname-is-lost)) |
+| When is a dependency lost without a diagnostic? | Never |
 | When does `complete: true` promise too much? | In 3 impact results: a procedure or a program is passed on and called by someone else ([ISSUE-064](#issue-064-procedures-that-are-passed-on-get-no-diagnostic), [ISSUE-065](#issue-065-programs-in-handler-and-parser-get-no-diagnostic)) |
-| How correct is the impact of a change? | 379 of 380 affected entities are found and none is added; `complete` is right in 249 of 255 results, wrongly `true` in 3 and wrongly `false` in 2. One result does not exist, because the lost table of ISSUE-062 is no valid target |
+| How correct is the impact of a change? | All 380 affected entities are found and none is added; `complete` is right in 251 of 255 results, wrongly `true` in 3 and wrongly `false` in 1 ([ISSUE-066](#issue-066-subfields-in-a-copybook-are-taken-for-calls)) |
 
-8 of the 181 scenarios show [five defects](#known-defects). They are not corrected yet. All except ISSUE-066 are to be corrected before the release.
+A recall of 100 % means that the scenarios find no more missing dependencies, not that there are none.
+
+5 of the 181 scenarios show [three defects](#known-defects) that are not corrected yet. ISSUE-064 and ISSUE-065 are to be corrected before the release. Two others are [corrected](#corrected-defects):
+
+| | First audit | After ISSUE-062 and ISSUE-063 |
+|---|---:|---:|
+| Scenarios without differences | 173 | 176 |
+| Dependencies: TP / FP / FN | 946 / 0 / 1 | 947 / 0 / 0 |
+| Recall | 99.89 % | 100.00 % |
+| Silent misses | 1 | 0 |
+| Impact items: TP / FP / FN | 379 / 0 / 1 | 380 / 0 / 0 |
+| `complete`: right / wrong `true` / wrong `false` / no result | 249 / 3 / 2 / 1 | 251 / 3 / 1 / 0 |
 
 ## Metrics
 
@@ -164,31 +175,6 @@ missing dependency: ...
 
 ## Known defects
 
-### ISSUE-062: `EXT` without `EXTNAME` is lost
-
-Priority: high. Without `EXTNAME`, [the name of the data structure is used to locate the external file](https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/dkwext.htm). LegacyScope creates no dependency and no diagnostic, and the table does not exist as an impact target.
-
-```rpgle
-**FREE
-dcl-ds CUSTINFO ext;
-end-ds;
-```
-
-Expected: `program:APP REFERENCES table:CUSTINFO` with `allColumns`. Actual: nothing. Scenario: `04-native-files/ext-without-extname`.
-
-### ISSUE-063: Reserved words instead of data types are a syntax error
-
-Priority: medium. The subfields of `PSDS` and `INFDS` structures can have [a reserved word in place of the data type](https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/freesubfield.htm). LegacyScope reports valid code as damaged. No dependency is lost, but the file becomes `PARTIAL` and every impact result of the project `complete: false`.
-
-```rpgle
-**FREE
-dcl-ds info psds;
-  status *status;
-end-ds;
-```
-
-Expected: no diagnostic. Actual: `SYNTAX_ERROR` in line 3. The correction must cover all reserved words that IBM documents for these structures. Scenarios: `04-native-files/feedback-structures`, `04-native-files/keywords`.
-
 ### ISSUE-064: Procedures that are passed on get no diagnostic
 
 Priority: high. `%paddr` returns the address of a procedure, which proves no call but makes one possible, and `%handler` names a procedure that the system calls. That this creates no dependency is a [documented limitation](rpgle-parser.md#limitations), but [unsupported constructs always produce a diagnostic](mvp-scope.md#supported-constructs). Without one, the impact of a change of the procedure is `complete: true`, although the caller is missing.
@@ -227,6 +213,35 @@ changedBy char(10);
 
 Expected: no diagnostic. Actual: `UNKNOWN_SYMBOL`, because `CHAR` is used like a call. Scenario: `03-copybooks/subfields`.
 
+## Corrected defects
+
+The audit found these defects, too. Their scenarios have no known differences any more.
+
+### ISSUE-062: `EXT` without `EXTNAME` is lost
+
+Priority: high. Corrected. Without `EXTNAME`, [the name of the data structure is used to locate the external file](https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/dkwext.htm). LegacyScope created no dependency and no diagnostic, and the table did not exist as an impact target.
+
+```rpgle
+**FREE
+dcl-ds CUSTINFO ext;
+end-ds;
+```
+
+Expected: `program:APP REFERENCES table:CUSTINFO` with `allColumns`. Actual before the correction: nothing. Now the name of the structure is used, but never in place of an `EXTNAME` that cannot be read. Scenario: `04-native-files/ext-without-extname`.
+
+### ISSUE-063: Reserved words instead of data types are a syntax error
+
+Priority: medium. Corrected. The subfields of `PSDS` and `INFDS` structures can have [a reserved word in place of the data type](https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/freesubfield.htm). LegacyScope reported valid code as damaged. No dependency was lost, but the file became `PARTIAL` and every impact result of the project `complete: false`.
+
+```rpgle
+**FREE
+dcl-ds info psds;
+  status *status;
+end-ds;
+```
+
+Expected: no diagnostic. Actual before the correction: `SYNTAX_ERROR` in line 3. Now all 13 combinations that IBM documents for the [program status](https://www.ibm.com/docs/en/i/7.5.0?topic=exceptionerrors-program-status-data-structure) and the [file information data structure](https://www.ibm.com/docs/en/i/7.5.0?topic=structure-file-feedback-information) are [accepted](rpgle-parser.md#declarations). Scenarios: `04-native-files/feedback-structures`, `04-native-files/keywords`.
+
 ## How the audit was done
 
 1. 161 scenarios were written, sources and expectations together, before LegacyScope analyzed any of them.
@@ -241,7 +256,7 @@ Expected: no diagnostic. Actual: `UNKNOWN_SYMBOL`, because `CHAR` is used like a
    | `07-recovery/enumeration` | `dcl-c` was added before the constant `open` | It is [required for names of operation codes](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/enums.htm) |
    | `07-recovery/sql-swallows-call` | `UNSUPPORTED_SQL` instead of `SYNTAX_ERROR` | The damaged statement has the form of new names for the columns of a table, which are [not supported](sql-parser.md#diagnostics) |
 
-4. In `04-native-files/keywords` the reserved word `*file` was replaced with `*status`, because the pages of IBM that were read show only the latter. The difference stayed ([ISSUE-063](#issue-063-reserved-words-instead-of-data-types-are-a-syntax-error)). Three scenarios (`05-sql/count`, `06-dynamic/constant-or-variable`, `06-dynamic/subfield-and-parameter`) became `SYNTHETIC`, because they have no link to IBM.
+4. In `04-native-files/keywords` the reserved word `*file` was replaced with `*status`, because the pages of IBM that were read then show only the latter. The review found the [description of `*FILE`](https://www.ibm.com/docs/en/i/7.5.0?topic=structure-file-feedback-information), so both are valid. The difference stayed ([ISSUE-063](#issue-063-reserved-words-instead-of-data-types-are-a-syntax-error)). Three scenarios (`05-sql/count`, `06-dynamic/constant-or-variable`, `06-dynamic/subfield-and-parameter`) became `SYNTHETIC`, because they have no link to IBM.
 5. 20 scenarios were added after the first run, again with their expectations before their own first run. Two of them had differences, both true defects. Finally `ext-without-extname` got the lost table as an impact target, so that the audit shows the effect of ISSUE-062.
 
 ### Check of the audit
@@ -262,9 +277,9 @@ An audit that finds little must prove that it could find more. 30 artificial def
 | Ambiguous columns as `EXACT` | 3 |
 | Ambiguous tables as `EXACT` | 2 |
 | `allColumns` is lost | 28 |
-| `complete` is always `true` | 67 |
+| `complete` is always `true` | 66 |
 | `complete: true` despite dynamic SQL | 3 |
-| `complete` is always `false` | 114 |
+| `complete` is always `false` | 115 |
 | `DYNAMIC_CALL` is lost | 8 |
 | The last item of an impact result is lost | 18 |
 | A wrong dependency in the path of an impact item | 21 |

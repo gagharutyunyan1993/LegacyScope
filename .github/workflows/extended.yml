@@ -1,0 +1,135 @@
+# The checks that take too long for every change, see docs/continuous-integration.md.
+name: Extended CI
+
+on:
+  schedule:
+    - cron: '17 2 * * 0' # Sunday, 02:17 UTC
+  workflow_dispatch:
+    inputs:
+      checks:
+        description: Which checks to run
+        type: choice
+        options: [all, race, integration]
+        default: all
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: '1.27.5'
+  NODE_VERSION: '22.22.1'
+  GOTOOLCHAIN: local # Go must not download another version of itself
+
+defaults:
+  run:
+    shell: bash # also on Windows; stops at the first error, also inside of a pipe
+
+# The jobs do not wait for each other. The names of steps and versions of actions
+# are the same as in ci.yml.
+jobs:
+  race:
+    name: Race detector
+    if: github.event_name == 'schedule' || inputs.checks == 'all' || inputs.checks == 'race'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults: &in-backend
+      run:
+        working-directory: backend
+    steps:
+      - &checkout
+        name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &install-go
+        name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - &check-go
+        name: Check the version of Go
+        run: |
+          go version
+          test "$(go env GOVERSION)" = "go$GO_VERSION"
+      - name: Check the C compiler
+        run: $(go env CC) --version
+      - name: Test
+        run: CGO_ENABLED=1 go test -race -count=1 -shuffle=on ./...
+
+  integration-linux:
+    name: Backend integration Linux
+    if: &integration github.event_name == 'schedule' || inputs.checks == 'all' || inputs.checks == 'integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults: *in-backend
+    steps: &integration-steps
+      - *checkout
+      - *install-go
+      - *check-go
+      - name: Test
+        run: go test -tags=integration -count=1 ./tests/integration
+
+  integration-windows:
+    name: Backend integration Windows
+    if: *integration
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults: *in-backend
+    steps: *integration-steps
+
+  integration-explorer:
+    name: Explorer integration
+    if: *integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - *checkout
+      - *install-go
+      - *check-go
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - name: Check the version of Node.js
+        run: |
+          node --version
+          test "$(node --version)" = "v$NODE_VERSION"
+      - name: Install the packages
+        id: packages
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      # Shorter than the limit of the job, so that the traces are still kept.
+      - name: Test large projects
+        id: large
+        timeout-minutes: 10
+        run: npm run test:large
+      - name: Test another version
+        if: ${{ !cancelled() && steps.large.conclusion != 'skipped' }}
+        run: npm run test:versions
+      - name: Check that no file was changed
+        if: ${{ !cancelled() && steps.large.conclusion != 'skipped' }}
+        run: |
+          changes=$(git status --porcelain)
+          if [ -n "$changes" ]; then
+            echo "::error::The commands above changed files of the repository:"
+            echo "$changes"
+            git diff
+            exit 1
+          fi
+      - name: Keep the traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces
+          path: frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 7

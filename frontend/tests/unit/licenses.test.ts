@@ -9,6 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { APPROVED, checkNotices, licenseNotices, readPackage, storedTexts, type Package } from '../../scripts/licenses';
 
 const frontend = fileURLToPath(new URL('../..', import.meta.url));
+const LICENSES = join(frontend, 'scripts/licenses');
 
 // The libraries in the built explorer, looked at by a person. If this list
 // changes, follow "Licenses of the libraries" in the README.
@@ -121,8 +122,17 @@ describe('licenses.md of the built explorer', () => {
       expect(lines[index]).toMatch(new RegExp(`^- \\*\\*${name} ${version.replaceAll('.', '\\.')}\\*\\*`));
       expect(lines[index]).toContain(license);
       expect(lines[index]).toContain(source);
-      expect(text.slice(text.indexOf('\n### Attribution notices\n'))).toContain(copyright);
+      expect(text.split(copyright), copyright).toHaveLength(2);
     });
+  });
+
+  test('has the notices of the authors, and none of them twice', () => {
+    const text = section('elkjs');
+    const notices = text.slice(text.indexOf('\n### Attribution notices\n'));
+    for (const author of ['Google Inc.', 'Richard Zschech', 'Android Open Source Project', 'Julienne Walker', 'The Guava Authors', 'IBM Corporation and others', 'Ed Merks and others', 'CEA, and others', 'itemis AG (http://www.itemis.eu)', 'Intel Corporation']) expect(notices).toContain(author);
+    expect(text).toContain('originally based on software copyright (c) 1999, International Business Machines, Inc.');
+    const lines = notices.split('\n').filter((line) => line.startsWith('- '));
+    expect(new Set(lines).size).toBe(lines.length);
   });
 
   test('has every additional license text once and complete', () => {
@@ -169,6 +179,21 @@ describe('a damaged licenses.md is rejected', () => {
     ['no link to the sources of ELK', 'elkjs', replaced('https://github.com/eclipse-elk/elk/releases/tag/v0.12.2', '')],
     ['sources of another version', 'elkjs', replaced('elkjs/releases/tag/0.12.2', 'elkjs/releases/tag/0.12.1')],
     ['no EPL text', 'elkjs', (file) => file.replace(installed('elkjs').text, () => '')],
+    ['no component GWT', 'elkjs', replaced(/^- \*\*GWT.*\n/m, '')],
+    ['no component Guava', 'elkjs', replaced(/^- \*\*Guava.*\n/m, '')],
+    ['no component EMF', 'elkjs', replaced(/^- \*\*EMF.*\n/m, '')],
+    ['no component Xbase', 'elkjs', replaced(/^- \*\*Xtext.*\n/m, '')],
+    ['another version of GWT', 'elkjs', replaced('**GWT 2.13.0**', '**GWT 2.12.0**')],
+    ['another version of Guava', 'elkjs', replaced('**Guava 31.1-jre**', '**Guava 33.3.0-jre**')],
+    ['no Apache License 2.0', 'elkjs', (file) => file.replace(storedTexts()['apache-2.0.txt'], () => '')],
+    ['no Eclipse Public License 1.0', 'elkjs', (file) => file.replace(storedTexts()['epl-1.0.txt'], () => '')],
+    ['no license of Apache Xerces', 'elkjs', (file) => file.replace(storedTexts()['apache-1.1-xerces.txt'], () => '')],
+    ['no NOTICE of Apache Harmony', 'elkjs', (file) => file.replace(storedTexts()['harmony-notice.txt'], () => '')],
+    ['no copyright notice of Guava', 'elkjs', replaced(/^- Guava: Copyright.*\n/m, '')],
+    ['no link to the sources of EMF', 'elkjs', replaced(/ https:\S+emf-ecore-2\.12\.4-sources\.jar/, '')],
+    ['no link to the sources of Xbase', 'elkjs', replaced(' https://github.com/eclipse-xtext/xtext/tree/v2.36.0', '')],
+    ['a repeated copyright notice', 'elkjs', (file) => file.replace(/^- Guava: Copyright.*\n/m, (line) => line + line)],
+    ['a repeated NOTICE', 'elkjs', (file) => file.replace(storedTexts()['harmony-notice.txt'], (text) => `${text}\n${text}`)],
     ['no license of a font', '@fontsource-variable/inter', without('@fontsource-variable/inter')],
     ['no license of the other font', '@fontsource-variable/jetbrains-mono', without('@fontsource-variable/jetbrains-mono')],
     ['a repeated section', 'react-compiler-runtime', (file) => `${file}\n## react-compiler-runtime - 1.0.0 (MIT)\n${section('react-compiler-runtime')}`],
@@ -190,26 +215,29 @@ describe('the build', () => {
   const directories: string[] = [];
   afterAll(() => directories.forEach((directory) => rmSync(directory, { recursive: true, force: true })));
 
-  interface Library { name: string; version?: string; text?: string; code?: string }
-  const buildWith = async (libraries: Library[], license: { fileName: string } | false = { fileName: 'licenses.md' }) => {
+  interface Library { name: string; version?: string; text?: string; code?: string; worker?: string | Buffer }
+  const buildWith = async (libraries: Library[], license: { fileName: string } | false = { fileName: 'licenses.md' }, texts?: string) => {
     const root = mkdtempSync(join(tmpdir(), 'licenses-'));
     directories.push(root);
-    const write = (path: string, text: string) => {
+    const write = (path: string, text: string | Buffer) => {
       mkdirSync(dirname(join(root, path)), { recursive: true });
       writeFileSync(join(root, path), text);
     };
-    for (const { name, version = '1.0.0', text, code = `console.log('${name}');` } of libraries) {
+    for (const { name, version = '1.0.0', text, code = `console.log('${name}');`, worker } of libraries) {
       write(`node_modules/${name}/package.json`, JSON.stringify({ name, version, license: 'MIT', type: 'module', main: 'index.js' }));
       write(`node_modules/${name}/index.js`, code);
       write(`node_modules/${name}/style.woff2`, name);
       if (text !== undefined) write(`node_modules/${name}/LICENSE`, text);
+      if (worker !== undefined) write(`node_modules/${name}/lib/elk-worker.min.js`, worker);
     }
     write('main.js', libraries.map(({ name }) => `import '${name}';`).join('\n'));
     write('index.html', '<script type="module" src="./main.js"></script>');
-    await build({ root, configFile: false, logLevel: 'silent', plugins: [licenseNotices('licenses.md')], build: { license, assetsInlineLimit: 0 } });
+    await build({ root, configFile: false, logLevel: 'silent', plugins: [licenseNotices('licenses.md', texts)], build: { license, assetsInlineLimit: 0 } });
     return readFileSync(join(root, 'dist/licenses.md'), 'utf8');
   };
   const other = { name: 'other', text: 'License of other' };
+  const elk = { name: 'elkjs', version: '0.12.2', text: 'License of ELK.js', code: `console.log(new URL('./lib/elk-worker.min.js', import.meta.url).href);` };
+  const worker = () => readFileSync(join(frontend, 'node_modules/elkjs/lib/elk-worker.min.js'));
 
   test('keeps the texts of all other libraries', async () => {
     expect(await buildWith([other, { name: '@scope/first', text: 'License of first' }])).toMatch(/\n## @scope\/first - 1\.0\.0 \(MIT\)\n\nLicense of first\n\n## other - 1\.0\.0 \(MIT\)\n\nLicense of other\n$/);
@@ -224,6 +252,27 @@ describe('the build', () => {
     ['a library that is only used as a file, which Vite does not notice', [{ ...other, code: `console.log(new URL('../font/style.woff2', import.meta.url).href);` }, { name: 'font', text: 'License of font', code: '' }], /"## font - 1\.0\.0 \(MIT\)": 0 sections instead of one/],
   ])('fails for %s', async (_, libraries, message) => {
     await expect(buildWith(libraries)).rejects.toThrow(message);
+  });
+
+  test('accepts the worker of ELK.js whose components are listed', async () => {
+    const file = await buildWith([{ ...elk, worker: worker() }]);
+    expect(file).toContain('\n### Components embedded in the worker\n');
+  });
+
+  test.each<[problem: string, library: Library]>([
+    ['another worker, for example after an update of ELK.js', { ...elk, worker: 'console.log(1);' }],
+    ['a worker with one more byte', { ...elk, worker: Buffer.concat([worker(), Buffer.from('\n')]) }],
+    ['ELK.js without this worker', { ...elk, code: `console.log('all in one file');` }],
+  ])('fails for %s', async (_, library) => {
+    await expect(buildWith([library])).rejects.toThrow(/the components inside of elk-worker\.min\.js were listed for another file/);
+  });
+
+  test('fails for a damaged text that these libraries do not need', async () => {
+    const texts = mkdtempSync(join(tmpdir(), 'texts-'));
+    directories.push(texts);
+    cpSync(LICENSES, texts, { recursive: true });
+    writeFileSync(join(texts, 'epl-1.0.txt'), '');
+    await expect(buildWith([other], undefined, texts)).rejects.toThrow('scripts/licenses/epl-1.0.txt is empty');
   });
 
   test('fails if there is no licenses.md at all', async () => {
@@ -262,8 +311,6 @@ const DAMAGES: [damage: string, change: (text: string, document: (typeof STORED)
   ['has Windows line endings', (text) => text.replaceAll('\n', '\r\n'), 'is not the approved text'],
   ['begins with a byte order mark', (text) => `\uFEFF${text}`, 'is not the approved text'],
 ];
-
-const LICENSES = join(frontend, 'scripts/licenses');
 
 describe('the stored texts', () => {
   const directory = mkdtempSync(join(tmpdir(), 'texts-'));

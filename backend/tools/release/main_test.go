@@ -43,8 +43,11 @@ func newRelease(t *testing.T) (r release, output *bytes.Buffer) {
 	root := filepath.Join(tempdir.New(t), "каталог with space")
 	write(t, filepath.Join(root, "LICENSE"), "the license\n")
 	write(t, filepath.Join(root, "backend/tools/release/archive/README.md"), "# LegacyScope {{version}}\n")
+	goRoot := filepath.Join(filepath.Dir(root), "go")
+	write(t, filepath.Join(goRoot, "LICENSE"), "the license of Go\n")
 	output = &bytes.Buffer{}
 	r = newDefaultRelease(root, "0.1.0", output)
+	r.goRoot = func(context.Context) (string, error) { return goRoot, nil }
 	r.compile = func(_ context.Context, p platform, path string) error {
 		return os.WriteFile(path, []byte("program for "+p.os+" "+p.arch), 0o600)
 	}
@@ -116,7 +119,7 @@ func TestRelease(t *testing.T) {
 		}
 		want := []string{
 			program + " -rwxr-xr-x program for " + system + " " + architecture,
-			"LICENSE -rw-r--r-- the license\n", "README.md -rw-r--r-- # LegacyScope 0.1.0\n",
+			"LICENSE -rw-r--r-- the license\n", "LICENSE-Go -rw-r--r-- the license of Go\n", "README.md -rw-r--r-- # LegacyScope 0.1.0\n",
 		}
 		if got := readArchive(t, name, dist[name]); !slices.Equal(got, want) {
 			t.Errorf("%s: got %q", name, got)
@@ -289,9 +292,17 @@ func TestFailures(t *testing.T) {
 		"checksums cannot be closed":  {breakFile("checksums.txt", brokenFile{close: errBroken}), "checksums.txt: broken", 6},
 		"no LICENSE":                  {remove("LICENSE"), "LICENSE", 0},
 		"empty LICENSE":               {add("LICENSE", " \n"), "LICENSE is empty", 0},
-		"no README":                   {remove(guide), "README.md", 0},
-		"empty README":                {add(guide, ""), "README.md is empty", 0},
-		"README without a version":    {add(guide, "# LegacyScope 0.0.9"), "{{version}}", 0},
+		"no license of Go":            {remove("../go/LICENSE"), "license of Go", 0},
+		"empty license of Go":         {add("../go/LICENSE", "\n"), "LICENSE is empty", 0},
+		"no Go": {func(r *release) {
+			r.goRoot = func(context.Context) (string, error) { return "", errBroken }
+		}, "license of Go: broken", 0},
+		"unknown directory of Go": {func(r *release) {
+			r.goRoot = func(context.Context) (string, error) { return "", nil }
+		}, `license of Go: "" is no absolute path`, 0},
+		"no README":                {remove(guide), "README.md", 0},
+		"empty README":             {add(guide, ""), "README.md is empty", 0},
+		"README without a version": {add(guide, "# LegacyScope 0.0.9"), "{{version}}", 0},
 		"other file appears": {func(r *release) {
 			compile := r.compile
 			r.compile = func(ctx context.Context, p platform, path string) error {
@@ -471,20 +482,23 @@ func TestVersion(t *testing.T) {
 
 // The real texts can be used, and lines end in the same way on all systems.
 func TestDocuments(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip(err)
+	}
 	r := newDefaultRelease(filepath.Join("..", "..", ".."), "0.1.0", io.Discard)
-	files, err := r.documents()
+	files, err := r.documents(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 2 || files[0].name != "LICENSE" || files[1].name != "README.md" {
-		t.Fatalf("got %+v", files)
+	if len(files) != 3 || files[0].name != "LICENSE" || files[1].name != "LICENSE-Go" || files[2].name != "README.md" {
+		t.Fatalf("got %d files, the first one is %s", len(files), files[0].name)
 	}
 	for _, file := range files {
 		if text := string(file.data); strings.Contains(text, "\r") || strings.Contains(text, "{{") || strings.Contains(text, "](") {
 			t.Errorf("%s contains a carriage return, a placeholder or a link", file.name)
 		}
 	}
-	if !strings.HasPrefix(string(files[1].data), "# LegacyScope 0.1.0\n") {
-		t.Errorf("got %.40q", files[1].data)
+	if !strings.HasPrefix(string(files[2].data), "# LegacyScope 0.1.0\n") {
+		t.Errorf("got %.40q", files[2].data)
 	}
 }

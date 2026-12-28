@@ -109,7 +109,7 @@ func TestArtifacts(t *testing.T) {
 						return
 					}
 				}
-			}); !slices.Equal(got, []string{"LICENSE -rw-r--r--", "README.md -rw-r--r--", p.program() + " -rwxr-xr-x"}) {
+			}); !slices.Equal(got, []string{"LICENSE -rw-r--r--", "LICENSE-Go -rw-r--r--", "README.md -rw-r--r--", p.program() + " -rwxr-xr-x"}) {
 				t.Errorf("got %q", got)
 			}
 			checkProgram(t, p, content[p.program()].data)

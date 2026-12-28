@@ -55,6 +55,7 @@ type release struct {
 	version string
 	out     io.Writer
 	compile func(ctx context.Context, p platform, output string) error
+	goRoot  func(ctx context.Context) (string, error) // the directory of Go
 	create  func(path string) (io.WriteCloser, error)
 	rename  func(from, to string) error
 }
@@ -63,6 +64,7 @@ func newDefaultRelease(root, version string, out io.Writer) release {
 	return release{
 		root: root, version: version, out: out,
 		compile: compiler(filepath.Join(root, "backend")),
+		goRoot:  func(ctx context.Context) (string, error) { return goRoot(ctx, filepath.Join(root, "backend")) },
 		create:  func(path string) (io.WriteCloser, error) { return os.Create(path) },
 		rename:  os.Rename,
 	}
@@ -70,6 +72,7 @@ func newDefaultRelease(root, version string, out io.Writer) release {
 
 const (
 	licenseFile   = "LICENSE"
+	goLicenseFile = "LICENSE-Go"
 	guideFile     = "README.md"
 	checksumsFile = "checksums.txt"
 	placeholder   = "{{version}}" // in the guide
@@ -78,7 +81,7 @@ const (
 // run creates all files in a temporary directory and publishes them together.
 // If anything fails before that, dist stays as it is.
 func (r release) run(ctx context.Context) (err error) {
-	documents, err := r.documents()
+	documents, err := r.documents(ctx)
 	if err != nil {
 		return err
 	}
@@ -133,10 +136,14 @@ func (r release) run(ctx context.Context) (err error) {
 
 // documents returns the files that all archives contain, apart from the
 // program.
-func (r release) documents() ([]file, error) {
+func (r release) documents(ctx context.Context) ([]file, error) {
 	license, err := readText(filepath.Join(r.root, licenseFile))
 	if err != nil {
 		return nil, err
+	}
+	goLicense, err := r.goLicense(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("license of Go: %w", err)
 	}
 	path := filepath.Join(r.root, "backend", "tools", "release", "archive", guideFile)
 	guide, err := readText(path)
@@ -147,7 +154,22 @@ func (r release) documents() ([]file, error) {
 		return nil, fmt.Errorf("%s does not contain %s", path, placeholder)
 	}
 	guide = strings.ReplaceAll(guide, placeholder, r.version)
-	return []file{{name: licenseFile, data: []byte(license)}, {name: guideFile, data: []byte(guide)}}, nil
+	return []file{
+		{name: licenseFile, data: []byte(license)}, {name: goLicenseFile, data: []byte(goLicense)}, {name: guideFile, data: []byte(guide)},
+	}, nil
+}
+
+// goLicense returns the license of the Go library, which is a part of every
+// program. It comes from the Go that compiles them, so the two belong together.
+func (r release) goLicense(ctx context.Context) (string, error) {
+	root, err := r.goRoot(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !filepath.IsAbs(root) {
+		return "", fmt.Errorf("%q is no absolute path", root)
+	}
+	return readText(filepath.Join(root, "LICENSE"))
 }
 
 func readText(path string) (string, error) {

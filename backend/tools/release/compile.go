@@ -48,6 +48,12 @@ func goVersion(ctx context.Context, backend string) (string, error) {
 	return strings.TrimSpace(output), err
 }
 
+// goRoot returns the directory of the Go that compiles the programs.
+func goRoot(ctx context.Context, backend string) (string, error) {
+	output, err := runGo(ctx, backend, platforms[0], "env", "GOROOT")
+	return strings.TrimSpace(output), err
+}
+
 func runGo(ctx context.Context, dir string, p platform, args ...string) (output string, err error) {
 	command := exec.CommandContext(ctx, "go", args...)
 	command.Dir = dir

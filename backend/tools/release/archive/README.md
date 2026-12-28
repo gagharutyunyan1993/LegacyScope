@@ -61,4 +61,7 @@ Diagnostics describe detected problems and unsupported constructs. Some dependen
 
 ## License
 
-MIT, see the file `LICENSE`.
+- `LICENSE` is the license of LegacyScope (MIT).
+- `LICENSE-Go` is the license of the Go library (BSD-3-Clause). The program contains parts of this library, because it was built with Go.
+
+If you pass the program on, pass on both files with it.

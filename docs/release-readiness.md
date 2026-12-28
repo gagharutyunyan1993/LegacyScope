@@ -146,7 +146,7 @@ A separate copy was changed to `0.1.0` with the [release procedure](release.md#p
 
 ### Changes after the audit
 
-ISSUE-094 to ISSUE-101 and ISSUE-103 to ISSUE-105 were corrected afterwards. The analyzer, the source code of the explorer, the samples, the libraries and the version are the same. The tables above still show the state of `a8d7fdb`.
+ISSUE-094 to ISSUE-101 and ISSUE-103 to ISSUE-106 were corrected afterwards. The analyzer, the source code of the explorer, the samples, the libraries and the version are the same. The tables above still show the state of `a8d7fdb`.
 
 **Release archives.** The commit `354a589` was checked again, as far as the change concerns it:
 
@@ -333,6 +333,12 @@ Now every target has a [place of its own](continuous-integration.md#results-of-a
 **Corrected.** Priority: medium. The check compared the list of Go with a search by a regular expression. It did not see a target if `testing` was imported under another name, so a target behind a build tag could be missing without an error. It also rejected correct targets in the root of the module.
 
 Now the files are read with the parser of Go, and the fuzz tool makes the comparison in every run. All 47 targets were on the list before and are on it now.
+
+### ISSUE-106: The output of a package is taken for a fuzz target
+
+**Corrected.** Priority: medium. The tool took every line of `go test -list` that begins with `Fuzz` for a target. If a package printed `FuzzStatus` when it started, the tool tested a target that does not exist. `Fuzz:` was not possible as the name of a file on Windows, so the run ended without a summary. A text without an end of the line, such as `loading `, hid a real target. No package of this repository prints anything there.
+
+Now the names come only from the source files; see [Fuzzing](continuous-integration.md#fuzzing).
 
 ## Open limitations
 

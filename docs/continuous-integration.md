@@ -134,7 +134,7 @@ npm run test:performance
 
 ### Fuzzing
 
-`backend/tools/fuzz` asks Go for all fuzz targets, so a new target needs no change of the workflow. There are 47 at the moment. It tests one target after the other and always goes on after a failure. At the end it prints:
+`backend/tools/fuzz` finds all fuzz targets itself, so a new target needs no change of the workflow. There are 47 at the moment. It tests one target after the other and always goes on after a failure. At the end it prints:
 
 ```text
 Discovery:  complete
@@ -147,7 +147,15 @@ Skipped:    0
 
 The job is green only if the list of targets is complete and all of them passed.
 
-**The list.** The tool reads all test files itself and compares their targets with those of Go. It also reads files that Go leaves out, for example because of a build tag. If anything is missing, or if a package cannot be compiled, all known targets are still tested. The job then fails, with `Discovery:  INCOMPLETE` and the reasons at the end of the summary. The same happens if there is no target at all.
+**The list.** A fuzz target is tested if
+
+1. it is a function with the right name and parameter in a test file, which the tool reads with the parser of Go;
+2. Go uses this file (`go list`), so it is not left out, for example because of a build tag;
+3. Go can compile and start the tests of its package (`go test -list`).
+
+A target that only meets the first condition is missing. The tool does not use the text that `go test -list` prints, because everything that the package itself prints, for example in `init` or `TestMain`, is mixed into it. Such a text never adds, hides or confirms a target.
+
+If a target is missing, or if a package cannot be compiled, all known targets are still tested. The job then fails, with `Discovery:  INCOMPLETE` and the reasons at the end of the summary. The same happens if there is no target at all.
 
 The step `Test the tool` before it uses only small projects of its own, so an error in another package does not stop the fuzzing. The one exception is `internal/tempdir`, which the tests of the tool use.
 

@@ -118,7 +118,7 @@ go run ./tools/fuzz -out ../build/fuzz            # 60 seconds for each target, 
 go run ./tools/fuzz -time 5s -out ../build/fuzz   # a short try, about five minutes
 ```
 
-`-out` must be a new or empty directory. With a short time, a target can fail with `the time was over before all seeds were tried`: Go first tries all inputs that it has kept from earlier runs on this computer. Then use more time. The tool also notices targets that were not really tested, for which `go test` reports a success. It finds new targets by itself. It compares them with the source files, so a target that Go leaves out, for example because of a build tag, is an error. `go test -tags=repository -count=1 -run Repository ./tools/fuzz` makes only this comparison, without any fuzzing.
+`-out` must be a new or empty directory. With a short time, a target can fail with `the time was over before all seeds were tried`: Go first tries all inputs that it has kept from earlier runs on this computer. Then use more time. The tool also notices targets that were not really tested, for which `go test` reports a success. It finds new targets by itself. It reads the source files for this, so a target that Go leaves out, for example because of a build tag, is an error. `go test -tags=repository -count=1 -run Repository ./tools/fuzz` makes only this check, without any fuzzing.
 
 Packages are given as `./internal/lexer` or `./internal/...`. See [Continuous integration](continuous-integration.md#fuzzing) for what the tool guarantees and what it cannot see.
 

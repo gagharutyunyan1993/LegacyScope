@@ -19,6 +19,7 @@ concurrency:
 
 env:
   GO_VERSION: '1.27.5'
+  NODE_VERSION: '22.22.1'
   GOTOOLCHAIN: local # Go must not download another version of itself
 
 defaults:
@@ -83,3 +84,51 @@ jobs:
       - *check-go
       - name: Test
         run: GOARCH=386 go test -count=1 ./...
+
+  explorer:
+    name: Explorer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - *checkout
+      - *install-go
+      - *check-go
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - name: Check the version of Node.js
+        run: |
+          node --version
+          test "$(node --version)" = "v$NODE_VERSION"
+      - name: Install the packages
+        run: npm ci
+      - name: Check the types
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: Test
+        run: npm test -- --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/unit-tests.json"
+      # Some tests are skipped without Go, Bash or links. Here everything exists.
+      - name: Check that no test was skipped
+        run: |
+          node -e '
+            const { numTotalTests, numPassedTests } = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            console.log(numPassedTests, "of", numTotalTests, "tests passed");
+            process.exitCode = numTotalTests > 0 && numPassedTests === numTotalTests ? 0 : 1;
+          ' "$RUNNER_TEMP/unit-tests.json"
+      - name: Check the stored reports
+        run: npm run check:reports
+      - name: Check that no file was changed
+        run: |
+          changes=$(git status --porcelain)
+          if [ -n "$changes" ]; then
+            echo "::error::The commands above changed files of the repository:"
+            echo "$changes"
+            git diff
+            exit 1
+          fi

@@ -7,7 +7,8 @@ import type { Plugin, Rolldown } from 'vite';
 // Vite collects the licenses of all libraries in the built files. Two of them
 // need more than Vite can find: a license that the package does not contain, the
 // place of the source code, and the notices of libraries inside of a library.
-// All of this was checked for exactly one version.
+// All of this was checked for exactly one version. Vite also says nothing about
+// the code that build tools write into the files, its own included.
 
 /**
  * The SHA-256 of every file in "licenses". A person has compared the file with
@@ -18,6 +19,7 @@ export const APPROVED = {
   'apache-2.0.txt': 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30',
   'epl-1.0.txt': 'cc07bd2bd6ba843a9a2865ed891d5a3b5835a64bab6fa90945403ee53965d46f',
   'apache-1.1-xerces.txt': '255156b88d5009f16938f72d260f2a5e422f2b490fb5b8b65479aa8683e47f70',
+  'mit.txt': 'f9c4c77baa3828004ee54b8a4f2db2e88ed44a6237a493965bf551fac0fcb62d',
   'harmony-notice.txt': '8a6725437c8f16af6322496d8e22169fdb8988ad43c5b300350ef867fd7d48e4',
 };
 type Texts = Record<keyof typeof APPROVED, string>;
@@ -116,6 +118,58 @@ From the file NOTICE of Apache Harmony, the parts that can concern the code in G
 ${quoted(texts['harmony-notice.txt'])}`,
 };
 
+/** A module of the built files. The name of one that a tool has added begins with "\0". */
+interface Module {
+  id: string;
+  code: string;
+}
+
+/** Code that build tools write into the files that they create, and how to recognize it. docs/third-party-notices.md explains every line. */
+const TOOLS: { isIn: (module: Module) => boolean; notices: string[] }[] = [
+  { isIn: ({ code }) => code.includes('MODULE_NOT_FOUND'), notices: ['**browser-pack**, a part of Browserify: a loader for the modules inside of a library. Its license names no copyright holder. The package names James Halliday as the author. https://github.com/browserify/browser-pack'] },
+  { isIn: ({ code }) => /module\.exports ?= ?f\(\)/.test(code), notices: ['**umd**: a wrapper around a library. Copyright (c) 2013 Forbes Lindesay. https://github.com/ForbesLindesay/umd'] },
+  { isIn: ({ code }) => code.includes('@babel/helpers'), notices: ['**Babel**: helper functions inside of libraries. Copyright (c) 2014-present Sebastian McKenzie and other contributors. https://github.com/babel/babel'] },
+  {
+    isIn: ({ id }) => id === '\0rolldown/runtime.js',
+    notices: [
+      '**Rolldown**: the functions that connect the modules. Copyright (c) 2024-present VoidZero Inc. & Contributors. https://github.com/rolldown/rolldown',
+      '**esbuild**: the origin of these functions of Rolldown. Copyright (c) 2020 Evan Wallace. https://github.com/evanw/esbuild',
+    ],
+  },
+  {
+    isIn: ({ id }) => id === '\0vite/modulepreload-polyfill.js',
+    notices: [
+      '**Vite**: the code that loads modules in advance. Copyright (c) 2019-present, VoidZero Inc. and Vite contributors. https://github.com/vitejs/vite',
+      '**es-module-shims**: the origin of this code of Vite. Copyright (C) 2018-2021 Guy Bedford. https://github.com/guybedford/es-module-shims',
+    ],
+  },
+];
+const RUNTIME = '## Runtime code included by build tools';
+
+/** The section about the code of build tools, or an empty text if there is none. */
+function runtimeNotice(modules: Module[], texts: Texts): string {
+  const unknown = modules.find((module) => module.id.startsWith('\0') && !TOOLS.some(({ isIn }) => isIn(module)));
+  if (unknown) throw new Error(`${unknown.id.slice(1)}: a tool has added this code, and nobody has checked its license, see "Licenses of the libraries" in the README`);
+  const notices = TOOLS.filter(({ isIn }) => modules.some(isIn)).flatMap((tool) => tool.notices);
+  if (notices.length === 0) return '';
+  return `${RUNTIME}
+
+Tools that built this application, or one of its libraries, have written small parts of their own code into the files. The MIT License below applies to each of them, together with its copyright notice.
+
+${notices.map((notice) => `- ${notice}`).join('\n')}
+
+### MIT License
+
+${texts['mit.txt']}`;
+}
+
+/** Compares the section with the expected one. The result is empty if it is there once and complete. */
+export function checkRuntimeNotice(markdown: string, expected: string): string[] {
+  const sections = markdown.split(/^(?=## )/m).filter((section) => section.startsWith(`${RUNTIME}\n`));
+  if (sections.length !== (expected ? 1 : 0)) return [`"${RUNTIME}": ${sections.length} sections instead of ${expected ? 'one' : 'none'}`];
+  return sections.some((section) => section.trimEnd() !== expected) ? [`"${RUNTIME}": the notice is not the expected one`] : [];
+}
+
 /** An installed library. The text is the one of its license file, or empty. */
 export interface Package {
   name: string;
@@ -213,8 +267,11 @@ export function licenseNotices(fileName: string, textDirectory?: string): Plugin
         const paths = Object.values(bundle).flatMap((item) => (item.type === 'chunk' ? item.moduleIds : item.originalFileNames));
         const directories = paths.flatMap((path) => /^[^\0]*\/node_modules\/(?:@[^/]+\/)?[^/]+(?=\/)/.exec(resolve(root, path).replaceAll('\\', '/'))?.[0] ?? []);
         const packages = [...new Set(directories)].map(readPackage);
-        const markdown = completeNotices(file.source.toString(), packages, texts);
-        const problems = checkNotices(markdown, packages, texts);
+        const modules = Object.values(bundle).flatMap((item) => (item.type === 'chunk' ? Object.entries(item.modules) : [])).flatMap(([id, { code }]) => (code ? [{ id, code }] : []));
+        const runtime = runtimeNotice(modules, texts);
+        // Before the first library, because the last one can have headings of its own.
+        const markdown = completeNotices(file.source.toString(), packages, texts).replace(/^(?=## )|$(?![^])/m, () => runtime && `${runtime}\n\n`);
+        const problems = [...checkRuntimeNotice(markdown, runtime), ...checkNotices(markdown, packages, texts)];
         if (problems.length > 0) throw new Error(`${fileName} is not complete:\n${problems.join('\n')}`);
         const problem = packages.some(({ name }) => name === ELK.name) && workerProblem(bundle, root);
         if (problem) throw new Error(`elkjs: ${problem}; the components inside of elk-worker.min.js were listed for another file, see "Updating ELK.js" in the README`);

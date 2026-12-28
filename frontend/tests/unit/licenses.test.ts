@@ -361,6 +361,7 @@ const STORED: { name: string; heading: string; holder: string; paragraph: RegExp
   { name: 'epl-1.0.txt', heading: 'Eclipse Public License - v 1.0', holder: 'The Eclipse Foundation', paragraph: /iv\) states that source code[^]*?\n\n/, meaning: ['is available from such', 'is not available from such'] },
   { name: 'apache-1.1-xerces.txt', heading: 'The Apache Software License, Version 1.1', holder: 'The Apache Software Foundation', paragraph: /2\. Redistributions in binary form[^]*?\n\n/, meaning: ['must reproduce', 'need not reproduce'] },
   { name: 'harmony-notice.txt', heading: 'Apache Harmony', holder: 'The Apache Software Foundation', paragraph: /This product includes[^]*?\n\n/, meaning: ['are licensed', 'are not licensed'] },
+  { name: 'mit.txt', heading: 'Permission is hereby granted', holder: 'AUTHORS OR COPYRIGHT HOLDERS', paragraph: /The above copyright notice[^]*?\n\n/, meaning: ['shall be included', 'shall be excluded'] },
 ];
 
 const DAMAGES: [damage: string, change: (text: string, document: (typeof STORED)[number]) => string | Buffer | undefined, message: string][] = [

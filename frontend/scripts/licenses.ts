@@ -72,7 +72,8 @@ const ELK = {
 
 - ELK.js 0.12.2: https://github.com/kieler/elkjs/releases/tag/0.12.2
 - Eclipse Layout Kernel (ELK) 0.12.2, the Java project that contains the algorithms and from which ELK.js is generated: https://github.com/eclipse-elk/elk/releases/tag/v0.12.2`,
-  // docs/third-party-notices.md explains every line.
+  // The file whose components are listed below. docs/third-party-notices.md explains every line.
+  worker: '217396b27499391bf3a44890a9c54946ce9e1449fec5c2e195ad1df7f8aa7443',
   embedded: (texts: Texts) => `### Components embedded in the worker
 
 The file elk-worker.min-*.js was translated from Java to JavaScript. Besides ELK it contains parts of these components. LegacyScope has not changed them.
@@ -179,7 +180,7 @@ export function checkNotices(markdown: string, packages: Package[], texts: Texts
 }
 
 /** Completes and checks the file that Vite writes with build.license. A build without all notices fails. */
-export function licenseNotices(fileName: string): Plugin {
+export function licenseNotices(fileName: string, textDirectory?: string): Plugin {
   let root = '';
   return {
     name: 'license-notices',
@@ -190,7 +191,7 @@ export function licenseNotices(fileName: string): Plugin {
     generateBundle: {
       order: 'post', // after Vite
       handler(_, bundle) {
-        const texts = storedTexts(); // checks all of them, also those that this build does not need
+        const texts = storedTexts(textDirectory); // checks all of them, also those that this build does not need
         const file = bundle[fileName];
         if (file?.type !== 'asset') throw new Error(`Vite has not created ${fileName}`);
         // Vite looks only at modules. Fonts and the worker are files of libraries, too.
@@ -200,6 +201,9 @@ export function licenseNotices(fileName: string): Plugin {
         const markdown = completeNotices(file.source.toString(), packages, texts);
         const problems = checkNotices(markdown, packages, texts);
         if (problems.length > 0) throw new Error(`${fileName} is not complete:\n${problems.join('\n')}`);
+        if (packages.some(({ name }) => name === ELK.name) && !Object.values(bundle).some((item) => item.type === 'asset' && sha256(item.source) === ELK.worker)) {
+          throw new Error('elkjs: the components inside of elk-worker.min.js were listed for another file, see "Updating ELK.js" in the README');
+        }
         file.source = markdown;
       },
     },

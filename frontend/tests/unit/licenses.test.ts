@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { build, type Plugin } from 'vite';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
-import { APPROVED, checkNotices, licenseNotices, readPackage, storedTexts, type Package } from '../../scripts/licenses';
+import { APPROVED, checkNotices, checkRuntimeNotice, licenseNotices, readPackage, storedTexts, type Package } from '../../scripts/licenses';
 
 const frontend = fileURLToPath(new URL('../..', import.meta.url));
 const LICENSES = join(frontend, 'scripts/licenses');
@@ -64,6 +64,18 @@ const EMBEDDED_TEXTS: Record<string, string[]> = {
   'Apache Software License 1.1': ['The Apache Software License, Version 1.1 Copyright (c) 1999-2004 The Apache Software Foundation. All rights reserved.', 'Redistributions in binary form must reproduce the above copyright notice', 'EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.'],
   'NOTICE of Apache Harmony': ['Apache Harmony Copyright 2006, 2010 The Apache Software Foundation.', 'This product includes software developed at The Apache Software Foundation (http://www.apache.org/).', '(C) Copyright 2006 Intel Corporation'],
 };
+
+// The code of build tools in the built files, see docs/third-party-notices.md.
+const TOOLS: { name: string; source: string; copyright: string }[] = [
+  { name: 'browser-pack', source: 'https://github.com/browserify/browser-pack', copyright: 'Its license names no copyright holder. The package names James Halliday as the author.' },
+  { name: 'umd', source: 'https://github.com/ForbesLindesay/umd', copyright: 'Copyright (c) 2013 Forbes Lindesay' },
+  { name: 'Babel', source: 'https://github.com/babel/babel', copyright: 'Copyright (c) 2014-present Sebastian McKenzie and other contributors' },
+  { name: 'Rolldown', source: 'https://github.com/rolldown/rolldown', copyright: 'Copyright (c) 2024-present VoidZero Inc. & Contributors' },
+  { name: 'esbuild', source: 'https://github.com/evanw/esbuild', copyright: 'Copyright (c) 2020 Evan Wallace' },
+  { name: 'Vite', source: 'https://github.com/vitejs/vite', copyright: 'Copyright (c) 2019-present, VoidZero Inc. and Vite contributors' },
+  { name: 'es-module-shims', source: 'https://github.com/guybedford/es-module-shims', copyright: 'Copyright (C) 2018-2021 Guy Bedford' },
+];
+const RUNTIME = '## Runtime code included by build tools';
 
 // "npm run build" does the same after the check of the types. Another
 // directory, so the test neither needs nor changes dist.
@@ -151,6 +163,36 @@ describe('licenses.md of the built explorer', () => {
     expect(registered.length).toBeGreaterThan(1900);
     expect(packages.filter((name) => !EMBEDDED.some((item) => item.packages.test(`${name}.`) || item.packages.test(name)))).toEqual([]);
     for (const { name, packages: own } of EMBEDDED) expect(packages.some((item) => own.test(item) && minified.includes(`'${item}'`)), name).toBe(true);
+  });
+
+  describe('has a section for the code of build tools', () => {
+    const runtime = () => {
+      const parts = bytes.toString().split(`\n${RUNTIME}\n`);
+      expect(parts).toHaveLength(2);
+      return parts[1]!.slice(0, parts[1]!.indexOf('\n## '));
+    };
+
+    test('with every tool, its source code and its copyright notice', () => {
+      const lines = runtime().split('\n').filter((line) => line.startsWith('- '));
+      expect(lines.map((line) => /^- \*\*(.+?)\*\*/.exec(line)?.[1])).toEqual(TOOLS.map(({ name }) => name));
+      TOOLS.forEach(({ source, copyright }, index) => {
+        expect(lines[index]).toContain(source);
+        expect(lines[index]).toContain(copyright);
+      });
+      expect(runtime()).not.toMatch(/\d+\.\d+\.\d+/); // no version is certain
+    });
+
+    test('with the license once and complete', () => {
+      for (const words of WORDING.MIT!) expect(inOneLine(runtime()).split(words)).toHaveLength(2);
+      for (const name of ['vite', 'rolldown']) expect(installed(name).text).toContain(storedTexts()['mit.txt']);
+      expect(runtime()).toContain(storedTexts()['mit.txt']);
+    });
+
+    test('with the notices that the installed tools have', () => {
+      for (const [name, tool] of [['vite', 'Vite'], ['rolldown', 'Rolldown']] as const) {
+        expect(/^Copyright .*$/m.exec(installed(name).text)![0]).toBe(TOOLS.find((item) => item.name === tool)!.copyright);
+      }
+    });
   });
 
   test('belongs to the worker that the built page starts', () => {
@@ -313,7 +355,7 @@ describe('the build', () => {
 
     test.each<[scenario: string, item: () => Library, extra: () => Extra, message: RegExp]>([
       ['one changed byte', () => library(changed()), () => ({}), /elk-worker\.min-\S+\.js is not the approved worker: its SHA-256 is [0-9a-f]{64} instead of 217396b2/],
-      ['no file', () => library(), () => ({}), /elk-worker\.min\.js/],
+      ['no file', () => library(), () => ({}), /failed to resolve import .+elk-worker\.min\.js/],
       ['an empty file', () => library(''), () => ({}), /is not the approved worker: its SHA-256 is e3b0c442/],
       ['a changed worker and the original one as previous.js', () => library(changed()), () => ({ plugins: [emit({ fileName: 'previous.js' }, worker())] }), /elk-worker\.min-\S+\.js is not the approved worker/],
       ['a changed worker and the original one with a similar name', () => library(changed()), () => ({ files: { 'elk-worker.min.js': worker() }, main: `import similar from './elk-worker.min.js?url';\nconsole.log(similar);\n` }), /elk-worker\.min-\S+\.js is not the approved worker/],
@@ -336,6 +378,30 @@ describe('the build', () => {
     });
   });
 
+  test('names only the tools whose code is there', async () => {
+    const toolsOf = (file: string) => [...file.matchAll(/^- \*\*(.+?)\*\*/gm)].map((match) => match[1]);
+    const loader = 'throw Object.assign(new Error(), { code: "MODULE_NOT_FOUND" });';
+    const helper = 'export const type = (o) => { "@babel/helpers - typeof"; return typeof o; }; console.log(type(1));';
+    expect(toolsOf(await buildWith([other]))).toEqual(['Vite', 'es-module-shims']);
+    expect(toolsOf(await buildWith([{ ...other, code: loader }]))).toEqual(['browser-pack', 'Vite', 'es-module-shims']);
+    expect(toolsOf(await buildWith([{ ...other, code: 'const module = {}; const f = () => 1; module.exports = f(); console.log(module);' }]))).toEqual(['umd', 'Vite', 'es-module-shims']);
+    expect(toolsOf(await buildWith([{ ...other, code: helper }]))).toEqual(['Babel', 'Vite', 'es-module-shims']);
+    expect(toolsOf(await buildWith([other], undefined, undefined, { files: { 'common.cjs': 'exports.a = Math.random();' }, main: `import common from './common.cjs'; console.log(common);` }))).toEqual(['Rolldown', 'esbuild', 'Vite', 'es-module-shims']);
+  });
+
+  test('has the section also without any library', async () => {
+    expect(await buildWith([])).toMatch(new RegExp(`^# Licenses\n[^]*\n${RUNTIME}\n[^]*SOFTWARE\\.\\s*$`));
+  });
+
+  test('fails if a library brings a section with the same heading', async () => {
+    await expect(buildWith([{ ...other, text: `License of other\n\n${RUNTIME}\n\nNothing.` }])).rejects.toThrow(`"${RUNTIME}": 2 sections instead of one`);
+  });
+
+  test('fails for code of a tool that nobody has looked at', async () => {
+    const tool: Plugin = { name: 'tool', resolveId: (id) => (id === 'tool/runtime' ? '\0tool/runtime.js' : null), load: (id) => (id === '\0tool/runtime.js' ? 'console.log("runtime");' : null) };
+    await expect(buildWith([other], undefined, undefined, { main: `import 'tool/runtime';`, plugins: [tool] })).rejects.toThrow(/tool\/runtime\.js: a tool has added this code/);
+  });
+
   test('fails for a damaged text that these libraries do not need', async () => {
     const texts = mkdtempSync(join(tmpdir(), 'texts-'));
     directories.push(texts);
@@ -354,14 +420,40 @@ describe('the build', () => {
   });
 });
 
+describe('a damaged section of the build tools is rejected', () => {
+  const [begin, end] = ['\n' + RUNTIME, '\n## @fontsource-variable/inter - '];
+  const section = (file: string) => file.slice(file.indexOf(begin), file.indexOf(end));
+  const line = (name: string) => new RegExp(`^- \\*\\*${name}\\*\\*.*\\n`, 'm');
+  test.each<[problem: string, change: (file: string) => string]>([
+    ['no section', (file) => file.replace(section(file), () => '')],
+    ['a repeated section', (file) => file.replace(section(file), (text) => text + text)],
+    ['no license', (file) => file.replace(section(file), (text) => text.replace(storedTexts()['mit.txt'], () => ''))],
+    ['another license', (file) => file.replace(section(file), (text) => text.replace(storedTexts()['mit.txt'], () => installed('d3-color').text))],
+    ['a repeated license', (file) => file.replace(section(file), (text) => text.replace(storedTexts()['mit.txt'], (mit) => `${mit}\n${mit}`))],
+    ['an additional sentence', (file) => file.replace(end, () => `\nMore.\n${end}`)],
+    ...TOOLS.flatMap(({ name, copyright }): [string, (file: string) => string][] => [
+      [`no ${name}`, (file) => file.replace(line(name), '')],
+      [`no notice of ${name}`, (file) => file.replace(copyright, () => '')],
+      [`${name} twice`, (file) => file.replace(line(name), (text) => text + text)],
+    ]),
+  ])('%s', (_, change) => {
+    const file = bytes.toString();
+    const expected = section(file).trim();
+    expect(checkRuntimeNotice(file, expected)).toEqual([]);
+    const damaged = change(file);
+    expect(damaged).not.toBe(file);
+    expect(checkRuntimeNotice(damaged, expected)).toEqual([expect.stringContaining(`"${RUNTIME}"`)]);
+  });
+});
+
 // The texts in scripts/licenses, with a sentence whose meaning is turned around.
 const STORED: { name: string; heading: string; holder: string; paragraph: RegExp; meaning: [from: string, to: string] }[] = [
   { name: 'react.txt', heading: 'MIT License', holder: 'Meta Platforms, Inc.', paragraph: /The above copyright notice[^]*?\n\n/, meaning: ['shall be included', 'shall be excluded'] },
   { name: 'apache-2.0.txt', heading: 'Apache License', holder: '[name of copyright owner]', paragraph: / +\(a\) You must give any other recipients[^]*?\n\n/, meaning: ['You must give any other', 'You need not give any other'] },
   { name: 'epl-1.0.txt', heading: 'Eclipse Public License - v 1.0', holder: 'The Eclipse Foundation', paragraph: /iv\) states that source code[^]*?\n\n/, meaning: ['is available from such', 'is not available from such'] },
   { name: 'apache-1.1-xerces.txt', heading: 'The Apache Software License, Version 1.1', holder: 'The Apache Software Foundation', paragraph: /2\. Redistributions in binary form[^]*?\n\n/, meaning: ['must reproduce', 'need not reproduce'] },
-  { name: 'harmony-notice.txt', heading: 'Apache Harmony', holder: 'The Apache Software Foundation', paragraph: /This product includes[^]*?\n\n/, meaning: ['are licensed', 'are not licensed'] },
   { name: 'mit.txt', heading: 'Permission is hereby granted', holder: 'AUTHORS OR COPYRIGHT HOLDERS', paragraph: /The above copyright notice[^]*?\n\n/, meaning: ['shall be included', 'shall be excluded'] },
+  { name: 'harmony-notice.txt', heading: 'Apache Harmony', holder: 'The Apache Software Foundation', paragraph: /This product includes[^]*?\n\n/, meaning: ['are licensed', 'are not licensed'] },
 ];
 
 const DAMAGES: [damage: string, change: (text: string, document: (typeof STORED)[number]) => string | Buffer | undefined, message: string][] = [

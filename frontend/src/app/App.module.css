@@ -252,6 +252,17 @@
   pointer-events: none;
 }
 
+/* Usually the graph is ready before anybody could read this. */
+.waiting {
+  animation: appear 0.2s 0.3s both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
 .footer {
   display: flex;
   align-items: center;

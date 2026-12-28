@@ -59,13 +59,21 @@ export interface Drawing<D extends Diagram = Projection> {
   readonly layout: Layout;
 }
 
+/** The last layout that ended, well or not. */
+interface Finished<D> {
+  readonly subject: object;
+  readonly input: D;
+  readonly outcome: { readonly layout: Layout } | { readonly error: string };
+}
+
 /**
- * Returns the last finished drawing. After a change of the view, it is one step
- * behind for a moment. It never shows another report.
+ * Returns the last finished drawing of a subject, for example a report or one of
+ * its impact results. After a change of the view, the drawing is one step behind
+ * for a moment. It never shows another subject, and none is left if the layout of
+ * the current view fails.
  */
-export function useDrawing<D extends Diagram>(index: ReportIndex, { shown, layoutInput }: { shown: D; layoutInput: D }, arrangement?: Arrangement): { drawing: Drawing<D> | null; error: string | null } {
-  const [finished, setFinished] = useState<{ index: ReportIndex; input: D; layout: Layout } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+export function useDrawing<D extends Diagram>(subject: object, { shown, layoutInput }: { shown: D; layoutInput: D }, arrangement?: Arrangement): { drawing: Drawing<D> | null; error: string | null } {
+  const [last, setLast] = useState<Finished<D> | null>(null);
   useEffect(() => {
     let isCurrent = true;
     const start = performance.now();
@@ -73,23 +81,24 @@ export function useDrawing<D extends Diagram>(index: ReportIndex, { shown, layou
       (layout) => {
         if (isCurrent) {
           record('layout', start);
-          setError(null);
-          setFinished({ index, input: layoutInput, layout });
+          setLast({ subject, input: layoutInput, outcome: { layout } });
         }
       },
       (reason: unknown) => {
         if (isCurrent) {
-          setError(reason instanceof Error ? reason.message : String(reason));
+          setLast({ subject, input: layoutInput, outcome: { error: reason instanceof Error ? reason.message : String(reason) } });
         }
       },
     );
     return () => {
       isCurrent = false;
     };
-  }, [index, layoutInput, arrangement]);
+  }, [subject, layoutInput, arrangement]);
+  const finished = last?.subject === subject ? last : null;
   const drawing = useMemo(
-    () => (finished?.index === index ? { projection: finished.input === layoutInput ? shown : finished.input, layout: finished.layout } : null),
-    [finished, index, layoutInput, shown],
+    () => (finished && 'layout' in finished.outcome ? { projection: finished.input === layoutInput ? shown : finished.input, layout: finished.outcome.layout } : null),
+    [finished, layoutInput, shown],
   );
+  const error = finished && 'error' in finished.outcome && finished.input === layoutInput ? finished.outcome.error : null;
   return { drawing, error };
 }

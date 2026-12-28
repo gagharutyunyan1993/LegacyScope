@@ -50,7 +50,9 @@ function Result({ index, state, dispatch, panels, onPanels, onIssues, issues, ta
   const chosen = useMemo(() => result.items.find((item) => item.entityId === entityId), [result, entityId]);
   const steps = useMemo(() => (chosen ? stepsOf(index, target.id, chosen) : null), [index, target.id, chosen]);
   const graph = useImpactGraph(index, result, impact);
-  const { drawing, error } = useDrawing(index, { shown: graph, layoutInput: graph }, arrangementOf(graph));
+  const object = entityId === null ? undefined : graph.details.get(entityId);
+  // Another target is another subject, so its graph never mixes with this one.
+  const { drawing, error } = useDrawing(result, { shown: graph, layoutInput: graph }, arrangementOf(graph));
   const isEmpty = result.items.length === 0;
   const dependencies = graph.connections.reduce((sum, connection) => sum + connection.dependencies.length, 0);
 
@@ -109,7 +111,14 @@ function Result({ index, state, dispatch, panels, onPanels, onIssues, issues, ta
               {controls}
             </ImpactGraphView>
           ) : (
-            <Toolbar>{controls}</Toolbar>
+            <>
+              <Toolbar>{controls}</Toolbar>
+              {error === null && (
+                <p className={`${styles.message} ${styles.waiting}`} role="status">
+                  Arranging the graph…
+                </p>
+              )}
+            </>
           )}
           <Limits graph={graph} />
           {error && <p className={styles.message}>The graph could not be arranged: {error}</p>}
@@ -117,7 +126,7 @@ function Result({ index, state, dispatch, panels, onPanels, onIssues, issues, ta
         </section>
         {panels.right && (
           <aside className={styles.right} aria-label="Impact path">
-            <ImpactPath index={index} target={target} result={result} impact={impact} steps={steps} dispatch={dispatch} onCollapse={() => onPanels({ ...panels, right: false })} />
+            <ImpactPath index={index} target={target} result={result} chosen={chosen ? entityOf(index, chosen.entityId) : undefined} between={object?.role === 'between' ? object.entity : undefined} step={impact.step} steps={steps} dispatch={dispatch} onCollapse={() => onPanels({ ...panels, right: false })} />
           </aside>
         )}
       </main>

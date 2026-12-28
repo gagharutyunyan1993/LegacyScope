@@ -1,7 +1,7 @@
 import { Crosshair, PanelRightClose, X } from 'lucide-react';
 import { useEffect, useRef, type Dispatch } from 'react';
-import type { Action, ImpactState } from '../../app/state';
-import { entityOf, explain, LEVELS, type Step } from '../../model/impact';
+import type { Action } from '../../app/state';
+import { explain, LEVELS, type Step } from '../../model/impact';
 import type { Entity, ReportIndex } from '../../model/index';
 import type { ImpactResult, Location } from '../../model/schema';
 import { fullName } from '../../model/search';
@@ -16,7 +16,11 @@ interface Props {
   readonly index: ReportIndex;
   readonly target: Entity;
   readonly result: ImpactResult;
-  readonly impact: ImpactState;
+  /** The affected entity to explain. */
+  readonly chosen: Entity | undefined;
+  /** Or an object of the graph that a path leads through. */
+  readonly between: Entity | undefined;
+  readonly step: number | null;
   /** The steps to the chosen entity; null if nothing affected is chosen. */
   readonly steps: readonly Step[] | null;
   readonly dispatch: Dispatch<Action>;
@@ -24,8 +28,7 @@ interface Props {
 }
 
 /** Explains with the evidence of the report why an entity is affected. */
-export function ImpactPath({ index, target, result, impact, steps, dispatch, onCollapse }: Props) {
-  const chosen = impact.entityId === null ? undefined : entityOf(index, impact.entityId);
+export function ImpactPath({ index, target, result, chosen, between, step, steps, dispatch, onCollapse }: Props) {
   return (
     <>
       <h2 className={common.panelTitle}>
@@ -36,9 +39,9 @@ export function ImpactPath({ index, target, result, impact, steps, dispatch, onC
       </h2>
       <div className={inspector.content}>
         {chosen && steps ? (
-          <Path key={chosen.id} index={index} target={target} entity={chosen} steps={steps} active={impact.step} dispatch={dispatch} />
-        ) : chosen && chosen.id !== target.id ? (
-          <Between target={target} entity={chosen} />
+          <Path key={chosen.id} index={index} target={target} entity={chosen} steps={steps} active={step} dispatch={dispatch} />
+        ) : between ? (
+          <Between target={target} entity={between} />
         ) : (
           result.items.length > 0 && <Guide />
         )}

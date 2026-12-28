@@ -1,7 +1,7 @@
 // What the user looks at. The report itself never changes.
-import { DEFAULT_VIEW, objectFor, type Mode, type View } from '../graph/projection';
+import { DEFAULT_VIEW, dependenciesBetween, objectFor, type Mode, type View } from '../graph/projection';
 import type { Category, ReportIndex } from '../model/index';
-import type { DependencyType } from '../model/schema';
+import type { Dependency, DependencyType } from '../model/schema';
 
 export type Selection =
   | { readonly kind: 'entity'; readonly id: string }
@@ -54,8 +54,12 @@ export function reduce(state: ExplorerState, action: Action): ExplorerState {
     return state;
   }
   switch (action.type) {
-    case 'mode':
-      return { ...state, view: { ...view, mode: action.mode }, selection: translate(index, state, action.mode), center: objectFor(index, state.center ?? '', action.mode)?.id ?? null, companion: null };
+    case 'mode': {
+      const next = { ...view, mode: action.mode };
+      const selection = translate(index, state, next);
+      const center = objectFor(index, state.center ?? '', action.mode)?.id ?? null;
+      return { ...state, view: next, selection, ...focus(center, selection) };
+    }
     case 'category':
       return { ...state, view: { ...view, categories: toggle(view.categories, action.category) } };
     case 'dependencyType':
@@ -103,24 +107,40 @@ export function reduce(state: ExplorerState, action: Action): ExplorerState {
   }
 }
 
-/** Keeps the selection in another mode, where a connection has other ends. */
-function translate(index: ReportIndex, { selection, view }: ExplorerState, mode: Mode): Selection | null {
+/**
+ * Keeps the selection in another view, where a connection has other ends. Its
+ * dependencies can belong to several connections there. The chosen dependency
+ * decides, or else the first one, but a hidden one only if all are hidden.
+ */
+function translate(index: ReportIndex, { selection, view }: ExplorerState, next: View): Selection | null {
   if (selection?.kind !== 'connection') {
     return selection;
   }
-  const dependency = index.report.dependencies.find(({ id, source, target }) =>
-    selection.dependencyId === null
-      ? objectFor(index, source, view.mode)?.id === selection.source && objectFor(index, target, view.mode)?.id === selection.target
-      : id === selection.dependencyId,
-  );
-  const source = dependency && objectFor(index, dependency.source, mode);
-  const target = dependency && objectFor(index, dependency.target, mode);
+  const dependencies = dependenciesBetween(index, selection.source, selection.target, view.mode);
+  const chosen = dependencies.find(({ id }) => id === selection.dependencyId);
+  const dependency = chosen && isVisible(index, chosen, next) ? chosen : (dependencies.find((item) => isVisible(index, item, next)) ?? chosen ?? dependencies[0]);
+  const source = dependency && objectFor(index, dependency.source, next.mode);
+  const target = dependency && objectFor(index, dependency.target, next.mode);
   if (!source || !target) {
     return null;
   }
   return source === target && dependency.target !== target.id
     ? { kind: 'entity', id: source.id }
-    : { kind: 'connection', source: source.id, target: target.id, dependencyId: selection.dependencyId };
+    : { kind: 'connection', source: source.id, target: target.id, dependencyId: dependency === chosen ? chosen.id : null };
+}
+
+/** Whether the filters show a dependency and the objects at its ends. */
+function isVisible(index: ReportIndex, { source, target, type }: Dependency, { mode, categories, types }: View): boolean {
+  return types.has(type) && [source, target].every((id) => categories.has(objectFor(index, id, mode)?.category ?? 'external'));
+}
+
+/** Makes sure that a neighborhood contains the selected connection. */
+function focus(center: string | null, selection: Selection | null): Pick<ExplorerState, 'center' | 'companion'> {
+  if (selection?.kind !== 'connection') {
+    return { center, companion: null };
+  }
+  const { source, target } = selection;
+  return center === target ? { center, companion: source } : { center: source, companion: target };
 }
 
 function toggle<T>(set: ReadonlySet<T>, value: T): ReadonlySet<T> {

@@ -51,6 +51,21 @@ Real recursion stays visible: a dependency is only internal if its target is a *
 
 A connection is ambiguous if at least one of its dependencies has the resolution `AMBIGUOUS`. It has a dashed line and a question mark, for example `2?`. The inspector shows the resolution of each dependency.
 
+### Change of the mode
+
+The filters stay as they are. A selected connection can be divided in the other mode, or become a part of a larger one. One of its dependencies decides which connection is selected then:
+
+1. the dependency that the user chose, for example in the search, if it is visible;
+2. otherwise the first visible one in the order of the report;
+3. if the filters hide all of them, the chosen or the first one. The inspector then says that the graph does not show this connection.
+
+A dependency is visible if the filters show its type and the objects at both ends in the new mode. If it is internal there, its program is selected.
+
+| Selected in the overview | Filter | Selected in the detailed mode |
+|---|---|---|
+| `CREDITCHK` → `CUSTOMERS`, with `dep:4` to `dep:7` | None | `LOADLIMIT` → `CREDIT_LIMIT` (`dep:4`) |
+| The same | Without `READS` | `LOADLIMIT` → `ID` (`dep:7`) |
+
 ## Control numbers
 
 The unit tests compare these numbers with reports of the real program.
@@ -86,5 +101,7 @@ The layout depends on the objects and on all their connections, but not on the f
 A graph with more than 150 objects or 400 connections cannot be read. The explorer then shows the neighborhood of one object: everything within one or two steps, in both directions, up to 25 objects. The nearest objects come first, and among those the first in the order of the projection.
 
 At the beginning, the center is the object with the most connections. An object that is chosen in the explorer or in the search becomes the new center. The first picture has a zoom of at least 50 %, so names stay readable, and **Fit** shows all of it. The page says how many objects there are, how many are hidden and how many direct neighbors were left out.
+
+If a connection is selected and the mode changes, one of its ends becomes the center and the other one is always shown.
 
 This limits only the picture. The search, the explorer and the inspector always use the whole report.

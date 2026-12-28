@@ -124,6 +124,22 @@ test('filters types of dependencies before it groups them', async ({ app, page }
   expect(await app.positions()).toEqual(before);
 });
 
+test('keeps a visible dependency in the other mode', async ({ app, page }) => {
+  await page.getByRole('region', { name: 'Filters' }).getByLabel('Reads').uncheck();
+  await app.edge('CREDITCHK', 'CUSTOMERS').focus();
+  await page.keyboard.press('Enter');
+  await expect(app.inspector.getByTestId('dep:7')).toBeVisible();
+  await page.getByRole('button', { name: 'Detailed' }).click();
+  await expect(app.inspector.getByRole('heading', { level: 3 })).toHaveText(/LOADLIMIT.*ID/);
+  await expect(app.inspector.getByText('1 dependency', { exact: true })).toBeVisible();
+  await expect(app.inspector.getByTestId('dep:7')).toBeVisible();
+  await expect(app.inspector).not.toContainText('The graph does not show this connection now.');
+  await expect(app.edge('LOADLIMIT', 'ID')).toHaveClass(/selected/);
+  await page.getByRole('button', { name: 'Overview' }).click();
+  await expect(app.edge('CREDITCHK', 'CUSTOMERS')).toHaveClass(/selected/);
+  await expect(app.inspector.getByTestId('dep:7')).toBeVisible();
+});
+
 test('explains a selected connection that the filters hide', async ({ app, page }) => {
   await app.edge('CREDITCHK', 'CUSTOMERS').focus();
   await page.keyboard.press('Enter');

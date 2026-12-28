@@ -66,6 +66,7 @@ The stored reports are never edited by hand. If the analyzer or a sample changes
 | `scripts/reports.mjs` | Creates and checks reports with the real command line |
 | `public/demo/` | Report of the demo project |
 | `tests/unit/`, `tests/e2e/` | Unit and browser tests |
+| `tests/synthetic.ts` | Reports of any size for tests of long lists |
 | `tests/fixtures/` | Reports of the [reference samples](../samples/rpgle/README.md) |
 
 ## Privacy

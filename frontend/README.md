@@ -48,7 +48,7 @@ Reports of `analyze` and `impact` with the schema version `1.0` are accepted. Th
 | `npm run generate:demo` | Creates the demo report again. Needs Go |
 | `npm run generate:fixtures` | Creates the reports for the tests again. Needs Go |
 
-The stored reports are never edited by hand. If the analyzer or a sample changes, run `check:reports`, generate the reports and look at the difference. The environment variable `LEGACYSCOPE_BINARY` can name a compiled program instead of Go.
+The stored reports are never edited by hand. If the analyzer or a sample changes, run `check:reports`, generate the reports and look at the difference. Old reports are only replaced after all new ones are complete and checked, so they survive a failure. The environment variable `LEGACYSCOPE_BINARY` can name a compiled program instead of Go.
 
 ## Publishing the files
 

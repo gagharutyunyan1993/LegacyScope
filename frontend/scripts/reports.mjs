@@ -8,9 +8,10 @@
 //
 // LEGACYSCOPE_BINARY can name a compiled program. Otherwise Go must be installed.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const frontend = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -37,8 +38,7 @@ function go() {
 
 /** Calls the function with a way to run the command line. */
 function withProgram(use) {
-  const directory = mkdtempSync(join(tmpdir(), 'legacyscope-reports-'));
-  try {
+  withDirectory((directory) => {
     let program = process.env.LEGACYSCOPE_BINARY;
     if (!program) {
       program = join(directory, 'legacyscope.exe');
@@ -46,20 +46,72 @@ function withProgram(use) {
     }
     // Warnings of the analysis are expected: some samples are damaged on purpose.
     use((args) => execFileSync(program, args, { maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'ignore'] }));
+  });
+}
+
+/** Calls the function with an empty directory that exists only for this time. */
+function withDirectory(use) {
+  const directory = mkdtempSync(join(tmpdir(), 'legacyscope-reports-'));
+  try {
+    return use(directory);
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    rmSync(directory, { recursive: true, force: true, maxRetries: 10 }); // virus scanners
+  }
+}
+
+/**
+ * Replaces reports. The old ones stay as they are until all new ones are complete
+ * and checked. Create returns the content of one report.
+ */
+function renew(reports, create) {
+  for (const { file } of reports) {
+    const existing = lstatSync(join(frontend, file), { throwIfNoEntry: false });
+    if (existing && !existing.isFile()) {
+      throw new Error(`${file} is no regular file, so it is not replaced.`);
+    }
+  }
+  const contents = reports.map((report) => {
+    const content = create(report);
+    try {
+      checkReport(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(content)), report);
+    } catch (error) {
+      throw new Error(`The new report for ${report.file} is not valid: ${error.message}`);
+    }
+    return content;
+  });
+  reports.forEach(({ file }, i) => {
+    replace(join(frontend, file), contents[i]);
+    console.log(`Created ${file}`);
+  });
+}
+
+function checkReport(report, { args, files, dependencies }) {
+  if (report.schemaVersion !== '1.0' || !Array.isArray(report.files) || !Array.isArray(report.dependencies)) {
+    throw new Error('it has another format');
+  }
+  if ((report.impact !== null) !== (args?.[0] === 'impact')) {
+    throw new Error('it belongs to another command');
+  }
+  if (files !== undefined && (report.files.length !== files || report.dependencies.length !== dependencies)) {
+    throw new Error(`it has ${report.files.length} files and ${report.dependencies.length} dependencies instead of ${files} and ${dependencies}`);
+  }
+}
+
+/** Writes a file next to the old one first, so the old one is never damaged. */
+function replace(path, content) {
+  mkdirSync(dirname(path), { recursive: true });
+  const temporary = `${path}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(temporary, content, { flag: 'wx' });
+    renameSync(temporary, path);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
   }
 }
 
 function generate(reports) {
-  withProgram((run) => {
-    for (const { file, args } of reports) {
-      const path = join(frontend, file);
-      mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, run(args));
-      console.log(`Created ${file}`);
-    }
-  });
+  withProgram((run) => renew(reports, ({ args }) => run(args)));
 }
 
 function check(reports) {
@@ -82,35 +134,35 @@ function check(reports) {
 
 /** Uses the generator of the integration tests in backend/tests/integration. */
 function generateLarge() {
-  const file = join(frontend, 'tests/generated/mass-dependency.json');
-  mkdirSync(dirname(file), { recursive: true });
-  rmSync(file, { force: true });
-  execFileSync(go(), ['test', '-count=1', '-run', '^TestExportReport$', './tests/integration'], {
-    cwd: backend,
-    stdio: 'inherit',
-    env: { ...process.env, LEGACYSCOPE_EXPORT: file },
-  });
-  if (!existsSync(file)) {
-    throw new Error('The report was not created.');
-  }
-  console.log(`Created ${relative(frontend, file)}`);
+  renew([{ file: 'tests/generated/mass-dependency.json', files: 1002, dependencies: 5000 }], () =>
+    withDirectory((directory) => {
+      const file = join(directory, 'report.json');
+      execFileSync(go(), ['test', '-count=1', '-run', '^TestExportReport$', './tests/integration'], {
+        cwd: backend,
+        stdio: 'inherit',
+        env: { ...process.env, LEGACYSCOPE_EXPORT: file },
+      });
+      return readFileSync(file);
+    }),
+  );
 }
 
-const command = process.argv[2];
-switch (command) {
-  case 'demo':
-    generate(demo);
-    break;
-  case 'fixtures':
-    generate(fixtures);
-    break;
-  case 'check':
-    check([...demo, ...fixtures]);
-    break;
-  case 'large':
-    generateLarge();
-    break;
-  default:
-    console.error('Usage: node scripts/reports.mjs demo | fixtures | check | large');
-    process.exitCode = 2;
+const COMMANDS = {
+  demo: () => generate(demo),
+  fixtures: () => generate(fixtures),
+  check: () => check([...demo, ...fixtures]),
+  large: generateLarge,
+};
+
+const command = process.argv[2] ?? '';
+if (!Object.hasOwn(COMMANDS, command)) {
+  console.error(`Usage: node scripts/reports.mjs ${Object.keys(COMMANDS).join(' | ')}`);
+  process.exitCode = 2;
+} else {
+  try {
+    COMMANDS[command]();
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }

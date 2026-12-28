@@ -1,0 +1,194 @@
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: 44px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.percent {
+  width: 38px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.canvas {
+  --line: #4a5d72;
+
+  flex: 1;
+  min-height: 0;
+  background-color: var(--background);
+  background-image: radial-gradient(#17202a 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.canvas :global(.react-flow) {
+  background: transparent;
+}
+
+.canvas :global(.react-flow__attribution) {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.canvas :global(.react-flow__attribution a) {
+  color: inherit;
+}
+
+.canvas :global(.react-flow__node) {
+  border-radius: 8px;
+  transition: opacity 120ms;
+}
+
+.canvas :global(.react-flow__node:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.node {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 100%;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--card);
+}
+
+.node[data-category='program'] {
+  border-left-color: var(--program);
+}
+.node[data-category='procedure'] {
+  border-left-color: var(--procedure);
+}
+.node[data-category='table'] {
+  border-left-color: var(--table);
+}
+.node[data-category='column'] {
+  border-left-color: var(--column);
+}
+.node[data-category='copybook'] {
+  border-left-color: var(--copybook);
+}
+.node[data-category='external'] {
+  border: 1px dashed var(--external);
+  background: var(--panel);
+}
+
+.canvas :global(.react-flow__node:hover) .node {
+  border-top-color: var(--border-strong);
+  border-right-color: var(--border-strong);
+  border-bottom-color: var(--border-strong);
+  background: var(--card-hover);
+}
+
+.canvas :global(.react-flow__node.selected) .node {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.nodeText {
+  min-width: 0;
+}
+
+.nodeName {
+  overflow: hidden;
+  font: 600 14px/1.35 var(--font-code);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nodeDetail {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas .handle {
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  min-height: 0;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.connection :global(.react-flow__edge-path) {
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.ambiguous :global(.react-flow__edge-path) {
+  stroke-dasharray: 6 4;
+}
+
+.connection.bright :global(.react-flow__edge-path) {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.connection:global(.selected) :global(.react-flow__edge-path) {
+  stroke-width: 2.75;
+}
+
+.connection:focus-visible :global(.react-flow__edge-path) {
+  stroke: var(--accent);
+}
+
+.ownership :global(.react-flow__edge-path) {
+  stroke: var(--border-strong);
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+.dimmed {
+  opacity: 0.28;
+}
+
+.label {
+  position: absolute;
+  z-index: 2;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font: 600 11px/18px var(--font-ui);
+  pointer-events: all;
+}
+
+.label[data-tone='dimmed'] {
+  opacity: 0.28;
+}
+
+.label[data-tone='bright'],
+.label:hover {
+  border-color: var(--accent);
+}
+
+.label[data-ambiguous='true'] {
+  border-style: dashed;
+  border-color: var(--warning);
+  color: var(--warning);
+}

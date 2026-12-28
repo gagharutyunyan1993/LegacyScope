@@ -4,9 +4,11 @@ All notable changes of LegacyScope are described here.
 
 ## [Unreleased]
 
-The first version: a command-line tool that analyzes RPGLE sources and writes a JSON report.
+The first version: a command-line tool that analyzes RPGLE sources and writes a JSON report, and an explorer that shows this report in the browser.
 
-### Added
+The archives of a release contain the command line. The explorer is not part of them: it runs [from the source code](frontend/README.md#quick-start), or its built files are hosted as a [static web application](frontend/README.md#publishing-the-files).
+
+### Added: command line
 
 - **Fully free RPGLE.** Files that start with `**FREE`: declarations, procedures, scopes, calls and copybooks. Damaged statements are reported, and the code after them is still analyzed.
 - **Embedded SQL.** Tables and columns that `SELECT INTO`, `DECLARE CURSOR`, `INSERT`, `UPDATE` and `DELETE` read, change or refer to, also in joins.
@@ -18,6 +20,16 @@ The first version: a command-line tool that analyzes RPGLE sources and writes a 
 - **Canonical JSON reports.** The same sources always give the same bytes.
 - **Command line.** `analyze` and `impact`, with documented exit codes. Existing files are only replaced with `--overwrite`, and source files that the analysis has found never.
 - Programs for Windows, Linux and macOS, each for amd64 and arm64.
+
+### Added: explorer
+
+- **Interactive dependency explorer.** Programs, tables and copybooks as a graph, with a search, filters and a list of all objects.
+- **Overview and Detailed modes.** The overview groups procedures and columns with their programs and tables, and the detailed view shows them as objects of their own.
+- **Visual impact analysis.** The affected entities by distance, and the path from the change to each of them. The results come from the command line.
+- **Dependency evidence.** Every arrow and every step of a path shows its files and line numbers. Diagnostics that may hide dependencies are marked.
+- **Local report loading.** Reports are read in the browser. They are not uploaded and not stored.
+- **Northstar Parts demo.** A demo project with ten programs and five tables, and the impact results for all of its targets. [A walkthrough](docs/demo-walkthrough.md) shows it in three minutes.
+- **Large project exploration.** A graph with more than 150 objects or 400 connections shows the neighborhood of one object. Tested with a generated project of 1,002 files and 5,000 dependencies.
 
 ### Known limitations
 

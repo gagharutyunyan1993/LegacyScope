@@ -22,6 +22,8 @@ The first version, v0.1.0, is a command-line tool that analyzes fully free-form 
 | PostgreSQL | ❌ |
 | Authentication | ❌ |
 
+This table describes the command line and the contents of its release archives. The [explorer](../frontend/README.md), a web application that shows the reports, was added later. It is a part of this repository, but not of the archives.
+
 Also in scope:
 
 - **Include directives** (`/copy`, `/include`). The `INCLUDES` dependency type requires them, and program prototypes usually live in copybooks.

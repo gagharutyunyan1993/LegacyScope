@@ -1,12 +1,12 @@
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { build } from 'vite';
-import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
-import { checkNotices, licenseNotices, readPackage, type Package } from '../../scripts/licenses';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { APPROVED, checkNotices, licenseNotices, readPackage, storedTexts, type Package } from '../../scripts/licenses';
 
 const frontend = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -152,7 +152,7 @@ describe('licenses.md of the built explorer', () => {
   });
 
   test('is accepted by the check of the build', () => {
-    expect(checkNotices(bytes.toString(), LIBRARIES.map(([name]) => installed(name)))).toEqual([]);
+    expect(checkNotices(bytes.toString(), LIBRARIES.map(([name]) => installed(name)), storedTexts())).toEqual([]);
   });
 });
 
@@ -179,7 +179,7 @@ describe('a damaged licenses.md is rejected', () => {
     const file = bytes.toString();
     const damaged = change(file);
     expect(damaged).not.toBe(file);
-    const problems = checkNotices(damaged, LIBRARIES.map(([name]) => installed(name)));
+    const problems = checkNotices(damaged, LIBRARIES.map(([name]) => installed(name)), storedTexts());
     expect(problems.length).toBeGreaterThan(0);
     for (const problem of problems) expect(problem).toContain(`"## ${library} - `);
   });
@@ -230,24 +230,81 @@ describe('the build', () => {
     await expect(buildWith([other], false)).rejects.toThrow('Vite has not created licenses.md');
   });
 
-  test.each<[problem: string, change: (text: string) => string]>([
-    ['empty', () => ''],
-    ['without the copyright notice', (text) => text.replace(/Copyright .*\n/, '')],
-    ['incomplete', (text) => text.slice(0, -20)],
-    ['another license', () => installed('zod').text],
-  ])('fails if the stored license of React is %s', async (_, change) => {
-    vi.resetModules();
-    vi.doMock('node:fs', async (original) => ({
-      ...(await original<typeof import('node:fs')>()),
-      readFileSync: (path: string | URL) => (String(path).endsWith('/react.txt') ? change(readFileSync(path, 'utf8')) : readFileSync(path, 'utf8')),
-    }));
-    const { noticeOf } = await import('../../scripts/licenses');
-    vi.doUnmock('node:fs');
-    expect(() => noticeOf(installed('react-compiler-runtime'))).toThrow('scripts/licenses/react.txt is not the license of React');
-  });
-
   test('uses the license of the package as soon as it contains one', async () => {
     const file = await buildWith([{ name: 'react-compiler-runtime', version: '1.1.0', text: 'Its own license' }]);
     expect(file).toMatch(/\n## react-compiler-runtime - 1\.1\.0 \(MIT\)\n\nIts own license\n$/);
+  });
+});
+
+// The texts in scripts/licenses, with a sentence whose meaning is turned around.
+const STORED: { name: string; heading: string; holder: string; paragraph: RegExp; meaning: [from: string, to: string] }[] = [
+  { name: 'react.txt', heading: 'MIT License', holder: 'Meta Platforms, Inc.', paragraph: /The above copyright notice[^]*?\n\n/, meaning: ['shall be included', 'shall be excluded'] },
+  { name: 'apache-2.0.txt', heading: 'Apache License', holder: '[name of copyright owner]', paragraph: / +\(a\) You must give any other recipients[^]*?\n\n/, meaning: ['You must give any other', 'You need not give any other'] },
+  { name: 'epl-1.0.txt', heading: 'Eclipse Public License - v 1.0', holder: 'The Eclipse Foundation', paragraph: /iv\) states that source code[^]*?\n\n/, meaning: ['is available from such', 'is not available from such'] },
+  { name: 'apache-1.1-xerces.txt', heading: 'The Apache Software License, Version 1.1', holder: 'The Apache Software Foundation', paragraph: /2\. Redistributions in binary form[^]*?\n\n/, meaning: ['must reproduce', 'need not reproduce'] },
+  { name: 'harmony-notice.txt', heading: 'Apache Harmony', holder: 'The Apache Software Foundation', paragraph: /This product includes[^]*?\n\n/, meaning: ['are licensed', 'are not licensed'] },
+];
+
+const DAMAGES: [damage: string, change: (text: string, document: (typeof STORED)[number]) => string | Buffer | undefined, message: string][] = [
+  ['is missing', () => undefined, 'is missing'],
+  ['is empty', () => '', 'is empty'],
+  ['contains only whitespace', () => ' \n\n\t\n', 'contains only whitespace'],
+  ['has another heading', (text, { heading }) => text.replace(heading, () => 'Another License'), 'is not the approved text'],
+  ['has another holder', (text, { holder }) => text.replace(holder, () => 'Somebody Else'), 'is not the approved text'],
+  ['lacks a necessary paragraph', (text, { paragraph }) => text.replace(paragraph, ''), 'is not the approved text'],
+  ['has one other character in the middle', (text) => `${text.slice(0, text.length / 2)}~${text.slice(text.length / 2 + 1)}`, 'is not the approved text'],
+  ['has a condition with another meaning', (text, { meaning: [from, to] }) => text.replace(from, () => to), 'is not the approved text'],
+  ['has another middle', (text) => `${text.slice(0, 100)}XYZ${text.slice(-100)}`, 'is not the approved text'],
+  ['has no end', (text) => text.slice(0, -40), 'is not the approved text'],
+  ['has an additional sentence', (text) => `${text}\nCommercial use is not allowed.\n`, 'is not the approved text'],
+  ['is not UTF-8', (text) => Buffer.concat([Buffer.from(text.slice(0, 200)), Buffer.from([0xff]), Buffer.from(text.slice(200))]), 'is not valid UTF-8'],
+  ['is another valid license', (_, { name }) => readFileSync(join(LICENSES, name === 'epl-1.0.txt' ? 'apache-2.0.txt' : 'epl-1.0.txt')), 'is not the approved text'],
+  ['has Windows line endings', (text) => text.replaceAll('\n', '\r\n'), 'is not the approved text'],
+  ['begins with a byte order mark', (text) => `\uFEFF${text}`, 'is not the approved text'],
+];
+
+const LICENSES = join(frontend, 'scripts/licenses');
+
+describe('the stored texts', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'texts-'));
+  afterAll(() => rmSync(directory, { recursive: true, force: true }));
+  beforeEach(() => cpSync(LICENSES, directory, { recursive: true }));
+
+  test('are the approved ones', () => {
+    expect(readdirSync(LICENSES).sort()).toEqual(STORED.map(({ name }) => name).sort());
+    expect(Object.keys(APPROVED).sort()).toEqual(STORED.map(({ name }) => name).sort());
+    expect(Object.keys(storedTexts())).toEqual(Object.keys(APPROVED));
+    expect(storedTexts()['react.txt']).toBe(installed('react').text);
+  });
+
+  test('keep the indentation of the first line', () => {
+    expect(storedTexts()['apache-2.0.txt']).toMatch(/^ {33}Apache License\n/);
+  });
+
+  describe.each(STORED)('$name', (document) => {
+    test.each(DAMAGES)('%s', (_, change, message) => {
+      const path = join(directory, document.name);
+      const original = readFileSync(path, 'utf8');
+      const damaged = change(original, document);
+      rmSync(path);
+      if (damaged !== undefined) {
+        expect(damaged.toString()).not.toBe(original);
+        writeFileSync(path, damaged);
+      }
+      expect(() => storedTexts(directory)).toThrow(`scripts/licenses/${document.name} ${message}`);
+      // Nothing repairs the file.
+      if (damaged === undefined) expect(existsSync(path)).toBe(false);
+      else expect(readFileSync(path)).toEqual(Buffer.from(damaged));
+    });
+
+    test('has another checksum', () => {
+      const approved = { ...APPROVED, [document.name]: '0'.repeat(64) };
+      expect(() => storedTexts(directory, approved)).toThrow(`scripts/licenses/${document.name} is not the approved text`);
+    });
+  });
+
+  test('need a checksum', () => {
+    writeFileSync(join(directory, 'new.txt'), 'A new license');
+    expect(() => storedTexts(directory)).toThrow('scripts/licenses/new.txt has no approved checksum');
   });
 });

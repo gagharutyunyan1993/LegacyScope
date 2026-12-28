@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 
 // Vite collects the licenses of all libraries in the built files. Two of them
@@ -7,8 +9,50 @@ import type { Plugin } from 'vite';
 // place of the source code, and the notices of libraries inside of a library.
 // All of this was checked for exactly one version.
 
-/** A text of the directory "licenses". */
-const storedText = (name: string) => readFileSync(new URL(`licenses/${name}`, import.meta.url), 'utf8').replace(/^\n+/, '').trimEnd();
+/**
+ * The SHA-256 of every file in "licenses". A person has compared the file with
+ * its source. Change a checksum only together with the text, after another comparison.
+ */
+export const APPROVED = {
+  'react.txt': 'da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93',
+  'apache-2.0.txt': 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30',
+  'epl-1.0.txt': 'cc07bd2bd6ba843a9a2865ed891d5a3b5835a64bab6fa90945403ee53965d46f',
+  'apache-1.1-xerces.txt': '255156b88d5009f16938f72d260f2a5e422f2b490fb5b8b65479aa8683e47f70',
+  'harmony-notice.txt': '8a6725437c8f16af6322496d8e22169fdb8988ad43c5b300350ef867fd7d48e4',
+};
+type Texts = Record<keyof typeof APPROVED, string>;
+
+const sha256 = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
+
+function storedText(directory: string, name: string, approved: string): string {
+  const fail = (problem: string) => new Error(`scripts/licenses/${name} ${problem}. Restore the file, or follow "Licenses of the libraries" in the README`);
+  let bytes: Buffer;
+  try {
+    bytes = readFileSync(join(directory, name));
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    throw fail(code === 'ENOENT' ? 'is missing' : `cannot be read (${code})`);
+  }
+  if (bytes.length === 0) throw fail('is empty');
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw fail('is not valid UTF-8');
+  }
+  if (text.trim() === '') throw fail('contains only whitespace');
+  const found = sha256(bytes);
+  if (found !== approved) throw fail(`is not the approved text: its SHA-256 is ${found} instead of ${approved}`);
+  return text.replace(/^\n+/, '').trimEnd(); // keeps the indentation of the first line
+}
+
+/** Reads all stored texts, or throws an error if one of them is not exactly the approved one. */
+export function storedTexts(directory = fileURLToPath(new URL('licenses', import.meta.url)), approved: Record<string, string> = APPROVED): Texts {
+  const texts = Object.fromEntries(Object.entries(approved).map(([name, checksum]) => [name, storedText(directory, name, checksum)]));
+  const unknown = readdirSync(directory).find((name) => !Object.hasOwn(approved, name));
+  if (unknown !== undefined) throw new Error(`scripts/licenses/${unknown} has no approved checksum in scripts/licenses.ts`);
+  return texts as Texts;
+}
 
 /** Its package contains no license file. The text is the one of its repository. */
 const COMPILER_RUNTIME = {
@@ -16,10 +60,9 @@ const COMPILER_RUNTIME = {
   version: '1.0.0',
   origin: `The package contains no license file. This is the license of React, the repository that it comes from:
 https://github.com/facebook/react/blob/v19.3.1/LICENSE`,
-  text: storedText('react.txt'),
 };
 
-const quoted = (name: string) => `\`\`\`text\n${storedText(name)}\n\`\`\``;
+const quoted = (text: string) => `\`\`\`text\n${text}\n\`\`\``;
 
 /** Section 3.1 of the EPL-2.0 requires the statement about the source code. The two projects can have different versions. */
 const ELK = {
@@ -30,7 +73,7 @@ const ELK = {
 - ELK.js 0.12.2: https://github.com/kieler/elkjs/releases/tag/0.12.2
 - Eclipse Layout Kernel (ELK) 0.12.2, the Java project that contains the algorithms and from which ELK.js is generated: https://github.com/eclipse-elk/elk/releases/tag/v0.12.2`,
   // docs/third-party-notices.md explains every line.
-  embedded: `### Components embedded in the worker
+  embedded: (texts: Texts) => `### Components embedded in the worker
 
 The file elk-worker.min-*.js was translated from Java to JavaScript. Besides ELK it contains parts of these components. LegacyScope has not changed them.
 
@@ -43,15 +86,15 @@ The file elk-worker.min-*.js was translated from Java to JavaScript. Besides ELK
 
 #### For GWT, Guava, and the code of Apache Harmony and Android
 
-${quoted('apache-2.0.txt')}
+${quoted(texts['apache-2.0.txt'])}
 
 #### For EMF for GWT
 
-${quoted('epl-1.0.txt')}
+${quoted(texts['epl-1.0.txt'])}
 
 #### For the code of Apache Xerces in EMF for GWT
 
-${quoted('apache-1.1-xerces.txt')}
+${quoted(texts['apache-1.1-xerces.txt'])}
 
 This is the text in RegEx. The one in DataValue differs only in the years of the last paragraph: "originally based on software copyright (c) 1999, International Business Machines, Inc."
 
@@ -69,7 +112,7 @@ From the source code of the components:
 
 From the file NOTICE of Apache Harmony, the parts that can concern the code in GWT:
 
-${quoted('harmony-notice.txt')}`,
+${quoted(texts['harmony-notice.txt'])}`,
 };
 
 /** An installed library. The text is the one of its license file, or empty. */
@@ -90,28 +133,27 @@ export function readPackage(directory: string): Package {
 const headingOf = ({ name, version, license }: Package) => `## ${name} - ${version}${license && ` (${license})`}`;
 
 /** The complete notice of a library, or an error if a person has to look at it first. */
-export function noticeOf(item: Package): string {
+export function noticeOf(item: Package, texts: Texts): string {
   const { name, version, text } = item;
   const requireVersion = (checked: string) => {
     if (version !== checked) throw new Error(`${name} ${version}: its notice was checked for version ${checked} only, see "Licenses of the libraries" in the README`);
   };
   if (text === '' && name === COMPILER_RUNTIME.name) {
     requireVersion(COMPILER_RUNTIME.version);
-    if (!/^MIT License\n\nCopyright \(c\) Meta Platforms, Inc\. and affiliates\.\n\nPermission [^]* OTHER DEALINGS IN THE\nSOFTWARE\.$/.test(COMPILER_RUNTIME.text)) throw new Error('scripts/licenses/react.txt is not the license of React');
-    return `${COMPILER_RUNTIME.origin}\n\n${COMPILER_RUNTIME.text}`;
+    return `${COMPILER_RUNTIME.origin}\n\n${texts['react.txt']}`;
   }
   if (text === '') throw new Error(`${name} ${version}: the package contains no license file, see "Licenses of the libraries" in the README`);
   if (name === ELK.name) {
     requireVersion(ELK.version);
-    return `${ELK.source}\n\n${text}\n\n${ELK.embedded}`;
+    return `${ELK.source}\n\n${text}\n\n${ELK.embedded(texts)}`;
   }
   return text;
 }
 
 /** Adds to the file of Vite what it cannot know. Everything else stays as it is. */
-export function completeNotices(markdown: string, packages: Package[]): string {
+export function completeNotices(markdown: string, packages: Package[], texts: Texts): string {
   for (const item of packages) {
-    const notice = noticeOf(item);
+    const notice = noticeOf(item, texts);
     const written = `${headingOf(item)}\n${item.text && `\n${item.text}\n`}`;
     if (notice !== item.text) markdown = markdown.replace(written, () => `${headingOf(item)}\n\n${notice}\n`);
   }
@@ -119,7 +161,7 @@ export function completeNotices(markdown: string, packages: Package[]): string {
 }
 
 /** Compares the file with the libraries of the built files. The result is empty if every notice is there once and complete. */
-export function checkNotices(markdown: string, packages: Package[]): string[] {
+export function checkNotices(markdown: string, packages: Package[], texts: Texts): string[] {
   const problems: string[] = [];
   // Licenses have headings of their own, but only those of libraries end with a version.
   const sections = markdown.split(/^(?=## (?:@[\w.-]+\/)?[\w.-]+ - \d+\.\d+\.\d+\S*(?: \(.*\))?$)/m).slice(1);
@@ -127,7 +169,7 @@ export function checkNotices(markdown: string, packages: Package[]): string[] {
     const heading = headingOf(item);
     const found = sections.filter((section) => section.startsWith(`${heading}\n`));
     if (found.length !== 1) problems.push(`"${heading}": ${found.length} sections instead of one`);
-    if (found.some((section) => section.trimEnd() !== `${heading}\n\n${noticeOf(item)}`)) problems.push(`"${heading}": the notice is not the expected one`);
+    if (found.some((section) => section.trimEnd() !== `${heading}\n\n${noticeOf(item, texts)}`)) problems.push(`"${heading}": the notice is not the expected one`);
   }
   for (const section of sections) {
     const heading = section.slice(0, section.indexOf('\n'));
@@ -148,14 +190,15 @@ export function licenseNotices(fileName: string): Plugin {
     generateBundle: {
       order: 'post', // after Vite
       handler(_, bundle) {
+        const texts = storedTexts(); // checks all of them, also those that this build does not need
         const file = bundle[fileName];
         if (file?.type !== 'asset') throw new Error(`Vite has not created ${fileName}`);
         // Vite looks only at modules. Fonts and the worker are files of libraries, too.
         const paths = Object.values(bundle).flatMap((item) => (item.type === 'chunk' ? item.moduleIds : item.originalFileNames));
         const directories = paths.flatMap((path) => /^[^\0]*\/node_modules\/(?:@[^/]+\/)?[^/]+(?=\/)/.exec(resolve(root, path).replaceAll('\\', '/'))?.[0] ?? []);
         const packages = [...new Set(directories)].map(readPackage);
-        const markdown = completeNotices(file.source.toString(), packages);
-        const problems = checkNotices(markdown, packages);
+        const markdown = completeNotices(file.source.toString(), packages, texts);
+        const problems = checkNotices(markdown, packages, texts);
         if (problems.length > 0) throw new Error(`${fileName} is not complete:\n${problems.join('\n')}`);
         file.source = markdown;
       },

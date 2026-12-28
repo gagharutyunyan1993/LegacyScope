@@ -122,6 +122,15 @@ interface WorkspaceProps {
 function Workspace({ index, state, dispatch, showsIssues, setShowsIssues }: WorkspaceProps) {
   const [showsLeft, setShowsLeft] = useState(true);
   const [showsRight, setShowsRight] = useState(true);
+  const { reveal, selection } = state;
+  const showsEvidence = selection?.kind === 'connection';
+  // Whoever looks for a dependency wants to see its evidence.
+  useEffect(() => {
+    if (reveal && showsEvidence) {
+      setShowsRight(true);
+    }
+    // Not if the selection changes in another way.
+  }, [reveal]);
   const graph = useGraph(index, state);
   const { drawing, error } = useDrawing(index, graph);
   const { report } = index;

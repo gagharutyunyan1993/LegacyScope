@@ -199,6 +199,7 @@
 }
 
 .evidence {
+  scroll-margin: 6px;
   margin: 6px 0;
   padding: 9px 11px;
   border: 1px solid var(--border);

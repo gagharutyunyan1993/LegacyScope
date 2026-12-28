@@ -29,7 +29,7 @@ Reports of `analyze` and `impact` with the schema version `1.0` are accepted. Th
 - **Overview** shows programs and tables. Procedures belong to their programs and columns to their tables. An arrow leads from the code to what it uses, and its number says how many dependencies it stands for.
 - **Detailed** shows procedures and columns as objects of their own.
 - **Explorer** lists all objects. The search finds names and identifiers, for example `creditchk`, `CUSTOMERS.ID` or `dep:4`, and switches the view if the object is hidden.
-- **Inspector** shows the relations of the selected object, or every dependency behind the selected arrow with its file and lines. Reports contain no source text, so the explorer cannot show code.
+- **Inspector** shows the relations of the selected object, or every dependency behind the selected arrow with its file and lines. A dependency that is chosen in the search is marked there, and long lists begin near it. Reports contain no source text, so the explorer cannot show code.
 - **Issues** lists the diagnostics. The page warns if one of them can hide dependencies.
 
 `Escape` resets the selection. Objects can be moved, and **Reset** puts them back. [Graph projection](../docs/graph-projection.md) defines all rules.

@@ -170,7 +170,11 @@ function ConnectionDetails({ selection, view, graph, index, dispatch }: Context 
       </div>
       {!isShown && <p className={styles.note}>The graph does not show this connection now.</p>}
       {all.length > chosen.length && <p className={styles.note}>The filters hide {count(all.length - chosen.length, 'more dependency')} of this connection.</p>}
-      <LongList items={chosen} render={(dependency) => <Evidence key={dependency.id} dependency={dependency} isActive={dependency.id === selection.dependencyId} index={index} />} />
+      <LongList
+        items={chosen}
+        active={chosen.findIndex((dependency) => dependency.id === selection.dependencyId)}
+        render={(dependency) => <Evidence key={dependency.id} dependency={dependency} chosenBy={dependency.id === selection.dependencyId ? selection : null} index={index} />}
+      />
     </>
   );
 }
@@ -196,25 +200,28 @@ function RelationRow({ relation: { entity, dependencies }, owner, index, dispatc
             {dependencies.length}
           </span>
         </summary>
-        <LongList items={dependencies} render={(dependency) => <Evidence key={dependency.id} dependency={dependency} isActive={false} index={index} />} />
+        <LongList items={dependencies} render={(dependency) => <Evidence key={dependency.id} dependency={dependency} chosenBy={null} index={index} />} />
       </details>
     </li>
   );
 }
 
-/** One dependency of the report with the place that proves it. */
-function Evidence({ dependency, isActive, index }: { dependency: Dependency; isActive: boolean; index: ReportIndex }) {
+/**
+ * One dependency of the report with the place that proves it. It comes into sight
+ * whenever a selection chooses it, also if this is the same dependency again.
+ */
+function Evidence({ dependency, chosenBy, index }: { dependency: Dependency; chosenBy: Selection | null; index: ReportIndex }) {
   const { id, source, target, type, resolution, allColumns, evidence } = dependency;
   const from = index.byId.get(source);
   const to = index.byId.get(target);
   const item = useRef<HTMLLIElement>(null);
   useEffect(() => {
-    if (isActive) {
+    if (chosenBy) {
       item.current?.scrollIntoView({ block: 'nearest' });
     }
-  }, [isActive]);
+  }, [chosenBy]);
   return (
-    <li ref={item} className={styles.evidence} data-active={isActive} data-testid={id}>
+    <li ref={item} className={styles.evidence} data-active={chosenBy !== null} data-testid={id}>
       <div className={styles.evidenceHead}>
         <strong>{TYPE_NAMES[type]}</strong>
         <code>{to ? fullName(to) : target}</code>

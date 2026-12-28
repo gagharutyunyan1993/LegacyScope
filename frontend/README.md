@@ -22,7 +22,7 @@ To see your own project, create a report and open it with **Open report**, or dr
 legacyscope analyze ./project --name ERP --output analysis.json
 ```
 
-Reports of `analyze` and `impact` with the schema version `1.0` are accepted. The explorer does not show the impact analysis itself yet. If a file cannot be read, the page says why, and the current project stays open.
+Reports of `analyze` and `impact` with the schema version `1.0` are accepted. The explorer does not show the impact analysis itself yet. A report must follow the [data model](../docs/data-model.md) and must not [contradict itself](../docs/dependency-graph.md#errors). If a file cannot be read, the page says why, and the current project stays open.
 
 ## What you see
 

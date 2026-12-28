@@ -46,8 +46,9 @@ export function findContradictions(report: Report): string[] {
   const problems: string[] = [];
   const kinds = new Map<string, Kind>();
   const files = new Map(report.files.map((file) => [file.id, file]));
-  const paths = new Set(report.files.map((file) => file.path));
+  const paths = new Set<string>();
   const copybooks = new Set(report.files.filter((file) => file.role === 'COPYBOOK').map((file) => file.id));
+  const variables = new Map(report.variables.map((variable) => [variable.id, variable]));
   const procedures = new Map(report.procedures.map((procedure) => [procedure.id, procedure]));
   const programs = new Map(report.programs.map((program) => [program.id, program]));
 
@@ -65,6 +66,17 @@ export function findContradictions(report: Report): string[] {
   addAll('variable', report.variables);
   addAll('table', report.tables);
   addAll('column', report.columns);
+
+  for (const { path } of report.files) {
+    if (paths.has(path)) {
+      problems.push(`The path ${path} is used by two files.`);
+    }
+    paths.add(path);
+  }
+
+  const isAnalyzed = (fileId: string) => ['PARSED', 'PARTIAL'].includes(files.get(fileId)?.status ?? '');
+  /** Only analyzed code can use something, or contain procedures and variables. */
+  const containsCode = (id: string) => programs.get(id)?.external === false || procedures.get(id)?.external === false || (copybooks.has(id) && isAnalyzed(id));
 
   /** A place must be in a file of the report, and in the expected one. */
   const checkPlace = (owner: string, place: Location, expected?: string) => {
@@ -89,24 +101,44 @@ export function findContradictions(report: Report): string[] {
       problems.push(`${program.id} must have either a file or the mark of an external program.`);
     } else if (program.fileId !== null && !files.has(program.fileId)) {
       problems.push(`${program.id} refers to the unknown file ${program.fileId}.`);
+    } else if (program.fileId !== null && (files.get(program.fileId)?.role !== 'PROGRAM_SOURCE' || !isAnalyzed(program.fileId))) {
+      problems.push(`${program.id} is defined in ${program.fileId}, which is no analyzed source of a program.`);
     }
   }
   for (const procedure of report.procedures) {
     const { ownerId, location } = procedure;
     if (procedure.external !== (ownerId === null) || procedure.external !== (location === null)) {
       problems.push(`${procedure.id} must have either an owner and a location or the mark of an external procedure.`);
-    } else if (ownerId !== null && kinds.get(ownerId) !== 'program' && !copybooks.has(ownerId)) {
-      problems.push(`${procedure.id} has the owner ${ownerId}, which is no program or copybook of the report.`);
+    } else if (ownerId !== null && (kinds.get(ownerId) === 'procedure' || !containsCode(ownerId))) {
+      problems.push(`${procedure.id} has the owner ${ownerId}, which is no program or copybook with analyzed code.`);
     } else if (location !== null) {
       checkPlace(procedure.id, location, pathOf(procedure.id));
     }
   }
-  for (const variable of report.variables) {
-    const owner = kinds.get(variable.ownerId);
-    if (owner === undefined || owner === 'table' || owner === 'column' || variable.ownerId === variable.id) {
-      problems.push(`${variable.id} has the owner ${variable.ownerId}, which cannot own variables.`);
+  // A subfield belongs to a variable, so the code around it can be several steps
+  // away. The result of each variable is kept: every step is made only once.
+  const scopes = new Map<string, string | null>();
+  /** The program, procedure or copybook around a variable; null in a cycle. */
+  const scopeOf = (id: string): string | null => {
+    const inner: string[] = [];
+    let current = id;
+    for (let variable = variables.get(id); variable && !scopes.has(current); variable = variables.get(current)) {
+      scopes.set(current, null); // until the end is known
+      inner.push(current);
+      current = variable.ownerId;
     }
-    checkPlace(variable.id, variable.location);
+    const scope = variables.has(current) ? (scopes.get(current) ?? null) : current;
+    inner.forEach((variable) => scopes.set(variable, scope));
+    return scope;
+  };
+  for (const { id, ownerId, location } of report.variables) {
+    const scope = scopeOf(id);
+    if (ownerId === id || (!variables.has(ownerId) && !containsCode(ownerId))) {
+      problems.push(`${id} has the owner ${ownerId}, which cannot own variables.`);
+    } else if (scope === null) {
+      problems.push(`${id} belongs to a variable that contains itself.`);
+    }
+    checkPlace(id, location, scope === null ? undefined : pathOf(scope));
   }
   for (const column of report.columns) {
     if (kinds.get(column.tableId) !== 'table') {
@@ -124,7 +156,7 @@ export function findContradictions(report: Report): string[] {
     const sourceKind = kinds.get(source);
     if (sourceKind === undefined) {
       problems.push(`The source ${source} of ${id} is not in the report.`);
-    } else if (!(CALLABLE.includes(sourceKind) || copybooks.has(source)) || programs.get(source)?.external || procedures.get(source)?.external) {
+    } else if (!containsCode(source)) {
       problems.push(`${source} cannot be the source of ${id}: it contains no analyzed code.`);
     } else {
       checkPlace(id, dependency.evidence, pathOf(source));
@@ -154,7 +186,7 @@ export function findContradictions(report: Report): string[] {
   }
 
   if (report.impact) {
-    problems.push(...checkImpact(report, report.impact));
+    return problems.concat(checkImpact(report, report.impact));
   }
   return problems;
 
@@ -182,12 +214,20 @@ export function findContradictions(report: Report): string[] {
         found.push(`${entityId} is affected twice.`);
       }
       listed.add(entityId);
+      if (entityId === target || ownerOf(entityId) === target) {
+        found.push(`${entityId} is a part of the target ${target}, so it cannot be affected.`);
+        continue;
+      }
       if (!CALLABLE.includes(kinds.get(entityId) ?? 'table') && !copybooks.has(entityId)) {
         found.push(`The affected entity ${entityId} is no program, procedure or copybook of the report.`);
         continue;
       }
       if (distance !== path.length) {
         found.push(`${entityId} has the distance ${distance}, but its path has ${path.length} dependencies.`);
+      }
+      if (entityId === ownerOfTarget && path.length > 0) {
+        found.push(`${entityId} owns the target ${target}, so its distance must be 0.`);
+        continue;
       }
       // Each step must lead to the entity before it or to its owner.
       let current: string | undefined;
@@ -213,6 +253,9 @@ export function findContradictions(report: Report): string[] {
       if (path.length === 0 && entityId !== ownerOfTarget) {
         found.push(`The path to ${entityId} is empty.`);
       }
+    }
+    if (ownerOfTarget != null && !listed.has(ownerOfTarget)) {
+      found.push(`${ownerOfTarget} is not affected, although it owns the target ${target}.`);
     }
     return found;
   }

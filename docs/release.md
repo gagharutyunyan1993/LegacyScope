@@ -139,6 +139,7 @@ npm run test:performance
 ```
 
 - Run the default suite of the command line on Windows and on Linux, and there also with the [race detector](testing.md#race-detector).
+- `npm run build` and `npm test` also check the [licenses of the libraries](../frontend/README.md#licenses-of-the-libraries) in the built explorer. After an update of a library, a person has to look at its license first.
 - The [correctness audit](correctness-audit.md) must show no differences except the known ones.
 
 ## Building

@@ -70,7 +70,26 @@ The stored reports are never edited by hand. If the analyzer, its [version](../d
 
 ## Publishing the files
 
-`dist/` contains everything, including the fonts and the licenses of the libraries (`licenses.md`). Before you publish it for others, add [two notices that are still missing](../docs/release-readiness.md#issue-094-incomplete-license-notices-in-the-built-explorer). Any static web server can serve it from any path. Opening `index.html` directly does not work, because browsers do not load modules from `file://`.
+`npm run build` creates everything in `dist/`, including the fonts and the [licenses of the libraries](#licenses-of-the-libraries). Publish the directory as a whole, so that `licenses.md` stays with the application. Any static web server can serve it from any path. Opening `index.html` directly does not work, because browsers do not load modules from `file://`.
+
+## Licenses of the libraries
+
+Vite writes the license of every library in the built files to `dist/licenses.md`. `scripts/licenses.ts` adds two things that Vite cannot know:
+
+- **`react-compiler-runtime`** contains no license file. Its notice comes from `scripts/licenses/react.txt`, a copy of the [license of React](https://github.com/facebook/react/blob/v19.3.1/LICENSE), whose repository contains this package.
+- **ELK.js** is distributed under the EPL-2.0, which requires a statement where its source code is. The notice names ELK.js and the Java project ELK, from which it is generated.
+
+The page never loads these addresses; they are only text in `licenses.md`. The build needs no network for them.
+
+`npm run build` fails and leaves no `licenses.md` if a library has no license, if one of the two libraries has a version that nobody has checked, or if a notice is missing, repeated or changed. `npm test` builds the explorer in a temporary directory and compares the file with the installed packages and with a list of all 22 libraries.
+
+After an update or a new library:
+
+1. Run `npm test`. It names every library, version or license that is not in the list of `tests/unit/licenses.test.ts`.
+2. Look at the license in the new package: is it still the same one, and may the library be distributed with the explorer? Then correct the list.
+3. For another version of `react-compiler-runtime`: if the package now contains a license file, the build uses it, and the entry and the copy in `scripts/` can be deleted. Otherwise compare the copy with the license in the repository of React, and change the version in `scripts/licenses.ts`.
+4. For another version of ELK.js: its [release](https://github.com/kieler/elkjs/releases) says which version of ELK it contains. The two numbers can be different. Open both addresses, and change the versions and addresses in `scripts/licenses.ts` and in the test.
+5. Read the difference of `dist/licenses.md` before and after the update.
 
 ## Structure
 
@@ -82,6 +101,7 @@ The stored reports are never edited by hand. If the analyzer, its [version](../d
 | `src/features/report/` | Opening and dropping files |
 | `src/components/` | Graph, explorer, inspector, impact and issues |
 | `scripts/reports.mjs` | Creates and checks reports with the real command line |
+| `scripts/licenses.ts` | Completes and checks the licenses of the built files |
 | `public/demo/` | Report of the demo project and its impact results |
 | `tests/unit/`, `tests/e2e/`, `tests/performance/` | Unit tests, browser tests and measurements |
 | `tests/versions/` | Stored reports after a change of the version |

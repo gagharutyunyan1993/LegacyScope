@@ -2,7 +2,7 @@
 
 This document answers one question: can LegacyScope be published as version 0.1.0? It records what was checked on 28 December 2026, what was not checked, and what has to happen first. The [verdict](#verdict) is at the end.
 
-All checks used the commit `a8d7fdb` with the version `0.1.0-dev`, in fresh clones. Afterwards only the release tool, its tests and documents were changed; [Changes after the audit](#changes-after-the-audit) lists what was checked again.
+All checks used the commit `a8d7fdb` with the version `0.1.0-dev`, in fresh clones. Afterwards only the release tool, the licenses in the built explorer, tests and documents were changed; [Changes after the audit](#changes-after-the-audit) lists what was checked again.
 
 | | Windows | Linux |
 |---|---|---|
@@ -146,7 +146,9 @@ A separate copy was changed to `0.1.0` with the [release procedure](release.md#p
 
 ### Changes after the audit
 
-ISSUE-095 and ISSUE-096 were corrected on the same day. This changed the release tool and its tests, but not the analyzer, the explorer, the samples or the version. The tables above still show the state of `a8d7fdb`. The commit `354a589` was checked again, as far as the change concerns it:
+ISSUE-094, ISSUE-095 and ISSUE-096 were corrected on the same day. The analyzer, the source code of the explorer, the samples, the libraries and the version are the same. The tables above still show the state of `a8d7fdb`.
+
+**Release archives.** The commit `354a589` was checked again, as far as the change concerns it:
 
 | Check | Result |
 |---|---|
@@ -160,7 +162,20 @@ ISSUE-095 and ISSUE-096 were corrected on the same day. This changed the release
 | Real archives with the 16 kinds of damage of ISSUE-096, ZIP and TAR.GZ, matching checksums | All 32 rejected |
 | Build without the license of Go, and with an empty one | Stopped, the previous release unchanged |
 
-The race detector, the performance checks, the large projects and the checks of the explorer were not repeated.
+**Licenses of the explorer.** The commit `60e73fc` was checked again:
+
+| Check | Result |
+|---|---|
+| `npm ci`, `npm run typecheck`, `npm run build`, Windows and Linux | Passed |
+| `npm test`, Windows | 516 passed, 1 skipped |
+| `npm test`, Linux | 502 passed, 15 skipped |
+| `npm run test:browser` | 145 passed |
+| `npm run check:reports` | 27 files are up to date |
+| Built files, two clones in different directories on Windows, and Linux | The same bytes in all 23 files |
+| Built files before and after the correction | Only `licenses.md` is different |
+| 12 kinds of missing or wrong notices | All found by the build or the tests |
+
+The race detector, the performance checks and the large projects were not repeated.
 
 ## Libraries and licenses
 
@@ -175,14 +190,14 @@ This section lists facts about the licenses and is no legal advice.
 | **`@fontsource-variable/inter`** | 6.0.1 | Font of the interface | OFL-1.1 | Yes | Yes |
 | **`@fontsource-variable/jetbrains-mono`** | 6.0.1 | Font for names and code | OFL-1.1 | Yes | Yes |
 | **`@xyflow/react`** | 13.1.0 | React Flow: the interactive graph | MIT | Yes | Yes |
-| **`elkjs`** | 0.12.2 | Layout of the graph | EPL-2.0 or GPL-3.0-or-later | Yes, in a file of its own | Yes |
+| **`elkjs`** | 0.12.2 | Layout of the graph | EPL-2.0 or GPL-3.0-or-later. The explorer uses EPL-2.0 | Yes, in a file of its own | Yes, with the place of the source code |
 | **`lucide-react`** | 1.96.0 | Icons | ISC | Yes | Yes |
 | **`react`** | 19.3.1 | Interface | MIT | Yes | Yes |
 | **`react-dom`** | 19.3.1 | Interface | MIT | Yes | Yes |
 | **`zod`** | 4.6.7 | Format of reports | MIT | Yes | Yes |
 | `@xyflow/system` | 1.0.2 | Used by React Flow | MIT | Yes | Yes |
 | `classcat` | 5.0.5 | Used by React Flow | MIT | Yes | Yes |
-| `react-compiler-runtime` | 1.0.0 | Used by React Flow | MIT | Yes | **Only the name** |
+| `react-compiler-runtime` | 1.0.0 | Used by React Flow | MIT | Yes | Yes, from a copy in this repository |
 | `zustand` | 5.1.1 | Used by React Flow | MIT | Yes | Yes |
 | `d3-color` | 3.1.1 | Moving and zooming, used by React Flow | ISC | Yes | Yes |
 | `d3-dispatch` | 3.0.2 | The same | ISC | Yes | Yes |
@@ -199,7 +214,8 @@ This section lists facts about the licenses and is no legal advice.
 The direct libraries are bold. Versions and licenses are those of the installed packages.
 
 - **Fonts.** The OFL allows them as a part of an application if its text stays with them. Neither font reserves its name.
-- **ELK.js and `react-compiler-runtime`:** see [ISSUE-094](#issue-094-incomplete-license-notices-in-the-built-explorer).
+- **ELK.js and `react-compiler-runtime`:** the build [completes and checks](../frontend/README.md#licenses-of-the-libraries) their notices.
+- **Code inside of ELK.js:** see [ISSUE-097](#issue-097-code-of-others-inside-of-elkjs).
 
 ## New defects
 
@@ -209,12 +225,12 @@ Priority: low. The bottom line of the explorer contains the version of the repor
 
 ### ISSUE-094: Incomplete license notices in the built explorer
 
-Priority: medium. `licenses.md` in the built explorer has two gaps:
+**Corrected.** Priority: medium. `licenses.md` in the built explorer had two gaps:
 
-- `react-compiler-runtime` has only a heading, because its package contains no license file. The MIT license requires the copyright notice and the text.
-- ELK.js has its text, but no statement where its source code is. Section 3.1 of the EPL-2.0 requires one from everybody who distributes the program in another form.
+- `react-compiler-runtime` had only a heading, because its package contains no license file. The MIT license requires the copyright notice and the text.
+- ELK.js had its text, but no statement where its source code is. Section 3.1 of the EPL-2.0 requires one from everybody who distributes the program in another form.
 
-To see it: `npm run build`, then look for both names in `dist/licenses.md`. This concerns only those who publish the built files. The archives of a release do not contain them.
+Now `npm run build` adds both and fails if a notice is not complete; see [Explorer](../frontend/README.md#licenses-of-the-libraries).
 
 ### ISSUE-095: The archives contain no license of Go
 
@@ -233,6 +249,18 @@ Now every archive contains the text as `LICENSE-Go`. It comes from the Go that c
 
 Now it compares the entries as they are stored. `TestMalformedArchives` damages archives in 18 ways, each as ZIP and as TAR.GZ, and all of them are rejected; see [Release](release.md#checking-the-archives).
 
+### ISSUE-097: Code of others inside of ELK.js
+
+Priority: to be decided. ELK.js is generated from Java with GWT, and its worker also contains parts of the libraries GWT and Guava. Both are under the Apache License 2.0, which asks to give recipients a copy of it. Neither the package `elkjs` nor its worker names them, so neither does `licenses.md`:
+
+```bash
+cd frontend
+grep -oE "com\.google\.(gwt|common)[a-z.]*" node_modules/elkjs/lib/elk-worker.min.js   # names of their packages
+grep -rci "apache" node_modules/elkjs/LICENSE.md node_modules/elkjs/lib/elk-worker.min.js   # 0 in both
+```
+
+The [build file of ELK.js 0.12.2](https://github.com/kieler/elkjs/blob/0.12.2/build.gradle) names the versions: GWT 2.13.0 and Guava 31.1. This concerns only those who publish the built explorer. Somebody has to decide whether a notice of our own is necessary.
+
 ## Open limitations
 
 | Problem | Effect | What users are told | Priority | Blocks 0.1.0 |
@@ -240,7 +268,7 @@ Now it compares the entries as they are stored. `TestMalformedArchives` damages 
 | **Holder in `LICENSE`** is the placeholder "LegacyScope contributors" | It is not decided who gives the license | Nothing | High | **Yes**, a decision |
 | Name and email address of the author in the metadata of Git | Public forever after the first push | Nothing | High | **Yes**, a decision |
 | **ISSUE-093:** version in the screenshots | Images show an old version | Nothing | Low | No, a step of the release |
-| **ISSUE-094:** notices of ELK.js and `react-compiler-runtime` | Incomplete notices if somebody publishes the built explorer | [Explorer](../frontend/README.md#publishing-the-files) | Medium | No. Yes for hosting the explorer |
+| **ISSUE-097:** GWT and Guava inside of ELK.js have no notice | Notices may be incomplete if somebody publishes the built explorer | Nothing | To be decided | No. Decide before hosting the explorer |
 | **ISSUE-066:** a copybook with only subfields | Wrong `UNKNOWN_SYMBOL`, and `complete` is `false` although nothing is missing | README, changelog, [MVP scope](mvp-scope.md#known-limitations), [audit](correctness-audit.md#known-defects) | Medium | No, the error is on the safe side |
 | **ISSUE-034:** thousands of different copybooks that lead to the same large tree | Calls are resolved in quadratic time; the result is correct | [MVP scope](mvp-scope.md#planned-for-v020) | Low | No |
 | **ISSUE-038:** `x char(` and `end-ds;` on the next line | A second `SYNTAX_ERROR` for damaged code | MVP scope | Low | No |

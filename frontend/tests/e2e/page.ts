@@ -18,6 +18,28 @@ export class ExplorerPage {
     return this.page.getByRole('complementary', { name: 'Explorer' });
   }
 
+  get affected() {
+    return this.page.getByRole('complementary', { name: 'Affected entities' });
+  }
+
+  get path() {
+    return this.page.getByRole('complementary', { name: 'Impact path' });
+  }
+
+  /** The numbers above the graph, for example "9 Affected entities". */
+  get summary() {
+    return this.page.getByRole('region', { name: 'Impact analysis' }).first();
+  }
+
+  mode(name: 'Overview' | 'Detailed' | 'Impact') {
+    return this.page.getByRole('button', { name, exact: true });
+  }
+
+  /** The names of all objects in the graph. */
+  async names() {
+    return (await this.page.locator('.react-flow__node').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-id')!.replace(/^\w+:/, '')))).sort();
+  }
+
   get project() {
     return this.page.getByTestId('project');
   }

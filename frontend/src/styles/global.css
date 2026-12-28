@@ -19,6 +19,15 @@
   --copybook: #e3b341;
   --external: #9baabc;
 
+  /* What changes, and the distance of what it affects. The last one means "4 or more". */
+  --impact-target: #f85149;
+  --impact-0: #bc8cff;
+  --impact-1: #f0883e;
+  --impact-2: #d29922;
+  --impact-3: #58a6ff;
+  --impact-4: #8b9dc3;
+  --impact-path: #e6edf3;
+
   --font-ui: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
   --font-code: 'JetBrains Mono Variable', Consolas, ui-monospace, monospace;
 

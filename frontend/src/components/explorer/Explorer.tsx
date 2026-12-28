@@ -14,12 +14,13 @@ const GROUPS: readonly Kind[] = ['program', 'procedure', 'table', 'copybook'];
 interface Props {
   readonly index: ReportIndex;
   readonly selection: Selection | null;
+  readonly query: string;
+  readonly onQuery: (query: string) => void;
   readonly dispatch: Dispatch<Action>;
   readonly onCollapse: () => void;
 }
 
-export function Explorer({ index, selection, dispatch, onCollapse }: Props) {
-  const [query, setQuery] = useState('');
+export function Explorer({ index, selection, query, onQuery, dispatch, onCollapse }: Props) {
   const deferred = useDeferredValue(query);
   const results = useMemo(() => search(index, deferred), [index, deferred]);
   const selected = selection?.kind === 'entity' ? selection.id : null;
@@ -43,11 +44,11 @@ export function Explorer({ index, selection, dispatch, onCollapse }: Props) {
           autoComplete="off"
           spellCheck={false}
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => onQuery(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && query !== '') {
               event.preventDefault();
-              setQuery('');
+              onQuery('');
             }
             // The list can be one query behind the text while the user types.
             const text = event.currentTarget.value;
@@ -58,7 +59,7 @@ export function Explorer({ index, selection, dispatch, onCollapse }: Props) {
           }}
         />
         {query !== '' && (
-          <button type="button" className={common.icon} aria-label="Clear search" onClick={() => setQuery('')}>
+          <button type="button" className={common.icon} aria-label="Clear search" onClick={() => onQuery('')}>
             <X size={13} />
           </button>
         )}

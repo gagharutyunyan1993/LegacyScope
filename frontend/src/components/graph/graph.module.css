@@ -141,8 +141,12 @@
 }
 
 .connection.bright :global(.react-flow__edge-path) {
-  stroke: var(--accent);
+  stroke: var(--bright);
   stroke-width: 2;
+}
+
+.canvas[data-impact] .ambiguous :global(.react-flow__edge-path) {
+  stroke: var(--warning);
 }
 
 .connection:global(.selected) :global(.react-flow__edge-path) {
@@ -160,8 +164,125 @@
   stroke-width: 2;
 }
 
+.canvas[data-impact] .ownership :global(.react-flow__edge-path) {
+  stroke: var(--text-secondary);
+  stroke-dasharray: 2 6;
+}
+
+.canvas[data-impact] .ownership.bright :global(.react-flow__edge-path) {
+  stroke: var(--bright);
+}
+
+.canvas[data-impact] :global(.react-flow__edge.selected .react-flow__edge-path) {
+  stroke-width: 3.5;
+}
+
 .dimmed {
   opacity: 0.28;
+}
+
+/* A change goes from the target of a dependency to its source. */
+.impact {
+  --level: var(--border-strong);
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 100%;
+  padding: 0 10px 0 9px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--level);
+  border-radius: 8px;
+  background: var(--card);
+}
+
+.impact[data-level='0'] {
+  --level: var(--impact-0);
+}
+.impact[data-level='1'] {
+  --level: var(--impact-1);
+}
+.impact[data-level='2'] {
+  --level: var(--impact-2);
+}
+.impact[data-level='3'] {
+  --level: var(--impact-3);
+}
+.impact[data-level='4'] {
+  --level: var(--impact-4);
+}
+
+.impact[data-role='target'] {
+  --level: var(--impact-target);
+
+  border-color: var(--impact-target);
+  background: #2c1a1d;
+}
+
+.impact[data-role='between'] {
+  --level: var(--impact-target);
+
+  background: var(--panel);
+}
+
+.impact[data-role='between'],
+.impact[data-extra='true'] {
+  border-top-style: dashed;
+  border-right-style: dashed;
+  border-bottom-style: dashed;
+  border-top-color: var(--border-strong);
+  border-right-color: var(--border-strong);
+  border-bottom-color: var(--border-strong);
+}
+
+.canvas :global(.react-flow__node:hover) .impact[data-role='affected'],
+.canvas :global(.react-flow__node:hover) .impact[data-role='between'] {
+  background: var(--card-hover);
+}
+
+.canvas :global(.react-flow__node.selected) .impact {
+  border-color: var(--impact-path);
+  border-left-color: var(--level);
+  box-shadow: 0 0 0 1px var(--impact-path);
+}
+
+.impact .nodeText {
+  flex: 1;
+}
+
+.impact .nodeName {
+  padding-right: 34px;
+}
+
+.impact[data-role='target'] .nodeName {
+  padding-right: 56px;
+}
+
+.distance {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--level);
+  color: #0b0f14;
+  font: 700 11px/17px var(--font-ui);
+}
+
+.reason {
+  overflow: hidden;
+  color: var(--level);
+  font-size: 11px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.impact[data-role='between'] .reason,
+.impact[data-extra='true'] .reason {
+  color: var(--text-secondary);
 }
 
 /* Highlighted lines have the z-index 1. */
@@ -188,7 +309,7 @@
 
 .label[data-tone='bright'],
 .label:hover {
-  border-color: var(--accent);
+  border-color: var(--bright);
 }
 
 .label[data-ambiguous='true'] {

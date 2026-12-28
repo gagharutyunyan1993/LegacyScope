@@ -1,12 +1,34 @@
 // What the user looks at. The report itself never changes.
+import type { ImpactView } from '../graph/impact';
 import { DEFAULT_VIEW, dependenciesBetween, objectFor, type Mode, type View } from '../graph/projection';
+import type { Level } from '../model/impact';
 import type { Category, ReportIndex } from '../model/index';
-import type { Dependency, DependencyType } from '../model/schema';
+import type { Dependency, DependencyType, ImpactResult } from '../model/schema';
 
 export type Selection =
   | { readonly kind: 'entity'; readonly id: string }
   /** The dependencies between two objects of the graph, maybe with one to point out. */
   | { readonly kind: 'connection'; readonly source: string; readonly target: string; readonly dependencyId: string | null };
+
+/** The results of the impact analysis that belong to the report. */
+export interface ImpactResults {
+  readonly byTarget: ReadonlyMap<string, ImpactResult>;
+  /** The target to begin with. */
+  readonly initialTarget: string | null;
+  /** Why results that should exist cannot be shown. */
+  readonly problem: string | null;
+}
+
+/** An object to bring into sight. The number tells equal requests apart. */
+export interface Reveal {
+  readonly id: string;
+  readonly request: number;
+}
+
+export interface ImpactState extends ImpactView {
+  readonly target: string | null;
+  readonly reveal: Reveal | null;
+}
 
 export interface ExplorerState {
   readonly index: ReportIndex | null;
@@ -19,9 +41,17 @@ export interface ExplorerState {
   readonly steps: number;
   /** A neighbor of the center that is shown even if there are too many. */
   readonly companion: string | null;
-  /** The object to bring into sight. The number tells equal requests apart. */
-  readonly reveal: { readonly id: string; readonly request: number } | null;
+  readonly reveal: Reveal | null;
+  /**
+   * Whether the page shows the impact analysis and not the dependencies. Each of
+   * them keeps its own state while the user looks at the other one.
+   */
+  readonly showsImpact: boolean;
+  readonly impact: ImpactState;
+  readonly impacts: ImpactResults;
 }
+
+const INITIAL_IMPACT: ImpactState = { target: null, entityId: null, step: null, onlyPath: false, hiddenLevels: new Set(), reveal: null };
 
 export const INITIAL_STATE: ExplorerState = {
   index: null,
@@ -32,10 +62,13 @@ export const INITIAL_STATE: ExplorerState = {
   companion: null,
   steps: 1,
   reveal: null,
+  showsImpact: false,
+  impact: INITIAL_IMPACT,
+  impacts: { byTarget: new Map(), initialTarget: null, problem: null },
 };
 
 export type Action =
-  | { readonly type: 'open'; readonly index: ReportIndex; readonly fileName: string }
+  | { readonly type: 'open'; readonly index: ReportIndex; readonly fileName: string; readonly impacts?: ImpactResults | undefined }
   | { readonly type: 'mode'; readonly mode: Mode }
   | { readonly type: 'category'; readonly category: Category }
   | { readonly type: 'dependencyType'; readonly dependencyType: DependencyType }
@@ -43,22 +76,41 @@ export type Action =
   | { readonly type: 'select'; readonly selection: Selection | null }
   /** Selects an entity and makes sure that it is an object of the graph. */
   | { readonly type: 'show'; readonly id: string }
-  | { readonly type: 'showDependency'; readonly id: string };
+  | { readonly type: 'showDependency'; readonly id: string }
+  /** Shows the impact analysis as the user left it. */
+  | { readonly type: 'showImpact' }
+  | { readonly type: 'analyzeImpact'; readonly target: string }
+  /** Chooses an object of the impact analysis, maybe to bring it into sight. */
+  | { readonly type: 'choose'; readonly id: string | null; readonly step?: number; readonly isRevealed?: boolean }
+  /** Chooses a step of the path and brings the object at its end into sight. */
+  | { readonly type: 'step'; readonly step: number; readonly id: string }
+  | { readonly type: 'level'; readonly level: Level }
+  | { readonly type: 'onlyPath'; readonly onlyPath: boolean };
 
 export function reduce(state: ExplorerState, action: Action): ExplorerState {
   const { index, view } = state;
   if (action.type === 'open') {
-    return { ...INITIAL_STATE, index: action.index, title: action.index.report.project.name ?? action.fileName };
+    const { project, impact } = action.index.report;
+    const opened = { ...INITIAL_STATE, index: action.index, title: project.name ?? action.fileName };
+    if (!impact) {
+      return action.impacts ? { ...opened, impacts: action.impacts } : opened;
+    }
+    // Whoever opens the report of an impact analysis wants to see it.
+    return reduce({ ...opened, impacts: { byTarget: new Map([[impact.target, impact]]), initialTarget: impact.target, problem: null } }, { type: 'showImpact' });
   }
   if (!index) {
     return state;
   }
   switch (action.type) {
     case 'mode': {
+      if (state.showsImpact && action.mode === view.mode) {
+        // An object that was shown before must not come into sight again.
+        return { ...state, showsImpact: false, reveal: null };
+      }
       const next = { ...view, mode: action.mode };
       const selection = translate(index, state, next);
       const center = objectFor(index, state.center ?? '', action.mode)?.id ?? null;
-      return { ...state, view: next, selection, ...focus(center, selection) };
+      return { ...state, view: next, selection, ...focus(center, selection), showsImpact: false, reveal: state.showsImpact ? null : state.reveal };
     }
     case 'category':
       return { ...state, view: { ...view, categories: toggle(view.categories, action.category) } };
@@ -80,7 +132,8 @@ export function reduce(state: ExplorerState, action: Action): ExplorerState {
         selection: { kind: 'entity', id: entity.id },
         center: entity.id,
         companion: null,
-        reveal: { id: entity.id, request: (state.reveal?.request ?? 0) + 1 },
+        reveal: request(state.reveal, entity.id),
+        showsImpact: false,
       };
     }
     case 'showDependency': {
@@ -101,10 +154,40 @@ export function reduce(state: ExplorerState, action: Action): ExplorerState {
         selection: { kind: 'connection', source: source.id, target: target.id, dependencyId: dependency.id },
         center: source.id,
         companion: target.id,
-        reveal: { id: source.id, request: (state.reveal?.request ?? 0) + 1 },
+        reveal: request(state.reveal, source.id),
+        showsImpact: false,
       };
     }
+    case 'showImpact': {
+      const target = state.impact.target ?? state.impacts.initialTarget ?? (state.selection?.kind === 'entity' ? state.selection.id : null);
+      return state.showsImpact ? state : { ...state, showsImpact: true, impact: { ...state.impact, target, reveal: null } };
+    }
+    case 'analyzeImpact': {
+      const { target } = action;
+      const { impact } = state;
+      if (target === impact.target) {
+        return { ...state, showsImpact: true, impact: { ...impact, reveal: state.showsImpact ? impact.reveal : null } };
+      }
+      // The same entity can be affected by both targets, but on another path.
+      const isAffected = state.impacts.byTarget.get(target)?.items.some(({ entityId }) => entityId === impact.entityId) ?? false;
+      return { ...state, showsImpact: true, impact: { ...INITIAL_IMPACT, target, entityId: isAffected ? impact.entityId : null, onlyPath: isAffected && impact.onlyPath } };
+    }
+    case 'choose': {
+      const { id, step = null, isRevealed = false } = action;
+      const { impact } = state;
+      return { ...state, impact: { ...impact, entityId: id, step, onlyPath: impact.onlyPath && id !== null, reveal: isRevealed && id !== null ? request(impact.reveal, id) : impact.reveal } };
+    }
+    case 'step':
+      return { ...state, impact: { ...state.impact, step: action.step, reveal: request(state.impact.reveal, action.id) } };
+    case 'level':
+      return { ...state, impact: { ...state.impact, hiddenLevels: toggle(state.impact.hiddenLevels, action.level) } };
+    case 'onlyPath':
+      return { ...state, impact: { ...state.impact, onlyPath: action.onlyPath && state.impact.entityId !== null } };
   }
+}
+
+function request(last: Reveal | null, id: string): Reveal {
+  return { id, request: (last?.request ?? 0) + 1 };
 }
 
 /**

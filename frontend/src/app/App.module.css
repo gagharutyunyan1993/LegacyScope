@@ -211,6 +211,11 @@
   color: var(--text);
 }
 
+.modes button:disabled {
+  color: var(--text-secondary);
+  opacity: 0.55;
+}
+
 .modes button[aria-pressed='true'] {
   background: var(--card-hover);
   color: var(--text);

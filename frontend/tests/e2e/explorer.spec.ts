@@ -222,9 +222,10 @@ test('opens another report and then the demo again', async ({ app, page }) => {
   await expect(app.project).toHaveText('Northstar Parts');
 });
 
-test('opens a report with an impact analysis', async ({ app, page }) => {
+test('explores a report with an impact analysis', async ({ app }) => {
   await app.openFile(fixturePath('northstar-impact'));
-  await expect(page.getByText('The impact analysis in this report is not shown')).toBeVisible();
+  await expect(app.mode('Impact')).toHaveAttribute('aria-pressed', 'true');
+  await app.mode('Overview').click();
   await expect(app.visible).toHaveText('15 visible nodes · 16 connections · 2 hidden by filters');
 });
 

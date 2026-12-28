@@ -62,10 +62,20 @@ const OPTIONS = {
   'elk.aspectRatio': '1.6',
 };
 
-export async function arrange(elk: Pick<ELK, 'layout'>, projection: Diagram, sizeOfObject: (entity: Entity) => Size = sizeOf): Promise<Layout> {
+/** Where the arrows of a graph without cycles lead to. */
+export type Direction = 'right' | 'down';
+
+export interface Arrangement {
+  readonly sizeOf: (entity: Entity) => Size;
+  readonly direction: Direction;
+}
+
+const USUAL: Arrangement = { sizeOf, direction: 'right' };
+
+export async function arrange(elk: Pick<ELK, 'layout'>, projection: Diagram, { sizeOf: sizeOfObject, direction }: Arrangement = USUAL): Promise<Layout> {
   const graph: ElkNode = {
     id: 'graph',
-    layoutOptions: OPTIONS,
+    layoutOptions: direction === 'right' ? OPTIONS : { ...OPTIONS, 'elk.direction': 'DOWN', 'elk.layered.spacing.nodeNodeBetweenLayers': '48' },
     children: projection.objects.map((entity) => ({ id: entity.id, ...sizeOfObject(entity) })),
     edges: [
       ...projection.connections.map(({ id, source, target }) => ({ id, sources: [source], targets: [target] })),

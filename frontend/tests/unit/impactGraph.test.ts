@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { edgeOf, projectImpact, type ImpactGraph, type ImpactView } from '../../src/graph/impact';
+import { arrangementOf, edgeOf, locate, projectImpact, relevantView, type ImpactGraph, type ImpactView } from '../../src/graph/impact';
 import { MAX_NEIGHBORHOOD, MAX_OBJECTS } from '../../src/graph/projection';
 import { stepsOf, type Level } from '../../src/model/impact';
 import { readImpactResults } from '../../src/model/impactResults';
@@ -76,6 +76,36 @@ describe('special cases', () => {
   });
 
   test('without affected entities, the target is alone', () => expect(cards(projectImpact(demo, results.get('program:EDIIMPORT')!, ALL))).toEqual(['EDIIMPORT target']));
+});
+
+describe('the picture', () => {
+  const chosen = (id: string, more: Partial<ImpactView> = {}): ImpactView => ({ ...ALL, entityId: id, ...more });
+
+  test('stays the same if a choice needs nothing new', () => {
+    expect(relevantView(demo, LIMIT, chosen('program:EDIIMPORT', { step: 3 }))).toEqual(ALL);
+    expect(relevantView(demo, LIMIT, chosen('program:STOCK'))).toEqual(ALL);
+    expect(relevantView(demo, LIMIT, chosen('program:EDIIMPORT', { step: 3, onlyPath: true }))).toEqual(chosen('program:EDIIMPORT', { onlyPath: true }));
+    const hidden = { hiddenLevels: new Set<Level>([4]) };
+    expect(relevantView(demo, LIMIT, chosen('program:EDIIMPORT', hidden))).toEqual(chosen('program:EDIIMPORT', hidden));
+  });
+
+  test('leads down if it is long and to the right if it is wide', () => {
+    expect(arrangementOf(projectImpact(demo, LIMIT, ALL)).direction).toBe('down');
+    expect(arrangementOf(projectImpact(demo, LIMIT, chosen('program:EDIIMPORT', { onlyPath: true }))).direction).toBe('down');
+    const wide = impactOf(1, 20);
+    expect(arrangementOf(projectImpact(buildIndex(wide), wide.impact!, ALL)).direction).toBe('right');
+  });
+
+  test('knows the step behind a connection', () => {
+    const find = (id: string, entityId: string | null) => {
+      const connection = projectImpact(demo, LIMIT, ALL).connections.find(({ dependencies }) => dependencies[0]!.id === id)!;
+      return locate(demo, LIMIT, connection, entityId);
+    };
+    expect(find('dep:31', null)).toEqual({ id: 'program:EDI850', step: 3 });
+    expect(find('dep:31', 'program:EDIIMPORT')).toEqual({ id: 'program:EDIIMPORT', step: 3 });
+    expect(find('dep:56', 'program:EDIIMPORT')).toEqual({ id: 'program:NIGHTRUN', step: 3 });
+    expect(find('dep:4', null)).toEqual({ id: 'procedure:CREDITCHK.LOADLIMIT', step: 0 });
+  });
 });
 
 test('all 171 graphs contain exactly the paths of their results', () => {

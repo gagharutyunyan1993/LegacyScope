@@ -10,6 +10,7 @@ import { fullName } from '../../model/search';
 import common from '../common/common.module.css';
 import { CategoryIcon, count, kindName, TYPE_NAMES } from '../common/kinds';
 import { LongList } from '../common/LongList';
+import { AnalyzeButton } from '../impact/AnalyzeButton';
 import styles from './inspector.module.css';
 
 interface Context {
@@ -97,6 +98,10 @@ function EntityDetails({ entity, graph, index, dispatch }: Context & { entity: E
             <Crosshair size={13} /> Show in graph
           </button>
         )}
+      </div>
+      {/* Every entity of the graph can be the target of an impact analysis. */}
+      <div className={styles.action}>
+        <AnalyzeButton id={id} dispatch={dispatch} />
       </div>
       <dl className={styles.fields}>
         <Field name="Identifier">{id}</Field>

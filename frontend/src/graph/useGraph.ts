@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { record } from '../app/measure';
 import type { ExplorerState } from '../app/state';
 import type { ReportIndex } from '../model/index';
-import { DEPENDENCY_TYPES } from '../model/schema';
+import { DEPENDENCY_TYPES, type ImpactResult } from '../model/schema';
 import { elk } from './elk';
-import { arrange, type Layout } from './layout';
-import { isTooLarge, MAX_NEIGHBORHOOD, mostConnected, neighborhood, project, type Projection } from './projection';
+import { projectImpact, relevantView, type ImpactGraph, type ImpactView } from './impact';
+import { arrange, type Arrangement, type Layout } from './layout';
+import { isTooLarge, MAX_NEIGHBORHOOD, mostConnected, neighborhood, project, type Diagram, type Projection } from './projection';
 
 const ALL_TYPES = new Set(DEPENDENCY_TYPES);
 
@@ -43,8 +44,18 @@ export function useGraph(index: ReportIndex, { view, center, companion, steps }:
   }, [filtered, complete, center, companion, steps]);
 }
 
-export interface Drawing {
-  readonly projection: Projection;
+export function useImpactGraph(index: ReportIndex, result: ImpactResult, view: ImpactView): ImpactGraph {
+  const { entityId, step, onlyPath, hiddenLevels } = useMemo(() => relevantView(index, result, view), [index, result, view]);
+  return useMemo(() => {
+    const start = performance.now();
+    const graph = projectImpact(index, result, { entityId, step, onlyPath, hiddenLevels });
+    record('impact', start);
+    return graph;
+  }, [index, result, entityId, step, onlyPath, hiddenLevels]);
+}
+
+export interface Drawing<D extends Diagram = Projection> {
+  readonly projection: D;
   readonly layout: Layout;
 }
 
@@ -52,13 +63,13 @@ export interface Drawing {
  * Returns the last finished drawing. After a change of the view, it is one step
  * behind for a moment. It never shows another report.
  */
-export function useDrawing(index: ReportIndex, { shown, layoutInput }: Graph): { drawing: Drawing | null; error: string | null } {
-  const [finished, setFinished] = useState<{ index: ReportIndex; input: Projection; layout: Layout } | null>(null);
+export function useDrawing<D extends Diagram>(index: ReportIndex, { shown, layoutInput }: { shown: D; layoutInput: D }, arrangement?: Arrangement): { drawing: Drawing<D> | null; error: string | null } {
+  const [finished, setFinished] = useState<{ index: ReportIndex; input: D; layout: Layout } | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let isCurrent = true;
     const start = performance.now();
-    arrange(elk, layoutInput).then(
+    arrange(elk, layoutInput, arrangement).then(
       (layout) => {
         if (isCurrent) {
           record('layout', start);
@@ -75,7 +86,7 @@ export function useDrawing(index: ReportIndex, { shown, layoutInput }: Graph): {
     return () => {
       isCurrent = false;
     };
-  }, [index, layoutInput]);
+  }, [index, layoutInput, arrangement]);
   const drawing = useMemo(
     () => (finished?.index === index ? { projection: finished.input === layoutInput ? shown : finished.input, layout: finished.layout } : null),
     [finished, index, layoutInput, shown],

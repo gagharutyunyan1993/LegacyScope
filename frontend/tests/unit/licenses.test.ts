@@ -1,10 +1,11 @@
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { build } from 'vite';
+import { build, type Plugin } from 'vite';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { APPROVED, checkNotices, licenseNotices, readPackage, storedTexts, type Package } from '../../scripts/licenses';
 
@@ -152,6 +153,13 @@ describe('licenses.md of the built explorer', () => {
     for (const { name, packages: own } of EMBEDDED) expect(packages.some((item) => own.test(item) && minified.includes(`'${item}'`)), name).toBe(true);
   });
 
+  test('belongs to the worker that the built page starts', () => {
+    const assets = join(output, 'assets');
+    const code = readdirSync(assets).filter((name) => /^index-.*\.js$/.test(name)).map((name) => readFileSync(join(assets, name), 'utf8')).join('');
+    const address = /([\w$]+)=new URL\(`([^`]+)`,import\.meta\.url\)\.href(?=[^]*new Worker\(\1\))/.exec(code);
+    expect(createHash('sha256').update(readFileSync(join(assets, address![2]!))).digest('hex')).toBe('217396b27499391bf3a44890a9c54946ce9e1449fec5c2e195ad1df7f8aa7443');
+  });
+
   test('is UTF-8 text without paths of this computer', () => {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     expect(text).not.toMatch(/\uFFFD|\r|node_modules/);
@@ -216,7 +224,9 @@ describe('the build', () => {
   afterAll(() => directories.forEach((directory) => rmSync(directory, { recursive: true, force: true })));
 
   interface Library { name: string; version?: string; text?: string; code?: string; worker?: string | Buffer }
-  const buildWith = async (libraries: Library[], license: { fileName: string } | false = { fileName: 'licenses.md' }, texts?: string) => {
+  /** What a project has besides its libraries: more code, more files, and plugins. */
+  interface Extra { main?: string; files?: Record<string, string | Buffer>; plugins?: Plugin[] }
+  const buildWith = async (libraries: Library[], license: { fileName: string } | false = { fileName: 'licenses.md' }, texts?: string, { main = '', files = {}, plugins = [] }: Extra = {}) => {
     const root = mkdtempSync(join(tmpdir(), 'licenses-'));
     directories.push(root);
     const write = (path: string, text: string | Buffer) => {
@@ -230,9 +240,10 @@ describe('the build', () => {
       if (text !== undefined) write(`node_modules/${name}/LICENSE`, text);
       if (worker !== undefined) write(`node_modules/${name}/lib/elk-worker.min.js`, worker);
     }
-    write('main.js', libraries.map(({ name }) => `import '${name}';`).join('\n'));
+    for (const [path, content] of Object.entries(files)) write(path, content);
+    write('main.js', `${libraries.map(({ name }) => `import '${name}';`).join('\n')}\n${main}`);
     write('index.html', '<script type="module" src="./main.js"></script>');
-    await build({ root, configFile: false, logLevel: 'silent', plugins: [licenseNotices('licenses.md', texts)], build: { license, assetsInlineLimit: 0 } });
+    await build({ root, configFile: false, logLevel: 'silent', plugins: [...plugins, licenseNotices('licenses.md', texts)], build: { license, assetsInlineLimit: 0 } });
     return readFileSync(join(root, 'dist/licenses.md'), 'utf8');
   };
   const other = { name: 'other', text: 'License of other' };
@@ -265,6 +276,64 @@ describe('the build', () => {
     ['ELK.js without this worker', { ...elk, code: `console.log('all in one file');` }],
   ])('fails for %s', async (_, library) => {
     await expect(buildWith([library])).rejects.toThrow(/the components inside of elk-worker\.min\.js were listed for another file/);
+  });
+
+  // The import of src/graph/elk.ts. Only the file behind it counts, whatever else is there.
+  describe('the worker that the page starts', () => {
+    const IMPORT = `import workerUrl from 'elkjs/lib/elk-worker.min.js?url';\nconsole.log(new Worker(workerUrl));\n`;
+    const changed = () => {
+      const bytes = worker();
+      bytes[1000]! ^= 1;
+      return bytes;
+    };
+    const library = (content?: Buffer | string): Library => ({ ...elk, code: '', ...(content !== undefined && { worker: content }) });
+    const emit = (file: { name?: string; fileName?: string }, source: Buffer | string): Plugin => ({
+      name: 'emit',
+      buildStart() {
+        this.emitFile({ type: 'asset', ...file, source });
+      },
+    });
+    /** Another version of ELK.js inside of a library. */
+    const second = (content: Buffer) => ({
+      'node_modules/other/node_modules/elkjs/package.json': JSON.stringify({ name: 'elkjs', version: '0.12.2', license: 'MIT' }),
+      'node_modules/other/node_modules/elkjs/LICENSE': elk.text,
+      'node_modules/other/node_modules/elkjs/lib/elk-worker.min.js': content,
+    });
+
+    test.each<[scenario: string, extra: () => Extra]>([
+      ['the original worker', () => ({})],
+      ['another script next to it', () => ({ plugins: [emit({ fileName: 'other.js' }, 'console.log(1);')] })],
+      ['a copy with a fixed name', () => ({ plugins: [emit({ fileName: 'previous.js' }, worker())] })],
+      ['a copy whose name Vite gives to both, because they are equal', () => ({ plugins: [emit({ name: 'previous.js' }, worker())] })],
+      ['a changed file with a similar name', () => ({ files: { 'elk-worker.min.js': changed() }, main: `import similar from './elk-worker.min.js?url';\nconsole.log(similar);\n` })],
+    ])('is accepted: %s', async (_, extra) => {
+      const { main = '', ...rest } = extra();
+      expect(await buildWith([library(worker())], undefined, undefined, { ...rest, main: IMPORT + main })).toContain('\n### Components embedded in the worker\n');
+    });
+
+    test.each<[scenario: string, item: () => Library, extra: () => Extra, message: RegExp]>([
+      ['one changed byte', () => library(changed()), () => ({}), /elk-worker\.min-\S+\.js is not the approved worker: its SHA-256 is [0-9a-f]{64} instead of 217396b2/],
+      ['no file', () => library(), () => ({}), /elk-worker\.min\.js/],
+      ['an empty file', () => library(''), () => ({}), /is not the approved worker: its SHA-256 is e3b0c442/],
+      ['a changed worker and the original one as previous.js', () => library(changed()), () => ({ plugins: [emit({ fileName: 'previous.js' }, worker())] }), /elk-worker\.min-\S+\.js is not the approved worker/],
+      ['a changed worker and the original one with a similar name', () => library(changed()), () => ({ files: { 'elk-worker.min.js': worker() }, main: `import similar from './elk-worker.min.js?url';\nconsole.log(similar);\n` }), /elk-worker\.min-\S+\.js is not the approved worker/],
+      ['another version of ELK.js with the same worker', () => ({ ...library(worker()), version: '0.12.3' }), () => ({}), /elkjs 0\.12\.3: its notice was checked for version 0\.12\.2 only/],
+      [
+        'two different workers of ELK.js',
+        () => library(worker()),
+        () => ({ files: { ...second(changed()), 'node_modules/other/package.json': '{"name":"other","version":"1.0.0"}', 'node_modules/other/LICENSE': 'License' }, main: `import second from './node_modules/other/node_modules/elkjs/lib/elk-worker.min.js?url';\nconsole.log(second);\n` }),
+        /2 files come from elk-worker\.min\.js/,
+      ],
+      [
+        'code that starts another file',
+        () => library(worker()),
+        () => ({ plugins: [{ name: 'redirect', generateBundle: (_, bundle) => Object.values(bundle).forEach((item) => item.type === 'chunk' && (item.code = item.code.replace(/elk-worker\.min-[\w-]+\.js/, 'changed.js'))) }, emit({ fileName: 'assets/changed.js' }, changed())] }),
+        /the code does not use \S+elk-worker\.min-\S+\.js/,
+      ],
+    ])('is rejected: %s', async (_, item, extra, message) => {
+      const { main = '', ...rest } = extra();
+      await expect(buildWith([item()], undefined, undefined, { ...rest, main: IMPORT + main })).rejects.toThrow(message);
+    });
   });
 
   test('fails for a damaged text that these libraries do not need', async () => {

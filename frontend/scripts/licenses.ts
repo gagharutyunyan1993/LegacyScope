@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Plugin } from 'vite';
+import type { Plugin, Rolldown } from 'vite';
 
 // Vite collects the licenses of all libraries in the built files. Two of them
 // need more than Vite can find: a license that the package does not contain, the
@@ -179,6 +179,21 @@ export function checkNotices(markdown: string, packages: Package[], texts: Texts
   return problems;
 }
 
+/**
+ * Checks the file that the import of "elkjs/lib/elk-worker.min.js" leads to.
+ * It is found by its origin, and never by its name or its content: Vite writes
+ * equal files only once, under the name of any of them.
+ */
+function workerProblem(bundle: Rolldown.OutputBundle, root: string): string | null {
+  const files = Object.values(bundle);
+  const [worker, ...others] = files.filter((item) => item.type === 'asset' && item.originalFileNames.some((path) => /\/node_modules\/elkjs\/lib\/elk-worker\.min\.js$/.test(resolve(root, path).replaceAll('\\', '/'))));
+  if (worker?.type !== 'asset') return 'no built file comes from elk-worker.min.js';
+  if (others.length > 0) return `${others.length + 1} files come from elk-worker.min.js, so it is not clear which one the page starts`;
+  if (!files.some((item) => item.type === 'chunk' && item.code.includes(basename(worker.fileName)))) return `the code does not use ${worker.fileName}, which comes from elk-worker.min.js`;
+  const found = sha256(worker.source);
+  return found === ELK.worker ? null : `${worker.fileName} is not the approved worker: its SHA-256 is ${found} instead of ${ELK.worker}`;
+}
+
 /** Completes and checks the file that Vite writes with build.license. A build without all notices fails. */
 export function licenseNotices(fileName: string, textDirectory?: string): Plugin {
   let root = '';
@@ -201,9 +216,8 @@ export function licenseNotices(fileName: string, textDirectory?: string): Plugin
         const markdown = completeNotices(file.source.toString(), packages, texts);
         const problems = checkNotices(markdown, packages, texts);
         if (problems.length > 0) throw new Error(`${fileName} is not complete:\n${problems.join('\n')}`);
-        if (packages.some(({ name }) => name === ELK.name) && !Object.values(bundle).some((item) => item.type === 'asset' && sha256(item.source) === ELK.worker)) {
-          throw new Error('elkjs: the components inside of elk-worker.min.js were listed for another file, see "Updating ELK.js" in the README');
-        }
+        const problem = packages.some(({ name }) => name === ELK.name) && workerProblem(bundle, root);
+        if (problem) throw new Error(`elkjs: ${problem}; the components inside of elk-worker.min.js were listed for another file, see "Updating ELK.js" in the README`);
         file.source = markdown;
       },
     },

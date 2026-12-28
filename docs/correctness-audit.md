@@ -15,7 +15,7 @@ The numbers describe these scenarios. They are not an estimate for any real code
 | When does `complete: true` promise too much? | In 3 impact results: a procedure or a program is passed on and called by someone else ([ISSUE-064](#issue-064-procedures-that-are-passed-on-get-no-diagnostic), [ISSUE-065](#issue-065-programs-in-handler-and-parser-get-no-diagnostic)) |
 | How correct is the impact of a change? | 379 of 380 affected entities are found and none is added; `complete` is right in 249 of 255 results, wrongly `true` in 3 and wrongly `false` in 2. One result does not exist, because the lost table of ISSUE-062 is no valid target |
 
-8 of the 181 scenarios show [five defects](#known-defects). They are not corrected yet.
+8 of the 181 scenarios show [five defects](#known-defects). They are not corrected yet. All except ISSUE-066 are to be corrected before the release.
 
 ## Metrics
 
@@ -187,11 +187,11 @@ dcl-ds info psds;
 end-ds;
 ```
 
-Expected: no diagnostic. Actual: `SYNTAX_ERROR` in line 3. Scenarios: `04-native-files/feedback-structures`, `04-native-files/keywords`.
+Expected: no diagnostic. Actual: `SYNTAX_ERROR` in line 3. The correction must cover all reserved words that IBM documents for these structures. Scenarios: `04-native-files/feedback-structures`, `04-native-files/keywords`.
 
 ### ISSUE-064: Procedures that are passed on get no diagnostic
 
-Priority: high. `%paddr` and `%handler` give a procedure to someone else, who calls it. That this creates no dependency is a [documented limitation](rpgle-parser.md#limitations), but [unsupported constructs always produce a diagnostic](mvp-scope.md#supported-constructs). Without one, the impact of a change of the procedure is `complete: true`, although the caller is missing.
+Priority: high. `%paddr` returns the address of a procedure, which proves no call but makes one possible, and `%handler` names a procedure that the system calls. That this creates no dependency is a [documented limitation](rpgle-parser.md#limitations), but [unsupported constructs always produce a diagnostic](mvp-scope.md#supported-constructs). Without one, the impact of a change of the procedure is `complete: true`, although the caller is missing.
 
 ```rpgle
 **FREE
@@ -203,11 +203,11 @@ dcl-proc compareRows;
 end-proc;
 ```
 
-Expected: `UNSUPPORTED_SYNTAX` for `%paddr`, and `complete: false`. Actual: no diagnostic for `%paddr`, and `complete: true` if `SORTROWS` is in the project. Scenarios: `06-dynamic/callback`, `06-dynamic/xml-handler`.
+Expected: `UNSUPPORTED_SYNTAX` for `%paddr`, `complete: false`, all other dependencies of the statement, and no assumed `CALLS`. Actual: no diagnostic for `%paddr`, and `complete: true` if `SORTROWS` is in the project. Scenarios: `06-dynamic/callback`, `06-dynamic/xml-handler`.
 
 ### ISSUE-065: Programs in `HANDLER` and `%PARSER` get no diagnostic
 
-Priority: medium. [`HANDLER`](https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/fkwhandler.htm) of `dcl-f` and [`%PARSER`](https://www.ibm.com/docs/en/i/7.5.0?topic=functions-parser-parser-options) of `DATA-INTO` name a program that the operation calls. The program is not mentioned anywhere in the report. A `DISK` file is not affected, because its declaration always gets `UNSUPPORTED_NATIVE_IO`.
+Priority: high, because `complete: true` can be wrong. [`HANDLER`](https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/fkwhandler.htm) of `dcl-f` and [`%PARSER`](https://www.ibm.com/docs/en/i/7.5.0?topic=functions-parser-parser-options) of `DATA-INTO` name a program that the operation calls. The program is not mentioned anywhere in the report. A `DISK` file is not affected, because its declaration always gets `UNSUPPORTED_NATIVE_IO`.
 
 ```rpgle
 **FREE
@@ -218,7 +218,7 @@ Expected: `UNSUPPORTED_SYNTAX`, and `complete: false`. Actual: nothing. Scenario
 
 ### ISSUE-066: Subfields in a copybook are taken for calls
 
-Priority: medium. A copybook can contain only subfields and be included between `dcl-ds` and `end-ds`. LegacyScope reads the file alone and takes data types with a length for unknown procedures. No dependency is lost or invented, but every impact result of the project is `complete: false`.
+Priority: medium; a separate task, because the same copybook can be included in different places, and a list of names such as `CHAR` that are never calls would create new errors. A copybook can contain only subfields and be included between `dcl-ds` and `end-ds`. LegacyScope reads the file alone and takes data types with a length for unknown procedures. No dependency is lost or invented, but every impact result of the project is `complete: false`.
 
 ```rpgle
 **FREE

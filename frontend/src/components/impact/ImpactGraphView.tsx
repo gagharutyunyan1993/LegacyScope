@@ -12,7 +12,7 @@ import { SMALLEST_ZOOM } from '../graph/DependencyGraph';
 import { GraphCanvas, type Card } from '../graph/GraphCanvas';
 import { reasonOf } from '../graph/ImpactNode';
 
-const NOTHING: Drawing<ImpactGraph> = { projection: { objects: [], connections: [], ownerships: [], details: new Map(), omitted: 0, part: null }, layout: EMPTY_LAYOUT };
+const NOTHING: Drawing<ImpactGraph> = { projection: { objects: [], connections: [], ownerships: [], details: new Map(), omitted: 0, part: null }, layout: EMPTY_LAYOUT, isCurrent: false };
 
 interface Props {
   readonly index: ReportIndex;
@@ -27,7 +27,7 @@ interface Props {
 }
 
 export function ImpactGraphView({ index, result, impact, steps, drawing, dispatch, children }: Props) {
-  const { projection, layout } = drawing ?? NOTHING;
+  const { projection, layout, isCurrent } = drawing ?? NOTHING;
   const { entityId, step } = impact;
   // A connection that is gone cannot tell that the pointer left it.
   const [hover, setHover] = useState<{ projection: object; id: string | null } | null>(null);
@@ -77,12 +77,14 @@ export function ImpactGraphView({ index, result, impact, steps, drawing, dispatc
       isImpact
       diagram={projection}
       layout={layout}
+      isCurrent={isCurrent}
       cards={cards}
       activeNode={entityId}
       activeEdge={chosenStep ? edgeOf(chosenStep) : null}
       bright={bright}
       smallestZoom={projection.omitted > 0 || projection.part ? SMALLEST_ZOOM.part : SMALLEST_ZOOM.complete}
       start={result.target}
+      focus={chosenStep?.to ?? entityId}
       reveal={impact.reveal}
       onSelectObject={choose}
       onSelectConnection={chooseStep}

@@ -98,6 +98,8 @@ The layout depends on the objects and on all their connections, but not on the f
 
 A graph belongs to one report and one mode. After a change of the mode, the old graph is gone at once, because the same object can stand for something else in the other mode. The inspector does not wait for the new graph. If a layout fails, the page says so and shows no graph.
 
+After every new layout, the graph fits into its area. If the selected object, or the source of the selected connection, would be outside, the graph moves to it. A request to show an object, for example from the search, waits for the current layout and is carried out once. After that, only the user moves the graph.
+
 ## Large graphs
 
 A graph with more than 150 objects or 400 connections cannot be read. The explorer then shows the neighborhood of one object: everything within one or two steps, in both directions, up to 25 objects. The nearest objects come first, and among those the first in the order of the projection.

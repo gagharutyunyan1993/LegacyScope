@@ -41,6 +41,8 @@ interface Props {
   readonly label: string;
   readonly diagram: Diagram;
   readonly layout: Layout;
+  /** Whether no other layout is on its way. */
+  readonly isCurrent: boolean;
   readonly cards: ReadonlyMap<string, Card>;
   readonly activeNode: string | null;
   readonly activeEdge: string | null;
@@ -52,6 +54,9 @@ interface Props {
   readonly smallestZoom: number;
   /** The object that is in sight at first, even if the graph is too large for the area. */
   readonly start?: string;
+  /** What the user looks at. It is in sight after every new layout. */
+  readonly focus: string | null;
+  /** An object to bring into sight once, as soon as the layout is current. */
   readonly reveal: Reveal | null;
   readonly onSelectObject: (id: string) => void;
   readonly onSelectConnection: (connection: Connection) => void;
@@ -69,7 +74,7 @@ export function GraphCanvas(props: Props) {
   );
 }
 
-function Canvas({ label, diagram, layout, cards, activeNode, activeEdge, bright, isImpact = false, smallestZoom, start, reveal, onSelectObject, onSelectConnection, onHover, onClear, children }: Props) {
+function Canvas({ label, diagram, layout, isCurrent, cards, activeNode, activeEdge, bright, isImpact = false, smallestZoom, start, focus, reveal, onSelectObject, onSelectConnection, onHover, onClear, children }: Props) {
   const flow = useReactFlow<GraphNode, GraphEdge>();
   const canvas = useRef<HTMLDivElement>(null);
   // Positions that the user changed belong to one layout.
@@ -154,10 +159,11 @@ function Canvas({ label, diagram, layout, cards, activeNode, activeEdge, bright,
     [diagram, onSelectConnection],
   );
 
-  const latestNodes = useRef(nodes);
+  // For actions that must not happen again whenever one of these changes.
+  const latest = useRef({ nodes, focus });
   useLayoutEffect(() => {
-    latestNodes.current = nodes;
-  }, [nodes]);
+    latest.current = { nodes, focus };
+  }, [nodes, focus]);
 
   // Whether the graph still fits as the program left it.
   const isFitted = useRef(true);
@@ -170,13 +176,14 @@ function Canvas({ label, diagram, layout, cards, activeNode, activeEdge, bright,
   const fitTo = useCallback(
     (smallest: number, first?: string) => {
       const area = canvas.current;
+      const { nodes: all } = latest.current;
       isFitted.current = true;
-      if (!area || latestNodes.current.length === 0) {
+      if (!area || all.length === 0) {
         return;
       }
       const { clientWidth, clientHeight } = area;
-      const { x, y, zoom } = getViewportForBounds(getNodesBounds(latestNodes.current), clientWidth, clientHeight, smallest, ZOOM.fitted, `${MARGIN}px`);
-      const node = latestNodes.current.find(({ id }) => id === first);
+      const { x, y, zoom } = getViewportForBounds(getNodesBounds(all), clientWidth, clientHeight, smallest, ZOOM.fitted, `${MARGIN}px`);
+      const node = all.find(({ id }) => id === first);
       const shift = (from: number, length: number, available: number) => Math.max(0, MARGIN - from) || Math.min(0, available - MARGIN - from - length);
       const dx = node ? shift(node.position.x * zoom + x, (node.width ?? 0) * zoom, clientWidth) : 0;
       const dy = node ? shift(node.position.y * zoom + y, (node.height ?? 0) * zoom, clientHeight) : 0;
@@ -185,9 +192,36 @@ function Canvas({ label, diagram, layout, cards, activeNode, activeEdge, bright,
     [flow],
   );
   const fit = useCallback(() => fitTo(ZOOM.min), [fitTo]);
-  const fitReadably = useCallback(() => fitTo(smallestZoom, start), [fitTo, smallestZoom, start]);
 
-  // A new layout is shown completely. A selection never comes here.
+  /** Moves the graph if the object is not completely visible, or too small to read. */
+  const bringIntoSight = useCallback(
+    (id: string | null, smallest: number) => {
+      const area = canvas.current;
+      const node = latest.current.nodes.find((candidate) => candidate.id === id);
+      if (!area || !node) {
+        return;
+      }
+      const { position, width = 0, height = 0 } = node;
+      const { clientWidth, clientHeight } = area;
+      const { x, y, zoom } = flow.getViewport();
+      const [left, top] = [position.x * zoom + x, position.y * zoom + y];
+      const isVisible = left >= 0 && top >= 0 && left + width * zoom <= clientWidth && top + height * zoom <= clientHeight;
+      if (!isVisible || zoom < smallest) {
+        const next = Math.max(zoom, 0.9);
+        isFitted.current = false;
+        void flow.setViewport({ x: clientWidth / 2 - (position.x + width / 2) * next, y: clientHeight / 2 - (position.y + height / 2) * next, zoom: next });
+      }
+    },
+    [flow],
+  );
+
+  const fitReadably = useCallback(() => {
+    fitTo(smallestZoom, start);
+    bringIntoSight(latest.current.focus, 0);
+  }, [fitTo, bringIntoSight, smallestZoom, start]);
+
+  // A new layout is shown completely, or the part that the user looks at. A
+  // selection alone never comes here.
   useEffect(fitReadably, [fitReadably, layout]);
 
   // If panels change the area of the graph, it fits again. If the user chose
@@ -215,29 +249,15 @@ function Canvas({ label, diagram, layout, cards, activeNode, activeEdge, bright,
     return () => observer.disconnect();
   }, [fitReadably, flow]);
 
-  // An object from the search or a list comes into sight, once. If there is a new
-  // layout at the same time, it was fitted before.
-  const revealed = useRef(0);
+  // An object from the search or a list comes into sight, once. The request waits
+  // for the current layout: in the one before, the object can be somewhere else.
+  const revealed = useRef<Reveal | null>(null);
   useEffect(() => {
-    const size = reveal && cards.get(reveal.id)?.size;
-    const position = reveal && layout.positions.get(reveal.id);
-    const area = canvas.current;
-    if (!reveal || !size || !position || !area || reveal.request === revealed.current) {
-      return;
+    if (isCurrent && reveal && reveal !== revealed.current) {
+      revealed.current = reveal;
+      bringIntoSight(reveal.id, 0.6);
     }
-    revealed.current = reveal.request;
-    const { width, height } = size;
-    const { clientWidth, clientHeight } = area;
-    const place = moved.get(reveal.id) ?? position;
-    const { x, y, zoom } = flow.getViewport();
-    const [left, top] = [place.x * zoom + x, place.y * zoom + y];
-    const isVisible = left >= 0 && top >= 0 && left + width * zoom <= clientWidth && top + height * zoom <= clientHeight;
-    if (!isVisible || zoom < 0.6) {
-      const next = Math.max(zoom, 0.9);
-      isFitted.current = false;
-      void flow.setViewport({ x: clientWidth / 2 - (place.x + width / 2) * next, y: clientHeight / 2 - (place.y + height / 2) * next, zoom: next });
-    }
-  }, [flow, cards, layout, moved, reveal]);
+  }, [isCurrent, layout, reveal, bringIntoSight]);
 
   useEffect(() => {
     if (layout === EMPTY_LAYOUT) {

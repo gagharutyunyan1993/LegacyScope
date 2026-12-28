@@ -57,6 +57,8 @@ export function useImpactGraph(index: ReportIndex, result: ImpactResult, view: I
 export interface Drawing<D extends Diagram = Projection> {
   readonly projection: D;
   readonly layout: Layout;
+  /** Whether it belongs to the current view. Otherwise a new layout is on its way. */
+  readonly isCurrent: boolean;
 }
 
 /** The last layout that ended, well or not. */
@@ -100,7 +102,8 @@ export function useDrawing<D extends Diagram>(subject: object, view: string, { s
     if (!finished || !('layout' in finished.outcome)) {
       return null;
     }
-    return { projection: finished.input === layoutInput ? shown : finished.input, layout: finished.outcome.layout };
+    const isCurrent = finished.input === layoutInput;
+    return { projection: isCurrent ? shown : finished.input, layout: finished.outcome.layout, isCurrent };
   }, [finished, layoutInput, shown]);
   const error = finished && 'error' in finished.outcome && finished.input === layoutInput ? finished.outcome.error : null;
   return { drawing, error };

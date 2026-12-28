@@ -114,7 +114,7 @@ An empty result says that no dependencies were found. It never says that a chang
 
 ## Large results
 
-If the paths need more than 150 objects, the graph shows at most 25: the path of the selected entity, and then the nearest entities whose complete path still fits. A path with more than 24 steps is shown in parts, and the selected step decides which part. A message says how much is missing. The limits are those of the [other views](graph-projection.md#large-graphs).
+If the paths need more than 150 objects, the graph shows at most 25: the path of the selected entity, and then the nearest entities whose complete path still fits. A path with more than 24 steps is shown in parts, and the selected step decides which part. The end of the selected step is always in sight after the layout, and if the user selects several steps quickly, the last one counts. A message says how much is missing. The limits are those of the [other views](graph-projection.md#large-graphs).
 
 This limits only the picture. The list, the numbers and the steps of a path contain the whole result.
 

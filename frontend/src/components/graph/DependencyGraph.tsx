@@ -13,7 +13,7 @@ import { GraphCanvas, type Card } from './GraphCanvas';
  */
 export const SMALLEST_ZOOM = { complete: 0.35, part: 0.5 };
 
-const NOTHING: Drawing = { projection: { objects: [], connections: [], ownerships: [], internal: new Map(), hiddenObjects: 0 }, layout: EMPTY_LAYOUT };
+const NOTHING: Drawing = { projection: { objects: [], connections: [], ownerships: [], internal: new Map(), hiddenObjects: 0 }, layout: EMPTY_LAYOUT, isCurrent: false };
 
 interface Props {
   readonly index: ReportIndex;
@@ -28,7 +28,7 @@ interface Props {
 }
 
 export function DependencyGraph({ index, state, dispatch, drawing, isNeighborhood, children }: Props) {
-  const { projection, layout } = drawing ?? NOTHING;
+  const { projection, layout, isCurrent } = drawing ?? NOTHING;
   const { selection, view, reveal } = state;
   // A connection that is gone cannot tell that the pointer left it.
   const [hover, setHover] = useState<{ projection: object; id: string | null } | null>(null);
@@ -84,11 +84,13 @@ export function DependencyGraph({ index, state, dispatch, drawing, isNeighborhoo
       label="Dependency graph"
       diagram={projection}
       layout={layout}
+      isCurrent={isCurrent}
       cards={cards}
       activeNode={activeNode}
       activeEdge={activeEdge}
       bright={bright}
       smallestZoom={isNeighborhood ? SMALLEST_ZOOM.part : SMALLEST_ZOOM.complete}
+      focus={selection?.kind === 'connection' ? selection.source : activeNode}
       reveal={reveal}
       onSelectObject={selectObject}
       onSelectConnection={select}

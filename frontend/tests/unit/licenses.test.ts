@@ -46,6 +46,23 @@ const WORDING: Record<string, string[]> = {
   'EPL-2.0 OR GPL-3.0-or-later': ['# Eclipse Public License - v 2.0', '## 3. REQUIREMENTS', '## 7. GENERAL', '## Exhibit A'],
 };
 
+// What the worker of ELK.js contains besides ELK, see docs/third-party-notices.md.
+// The versions are those of the build file of ELK.js.
+const EMBEDDED: { name: string; version: string; packages: RegExp; license: string; source: string; copyright: string }[] = [
+  { name: 'GWT', version: '2.13.0', packages: /^(com\.google\.gwt|java|javaemul)\./, license: 'Apache License 2.0', source: 'https://github.com/gwtproject/gwt/tree/2.13.0', copyright: 'Copyright 2006-2021 Google Inc.' },
+  { name: 'Guava', version: '31.1-jre', packages: /^com\.google\.common\./, license: 'Apache License 2.0', source: 'https://github.com/google/guava/tree/v31.1', copyright: 'Copyright (C) 2007-2018 The Guava Authors' },
+  { name: 'EMF for GWT', version: '2.12.4', packages: /^org\.eclipse\.emf\./, license: 'Eclipse Public License 1.0', source: 'https://repo1.maven.org/maven2/com/genmymodel/emf/gwt/emf-ecore/2.12.4/emf-ecore-2.12.4-sources.jar', copyright: 'Copyright (c) 2002-2012 IBM Corporation and others' },
+  { name: 'Xtext Xbase library', version: '2.36.0', packages: /^org\.eclipse\.xtext\.xbase\.lib$/, license: 'Eclipse Public License 2.0', source: 'https://github.com/eclipse-xtext/xtext/tree/v2.36.0', copyright: 'Copyright (c) 2012 itemis AG' },
+];
+
+/** The complete texts, by a sentence from the beginning, the middle and the end of each. */
+const EMBEDDED_TEXTS: Record<string, string[]> = {
+  'Apache License 2.0': ['Apache License Version 2.0, January 2004', 'You must give any other recipients of the Work or Derivative Works a copy of this License', 'END OF TERMS AND CONDITIONS'],
+  'Eclipse Public License 1.0': ['Eclipse Public License - v 1.0', 'informs licensees how to obtain it in a reasonable manner', 'Each party waives its rights to a jury trial in any resulting litigation.'],
+  'Apache Software License 1.1': ['The Apache Software License, Version 1.1 Copyright (c) 1999-2004 The Apache Software Foundation. All rights reserved.', 'Redistributions in binary form must reproduce the above copyright notice', 'EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.'],
+  'NOTICE of Apache Harmony': ['Apache Harmony Copyright 2006, 2010 The Apache Software Foundation.', 'This product includes software developed at The Apache Software Foundation (http://www.apache.org/).', '(C) Copyright 2006 Intel Corporation'],
+};
+
 // "npm run build" does the same after the check of the types. Another
 // directory, so the test neither needs nor changes dist.
 const output = mkdtempSync(join(tmpdir(), 'explorer-'));
@@ -93,6 +110,36 @@ describe('licenses.md of the built explorer', () => {
     expect(section('elkjs')).toContain('available under the Eclipse Public License 2.0');
     expect(section('elkjs')).toContain('https://github.com/kieler/elkjs/releases/tag/0.12.2');
     expect(section('elkjs')).toContain('https://github.com/eclipse-elk/elk/releases/tag/v0.12.2');
+  });
+
+  test('lists everything that is inside of the worker, with version, license, source code and copyright', () => {
+    const text = section('elkjs');
+    const list = text.slice(text.indexOf('\n### Components embedded in the worker\n'), text.indexOf('\n### Additional license texts\n'));
+    const lines = list.split('\n').filter((line) => line.startsWith('- '));
+    expect(lines).toHaveLength(EMBEDDED.length);
+    EMBEDDED.forEach(({ name, version, license, source, copyright }, index) => {
+      expect(lines[index]).toMatch(new RegExp(`^- \\*\\*${name} ${version.replaceAll('.', '\\.')}\\*\\*`));
+      expect(lines[index]).toContain(license);
+      expect(lines[index]).toContain(source);
+      expect(text.slice(text.indexOf('\n### Attribution notices\n'))).toContain(copyright);
+    });
+  });
+
+  test('has every additional license text once and complete', () => {
+    const text = inOneLine(section('elkjs'));
+    for (const sentences of Object.values(EMBEDDED_TEXTS)) for (const sentence of sentences) expect(text.split(sentence), sentence).toHaveLength(2);
+  });
+
+  test('the worker contains no library that is not in the list', () => {
+    const lib = join(frontend, 'node_modules/elkjs/lib');
+    const [code, minified] = ['elk-worker.js', 'elk-worker.min.js'].map((name) => readFileSync(join(lib, name), 'utf8')) as [string, string];
+    // GWT registers classes with createForClass(package, name, ...). The package is a text or a constant.
+    const constants = new Map([...code.matchAll(/(?<![\w$])([\w$]+) = '([^'\n]*)'/g)].map((match) => [match[1], match[2]!]));
+    const registered = [...code.matchAll(/createFor(?:Class|Interface|Enum)\((?:'([^']*)'|([\w$]+)),/g)].map((match) => match[1] ?? constants.get(match[2]!)).filter((name) => name !== undefined);
+    const packages = [...new Set(registered)].filter((name) => !name.startsWith('org.eclipse.elk.'));
+    expect(registered.length).toBeGreaterThan(1900);
+    expect(packages.filter((name) => !EMBEDDED.some((item) => item.packages.test(`${name}.`) || item.packages.test(name)))).toEqual([]);
+    for (const { name, packages: own } of EMBEDDED) expect(packages.some((item) => own.test(item) && minified.includes(`'${item}'`)), name).toBe(true);
   });
 
   test('is UTF-8 text without paths of this computer', () => {

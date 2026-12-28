@@ -3,8 +3,12 @@ import { join, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 
 // Vite collects the licenses of all libraries in the built files. Two of them
-// need more than Vite can find: a license that the package does not contain, and
-// the place of the source code. Both were checked for exactly one version.
+// need more than Vite can find: a license that the package does not contain, the
+// place of the source code, and the notices of libraries inside of a library.
+// All of this was checked for exactly one version.
+
+/** A text of the directory "licenses". */
+const storedText = (name: string) => readFileSync(new URL(`licenses/${name}`, import.meta.url), 'utf8').replace(/^\n+/, '').trimEnd();
 
 /** Its package contains no license file. The text is the one of its repository. */
 const COMPILER_RUNTIME = {
@@ -12,10 +16,12 @@ const COMPILER_RUNTIME = {
   version: '1.0.0',
   origin: `The package contains no license file. This is the license of React, the repository that it comes from:
 https://github.com/facebook/react/blob/v19.3.1/LICENSE`,
-  text: readFileSync(new URL('licenses/react.txt', import.meta.url), 'utf8').trim(),
+  text: storedText('react.txt'),
 };
 
-/** Section 3.1 of the EPL-2.0 requires this statement. The two projects can have different versions. */
+const quoted = (name: string) => `\`\`\`text\n${storedText(name)}\n\`\`\``;
+
+/** Section 3.1 of the EPL-2.0 requires the statement about the source code. The two projects can have different versions. */
 const ELK = {
   name: 'elkjs',
   version: '0.12.2',
@@ -23,6 +29,47 @@ const ELK = {
 
 - ELK.js 0.12.2: https://github.com/kieler/elkjs/releases/tag/0.12.2
 - Eclipse Layout Kernel (ELK) 0.12.2, the Java project that contains the algorithms and from which ELK.js is generated: https://github.com/eclipse-elk/elk/releases/tag/v0.12.2`,
+  // docs/third-party-notices.md explains every line.
+  embedded: `### Components embedded in the worker
+
+The file elk-worker.min-*.js was translated from Java to JavaScript. Besides ELK it contains parts of these components. LegacyScope has not changed them.
+
+- **GWT 2.13.0**, the library and the emulation of the Java runtime. Apache License 2.0, see below. It contains code of Apache Harmony and Android under the same license. Source code: https://github.com/gwtproject/gwt/tree/2.13.0
+- **Guava 31.1-jre** (guava-gwt). Apache License 2.0, see below. Source code: https://github.com/google/guava/tree/v31.1
+- **EMF for GWT 2.12.4** (emf-common and emf-ecore of com.genmymodel.emf.gwt). Eclipse Public License 1.0, see below. The classes RegEx and DataValue contain code of Apache Xerces, for which the Apache Software License 1.1 applies in addition, see below. The source code is available under the Eclipse Public License 1.0, free of charge: https://repo1.maven.org/maven2/com/genmymodel/emf/gwt/emf-common/2.12.4/emf-common-2.12.4-sources.jar and https://repo1.maven.org/maven2/com/genmymodel/emf/gwt/emf-ecore/2.12.4/emf-ecore-2.12.4-sources.jar
+- **Xtext Xbase library 2.36.0** (org.eclipse.xtext.xbase.lib). Eclipse Public License 2.0, whose text is the first one of this section. The source code is available under the same license, free of charge: https://github.com/eclipse-xtext/xtext/tree/v2.36.0
+
+### Additional license texts
+
+#### For GWT, Guava, and the code of Apache Harmony and Android
+
+${quoted('apache-2.0.txt')}
+
+#### For EMF for GWT
+
+${quoted('epl-1.0.txt')}
+
+#### For the code of Apache Xerces in EMF for GWT
+
+${quoted('apache-1.1-xerces.txt')}
+
+This is the text in RegEx. The one in DataValue differs only in the years of the last paragraph: "originally based on software copyright (c) 1999, International Business Machines, Inc."
+
+### Attribution notices
+
+From the source code of the components:
+
+- GWT: Copyright 2006-2021 Google Inc.
+- GWT, the package java.math and the class java.util.Random: Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements. Includes modifications by Richard Zschech as well as Google.
+- GWT, the classes java.io.OutputStream and java.io.FilterOutputStream: Copyrighted to the Android Open Source Project. Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements.
+- GWT, the class java.util.TreeMap: Derived from a public domain C implementation written by Julienne Walker.
+- Guava: Copyright (C) 2007-2018 The Guava Authors
+- EMF for GWT: Copyright (c) 2002-2012 IBM Corporation and others. All rights reserved. Copyright (c) 2009-2011 Ed Merks and others. All rights reserved. Copyright (c) 2002-2014 IBM Corporation, itemis AG, CEA, and others. All rights reserved.
+- Xtext Xbase library: Copyright (c) 2012 itemis AG (http://www.itemis.eu) and others.
+
+From the file NOTICE of Apache Harmony, the parts that can concern the code in GWT:
+
+${quoted('harmony-notice.txt')}`,
 };
 
 /** An installed library. The text is the one of its license file, or empty. */
@@ -56,7 +103,7 @@ export function noticeOf(item: Package): string {
   if (text === '') throw new Error(`${name} ${version}: the package contains no license file, see "Licenses of the libraries" in the README`);
   if (name === ELK.name) {
     requireVersion(ELK.version);
-    return `${ELK.source}\n\n${text}`;
+    return `${ELK.source}\n\n${text}\n\n${ELK.embedded}`;
   }
   return text;
 }

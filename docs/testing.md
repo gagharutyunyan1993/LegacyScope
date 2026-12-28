@@ -118,7 +118,7 @@ go run ./tools/fuzz -out ../build/fuzz            # 60 seconds for each target, 
 go run ./tools/fuzz -time 5s -out ../build/fuzz   # a short try, about five minutes
 ```
 
-`-out` must be a new or empty directory. The tool also notices targets that were not really tested, for which `go test` reports a success. It finds new targets by itself. A target must therefore be a function `Fuzz...` in a test file without a build tag; `go test -tags=integration ./tools/fuzz` compares the found targets with the sources.
+`-out` must be a new or empty directory. With a short time, a target can fail with `the time was over before all seeds were tried`: Go first tries all inputs that it has kept from earlier runs on this computer. Then use more time. The tool also notices targets that were not really tested, for which `go test` reports a success. It finds new targets by itself. A target must therefore be a function `Fuzz...` in a test file without a build tag; `go test -tags=integration ./tools/fuzz` compares the found targets with the sources.
 
 When Go finds an error, it saves the input in `testdata/fuzz/`. Fix the error and add the case to an ordinary test. Many targets compare the result with a second, simpler implementation. After a change of the resolver or the graph, run `FuzzResolvedProject` in `internal/graph`: the graph must accept everything that the resolver returns.
 

@@ -25,6 +25,14 @@ PASS
 ok  	trial/a	4.012s
 `
 
+// cached is the output of a target that needed five seconds to read the inputs
+// that Go has kept from earlier runs.
+func cached(end string) string {
+	return "fuzz: elapsed: 5s, gathering baseline coverage: 0/9 completed\n" +
+		"fuzz: elapsed: 5s, gathering baseline coverage: 9/9 completed, now fuzzing with 2 workers\n" +
+		"fuzz: elapsed: " + end + ", execs: 170 (50/sec), new interesting: 1 (total: 10)\nPASS\n"
+}
+
 func TestJudge(t *testing.T) {
 	const seeds = "fuzz: elapsed: 0s, gathering baseline coverage: 3/3 completed, now fuzzing with 2 workers\n"
 	for _, test := range []struct{ name, log, want string }{
@@ -33,6 +41,9 @@ func TestJudge(t *testing.T) {
 		{"without coverage", "fuzz: elapsed: 0s, testing seed corpus: 3/3 completed, now fuzzing with 2 workers\nfuzz: elapsed: 4s, execs: 170 (50/sec)\nPASS\n", ""},
 		{"without seeds", "warning: starting with empty corpus\nfuzz: elapsed: 0s, execs: 0 (0/sec), new interesting: 0 (total: 0)\nfuzz: elapsed: 4s, execs: 170 (50/sec), new interesting: 1 (total: 1)\nPASS\n", ""},
 		{"without seeds, and nothing was tried", "warning: starting with empty corpus\nfuzz: elapsed: 0s, execs: 0 (0/sec), new interesting: 0 (total: 0)\nfuzz: elapsed: 4s, execs: 0 (0/sec), new interesting: 0 (total: 0)\nPASS\n", "no input was tried besides the seeds"},
+		{"after reading many kept inputs", cached("9s"), ""},
+		{"after reading many kept inputs, rounded down", cached("8s"), ""},
+		{"an input that does not end after reading many kept inputs", cached("11s"), "an input did not end"},
 		{"no output", "", "no input was tried"},
 		{"no target with this name", "testing: warning: no fuzz tests to fuzz\nPASS\nok  \ttrial/a\t0.004s\n", "no input was tried"},
 		{"skipped", "PASS\nok  \ttrial/a\t0.004s\n", "no input was tried"},
@@ -41,7 +52,7 @@ func TestJudge(t *testing.T) {
 		{"nothing after the seeds", seeds + "PASS\n", "the time was over before all seeds were tried"},
 		{"only seeds", seeds + "fuzz: elapsed: 4s, execs: 3 (0/sec), new interesting: 0 (total: 3)\nPASS\n", "no input was tried besides the seeds"},
 		{"an input that does not end in one of the processes", strings.Replace(good, "elapsed: 4s", "elapsed: 6s", 1), "an input did not end"},
-		{"too short", strings.Replace(good, "elapsed: 4s", "elapsed: 3s", 1), "it ended after 3s"},
+		{"too short", strings.Replace(good, "elapsed: 4s", "elapsed: 2s", 1), "it ended after 2s"},
 		{"another format", strings.Replace(good, "elapsed: 4s", "elapsed: soon", 1), "the output of Go is not understood: fuzz: elapsed: soon, execs: 170 "},
 	} {
 		t.Run(test.name, func(t *testing.T) {

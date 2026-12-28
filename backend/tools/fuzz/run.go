@@ -202,16 +202,22 @@ var (
 // after another second, so the time is too long by two seconds. An input that
 // ends needs hardly more than one. On Windows, Go kills the process after the
 // first second, so there is no difference.
+//
+// The times of Go begin before it reads the inputs that it has kept from earlier
+// runs, but the time for the target begins with the first line. Both numbers are
+// rounded to seconds, so the difference can be too small by one.
 func judge(log string, budget time.Duration) (inputs int, reason string) {
 	lines := progressLine.FindAllStringSubmatch(log, -1)
 	if len(lines) == 0 {
 		return 0, "no input was tried"
 	}
-	last := lines[len(lines)-1]
-	elapsed, err := time.ParseDuration(last[1])
-	if err != nil {
+	first, last := lines[0], lines[len(lines)-1]
+	begin, err := time.ParseDuration(first[1])
+	end, err2 := time.ParseDuration(last[1])
+	if err != nil || err2 != nil {
 		return 0, "the output of Go is not understood: " + last[0]
 	}
+	elapsed := end - begin
 	if elapsed >= budget+2*time.Second {
 		return 0, "an input did not end"
 	}
@@ -226,7 +232,7 @@ func judge(log string, budget time.Duration) (inputs int, reason string) {
 	if inputs <= seeds {
 		return 0, "no input was tried besides the seeds"
 	}
-	if elapsed < budget {
+	if elapsed < budget-time.Second {
 		return 0, fmt.Sprintf("it ended after %v", elapsed)
 	}
 	return inputs, ""

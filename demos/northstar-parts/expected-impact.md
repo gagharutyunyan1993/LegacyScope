@@ -26,7 +26,7 @@ flowchart BT
     LIMIT -->|"1 · lines 29–36"| LIMITRPT[LIMITRPT]
     CREDITCHK -->|"2 · line 57"| BOOKORDER[BOOKORDER]
     CREDITCHK -->|"2 · line 46"| RECHECK[RECHECK]
-    BOOKORDER -->|"3 · lines 45–46"| EDI850[EDI850]
+    BOOKORDER -->|"3 · lines 51–52"| EDI850[EDI850]
     BOOKORDER -->|"3 · line 22"| ORDENTRY[ORDENTRY]
     RECHECK -->|"3 · line 17"| NIGHTRUN[NIGHTRUN]
     EDI850 -->|"4 · line 17"| EDIIMPORT[EDIIMPORT]
@@ -47,7 +47,7 @@ Here the arrows show how the change spreads, against the direction of the depend
 | 1 | `program:LIMITRPT` | READS `column:CUSTOMERS.CREDIT_LIMIT` | [LIMITRPT.sqlrpgle:29-36](src/LIMITRPT.sqlrpgle#L29-L36) |
 | 2 | `program:BOOKORDER` | CALLS `program:CREDITCHK` | [BOOKORDER.sqlrpgle:57](src/BOOKORDER.sqlrpgle#L57) |
 | 2 | `program:RECHECK` | CALLS `program:CREDITCHK` | [RECHECK.sqlrpgle:46](src/RECHECK.sqlrpgle#L46) |
-| 3 | `program:EDI850` | CALLS `program:BOOKORDER` | [EDI850.sqlrpgle:45-46](src/EDI850.sqlrpgle#L45-L46) |
+| 3 | `program:EDI850` | CALLS `program:BOOKORDER` | [EDI850.sqlrpgle:51-52](src/EDI850.sqlrpgle#L51-L52) |
 | 3 | `program:NIGHTRUN` | CALLS `program:RECHECK` | [NIGHTRUN.rpgle:17](src/NIGHTRUN.rpgle#L17) |
 | 3 | `program:ORDENTRY` | CALLS `program:BOOKORDER` | [ORDENTRY.rpgle:22](src/ORDENTRY.rpgle#L22) |
 | 4 | `program:EDIIMPORT` | CALLS `program:EDI850` | [EDIIMPORT.rpgle:17](src/EDIIMPORT.rpgle#L17) |
@@ -62,7 +62,7 @@ For example, the program gets another parameter. Every caller must be changed, a
 |---:|---|---|---|
 | 1 | `program:BOOKORDER` | CALLS `program:CREDITCHK` | [BOOKORDER.sqlrpgle:57](src/BOOKORDER.sqlrpgle#L57) |
 | 1 | `program:RECHECK` | CALLS `program:CREDITCHK` | [RECHECK.sqlrpgle:46](src/RECHECK.sqlrpgle#L46) |
-| 2 | `program:EDI850` | CALLS `program:BOOKORDER` | [EDI850.sqlrpgle:45-46](src/EDI850.sqlrpgle#L45-L46) |
+| 2 | `program:EDI850` | CALLS `program:BOOKORDER` | [EDI850.sqlrpgle:51-52](src/EDI850.sqlrpgle#L51-L52) |
 | 2 | `program:NIGHTRUN` | CALLS `program:RECHECK` | [NIGHTRUN.rpgle:17](src/NIGHTRUN.rpgle#L17) |
 | 2 | `program:ORDENTRY` | CALLS `program:BOOKORDER` | [ORDENTRY.rpgle:22](src/ORDENTRY.rpgle#L22) |
 | 3 | `program:EDIIMPORT` | CALLS `program:EDI850` | [EDIIMPORT.rpgle:17](src/EDIIMPORT.rpgle#L17) |
@@ -78,7 +78,7 @@ For example, the procedure reads the limit from another table. The program that 
 | 0 | `program:CREDITCHK` | contains `procedure:CREDITCHK.LOADLIMIT` | |
 | 1 | `program:BOOKORDER` | CALLS `program:CREDITCHK` | [BOOKORDER.sqlrpgle:57](src/BOOKORDER.sqlrpgle#L57) |
 | 1 | `program:RECHECK` | CALLS `program:CREDITCHK` | [RECHECK.sqlrpgle:46](src/RECHECK.sqlrpgle#L46) |
-| 2 | `program:EDI850` | CALLS `program:BOOKORDER` | [EDI850.sqlrpgle:45-46](src/EDI850.sqlrpgle#L45-L46) |
+| 2 | `program:EDI850` | CALLS `program:BOOKORDER` | [EDI850.sqlrpgle:51-52](src/EDI850.sqlrpgle#L51-L52) |
 | 2 | `program:NIGHTRUN` | CALLS `program:RECHECK` | [NIGHTRUN.rpgle:17](src/NIGHTRUN.rpgle#L17) |
 | 2 | `program:ORDENTRY` | CALLS `program:BOOKORDER` | [ORDENTRY.rpgle:22](src/ORDENTRY.rpgle#L22) |
 | 3 | `program:EDIIMPORT` | CALLS `program:EDI850` | [EDIIMPORT.rpgle:17](src/EDIIMPORT.rpgle#L17) |
@@ -91,7 +91,7 @@ For example, the stock is counted in boxes instead of pieces.
 |---:|---|---|---|
 | 1 | `program:RESERVE` | READS `column:STOCK.AVAILABLE` | [RESERVE.sqlrpgle:18-22](src/RESERVE.sqlrpgle#L18-L22) |
 | 2 | `program:BOOKORDER` | CALLS `program:RESERVE` | [BOOKORDER.sqlrpgle:50](src/BOOKORDER.sqlrpgle#L50) |
-| 3 | `program:EDI850` | CALLS `program:BOOKORDER` | [EDI850.sqlrpgle:45-46](src/EDI850.sqlrpgle#L45-L46) |
+| 3 | `program:EDI850` | CALLS `program:BOOKORDER` | [EDI850.sqlrpgle:51-52](src/EDI850.sqlrpgle#L51-L52) |
 | 3 | `program:ORDENTRY` | CALLS `program:BOOKORDER` | [ORDENTRY.rpgle:22](src/ORDENTRY.rpgle#L22) |
 | 4 | `program:EDIIMPORT` | CALLS `program:EDI850` | [EDIIMPORT.rpgle:17](src/EDIIMPORT.rpgle#L17) |
 
@@ -105,7 +105,7 @@ For example, the prototype in the copybook changes.
 |---:|---|---|---|
 | 1 | `program:BOOKORDER` | INCLUDES `file:credit.rpgleinc` | [BOOKORDER.sqlrpgle:9](src/BOOKORDER.sqlrpgle#L9) |
 | 1 | `program:RECHECK` | INCLUDES `file:credit.rpgleinc` | [RECHECK.sqlrpgle:9](src/RECHECK.sqlrpgle#L9) |
-| 2 | `program:EDI850` | CALLS `program:BOOKORDER` | [EDI850.sqlrpgle:45-46](src/EDI850.sqlrpgle#L45-L46) |
+| 2 | `program:EDI850` | CALLS `program:BOOKORDER` | [EDI850.sqlrpgle:51-52](src/EDI850.sqlrpgle#L51-L52) |
 | 2 | `program:NIGHTRUN` | CALLS `program:RECHECK` | [NIGHTRUN.rpgle:17](src/NIGHTRUN.rpgle#L17) |
 | 2 | `program:ORDENTRY` | CALLS `program:BOOKORDER` | [ORDENTRY.rpgle:22](src/ORDENTRY.rpgle#L22) |
 | 3 | `program:EDIIMPORT` | CALLS `program:EDI850` | [EDIIMPORT.rpgle:17](src/EDIIMPORT.rpgle#L17) |

@@ -37,7 +37,7 @@ dcl-proc describe;
     when code = ORDER_ON_HOLD;
       return 'on hold, credit limit exceeded';
     when code = ORDER_DUPLICATE;
-      return 'already registered';
+      return 'order number already exists';
     when code = ORDER_REJECTED;
       return 'check quantity and amount';
     when code = ORDER_NO_STOCK;

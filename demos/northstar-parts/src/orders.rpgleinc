@@ -4,7 +4,7 @@
 // Results of an order. The first two are also values of ORDERS.STATUS.
 dcl-c ORDER_APPROVED   'APPROVED';
 dcl-c ORDER_ON_HOLD    'ON_HOLD';
-dcl-c ORDER_DUPLICATE  'DUPLICATE';   // the order is already registered
+dcl-c ORDER_DUPLICATE  'DUPLICATE';   // the number of the order already exists
 dcl-c ORDER_REJECTED   'REJECTED';    // quantity or amount is not positive
 dcl-c ORDER_NO_STOCK   'NO_STOCK';
 dcl-c ORDER_NO_ACCOUNT 'NO_ACCOUNT';  // the customer cannot be read
@@ -38,7 +38,8 @@ dcl-pr holdOrder extpgm('HOLDORDER');
   isHeld ind;
 end-pr;
 
-// Books all EDI 850 orders that wait in EDI_STAGE.
+// Books the EDI 850 orders that wait in EDI_STAGE. Failed orders are messages
+// that are still there and need a check.
 dcl-pr importOrders extpgm('EDI850');
   bookedOrders int(10);
   failedOrders int(10);

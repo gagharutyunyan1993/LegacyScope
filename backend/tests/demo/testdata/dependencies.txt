@@ -8,19 +8,19 @@ program:ORDENTRY | CALLS | procedure:ORDENTRY.DESCRIBE | ORDENTRY.rpgle:24
 program:EDIIMPORT | INCLUDES | file:orders.rpgleinc | EDIIMPORT.rpgle:8
 program:EDIIMPORT | CALLS | program:EDI850 | EDIIMPORT.rpgle:17
 
-program:EDI850 | INCLUDES | file:orders.rpgleinc | EDI850.sqlrpgle:8
-program:EDI850 | READS | table:EDI_STAGE | EDI850.sqlrpgle:30-35
-program:EDI850 | READS | column:EDI_STAGE.MESSAGE_ID | EDI850.sqlrpgle:30-35
-program:EDI850 | READS | column:EDI_STAGE.ORDER_ID | EDI850.sqlrpgle:30-35
-program:EDI850 | READS | column:EDI_STAGE.CUSTOMER_ID | EDI850.sqlrpgle:30-35
-program:EDI850 | READS | column:EDI_STAGE.SKU | EDI850.sqlrpgle:30-35
-program:EDI850 | READS | column:EDI_STAGE.QUANTITY | EDI850.sqlrpgle:30-35
-program:EDI850 | READS | column:EDI_STAGE.AMOUNT | EDI850.sqlrpgle:30-35
-program:EDI850 | REFERENCES | column:EDI_STAGE.MESSAGE_ID | EDI850.sqlrpgle:30-35
-program:EDI850 | CALLS | program:BOOKORDER | EDI850.sqlrpgle:45-46
-program:EDI850 | CALLS | procedure:EDI850.REMOVEMESSAGE | EDI850.sqlrpgle:51
-procedure:EDI850.REMOVEMESSAGE | DELETES | table:EDI_STAGE | EDI850.sqlrpgle:69-71
-procedure:EDI850.REMOVEMESSAGE | REFERENCES | column:EDI_STAGE.MESSAGE_ID | EDI850.sqlrpgle:69-71
+program:EDI850 | INCLUDES | file:orders.rpgleinc | EDI850.sqlrpgle:10
+program:EDI850 | READS | table:EDI_STAGE | EDI850.sqlrpgle:36-41
+program:EDI850 | READS | column:EDI_STAGE.MESSAGE_ID | EDI850.sqlrpgle:36-41
+program:EDI850 | READS | column:EDI_STAGE.ORDER_ID | EDI850.sqlrpgle:36-41
+program:EDI850 | READS | column:EDI_STAGE.CUSTOMER_ID | EDI850.sqlrpgle:36-41
+program:EDI850 | READS | column:EDI_STAGE.SKU | EDI850.sqlrpgle:36-41
+program:EDI850 | READS | column:EDI_STAGE.QUANTITY | EDI850.sqlrpgle:36-41
+program:EDI850 | READS | column:EDI_STAGE.AMOUNT | EDI850.sqlrpgle:36-41
+program:EDI850 | REFERENCES | column:EDI_STAGE.MESSAGE_ID | EDI850.sqlrpgle:36-41
+program:EDI850 | CALLS | program:BOOKORDER | EDI850.sqlrpgle:51-52
+program:EDI850 | CALLS | procedure:EDI850.REMOVEMESSAGE | EDI850.sqlrpgle:56
+procedure:EDI850.REMOVEMESSAGE | DELETES | table:EDI_STAGE | EDI850.sqlrpgle:79-81
+procedure:EDI850.REMOVEMESSAGE | REFERENCES | column:EDI_STAGE.MESSAGE_ID | EDI850.sqlrpgle:79-81
 
 program:BOOKORDER | INCLUDES | file:orders.rpgleinc | BOOKORDER.sqlrpgle:8
 program:BOOKORDER | INCLUDES | file:credit.rpgleinc | BOOKORDER.sqlrpgle:9

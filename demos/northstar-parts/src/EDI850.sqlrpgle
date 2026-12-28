@@ -2,11 +2,16 @@
 // EDI850 - books the purchase orders (EDI 850) that wait in EDI_STAGE.
 //
 // The EDI translator has already split the messages into columns. A message is
-// deleted when its order is registered. All others stay for the next run.
+// deleted after its order was booked. All others stay in EDI_STAGE, also if the
+// number of the order already exists: only an operator can tell whether that is
+// the same order or another one with the same number.
 ctl-opt dftactgrp(*no) actgrp(*caller) option(*srcstmt);
 
 /copy orders.rpgleinc
 
+// bookedOrders: the order was booked, and its message is deleted.
+// failedOrders: the message is still there and needs a check. Its order can
+//   have been booked nevertheless, if only the deletion has failed.
 dcl-pi *n;
   bookedOrders int(10);
   failedOrders int(10);
@@ -23,6 +28,7 @@ dcl-ds staged qualified;
 end-ds;
 
 dcl-s result char(10);
+dcl-s isRemoved ind;
 
 exec sql set option commit = *chg, closqlcsr = *endactgrp;
 
@@ -45,10 +51,12 @@ dow sqlcode = 0;
   bookOrder(staged.orderId : staged.customerId : staged.sku
     : staged.quantity : staged.amount : result);
 
-  // A duplicate was booked by an earlier run that ended before the deletion.
-  if result = ORDER_APPROVED or result = ORDER_ON_HOLD
-      or result = ORDER_DUPLICATE;
-    removeMessage(staged.messageId);
+  isRemoved = *off;
+  if result = ORDER_APPROVED or result = ORDER_ON_HOLD;
+    isRemoved = removeMessage(staged.messageId);
+  endif;
+
+  if isRemoved;
     bookedOrders += 1;
   else;
     failedOrders += 1;
@@ -61,13 +69,23 @@ isComplete = (sqlcode = 100);
 exec sql close stagedOrders;
 return;
 
+// Deletes a message, or changes nothing. BOOKORDER has already ended the
+// transaction of the order, so a failure here does not undo the order.
 dcl-proc removeMessage;
-  dcl-pi *n;
+  dcl-pi *n ind;
     id char(20) const;
   end-pi;
 
   exec sql
     delete from EDI_STAGE
       where MESSAGE_ID = :id;
-  exec sql commit;
+  if sqlcode = 0;
+    exec sql commit;
+  endif;
+  if sqlcode = 0;
+    return *on;
+  endif;
+
+  exec sql rollback hold;
+  return *off;
 end-proc;

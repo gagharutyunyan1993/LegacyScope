@@ -17,7 +17,7 @@ dcl-s message char(52);
 importOrders(bookedOrders : failedOrders : isComplete);
 
 message = 'EDI import: ' + %char(bookedOrders) + ' booked, '
-  + %char(failedOrders) + ' failed';
+  + %char(failedOrders) + ' to check';
 dsply message;
 
 if not isComplete;

@@ -45,11 +45,14 @@ export function Explorer({ index, selection, dispatch, onCollapse }: Props) {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
-            const [first] = results;
             if (event.key === 'Escape' && query !== '') {
               event.preventDefault();
               setQuery('');
-            } else if (event.key === 'Enter' && first) {
+            }
+            // The list can be one query behind the text while the user types.
+            const text = event.currentTarget.value;
+            const [first] = event.key !== 'Enter' ? [] : text === deferred ? results : search(index, text);
+            if (first) {
               dispatch(first.kind === 'entity' ? { type: 'show', id: first.entity.id } : { type: 'showDependency', id: first.dependency.id });
             }
           }}

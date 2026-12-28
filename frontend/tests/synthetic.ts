@@ -55,6 +55,17 @@ export const manySelects = (statements: number): Report =>
     { source: 'program:BIG', target: 'table:T', type: 'READS', times: statements },
   ]);
 
+/**
+ * The impact on a table with a column of its own for every program, so each path
+ * leads through another object that is not affected.
+ */
+export function impactThroughColumns(programs: number): Report {
+  const names = Array.from({ length: programs }, (_, i) => `P${String(i).padStart(5, '0')}`);
+  const uses = names.map((name): Uses => ({ source: `program:${name}`, target: `column:T.${name}`, type: 'READS', times: 1 }));
+  const items = names.map((name, i) => ({ entityId: `program:${name}`, distance: 1, path: [`dep:${i + 1}`] }));
+  return { ...reportOf(names, uses), impact: { target: 'table:T', complete: true, items } };
+}
+
 export interface Scenario {
   readonly report: Report;
   /** The entity whose relations are asked for. */

@@ -1,5 +1,5 @@
 // What the user looks at. The report itself never changes.
-import type { ImpactView } from '../graph/impact';
+import { projectImpact, type ImpactView } from '../graph/impact';
 import { DEFAULT_VIEW, dependenciesBetween, objectFor, type Mode, type View } from '../graph/projection';
 import type { Level } from '../model/impact';
 import type { Category, ReportIndex } from '../model/index';
@@ -25,6 +25,11 @@ export interface Reveal {
   readonly request: number;
 }
 
+/**
+ * The entity is affected by the target, or an object of the graph that a path
+ * leads through. Only an affected entity has steps and can have the graph for its
+ * path alone. `keepConsistent` takes care of this after every change.
+ */
 export interface ImpactState extends ImpactView {
   readonly target: string | null;
   readonly reveal: Reveal | null;
@@ -175,15 +180,28 @@ export function reduce(state: ExplorerState, action: Action): ExplorerState {
     case 'choose': {
       const { id, step = null, isRevealed = false } = action;
       const { impact } = state;
-      return { ...state, impact: { ...impact, entityId: id, step, onlyPath: impact.onlyPath && id !== null, reveal: isRevealed && id !== null ? request(impact.reveal, id) : impact.reveal } };
+      return keepConsistent(index, { ...state, impact: { ...impact, entityId: id, step, reveal: isRevealed && id !== null ? request(impact.reveal, id) : impact.reveal } });
     }
     case 'step':
-      return { ...state, impact: { ...state.impact, step: action.step, reveal: request(state.impact.reveal, action.id) } };
+      return keepConsistent(index, { ...state, impact: { ...state.impact, step: action.step, reveal: request(state.impact.reveal, action.id) } });
     case 'level':
-      return { ...state, impact: { ...state.impact, hiddenLevels: toggle(state.impact.hiddenLevels, action.level) } };
+      return keepConsistent(index, { ...state, impact: { ...state.impact, hiddenLevels: toggle(state.impact.hiddenLevels, action.level) } });
     case 'onlyPath':
-      return { ...state, impact: { ...state.impact, onlyPath: action.onlyPath && state.impact.entityId !== null } };
+      return keepConsistent(index, { ...state, impact: { ...state.impact, onlyPath: action.onlyPath } });
   }
+}
+
+/** Ends a choice that the graph does not contain, and a single path without an affected entity. */
+function keepConsistent(index: ReportIndex, state: ExplorerState): ExplorerState {
+  const { impact, impacts } = state;
+  const { target, entityId } = impact;
+  const result = target === null ? undefined : impacts.byTarget.get(target);
+  if (result?.items.some((item) => item.entityId === entityId)) {
+    return state;
+  }
+  const allPaths = { ...impact, step: null, onlyPath: false };
+  const isBetween = result !== undefined && entityId !== null && projectImpact(index, result, allPaths).details.get(entityId)?.role === 'between';
+  return { ...state, impact: isBetween ? allPaths : { ...allPaths, entityId: null } };
 }
 
 function request(last: Reveal | null, id: string): Reveal {

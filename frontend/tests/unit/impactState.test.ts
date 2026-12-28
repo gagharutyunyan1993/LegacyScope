@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { INITIAL_STATE, reduce, type Action, type ExplorerState, type ImpactResults } from '../../src/app/state';
+import { projectImpact } from '../../src/graph/impact';
+import { LEVELS } from '../../src/model/impact';
 import { readImpactResults } from '../../src/model/impactResults';
+import { buildIndex, type ReportIndex } from '../../src/model/index';
+import { impactThroughColumns } from '../synthetic';
 import { bytesOf, DEMO, DEMO_IMPACT, fixture, load } from './helpers';
 
 const demo = load(DEMO);
@@ -42,8 +46,88 @@ describe('impact', () => {
     expect(after({ type: 'showImpact' }, { type: 'onlyPath', onlyPath: true }).impact.onlyPath).toBe(false);
   });
 
+  describe('a single path needs an affected entity', () => {
+    const singlePath = (index: ReportIndex, target: string, id: string) => {
+      const { impact } = index.report;
+      const start = impact ? reduce(INITIAL_STATE, { type: 'open', index, fileName: 'x.json' }) : opened;
+      return run(start, { type: 'analyzeImpact', target }, { type: 'choose', id, step: 0 }, { type: 'onlyPath', onlyPath: true });
+    };
+    const natives = load(fixture('06-native-files-impact'));
+    const columns = buildIndex(impactThroughColumns(200));
+
+    test.each<[string, ReportIndex, target: string, entity: string, between: string]>([
+      ['a column of the target table', demo, 'table:CUSTOMERS', 'program:EDIIMPORT', LIMIT],
+      ['a table whose columns are all used', natives, 'column:CURRATES.NOT_NAMED', 'program:REGIONLD', 'table:CURRATES'],
+      ['a column that a large graph leaves out', columns, 'table:T', 'program:P00199', 'column:T.P00199'],
+    ])('%s ends it', (_, index, target, entity, between) => {
+      const before = singlePath(index, target, entity);
+      expect(before.impact).toMatchObject({ entityId: entity, onlyPath: true });
+      const after = run(before, { type: 'choose', id: between });
+      expect(after.impact).toMatchObject({ entityId: between, step: null, onlyPath: false });
+      // It cannot begin again without an affected entity.
+      expect(run(after, { type: 'onlyPath', onlyPath: true }).impact.onlyPath).toBe(false);
+      expect(run(after, { type: 'step', step: 0, id: between }).impact.step).toBeNull();
+      const { hiddenLevels } = LEVELS.reduce((state, level) => reduce(state, { type: 'level', level }), after).impact;
+      expect(hiddenLevels.size).toBe(5);
+      expect(LEVELS.reduce((state, level) => reduce(state, { type: 'level', level }), after).impact.entityId).toBeNull();
+    });
+
+    test.each([
+      ['table', 'table:CUSTOMERS'],
+      ['column', LIMIT],
+      ['program', 'program:CREDITCHK'],
+      ['procedure', 'procedure:CREDITCHK.LOADLIMIT'],
+    ])('a %s as target and unknown objects end the choice', (_, target) => {
+      const before = singlePath(demo, target, 'program:EDIIMPORT');
+      expect(before.impact.onlyPath).toBe(true);
+      for (const id of [target, 'program:RESERVE', 'program:MISSING']) {
+        expect(run(before, { type: 'choose', id }).impact).toMatchObject({ target, entityId: null, step: null, onlyPath: false });
+      }
+      expect(run(before, { type: 'choose', id: 'program:BOOKORDER' }).impact).toMatchObject({ entityId: 'program:BOOKORDER', onlyPath: true });
+      // The filter never ends the choice of an affected entity.
+      expect(LEVELS.reduce((state, level) => reduce(state, { type: 'level', level }), before).impact).toMatchObject({ entityId: 'program:EDIIMPORT', onlyPath: true });
+    });
+
+    test('the owner at the distance 0 is affected', () =>
+      expect(singlePath(demo, 'procedure:CREDITCHK.LOADLIMIT', 'program:CREDITCHK').impact).toMatchObject({ entityId: 'program:CREDITCHK', onlyPath: true }));
+
+    // Every order of three actions on every kind of object.
+    test.each(['table:CUSTOMERS', 'procedure:CREDITCHK.LOADLIMIT', 'program:CREDITCHK'])('after all sequences of actions for %s', (target) => {
+      const items = impacts.byTarget.get(target)!.items.map(({ entityId }) => entityId);
+      const actions: Action[] = [
+        ...['program:EDIIMPORT', 'program:CREDITCHK', LIMIT, target, null].map((id): Action => ({ type: 'choose', id })),
+        { type: 'onlyPath', onlyPath: true },
+        { type: 'step', step: 1, id: 'program:CREDITCHK' },
+        ...([0, 1, 2, 3, 4] as const).map((level): Action => ({ type: 'level', level })),
+        { type: 'analyzeImpact', target: 'column:STOCK.AVAILABLE' },
+        { type: 'analyzeImpact', target },
+        { type: 'mode', mode: 'overview' },
+        { type: 'showImpact' },
+      ];
+      const start = after({ type: 'analyzeImpact', target });
+      let checked = 0;
+      const visit = (state: ExplorerState, depth: number) => {
+        const { impact } = state;
+        const affected = impact.target === target ? items : impacts.byTarget.get(impact.target!)!.items.map(({ entityId }) => entityId);
+        const isAffected = impact.entityId !== null && affected.includes(impact.entityId);
+        if ((impact.onlyPath || impact.step !== null) && !isAffected) {
+          throw new Error(`Inconsistent: ${JSON.stringify(impact)}`);
+        }
+        if (impact.entityId !== null && !projectImpact(demo, impacts.byTarget.get(impact.target!)!, impact).details.has(impact.entityId)) {
+          throw new Error(`Not in the graph: ${JSON.stringify(impact)}`);
+        }
+        checked++;
+        if (depth > 0) {
+          actions.forEach((action) => visit(reduce(state, action), depth - 1));
+        }
+      };
+      visit(start, 3);
+      expect(checked).toBe(1 + 16 + 16 ** 2 + 16 ** 3);
+    });
+  });
+
   test('every request to show an object counts', () => {
-    const chosen = after({ type: 'choose', id: 'program:EDI850', isRevealed: true });
+    const chosen = after({ type: 'showImpact' }, { type: 'choose', id: 'program:EDI850', isRevealed: true });
     expect(chosen.impact.reveal).toEqual({ id: 'program:EDI850', request: 1 });
     expect(run(chosen, { type: 'choose', id: 'program:EDI850', isRevealed: true }).impact.reveal?.request).toBe(2);
     expect(run(chosen, { type: 'choose', id: 'program:LIMITRPT' }).impact.reveal).toBe(chosen.impact.reveal);

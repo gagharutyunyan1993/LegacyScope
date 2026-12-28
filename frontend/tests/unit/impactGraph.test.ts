@@ -7,7 +7,7 @@ import { readImpactResults } from '../../src/model/impactResults';
 import { findContradictions } from '../../src/model/references';
 import { buildIndex } from '../../src/model/index';
 import type { ImpactResult } from '../../src/model/schema';
-import { impactOf } from '../synthetic';
+import { impactOf, impactThroughColumns } from '../synthetic';
 import { bytesOf, DEMO, DEMO_IMPACT, fixture, load } from './helpers';
 
 const demo = load(DEMO);
@@ -111,6 +111,23 @@ describe('the picture', () => {
     expect([...details.values()].filter(({ role, entity, isExtra }) => role === 'affected' && (!isExtra || entity.id === view.entityId)).length + omitted).toBe(wanted);
   });
 
+  test('always contains the chosen object, also if it is not affected and the graph is too large', () => {
+    const report = impactThroughColumns(200);
+    expect(findContradictions(report)).toEqual([]);
+    const index = buildIndex(report);
+    const impact = report.impact!;
+    const graphOf = (view: ImpactView) => projectImpact(index, impact, relevantView(index, impact, view));
+    const id = 'column:T.P00199';
+    expect(graphOf(ALL).details.has(id)).toBe(false);
+    const graph = graphOf(chosen(id));
+    expect([graph.details.get(id)?.role, graph.details.get('program:P00199')?.role, graph.objects.length]).toEqual(['between', 'affected', 25]);
+    expect(graphOf(chosen('column:T.P00000'))).toEqual(graphOf(ALL));
+    expect(relevantView(index, impact, chosen('column:T.P00000'))).toEqual(ALL);
+    // Not if the filter hides all paths through it.
+    const hidden = { hiddenLevels: new Set<Level>([1]) };
+    expect(graphOf(chosen(id, hidden)).objects.map((entity) => entity.id)).toEqual(['table:T']);
+  });
+
   test('knows the step behind a connection', () => {
     const find = (id: string, entityId: string | null) => {
       const connection = projectImpact(demo, LIMIT, ALL).connections.find(({ dependencies }) => dependencies[0]!.id === id)!;
@@ -121,6 +138,24 @@ describe('the picture', () => {
     expect(find('dep:56', 'program:EDIIMPORT')).toEqual({ id: 'program:NIGHTRUN', step: 3 });
     expect(find('dep:4', null)).toEqual({ id: 'procedure:CREDITCHK.LOADLIMIT', step: 0 });
   });
+});
+
+test('every object of all 171 graphs that is not affected is the start of a path', () => {
+  const sets = [[DEMO, DEMO_IMPACT], ...readdirSync(new URL('../impacts', import.meta.url)).map((name) => [`tests/fixtures/${name}`, `tests/impacts/${name}`])];
+  let between = 0;
+  for (const [report, impacts] of sets) {
+    const index = load(report!);
+    for (const result of readImpactResults(index.report, bytesOf(impacts!)).values()) {
+      const starts = new Set(result.items.map(({ path }) => index.dependencyById.get(path[0] ?? '')?.target));
+      for (const { role, entity } of projectImpact(index, result, ALL).details.values()) {
+        if (role === 'between') {
+          between++;
+          expect(starts).toContain(entity.id);
+        }
+      }
+    }
+  }
+  expect(between).toBeGreaterThan(20);
 });
 
 test('all 171 graphs contain exactly the paths of their results', () => {

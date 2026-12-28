@@ -8,7 +8,7 @@ import type { Arrangement, Size } from './layout';
 import { connectionId, MAX_NEIGHBORHOOD, MAX_OBJECTS, ownershipId, type Connection, type Diagram, type Ownership } from './projection';
 
 export interface ImpactView {
-  /** The affected entity whose path the user looks at. */
+  /** The affected entity whose path the user looks at, or an object that a path leads through. */
   readonly entityId: string | null;
   /** A step of this path, by its position. */
   readonly step: number | null;
@@ -51,7 +51,8 @@ export function relevantView(index: ReportIndex, result: ImpactResult, view: Imp
   const withoutChoice = { ...view, entityId: null, step: null, onlyPath: false };
   const chosen = result.items.find(({ entityId }) => entityId === view.entityId);
   if (!chosen) {
-    return withoutChoice;
+    const { omitted, details } = projectImpact(index, result, withoutChoice);
+    return view.entityId !== null && omitted > 0 && !details.has(view.entityId) ? { ...withoutChoice, entityId: view.entityId } : withoutChoice;
   }
   if (!view.onlyPath && !view.hiddenLevels.has(levelOf(chosen.distance)) && projectImpact(index, result, withoutChoice).details.has(chosen.entityId)) {
     return withoutChoice;
@@ -63,8 +64,12 @@ export function relevantView(index: ReportIndex, result: ImpactResult, view: Imp
 export function projectImpact(index: ReportIndex, result: ImpactResult, view: ImpactView): ImpactGraph {
   const chosen = result.items.find(({ entityId }) => entityId === view.entityId);
   const wanted = chosen && view.onlyPath ? [chosen] : result.items.filter((item) => item === chosen || !view.hiddenLevels.has(levelOf(item.distance)));
-  const complete = collect(index, result, view, wanted, chosen, MAX_OBJECTS);
-  return complete.omitted > 0 || complete.part ? collect(index, result, view, wanted, chosen, MAX_NEIGHBORHOOD) : complete;
+  // An object that is not affected itself is always the start of a path: apart from
+  // the target and its parts, a change only reaches what is affected.
+  const first = chosen ?? wanted.find(({ path }) => view.entityId !== null && index.dependencyById.get(path[0] ?? '')?.target === view.entityId);
+  const step = chosen ? view.step : 0;
+  const complete = collect(index, result, { ...view, step }, wanted, first, MAX_OBJECTS);
+  return complete.omitted > 0 || complete.part ? collect(index, result, { ...view, step }, wanted, first, MAX_NEIGHBORHOOD) : complete;
 }
 
 /** The first step of the page with a step. */
@@ -72,8 +77,8 @@ function pageOf(step: number, size = MAX_NEIGHBORHOOD - 1): number {
   return Math.floor(step / size) * size;
 }
 
-/** Adds complete paths, the nearest entities first, as long as there is space. */
-function collect(index: ReportIndex, { target, items }: ImpactResult, view: ImpactView, wanted: readonly ImpactItem[], chosen: ImpactItem | undefined, limit: number): ImpactGraph {
+/** Adds complete paths, one of them first and then the nearest entities, as long as there is space. */
+function collect(index: ReportIndex, { target, items }: ImpactResult, view: ImpactView, wanted: readonly ImpactItem[], first: ImpactItem | undefined, limit: number): ImpactGraph {
   const objects = new Set<string>();
   const groups = new Map<string, { source: string; target: string; dependencies: Set<Dependency> }>();
   const ownerships = new Map<string, Ownership>();
@@ -93,8 +98,8 @@ function collect(index: ReportIndex, { target, items }: ImpactResult, view: Impa
     }
   };
 
-  if (chosen) {
-    const steps = stepsOf(index, target, chosen);
+  if (first) {
+    const steps = stepsOf(index, target, first);
     // Pages and not a moving part, so the next step rarely needs another picture.
     const size = limit - 1;
     const from = Math.max(0, Math.min(pageOf(view.step ?? steps.length, size), steps.length - size));
@@ -105,7 +110,7 @@ function collect(index: ReportIndex, { target, items }: ImpactResult, view: Impa
     objects.add(target);
   }
   for (const item of wanted) {
-    if (item === chosen || objects.size >= limit) {
+    if (item === first || objects.size >= limit) {
       continue;
     }
     const steps = stepsOf(index, target, item);

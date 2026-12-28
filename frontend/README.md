@@ -43,6 +43,7 @@ Reports of `analyze` and `impact` with the schema version `1.0` are accepted. Th
 | `npm run preview` | Serves `dist/` |
 | `npm test` | Unit tests |
 | `npm run test:browser` | Browser tests with the built files. Once before: `npx playwright install chromium` |
+| `npm run test:performance` | Checks that the time for lists grows with the size of the report and not with its square. Nothing else should run at the same time |
 | `npm run test:large` | Creates a project with 1,002 files and measures how the explorer opens it. Needs Go |
 | `npm run check:reports` | Checks that all stored reports are what LegacyScope reports now. Needs Go |
 | `npm run generate:demo` | Creates the demo report again. Needs Go |
@@ -65,7 +66,7 @@ The stored reports are never edited by hand. If the analyzer or a sample changes
 | `src/components/` | Graph, explorer, inspector and issues |
 | `scripts/reports.mjs` | Creates and checks reports with the real command line |
 | `public/demo/` | Report of the demo project |
-| `tests/unit/`, `tests/e2e/` | Unit and browser tests |
+| `tests/unit/`, `tests/e2e/`, `tests/performance/` | Unit tests, browser tests and measurements |
 | `tests/synthetic.ts` | Reports of any size for tests of long lists |
 | `tests/fixtures/` | Reports of the [reference samples](../samples/rpgle/README.md) |
 

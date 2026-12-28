@@ -23,13 +23,21 @@ export function relationsOf(index: ReportIndex, entity: Entity): RelationGroup[]
   const parts = new Set([entity.id, ...(index.members.get(entity.id) ?? []).map(({ id }) => id)]);
   const groups = new Map<string, Map<string, Dependency[]>>();
 
-  const add = (title: string, dependency: Dependency, id: string) => {
-    const other = index.byId.get(id);
-    const key = (isWhole && other?.ownerId) || id;
-    const relations = groups.get(title) ?? new Map<string, Dependency[]>();
-    groups.set(title, relations);
-    relations.set(key, [...(relations.get(key) ?? []), dependency]);
+  // The lists belong to this call, so they can grow in place. Copies would make
+  // the time grow with the square of their length.
+  const addTo = (title: string, id: string, dependency: Dependency) => {
+    let relations = groups.get(title);
+    if (!relations) {
+      groups.set(title, (relations = new Map()));
+    }
+    const list = relations.get(id);
+    if (list) {
+      list.push(dependency);
+    } else {
+      relations.set(id, [dependency]);
+    }
   };
+  const add = (title: string, dependency: Dependency, id: string) => addTo(title, (isWhole && index.byId.get(id)?.ownerId) || id, dependency);
 
   const mine = (list: ReadonlyMap<string, readonly Dependency[]>) => [...parts].flatMap((id) => list.get(id) ?? []);
   for (const dependency of mine(index.incoming)) {
@@ -46,8 +54,7 @@ export function relationsOf(index: ReportIndex, entity: Entity): RelationGroup[]
     } else if (type !== 'CALLS') {
       add('Tables used', dependency, index.byId.get(target)?.ownerId ?? target);
     } else if (isWhole && parts.has(target)) {
-      const group = groups.get('Internal calls') ?? new Map<string, Dependency[]>();
-      groups.set('Internal calls', group.set(target, [...(group.get(target) ?? []), dependency]));
+      addTo('Internal calls', target, dependency);
     } else if (source !== target) {
       add('Calls', dependency, target);
     }
@@ -61,12 +68,12 @@ export function relationsOf(index: ReportIndex, entity: Entity): RelationGroup[]
   }
 
   const order = ['Called by', 'Calls', 'Internal calls', 'Tables used', 'Used by', 'Used through all columns', 'Includes', 'Included by'];
+  const position = new Map(index.entities.map(({ id }, i) => [id, i]));
   return order.flatMap((title) => {
     const relations = [...(groups.get(title) ?? [])].flatMap(([id, dependencies]) => {
       const other = index.byId.get(id);
       return other ? [{ entity: other, dependencies }] : [];
     });
-    const position = new Map(index.entities.map(({ id }, i) => [id, i]));
     relations.sort((a, b) => (position.get(a.entity.id) ?? 0) - (position.get(b.entity.id) ?? 0));
     return relations.length > 0 ? [{ title, relations }] : [];
   });

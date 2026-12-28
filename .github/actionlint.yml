@@ -1,0 +1,6 @@
+# actionlint 1.7.12 does not know this property, which GitHub describes:
+# https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#jobs-context
+paths:
+  .github/workflows/{ci,extended}.yml:
+    ignore:
+      - '^property "result" is not defined in object type \{outputs: \{\}\}$'

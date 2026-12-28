@@ -7,15 +7,26 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  workflow_call: # by release.yml, which needs the result of every job
+    outputs:
+      results:
+        description: '"job=result" for every job; a new job must be added here'
+        value: >-
+          backend-linux=${{ jobs.backend-linux.result }}
+          backend-windows=${{ jobs.backend-windows.result }}
+          backend-32-bit=${{ jobs.backend-32-bit.result }}
+          explorer=${{ jobs.explorer.result }}
+          browser=${{ jobs.browser.result }}
 
 permissions:
   contents: read
 
 # A new commit of a pull request cancels the run of the one before. All other
-# runs have a group of their own and are always finished.
+# runs have a group of their own and are always finished, also those that belong
+# to a run of release.yml.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   GO_VERSION: '1.27.5'
@@ -156,7 +167,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-traces
+          name: playwright-traces-browser
           path: frontend/test-results/
           if-no-files-found: ignore
           retention-days: 7

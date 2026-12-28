@@ -12,6 +12,22 @@ on:
         options: [all, race, integration, fuzz, performance]
         default: all
         required: true
+  workflow_call: # by release.yml, which needs the result of every job
+    inputs:
+      checks:
+        description: As above
+        type: string
+        default: all
+    outputs:
+      results:
+        description: '"job=result" for every job; a new job must be added here'
+        value: >-
+          race=${{ jobs.race.result }}
+          integration-linux=${{ jobs.integration-linux.result }}
+          integration-windows=${{ jobs.integration-windows.result }}
+          integration-explorer=${{ jobs.integration-explorer.result }}
+          fuzz=${{ jobs.fuzz.result }}
+          performance=${{ jobs.performance.result }}
 
 permissions:
   contents: read
@@ -132,7 +148,7 @@ jobs:
         if: failure()
         uses: &upload actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-traces
+          name: playwright-traces-large
           path: frontend/test-results/
           if-no-files-found: ignore
           retention-days: 7

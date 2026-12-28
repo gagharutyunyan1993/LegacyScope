@@ -3,13 +3,16 @@ package main
 import (
 	"archive/tar"
 	"archive/zip"
+	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"path/filepath"
+	"slices"
 	"time"
 )
 
@@ -85,16 +88,32 @@ func writeTar(w io.Writer, files []file) error {
 	return errors.Join(archive.Close(), compressed.Close())
 }
 
+type checksum [sha256.Size]byte
+
+// bundle contains the SHA-256 of files of a release by their names.
+type bundle map[string]checksum
+
+// checksums returns the content of checksums.txt, sorted by name.
+func (b bundle) checksums() []byte {
+	var list bytes.Buffer
+	for _, name := range slices.Sorted(maps.Keys(b)) {
+		if name != checksumsFile {
+			fmt.Fprintf(&list, "%x  %s\n", b[name], name)
+		}
+	}
+	return list.Bytes()
+}
+
 // write creates a file and returns the SHA-256 of its content.
-func (r release) write(path string, content func(io.Writer) error) ([]byte, error) {
+func (r release) write(path string, content func(io.Writer) error) (sum checksum, err error) {
 	name := filepath.Base(path)
 	out, err := r.create(path)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", name, err)
+		return sum, fmt.Errorf("%s: %w", name, err)
 	}
 	hash := sha256.New()
 	if err := errors.Join(content(io.MultiWriter(out, hash)), out.Close()); err != nil {
-		return nil, fmt.Errorf("%s: %w", name, err)
+		return sum, fmt.Errorf("%s: %w", name, err)
 	}
-	return hash.Sum(nil), nil
+	return checksum(hash.Sum(nil)), nil
 }

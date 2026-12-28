@@ -8,7 +8,6 @@ package main
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -16,7 +15,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"slices"
 	"strings"
 	"syscall"
 
@@ -84,8 +82,9 @@ func (r release) run(ctx context.Context) (err error) {
 	if err != nil {
 		return err
 	}
-	if err := r.checkDestination(); err != nil {
-		return err // better now than after all programs were built
+	before, err := r.inspect(r.destination())
+	if err != nil {
+		return fmt.Errorf("%s: %w", r.destination(), err) // better now than after all programs were built
 	}
 	w, err := newWorkspace(r.root)
 	if err != nil {
@@ -93,7 +92,7 @@ func (r release) run(ctx context.Context) (err error) {
 	}
 	defer func() { err = errors.Join(err, w.remove()) }()
 
-	var checksums []checksum
+	archives := bundle{}
 	for _, p := range platforms {
 		fmt.Fprintf(r.out, "Building %s\n", p)
 		program := filepath.Join(w.programs, p.os+"_"+p.arch)
@@ -106,19 +105,14 @@ func (r release) run(ctx context.Context) (err error) {
 		}
 		files := append([]file{{name: p.program(), data: data, executable: true}}, documents...)
 		name := r.archiveName(p)
-		sum, err := r.write(filepath.Join(w.files, name), func(out io.Writer) error { return p.pack(out, files) })
+		archives[name], err = r.write(filepath.Join(w.files, name), func(out io.Writer) error { return p.pack(out, files) })
 		if err != nil {
 			return err
 		}
-		checksums = append(checksums, checksum{sum, name})
 	}
-	slices.SortFunc(checksums, func(a, b checksum) int { return cmp.Compare(a.name, b.name) })
-	var list bytes.Buffer
-	for _, c := range checksums {
-		fmt.Fprintf(&list, "%x  %s\n", c.sum, c.name)
-	}
+	list := archives.checksums()
 	if _, err := r.write(filepath.Join(w.files, checksumsFile), func(out io.Writer) error {
-		_, err := out.Write(list.Bytes())
+		_, err := out.Write(list)
 		return err
 	}); err != nil {
 		return err
@@ -127,19 +121,14 @@ func (r release) run(ctx context.Context) (err error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := r.checkDestination(); err != nil {
+	if err := r.inspectAgain(r.destination(), before); err != nil {
 		return err // building takes time
 	}
-	if err := r.publish(w); err != nil {
+	if err := r.publish(w, before); err != nil {
 		return err
 	}
-	fmt.Fprintf(r.out, "%sCreated %s\n", list.Bytes(), r.destination())
+	fmt.Fprintf(r.out, "%sCreated %s\n", list, r.destination())
 	return nil
-}
-
-type checksum struct {
-	sum  []byte
-	name string
 }
 
 // documents returns the files that all archives contain, apart from the

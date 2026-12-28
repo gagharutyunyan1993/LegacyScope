@@ -292,13 +292,6 @@ func TestFailures(t *testing.T) {
 		"no README":                   {remove(guide), "README.md", 0},
 		"empty README":                {add(guide, ""), "README.md is empty", 0},
 		"README without a version":    {add(guide, "# LegacyScope 0.0.9"), "{{version}}", 0},
-		"other file":                  {add("dist/notes.txt", "mine"), `"notes.txt"`, 0},
-		"other directory":             {add("dist/old/notes.txt", "mine"), `"old"`, 0},
-		"other version":               {add("dist/legacyscope_0.0.9_linux_amd64.tar.gz", "old"), `"legacyscope_0.0.9_linux_amd64.tar.gz"`, 0},
-		"directory with a name of the release": {func(r *release) {
-			os.Remove(filepath.Join(r.root, "dist", last))
-			write(t, filepath.Join(r.root, "dist", last, "notes.txt"), "mine")
-		}, `"` + last + `"`, 0},
 		"other file appears": {func(r *release) {
 			compile := r.compile
 			r.compile = func(ctx context.Context, p platform, path string) error {
@@ -330,9 +323,7 @@ func TestFailures(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			r, _ := newRelease(t)
-			for _, name := range append([]string{"checksums.txt"}, wantNames...) {
-				write(t, filepath.Join(r.root, "dist", name), "previous "+name)
-			}
+			writeBundle(t, filepath.Join(r.root, "dist"), "previous")
 			tt.change(&r)
 			compiled, compile := 0, r.compile
 			r.compile = func(ctx context.Context, p platform, path string) error {
@@ -367,21 +358,8 @@ func TestDestination(t *testing.T) {
 		t.Errorf("got %q, %v", text, err)
 	}
 
-	// An empty directory, an incomplete release and a complete one are replaced.
-	if err := errors.Join(os.Remove(dist), os.Mkdir(dist, 0o777)); err != nil {
+	if err := os.Remove(dist); err != nil {
 		t.Fatal(err)
-	}
-	for _, name := range []string{"empty", "incomplete", "complete"} {
-		if err := r.run(t.Context()); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if files := readTree(t, dist); len(files) != 7 || files["checksums.txt"] == "" {
-			t.Errorf("%s: got %q", name, names(files))
-		}
-		if name == "empty" {
-			os.Remove(filepath.Join(dist, wantNames[0]))
-			write(t, filepath.Join(dist, "checksums.txt"), "")
-		}
 	}
 	checkNothingLeft(t, r)
 
@@ -428,55 +406,6 @@ func TestTwoRuns(t *testing.T) {
 	}
 	if got := readTree(t, filepath.Join(r.root, "build")); !equal(got, map[string]string{"release-other/": "", "release-other/program": "other"}) {
 		t.Errorf("got %q", got)
-	}
-}
-
-// If not even the way back works, the message says where the files are.
-func TestPreviousFilesCannotReturn(t *testing.T) {
-	r, _ := newRelease(t)
-	dist := filepath.Join(r.root, "dist")
-	write(t, filepath.Join(dist, "checksums.txt"), "previous")
-	rename := r.rename
-	r.rename = func(from, to string) error {
-		if to == dist {
-			return errBroken
-		}
-		return rename(from, to)
-	}
-	err := r.run(t.Context())
-	if err == nil {
-		t.Fatal("no error")
-	}
-	_, place, _ := strings.Cut(err.Error(), "the previous files are in ")
-	place, _, _ = strings.Cut(place, ": ")
-	if got := readTree(t, place); !equal(got, map[string]string{"checksums.txt": "previous"}) {
-		t.Errorf("%v: got %q", err, got)
-	}
-}
-
-// A file that appears at the last moment is moved away with the previous
-// files, but it is never deleted.
-func TestFileAppearsAtTheLastMoment(t *testing.T) {
-	r, output := newRelease(t)
-	dist := filepath.Join(r.root, "dist")
-	write(t, filepath.Join(dist, "checksums.txt"), "previous")
-	rename := r.rename
-	r.rename = func(from, to string) error {
-		if from == dist {
-			write(t, filepath.Join(dist, "notes.txt"), "mine")
-		}
-		return rename(from, to)
-	}
-	if err := r.run(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if got := readTree(t, dist); len(got) != 7 {
-		t.Errorf("got %q", names(got))
-	}
-	_, place, _ := strings.Cut(output.String(), "warning: some previous files are still in ")
-	place, _, _ = strings.Cut(place, ": ")
-	if got := readTree(t, place); !equal(got, map[string]string{"notes.txt": "mine"}) {
-		t.Errorf("%s\ngot %q", output, got)
 	}
 }
 

@@ -86,6 +86,7 @@ go test -tags=integration -count=1 ./tests/integration ./tools/release
 - [Changelog](CHANGELOG.md): what the versions contain, with known limitations
 - [MVP scope](docs/mvp-scope.md): what the first version supports
 - [Architecture decisions](docs/adr/): why the project is built the way it is
+- [Northstar Parts](demos/northstar-parts/README.md): a demo project that shows what a change of one column affects
 - [Reference samples](samples/rpgle/README.md): RPGLE projects with expected analysis results
 
 ## Repository layout
@@ -97,6 +98,7 @@ go test -tags=integration -count=1 ./tests/integration ./tools/release
 | `backend/tests/` | Expected analysis results, the correctness audit and integration tests |
 | `backend/tools/` | The tool that builds the release archives |
 | `frontend/` | Web interface |
+| `demos/` | Demo project with a business scenario |
 | `samples/` | Sample RPGLE, COBOL and SQL sources |
 | `docs/` | Project documentation |
 

@@ -236,6 +236,7 @@ The core is written in Go; [ADR-001](adr/001-go-implementation.md) explains why.
 | `internal/tempdir/` | Temporary directories for tests; no other code imports it |
 | `tools/release/` | Builds the archives of a release. It is no part of the product; see [Release](release.md) |
 | `tests/correctness/` | Scenarios with independent expectations and metrics; see [Correctness Audit](correctness-audit.md) |
+| `tests/demo/` | Compares the analysis of the [demo project](../demos/northstar-parts/README.md) with its documents |
 | `tests/integration/` | Tests with generated projects; see [Integration Testing](integration-testing.md) |
 | `tests/fixtures/expected/` | Expected results of the [reference samples](../samples/rpgle/README.md) |
 

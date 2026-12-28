@@ -10,6 +10,7 @@ This document describes the checks of the analysis core, how to run them, and th
 | Memory | Allocated memory, its growth with the input, texts that are kept too long | `TestMemory...`, `TestAllocations...`, `TestTextsAreNotKept` | Always |
 | Performance | Time, and its growth with the input | `TestPerformance...` in `performance_test.go` | Only with the build tag `performance` |
 | Correctness | Precision, recall and impact of 182 scenarios with [independent expectations](correctness-audit.md) | `tests/correctness/` | Always |
+| Demo | The [demo project](../demos/northstar-parts/README.md): all dependencies, and six impact results with every step of their paths, against documents written by hand | `tests/demo/` | Always |
 | Integration | Complete reports of generated projects with up to 1,002 files, made by the compiled program | `tests/integration/` | Small projects always, large ones only with the build tag `integration` |
 | Release | Archives of all platforms, equal results of two builds, the unpacked program | `tools/release/` | Failures of the tool always, real archives only with the build tag `integration` |
 | Benchmarks | Exact figures for comparisons; they never fail | `Benchmark...` | Only with `-bench` |

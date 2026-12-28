@@ -1,0 +1,90 @@
+# All dependencies of demos/northstar-parts/src, written down from the sources
+# by hand and before the first analysis. Never copy them from a report.
+
+program:ORDENTRY | INCLUDES | file:orders.rpgleinc | ORDENTRY.rpgle:7
+program:ORDENTRY | CALLS | program:BOOKORDER | ORDENTRY.rpgle:22
+program:ORDENTRY | CALLS | procedure:ORDENTRY.DESCRIBE | ORDENTRY.rpgle:24
+
+program:EDIIMPORT | INCLUDES | file:orders.rpgleinc | EDIIMPORT.rpgle:8
+program:EDIIMPORT | CALLS | program:EDI850 | EDIIMPORT.rpgle:17
+
+program:EDI850 | INCLUDES | file:orders.rpgleinc | EDI850.sqlrpgle:8
+program:EDI850 | READS | table:EDI_STAGE | EDI850.sqlrpgle:30-35
+program:EDI850 | READS | column:EDI_STAGE.MESSAGE_ID | EDI850.sqlrpgle:30-35
+program:EDI850 | READS | column:EDI_STAGE.ORDER_ID | EDI850.sqlrpgle:30-35
+program:EDI850 | READS | column:EDI_STAGE.CUSTOMER_ID | EDI850.sqlrpgle:30-35
+program:EDI850 | READS | column:EDI_STAGE.SKU | EDI850.sqlrpgle:30-35
+program:EDI850 | READS | column:EDI_STAGE.QUANTITY | EDI850.sqlrpgle:30-35
+program:EDI850 | READS | column:EDI_STAGE.AMOUNT | EDI850.sqlrpgle:30-35
+program:EDI850 | REFERENCES | column:EDI_STAGE.MESSAGE_ID | EDI850.sqlrpgle:30-35
+program:EDI850 | CALLS | program:BOOKORDER | EDI850.sqlrpgle:45-46
+program:EDI850 | CALLS | procedure:EDI850.REMOVEMESSAGE | EDI850.sqlrpgle:51
+procedure:EDI850.REMOVEMESSAGE | DELETES | table:EDI_STAGE | EDI850.sqlrpgle:69-71
+procedure:EDI850.REMOVEMESSAGE | REFERENCES | column:EDI_STAGE.MESSAGE_ID | EDI850.sqlrpgle:69-71
+
+program:BOOKORDER | INCLUDES | file:orders.rpgleinc | BOOKORDER.sqlrpgle:8
+program:BOOKORDER | INCLUDES | file:credit.rpgleinc | BOOKORDER.sqlrpgle:9
+program:BOOKORDER | WRITES | table:ORDERS | BOOKORDER.sqlrpgle:37-40
+program:BOOKORDER | WRITES | column:ORDERS.ID | BOOKORDER.sqlrpgle:37-40
+program:BOOKORDER | WRITES | column:ORDERS.CUSTOMER_ID | BOOKORDER.sqlrpgle:37-40
+program:BOOKORDER | WRITES | column:ORDERS.SKU | BOOKORDER.sqlrpgle:37-40
+program:BOOKORDER | WRITES | column:ORDERS.QUANTITY | BOOKORDER.sqlrpgle:37-40
+program:BOOKORDER | WRITES | column:ORDERS.AMOUNT | BOOKORDER.sqlrpgle:37-40
+program:BOOKORDER | WRITES | column:ORDERS.STATUS | BOOKORDER.sqlrpgle:37-40
+program:BOOKORDER | CALLS | program:RESERVE | BOOKORDER.sqlrpgle:50
+program:BOOKORDER | CALLS | program:CREDITCHK | BOOKORDER.sqlrpgle:57
+program:BOOKORDER | CALLS | program:HOLDORDER | BOOKORDER.sqlrpgle:63
+program:BOOKORDER | CALLS | procedure:BOOKORDER.SAVESTATUS | BOOKORDER.sqlrpgle:67
+procedure:BOOKORDER.SAVESTATUS | UPDATES | table:ORDERS | BOOKORDER.sqlrpgle:89-92
+procedure:BOOKORDER.SAVESTATUS | UPDATES | column:ORDERS.STATUS | BOOKORDER.sqlrpgle:89-92
+procedure:BOOKORDER.SAVESTATUS | REFERENCES | column:ORDERS.ID | BOOKORDER.sqlrpgle:89-92
+
+program:CREDITCHK | INCLUDES | file:orders.rpgleinc | CREDITCHK.sqlrpgle:8
+program:CREDITCHK | CALLS | procedure:CREDITCHK.LOADLIMIT | CREDITCHK.sqlrpgle:24
+procedure:CREDITCHK.LOADLIMIT | READS | table:CUSTOMERS | CREDITCHK.sqlrpgle:45-49
+procedure:CREDITCHK.LOADLIMIT | READS | column:CUSTOMERS.CREDIT_LIMIT | CREDITCHK.sqlrpgle:45-49
+procedure:CREDITCHK.LOADLIMIT | READS | column:CUSTOMERS.CURRENT_BALANCE | CREDITCHK.sqlrpgle:45-49
+procedure:CREDITCHK.LOADLIMIT | REFERENCES | column:CUSTOMERS.ID | CREDITCHK.sqlrpgle:45-49
+
+program:HOLDORDER | WRITES | table:ORDER_HOLDS | HOLDORDER.sqlrpgle:18-21
+program:HOLDORDER | WRITES | column:ORDER_HOLDS.ORDER_ID | HOLDORDER.sqlrpgle:18-21
+program:HOLDORDER | WRITES | column:ORDER_HOLDS.CUSTOMER_ID | HOLDORDER.sqlrpgle:18-21
+program:HOLDORDER | WRITES | column:ORDER_HOLDS.REASON | HOLDORDER.sqlrpgle:18-21
+program:HOLDORDER | WRITES | column:ORDER_HOLDS.HELD_AT | HOLDORDER.sqlrpgle:18-21
+
+program:RESERVE | UPDATES | table:STOCK | RESERVE.sqlrpgle:18-22
+program:RESERVE | UPDATES | column:STOCK.AVAILABLE | RESERVE.sqlrpgle:18-22
+program:RESERVE | READS | column:STOCK.AVAILABLE | RESERVE.sqlrpgle:18-22
+program:RESERVE | REFERENCES | column:STOCK.AVAILABLE | RESERVE.sqlrpgle:18-22
+program:RESERVE | REFERENCES | column:STOCK.SKU | RESERVE.sqlrpgle:18-22
+
+program:NIGHTRUN | INCLUDES | file:orders.rpgleinc | NIGHTRUN.rpgle:8
+program:NIGHTRUN | CALLS | program:RECHECK | NIGHTRUN.rpgle:17
+
+program:RECHECK | INCLUDES | file:orders.rpgleinc | RECHECK.sqlrpgle:8
+program:RECHECK | INCLUDES | file:credit.rpgleinc | RECHECK.sqlrpgle:9
+program:RECHECK | READS | table:ORDER_HOLDS | RECHECK.sqlrpgle:29-36
+program:RECHECK | READS | column:ORDER_HOLDS.ORDER_ID | RECHECK.sqlrpgle:29-36
+program:RECHECK | READS | column:ORDER_HOLDS.CUSTOMER_ID | RECHECK.sqlrpgle:29-36
+program:RECHECK | READS | table:ORDERS | RECHECK.sqlrpgle:29-36
+program:RECHECK | READS | column:ORDERS.AMOUNT | RECHECK.sqlrpgle:29-36
+program:RECHECK | REFERENCES | column:ORDERS.ID | RECHECK.sqlrpgle:29-36
+program:RECHECK | REFERENCES | column:ORDER_HOLDS.ORDER_ID | RECHECK.sqlrpgle:29-36
+program:RECHECK | REFERENCES | column:ORDER_HOLDS.REASON | RECHECK.sqlrpgle:29-36
+program:RECHECK | REFERENCES | column:ORDER_HOLDS.HELD_AT | RECHECK.sqlrpgle:29-36
+program:RECHECK | CALLS | program:CREDITCHK | RECHECK.sqlrpgle:46
+program:RECHECK | CALLS | procedure:RECHECK.RELEASEORDER | RECHECK.sqlrpgle:48
+procedure:RECHECK.RELEASEORDER | UPDATES | table:ORDERS | RECHECK.sqlrpgle:69-72
+procedure:RECHECK.RELEASEORDER | UPDATES | column:ORDERS.STATUS | RECHECK.sqlrpgle:69-72
+procedure:RECHECK.RELEASEORDER | REFERENCES | column:ORDERS.ID | RECHECK.sqlrpgle:69-72
+procedure:RECHECK.RELEASEORDER | DELETES | table:ORDER_HOLDS | RECHECK.sqlrpgle:74-76
+procedure:RECHECK.RELEASEORDER | REFERENCES | column:ORDER_HOLDS.ORDER_ID | RECHECK.sqlrpgle:74-76
+
+program:LIMITRPT | READS | table:CUSTOMERS | LIMITRPT.sqlrpgle:29-36
+program:LIMITRPT | READS | column:CUSTOMERS.ID | LIMITRPT.sqlrpgle:29-36
+program:LIMITRPT | READS | column:CUSTOMERS.NAME | LIMITRPT.sqlrpgle:29-36
+program:LIMITRPT | READS | column:CUSTOMERS.CREDIT_LIMIT | LIMITRPT.sqlrpgle:29-36
+program:LIMITRPT | READS | column:CUSTOMERS.CURRENT_BALANCE | LIMITRPT.sqlrpgle:29-36
+program:LIMITRPT | REFERENCES | column:CUSTOMERS.CREDIT_LIMIT | LIMITRPT.sqlrpgle:29-36
+program:LIMITRPT | REFERENCES | column:CUSTOMERS.CURRENT_BALANCE | LIMITRPT.sqlrpgle:29-36
+program:LIMITRPT | REFERENCES | column:CUSTOMERS.NAME | LIMITRPT.sqlrpgle:29-36

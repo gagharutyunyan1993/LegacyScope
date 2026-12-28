@@ -50,6 +50,11 @@ func start(ctx context.Context, args []string, out, messages io.Writer) error {
 	if len(patterns) == 0 {
 		patterns = []string{"./..."}
 	}
+	for _, pattern := range patterns {
+		if err := checkPattern(pattern); err != nil {
+			return err
+		}
+	}
 	return r.run(ctx, patterns)
 }
 

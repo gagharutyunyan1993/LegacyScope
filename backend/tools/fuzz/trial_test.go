@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -65,12 +66,17 @@ FAILED  \./a FuzzNeverEnds: ` + reason + `
 FAILED  \./a FuzzSkips: no input was tried
 passed  \./a FuzzWorks: \d+ inputs
 
-Discovery:  INCOMPLETE, some packages could not be searched
+Discovery:  INCOMPLETE, the reasons are below
 Discovered: 4
 Executed:   4
 Passed:     1
 Failed:     3
 Skipped:    0
+
+Go could not search all packages: exit status 1
+# trial/broken [\s\S]*undefined: undefined[\s\S]*
+these targets are in the source files, but Go does not use them, for example because of a build tag or an error in their package:
+  \./broken FuzzBroken
 $`)
 	if !want.MatchString(summary) || !strings.Contains(out.String(), "undefined: undefined") {
 		t.Errorf("summary:\n%s\noutput:\n%s", summary, &out)
@@ -183,36 +189,18 @@ func TestRealResultsAreNotMixed(t *testing.T) {
 	})
 }
 
-// A target that Go does not list, for example because of a build tag, would
-// never be tested.
-func TestAllTargetsOfTheRepositoryAreFound(t *testing.T) {
-	t.Chdir("../..")
-	targets, err := runner{command: command}.discover(t.Context(), []string{"./..."})
-	if err != nil {
-		t.Fatal(err)
+// Go itself must agree with the reading of the source files.
+func TestRealDiscovery(t *testing.T) {
+	module(t, maps.Clone(syntax))
+	r := runner{command: command}
+	if targets, err := r.discover(t.Context(), []string{"./..."}); err != nil || names(targets) != syntaxTargets {
+		t.Errorf("%s, error %v", names(targets), err)
 	}
-	var found, written []string
-	for _, item := range targets {
-		found = append(found, item.pkg+" "+item.name)
+	for path, text := range excluded {
+		add(t, path, text)
 	}
-	declaration := regexp.MustCompile(`(?m)^func (Fuzz\w*)\(\w+ \*testing\.F\)`)
-	err = filepath.WalkDir(".", func(path string, _ os.DirEntry, err error) error {
-		if err != nil || !strings.HasSuffix(path, "_test.go") {
-			return err
-		}
-		text, err := os.ReadFile(path)
-		for _, match := range declaration.FindAllStringSubmatch(string(text), -1) {
-			written = append(written, "./"+filepath.ToSlash(filepath.Dir(path))+" "+match[1])
-		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
+	targets, err := r.discover(t.Context(), []string{"./..."})
+	if names(targets) != syntaxTargets || err == nil || !strings.HasSuffix(err.Error(), ":\n  ./alias FuzzTagged\n  ./hidden FuzzTagged\n  ./plain FuzzTagged") {
+		t.Errorf("%s, error %v", names(targets), err)
 	}
-	slices.Sort(found)
-	slices.Sort(written)
-	if len(found) == 0 || !slices.Equal(found, written) {
-		t.Errorf("found:\n%s\nwritten:\n%s", strings.Join(found, "\n"), strings.Join(written, "\n"))
-	}
-	t.Logf("%d targets", len(found))
 }

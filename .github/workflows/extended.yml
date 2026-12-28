@@ -147,13 +147,18 @@ jobs:
       - *checkout
       - *install-go
       - *check-go
+      # Only the tool itself. If another package is damaged, the tool still tests
+      # all targets that it finds, and fails at the end.
       - name: Test the tool
         run: go test -tags=integration -count=1 ./tools/fuzz
       # The tool begins no target after 85 minutes, so the limit of the step is
-      # only for the case that the tool itself does not end.
+      # only for the case that the tool itself does not end. With exec, the tool gets
+      # the signal if the run is cancelled, and still writes its summary.
       - name: Fuzz all targets
         timeout-minutes: 95
-        run: go run ./tools/fuzz -time 60s -parallel 4 -limit 85m -out "$RUNNER_TEMP/fuzz"
+        run: |
+          go build -o "$RUNNER_TEMP/fuzz-tool" ./tools/fuzz
+          exec "$RUNNER_TEMP/fuzz-tool" -time 60s -parallel 4 -limit 85m -out "$RUNNER_TEMP/fuzz"
       - name: Keep the summary, the logs and the inputs that failed
         if: always()
         uses: *upload

@@ -35,6 +35,8 @@ type target struct {
 	name string
 }
 
+func (t target) String() string { return t.pkg + " " + t.name }
+
 // places gives every target a path of its own for its results, for example
 // "internal/lexer@FuzzLexer", and "@FuzzRoot" in the package ".". Go does not
 // allow "@" in the path of a package, so no path is equal to another one or lies
@@ -69,8 +71,9 @@ func (r runner) arguments(t target) []string {
 	return []string{"test", t.pkg, "-run", "^$", "-fuzz", "^" + t.name + "$", "-fuzztime", r.budget.String(), "-fuzzminimizetime", minimize, "-parallel", strconv.Itoa(r.parallel)}
 }
 
-// run tests all targets of the packages. The error is nil only if all packages
-// were searched, at least one target was found, and all targets passed.
+// run tests all targets of the packages. The error is nil only if the list of
+// targets is complete, contains at least one, and all of them passed. If the list
+// is not complete, the targets on it are tested nevertheless.
 func (r runner) run(ctx context.Context, patterns []string) error {
 	if err := os.MkdirAll(r.results, 0o777); err != nil {
 		return err
@@ -83,11 +86,11 @@ func (r runner) run(ctx context.Context, patterns []string) error {
 	}
 	begin := time.Now()
 	targets, problem := r.discover(ctx, patterns)
+	if len(targets) == 0 {
+		problem = errors.Join(problem, errors.New("no fuzz targets were found"))
+	}
 	if problem != nil {
 		fmt.Fprintf(r.out, "%v\n\n", problem)
-	}
-	if len(targets) == 0 {
-		return errors.Join(problem, errors.New("no fuzz targets were found"), r.finish("Discovered: 0\n"))
 	}
 
 	var lines strings.Builder
@@ -107,18 +110,20 @@ func (r runner) run(ctx context.Context, patterns []string) error {
 			passed++
 			status, text = "passed", fmt.Sprintf("%d inputs", inputs)
 		}
-		line := fmt.Sprintf("%-7s %s %s: %s\n", status, t.pkg, t.name, text)
+		line := fmt.Sprintf("%-7s %v: %s\n", status, t, text)
 		lines.WriteString(line)
 		fmt.Fprintf(r.out, "[%d/%d] %s", i+1, len(targets), line)
 	}
 
-	discovery := "complete"
+	discovery, reasons := "complete", ""
 	if problem != nil {
-		discovery = "INCOMPLETE, some packages could not be searched"
+		discovery, reasons = "INCOMPLETE, the reasons are below", fmt.Sprintf("\n%v\n", problem)
+		problem = errors.New("the list of targets is not complete")
 	}
-	summary := fmt.Sprintf("%s\nDiscovery:  %s\nDiscovered: %d\nExecuted:   %d\nPassed:     %d\nFailed:     %d\nSkipped:    %d\n",
-		lines.String(), discovery, len(targets), passed+failed, passed, failed, skipped)
-	if err := r.finish(summary); err != nil {
+	summary := fmt.Sprintf("\nDiscovery:  %s\nDiscovered: %d\nExecuted:   %d\nPassed:     %d\nFailed:     %d\nSkipped:    %d\n%s",
+		discovery, len(targets), passed+failed, passed, failed, skipped, reasons)
+	fmt.Fprint(r.out, summary)
+	if err := os.WriteFile(filepath.Join(r.results, "summary.txt"), []byte(lines.String()+summary), 0o666); err != nil {
 		return err
 	}
 	if passed < len(targets) {
@@ -127,13 +132,9 @@ func (r runner) run(ctx context.Context, patterns []string) error {
 	return problem
 }
 
-func (r runner) finish(summary string) error {
-	fmt.Fprintf(r.out, "\n%s", summary[strings.LastIndex(summary, "\n\n")+1:])
-	return os.WriteFile(filepath.Join(r.results, "summary.txt"), []byte(summary), 0o666)
-}
-
-// discover asks Go for the fuzz targets. If a package cannot be compiled, it
-// returns the targets of all others together with an error.
+// discover asks Go for the fuzz targets and compares them with the source files.
+// The error says why the list is not complete, for example because a package
+// cannot be compiled. The targets that were found are returned nevertheless.
 func (r runner) discover(ctx context.Context, patterns []string) ([]target, error) {
 	var module, list bytes.Buffer
 	if err := r.command(ctx, &module, "list", "-m"); err != nil {
@@ -151,15 +152,23 @@ func (r runner) discover(ctx context.Context, patterns []string) ([]target, erro
 		name := strings.TrimRight(event.Output, "\r\n")
 		if event.Package != "" && strings.HasPrefix(name, "Fuzz") && !strings.ContainsAny(name, " \t") {
 			targets = append(targets, target{pkg: "." + strings.TrimPrefix(event.Package, strings.TrimSpace(module.String())), name: name})
-		} else {
+		} else if !strings.HasPrefix(name, "ok  \t") && !strings.HasPrefix(name, "?   \t") {
 			output.WriteString(event.Output)
 		}
 	}
-	slices.SortStableFunc(targets, func(a, b target) int { return strings.Compare(a.pkg, b.pkg) })
+	targets = unique(targets)
 	if failure != nil {
-		failure = fmt.Errorf("not all fuzz targets could be found: %w\n%s", failure, &output)
+		failure = errors.New(strings.TrimSpace(fmt.Sprintf("Go could not search all packages: %v\n%s", failure, &output)))
 	}
-	return targets, failure
+	inFiles, err := written(patterns)
+	problems := []error{failure, err}
+	if missing := without(inFiles, targets); missing != "" {
+		problems = append(problems, errors.New("these targets are in the source files, but Go does not use them, for example because of a build tag or an error in their package:"+missing))
+	}
+	if unknown := without(targets, inFiles); unknown != "" {
+		problems = append(problems, errors.New("Go has found these targets, but they are not in the source files:"+unknown))
+	}
+	return targets, errors.Join(problems...)
 }
 
 // test runs one target. The reason is empty if it has passed.

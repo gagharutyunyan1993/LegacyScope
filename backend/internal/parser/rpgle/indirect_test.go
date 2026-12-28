@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"legacyscope/internal/model"
 )
 
 // indirectAt returns the expected warnings about indirect calls at the given
@@ -13,6 +15,16 @@ func indirectAt(places ...string) (diagnostics []string) {
 		diagnostics = append(diagnostics, "UNSUPPORTED_SYNTAX@"+place+" "+indirectCalls)
 	}
 	return diagnostics
+}
+
+// indirectWarnings returns the places of these warnings.
+func indirectWarnings(unit model.ParsedUnit) (places []string) {
+	for _, d := range unit.Diagnostics {
+		if d.Code == model.DiagnosticUnsupportedSyntax && d.Message == indirectCalls {
+			places = append(places, fmt.Sprintf("%d-%d", d.Location.StartLine, d.Location.EndLine))
+		}
+	}
+	return places
 }
 
 // A procedure or program that is passed on is no call, but it needs a warning.
@@ -74,6 +86,7 @@ func TestIndirectCallsInDeclarations(t *testing.T) {
 		{"without a target", "dcl-s ptr pointer(*proc);\ndcl-s data pointer inz(%addr(value));", "VARIABLE PTR pointer(*proc) @2-2\nVARIABLE DATA pointer @3-3", nil},
 		{"missing semicolon", "dcl-s ptr pointer(*proc) inz(%paddr(foo))\ndcl-s other pointer(*proc) inz(%paddr(foo));", "VARIABLE OTHER pointer(*proc) @3-3", append([]string{"SYNTAX_ERROR@2-2 " + missingSemicolon}, indirectAt("3-3")...)},
 		{"damaged", "dcl-s ptr pointer(*proc) inz(%paddr(foo)) unknown;", "", []string{"SYNTAX_ERROR@2-2 " + malformedDeclaration}},
+		{"damaged subfield", "dcl-ds a;\n  b pointer(*proc) inz(%paddr(foo)) unknown;\nend-ds;", "DATA_STRUCTURE A @2-2", []string{"SYNTAX_ERROR@3-3 " + malformedDeclaration}},
 	} {
 		text := freeLine + tt.source
 		unit := Parse(sourceFile("a.rpgle"), text)

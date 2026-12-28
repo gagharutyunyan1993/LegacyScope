@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"unicode"
@@ -22,6 +23,7 @@ func FuzzReferenceExtraction(f *testing.F) {
 		"for i = a() to (b) by\nc(1);", "return\nendif", "eval(h)\nx = a()\n/copy b\nc();", "x = a(\n/if defined(b)\n1);\n/endif\n", "*", "a.", "a.b(", "else\n*", "a\n%b(1)", "a\n*in", "select\n;", "on-error\na()", "x = a()\n/copy b\n + c();", "if a() an...\n  d (b());", "fo...\nr i = 1 t...\no *hival;", "dcl-f A ext...\n// b\n\nfile('C');", "dcl-f A extdesc('B/C') extfile(d)\nb();", "dcl-f A disk(8) extfile(*extdesc);", "dcl-ds a extname('*LIBL/B' : c) end-ds;", "/copy", "/copy a,b\n/include 'c d' e", "dcl-ds a;\n/copy b/c\nend-ds;", "x = a()\n/copy b\nc();",
 		"exec sql select a.*, \"b\" into :c from d/e a where f = 'g;';\nh();", "dcl-proc p;\nexec sql update a set b = c(d);\nend-proc;", "dcl-proc ?;\nexec sql include a;\nexec sql delete from b;\nend-proc;", "exec sql insert into a select * from b;", "exec sql merge into a;exec sql prepare b from :c;",
 		"dcl-ds a ext end-ds;", "dcl-ds a ext extname('');\nend-ds;", "dcl-ds *n ext\nend-ds;\na();", "dcl-ds a qualified;\ndcl-ds b ext(c) end-ds;", "dcl-ds ext\next;",
+		"a(%paddr(b) : c());", "xml-sax(e) %handler(a : b)\n%xml(c());", "data-into a %data(b()) %parser(%paddr(c))\nd();", "data-gen a\n/copy b\n%data(c)\n%gen('D' : e());", "a = %paddr(b)\nc(%paddr(d));", "dcl-proc;\na(%gen(b));",
 	} {
 		f.Add(freeLine + code)
 		f.Add("       " + strings.ReplaceAll(code, "\n", "\n       "))
@@ -42,11 +44,14 @@ func FuzzReferenceExtraction(f *testing.F) {
 		if unit.CopybookOnly || strings.LastIndex(text, "**") > 0 || last >= 0 && statements[last].Kind == statementInvalid {
 			return // the new text could belong to compile-time data or to a damaged statement
 		}
-		more := Parse(sourceFile("src/a.rpgle"), text+"\ndcl-proc newProc;\nlastCall();\ndcl-ds newTable ext end-ds;\nend-proc;")
+		more := Parse(sourceFile("src/a.rpgle"), text+"\ndcl-proc newProc;\nlastCall(%PADDR(a) :\n%paddr(b));\ndcl-ds newTable ext end-ds;\nend-proc;")
 		line := strings.Count(text, "\n") + 3
-		want := describeReferences(unit.References) + fmt.Sprintf("\nNEWPROC: CALLS LASTCALL @%d-%[1]d\nNEWPROC: REFERENCES NEWTABLE @%d-%[2]d", line, line+1)
+		want := describeReferences(unit.References) + fmt.Sprintf("\nNEWPROC: CALLS LASTCALL @%d-%d\nNEWPROC: REFERENCES NEWTABLE @%d-%[3]d", line, line+1, line+2)
 		if got := describeReferences(more.References); got != strings.TrimPrefix(want, "\n") {
 			t.Fatalf("%q: after adding a call and a structure got\n%s\nwant\n%s", text, got, want)
+		}
+		if got, want := indirectWarnings(more), append(indirectWarnings(unit), fmt.Sprintf("%d-%d", line, line+1)); !slices.Equal(got, want) {
+			t.Fatalf("%q: after adding a call got warnings at %q, want %q", text, got, want)
 		}
 
 		// The owner of a directive is only unknown inside of such a procedure.
@@ -94,12 +99,14 @@ func FuzzIncludePatterns(f *testing.F) {
 }
 
 // FuzzCallExtraction builds statements from parts whose calls are known. Every
-// name that starts with "fake" is not a call.
+// name that starts with "fake" is not a call. Statements that pass procedures
+// on are counted, because each of them needs one warning.
 func FuzzCallExtraction(f *testing.F) {
 	f.Add([]byte{0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9})
 	f.Add([]byte{1, 0, 0, 0, 0, 0, 0, 0, 0})
 	f.Add([]byte{2, 1, 0, 3, 1, 0, 3, 255, 4, 5, 1, 6, 255, 5, 0, 2, 255, 6, 2, 2})
 	f.Add([]byte{0, 8, 3, 5, 255})
+	f.Add([]byte{0, 9, 0, 20, 4, 0, 0, 255, 4, 31, 10, 2, 42, 8, 255, 11, 9, 5, 255, 1, 10, 255, 12, 9, 4, 7, 255})
 	f.Add([]byte{0, 8, 6, 8, 7, 2, 8, 7, 7, 6, 3, 1, 4, 7, 255, 12, 8, 6, 8, 255})
 	f.Add([]byte{7, 255, 8, 255, 9, 255, 10, 0, 255, 11, 0, 3, 5})
 	f.Fuzz(func(t *testing.T, program []byte) {
@@ -109,6 +116,7 @@ func FuzzCallExtraction(f *testing.F) {
 		var text strings.Builder
 		text.WriteString("**FREE")
 		var want []string
+		warnings := 0
 		call := func() string {
 			name := fmt.Sprintf("F%d", len(want))
 			want = append(want, name)
@@ -145,12 +153,12 @@ func FuzzCallExtraction(f *testing.F) {
 			case 12:
 				text.WriteString("\nCA...\n\n  // fakeComment(6)\n  llp(e) ")
 			}
-			depth, needsOperand := 0, true
+			depth, needsOperand, isIndirect := 0, true, 0
 			for len(program) > 0 && program[0] != 255 {
 				part := program[0]
 				program = program[1:]
 				if needsOperand {
-					switch part % 9 {
+					switch part % 11 {
 					case 0, 1:
 						text.WriteString(call())
 						depth++
@@ -173,6 +181,13 @@ func FuzzCallExtraction(f *testing.F) {
 						text.WriteString("// fakeComment(4)\n")
 					case 8:
 						text.WriteString(call() + ")")
+						needsOperand = false
+					case 9:
+						text.WriteString([]string{"%paddr(", "%Handler(", "%PARSER(", "%gen ("}[part/11%4])
+						depth++
+						isIndirect = 1
+					case 10:
+						text.WriteString("'%paddr(' + // %gen(\n %paddrs(1)")
 						needsOperand = false
 					}
 					continue
@@ -212,6 +227,7 @@ func FuzzCallExtraction(f *testing.F) {
 				text.WriteString("1")
 			}
 			text.WriteString(strings.Repeat(")", depth) + ";")
+			warnings += isIndirect
 		}
 		unit := Parse(sourceFile("a.rpgle"), text.String())
 		checkUnit(t, text.String(), unit)
@@ -221,6 +237,9 @@ func FuzzCallExtraction(f *testing.F) {
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("%s\ngot  %v\nwant %v", text.String(), got, want)
+		}
+		if got := indirectWarnings(unit); len(got) != warnings {
+			t.Fatalf("%s\ngot warnings at %q, want %d", text.String(), got, warnings)
 		}
 	})
 }

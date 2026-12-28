@@ -22,6 +22,7 @@ func FuzzDeclarationParser(f *testing.F) {
 		"dcl-c a const('b');", "dcl-c a\n'b'\n*inlr = *on;", "dcl-proc;\ndcl-s a ind;\nend-proc\nb();", "dcl-enum a;\nb 1;", "dcl-pr a overload(b);", "dcl-ds a len(5 end-ds;\nend-ds;", "dcl-s a char(b...\n  c\n:d);",
 		"dcl-pi *n\nvalue int(10);", "dcl-subf a ind;", "dcl-pr a extproc(*java:'b':'c') end-pr;", "dcl-ds a;\n5 ind;\n*n ind;", "dcl-s", "end-proc)", "dcl-s a ind\n*b", "dcl-c a\n*b\n*c d", "dcl-s a? ind;", "dcl-proc\na();\nend-proc;\ndcl-proc a;", "dcl-ds\na ?= 1;", "dcl-c\na.b = 1;",
 		"dcl-ds a psds;\nb *status;\n*n *proc;\nc\n*file;\nend-ds;", "dcl-ds a;\nb ind\nvalue *mode\nc *inp;\nd *unknown;", "dcl-pi *n;\na *parms;", "dcl-s a *size;", "dcl-ds a ext;\nb *out char(1);",
+		"dcl-s a pointer(*proc) inz(%paddr(b))\ndcl-c c %paddr('d');", "dcl-ds a;\nb pointer inz(%PADDR(c));\n*n pointer inz(%paddr(c));\nend-ds;", "dcl-f a workstn handler(%paddr(b) : c);\ndcl-f d handler('e');",
 	} {
 		f.Add(freeLine + code)
 		f.Add("       " + strings.ReplaceAll(code, "\n", "\n       "))
@@ -50,12 +51,18 @@ func FuzzDeclarationParser(f *testing.F) {
 		if unit.CopybookOnly || strings.LastIndex(text, "**") > 0 || last >= 0 && statements[last].Kind == statementInvalid {
 			return // the new text could belong to compile-time data or to a damaged statement
 		}
-		more := Parse(sourceFile("a.rpgle"), text+"\ndcl-proc newProc;\ndcl-s local ind;\nend-proc;\ndcl-s global ind;\ndcl-ds info;\nword *Status;\ndcl-subf open *file;\nend-ds;").Declarations
+		added := Parse(sourceFile("a.rpgle"), text+"\ndcl-proc newProc;\ndcl-s local ind;\nend-proc;\ndcl-s global ind;\ndcl-ds info;\nword *Status;\ndcl-subf open *file;\nend-ds;"+
+			"\ndcl-s target pointer(*proc) inz(%Paddr(a));\ndcl-f display workstn\nhandler('A');")
+		more := added.Declarations
 		line := strings.Count(text, "\n") + 2
 		want := describeDeclarations(unit.Declarations) + fmt.Sprintf("\nPROCEDURE NEWPROC @%d-%d\nVARIABLE NEWPROC/LOCAL ind @%d-%d\nVARIABLE GLOBAL ind @%d-%d", line, line+2, line+1, line+1, line+3, line+3) +
-			fmt.Sprintf("\nDATA_STRUCTURE INFO @%d-%[1]d\nSUBFIELD INFO/WORD @%d-%[2]d\nSUBFIELD INFO/OPEN @%d-%[3]d", line+4, line+5, line+6)
+			fmt.Sprintf("\nDATA_STRUCTURE INFO @%d-%[1]d\nSUBFIELD INFO/WORD @%d-%[2]d\nSUBFIELD INFO/OPEN @%d-%[3]d\nVARIABLE TARGET pointer(*proc) @%d-%[4]d", line+4, line+5, line+6, line+8)
 		if got := describeDeclarations(more); got != strings.TrimPrefix(want, "\n") {
 			t.Fatalf("%q: after adding declarations got\n%s\nwant\n%s", text, got, want)
+		}
+		wantWarnings := append(indirectWarnings(unit), fmt.Sprintf("%d-%[1]d", line+8), fmt.Sprintf("%d-%d", line+9, line+10))
+		if got := indirectWarnings(added); !slices.Equal(got, wantWarnings) {
+			t.Fatalf("%q: after adding declarations got warnings at %q, want %q", text, got, wantWarnings)
 		}
 	})
 }

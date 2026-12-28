@@ -362,6 +362,56 @@ func TestPredefinedSubfields(t *testing.T) {
 	}
 }
 
+// ISSUE-064, ISSUE-065 and ISSUE-070: a program or procedure that is passed on
+// can be called by something else. This makes the impact incomplete, but no
+// call is assumed.
+func TestIndirectCalls(t *testing.T) {
+	const generator = "**FREE\ndcl-ds row qualified;\n  id int(10);\nend-ds;\n\ndata-gen row\n  %%data('orders.json' : 'doc=file')\n  %s;\n\n*inlr = *on;\n"
+	const empty = "**FREE\n*inlr = *on;\n"
+	type files = map[string]string
+	for name, tt := range map[string]struct {
+		files        files
+		target       string
+		place        string   // of the only diagnostic
+		dependencies []string // without the calls that only seem to be there
+		items        int
+	}{
+		"generator":              {files{"APP.rpgle": fmt.Sprintf(generator, "%gen('JSONGEN')"), "JSONGEN.rpgle": empty}, "program:JSONGEN", "APP.rpgle:6-8", nil, 0},
+		"generator in a library": {files{"APP.rpgle": fmt.Sprintf(generator, "%gen('LIB/JSONGEN')"), "JSONGEN.rpgle": empty}, "program:JSONGEN", "APP.rpgle:6-8", nil, 0},
+		"generator with options": {files{"APP.rpgle": fmt.Sprintf(generator, "%GEN('JSONGEN' : 'sep=,')"), "JSONGEN.rpgle": empty}, "program:JSONGEN", "APP.rpgle:6-8", nil, 0},
+		"argument": {files{"APP.rpgle": "**FREE\ndcl-pr sortRows extpgm('SORTROWS');\n  compare pointer(*proc) const;\nend-pr;\nsortRows(%paddr(compareRows));\ndcl-proc compareRows;\nend-proc;\n", "SORTROWS.rpgle": empty},
+			"program:SORTROWS", "APP.rpgle:5-5", []string{"program:APP CALLS program:SORTROWS"}, 1},
+		"address in a copybook": {files{"APP.rpgle": "**FREE\n/copy handlers.rpgleinc\ndcl-proc foo;\nend-proc;\n", "handlers.rpgleinc": "**FREE\ndcl-s ptr pointer(*proc) inz(%paddr(foo));\n"},
+			"procedure:APP.FOO", "handlers.rpgleinc:2-2", []string{"program:APP INCLUDES file:handlers.rpgleinc"}, 1},
+		"display file": {files{"APP.rpgle": "**FREE\ndcl-f DSP workstn handler('WEB');\n", "WEB.rpgle": empty}, "program:WEB", "APP.rpgle:2-2", nil, 0},
+	} {
+		result := analyzeFiles(t, tt.files, Options{Target: &tt.target})
+		var got []string
+		for _, d := range result.Dependencies {
+			got = append(got, fmt.Sprintf("%s %s %s", d.Source, d.Type, d.Target))
+		}
+		if !slices.Equal(got, tt.dependencies) {
+			t.Errorf("%s: got %q", name, got)
+		}
+		if len(result.Diagnostics) != 1 {
+			t.Errorf("%s: got %+v", name, result.Diagnostics)
+			continue
+		}
+		d := result.Diagnostics[0]
+		if place := fmt.Sprintf("%s:%d-%d", d.Location.File, d.Location.StartLine, d.Location.EndLine); d.Code != model.DiagnosticUnsupportedSyntax || d.Severity != model.SeverityWarning || !d.MayHideDependencies || place != tt.place {
+			t.Errorf("%s: got %+v", name, d)
+		}
+		for _, file := range result.Files {
+			if isPartial := file.Path == d.Location.File; isPartial != (file.Status == model.SourceStatusPartial) {
+				t.Errorf("%s: got the status %s of %s", name, file.Status, file.Path)
+			}
+		}
+		if i := result.Impact; i.Complete || len(i.Items) != tt.items {
+			t.Errorf("%s: got the impact %+v", name, i)
+		}
+	}
+}
+
 // Missing knowledge about the project makes the impact incomplete.
 func TestIncompleteImpact(t *testing.T) {
 	result := analyzeFiles(t, mixed, Options{Target: new("program:PAYMENT")})

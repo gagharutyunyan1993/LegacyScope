@@ -157,7 +157,7 @@ function Workspace({ index, state, dispatch, showsIssues, setShowsIssues }: Work
         )}
         <section className={styles.center} aria-label="Dependency graph">
           {drawing && (
-            <DependencyGraph index={index} state={state} dispatch={dispatch} drawing={drawing}>
+            <DependencyGraph index={index} state={state} dispatch={dispatch} drawing={drawing} isNeighborhood={neighbors !== null}>
               {!showsLeft && (
                 <button type="button" className={common.icon} aria-label="Show explorer" title="Show explorer" onClick={() => setShowsLeft(true)}>
                   <PanelLeft size={16} />

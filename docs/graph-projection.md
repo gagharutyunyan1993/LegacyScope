@@ -83,8 +83,8 @@ The layout depends on the objects and on all their connections, but not on the f
 
 ## Large graphs
 
-A graph with more than 150 objects or 400 connections cannot be read. The explorer then shows the neighborhood of one object: everything within one or two steps, in both directions, up to 60 objects. The nearest objects come first, and among those the first in the order of the projection.
+A graph with more than 150 objects or 400 connections cannot be read. The explorer then shows the neighborhood of one object: everything within one or two steps, in both directions, up to 25 objects. The nearest objects come first, and among those the first in the order of the projection.
 
-At the beginning, the center is the object with the most connections. An object that is chosen in the explorer or in the search becomes the new center. The page says how many objects there are, how many are hidden and how many direct neighbors were left out.
+At the beginning, the center is the object with the most connections. An object that is chosen in the explorer or in the search becomes the new center. The first picture has a zoom of at least 50 %, so names stay readable, and **Fit** shows all of it. The page says how many objects there are, how many are hidden and how many direct neighbors were left out.
 
 This limits only the picture. The search, the explorer and the inspector always use the whole report.

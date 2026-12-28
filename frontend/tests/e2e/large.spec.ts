@@ -35,7 +35,9 @@ test('explores a large project', async ({ app, page }) => {
 
   // Nothing is lost, and the page says what it leaves out.
   await expect(page.getByText('5,000 Dependencies', { exact: true })).toBeVisible();
-  await expect(app.visible).toHaveText('60 visible nodes · 59 connections · 943 hidden');
+  await expect(app.visible).toHaveText('25 visible nodes · 24 connections · 978 hidden');
+  // Names stay readable.
+  expect(parseInt((await page.getByLabel('Zoom', { exact: true }).textContent())!)).toBeGreaterThanOrEqual(50);
 
   // The last program is far outside of the first view.
   await expect(app.node('APP0999')).toHaveCount(0);

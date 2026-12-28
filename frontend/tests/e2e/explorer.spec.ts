@@ -58,8 +58,12 @@ test('shows the evidence of the four dependencies between CREDITCHK and CUSTOMER
 test('opens a connection with the pointer, on its number and on its line', async ({ app, page }) => {
   const labels = page.locator('.react-flow__edgelabel-renderer button');
   await expect(labels).toHaveCount(8);
-  await labels.filter({ hasText: /^4$/ }).click();
+  const four = labels.filter({ hasText: /^4$/ });
+  await four.click();
   await expect(app.inspector.getByText('4 dependencies', { exact: true })).toBeVisible();
+  // The highlighted line does not cover the number.
+  const layerOf = (selector: string) => page.locator(selector).evaluate((element) => Number(getComputedStyle(element).zIndex));
+  expect(await layerOf('.react-flow__edgelabel-renderer')).toBeGreaterThan(await layerOf('.react-flow__edges svg:has(.react-flow__edge.selected)'));
 
   await page.keyboard.press('Escape');
   const point = await app.edge('NIGHTRUN', 'RECHECK').locator('.react-flow__edge-path').evaluate((path: SVGPathElement) => {
@@ -148,6 +152,36 @@ test('moves an object, puts it back and zooms', async ({ app, page }) => {
   await expect(zoom).not.toHaveText(fitted!);
   await page.getByRole('button', { name: 'Fit' }).click();
   await expect(zoom).toHaveText(fitted!);
+});
+
+test('keeps the graph in sight if its area changes', async ({ app, page }) => {
+  const canvas = page.locator('.react-flow');
+  const zoom = page.getByLabel('Zoom', { exact: true });
+  const fitted = await zoom.textContent();
+  const isInside = async () => {
+    const area = (await canvas.boundingBox())!;
+    const boxes = await Promise.all((await page.locator('.react-flow__node').all()).map((node) => node.boundingBox()));
+    return boxes.every((box) => box!.x > area.x && box!.y > area.y && box!.x + box!.width < area.x + area.width && box!.y + box!.height < area.y + area.height);
+  };
+  await page.setViewportSize({ width: 1440, height: 560 });
+  await expect.poll(isInside).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(zoom).toHaveText(fitted!);
+  await page.getByRole('button', { name: '0 Issues' }).click();
+  await expect.poll(isInside).toBe(true);
+
+  // After the user changed the view, only its center stays.
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(zoom).not.toHaveText(fitted!);
+  const chosen = await zoom.textContent();
+  const distance = async () => {
+    const [area, node] = [(await canvas.boundingBox())!, (await app.node('EDI_STAGE').boundingBox())!];
+    return Math.round(node.x - (area.x + area.width / 2));
+  };
+  const before = await distance();
+  await page.getByRole('button', { name: 'Hide explorer' }).click();
+  await expect.poll(async () => Math.abs((await distance()) - before)).toBeLessThanOrEqual(1);
+  await expect(zoom).toHaveText(chosen!);
 });
 
 test('hides and shows the panels', async ({ app, page }) => {

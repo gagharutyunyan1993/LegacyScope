@@ -121,7 +121,7 @@ export function dependenciesBetween(index: ReportIndex, source: string, target: 
 export const MAX_OBJECTS = 150;
 export const MAX_CONNECTIONS = 400;
 /** The size of a neighborhood. More objects cannot be read at the same time. */
-export const MAX_NEIGHBORHOOD = 60;
+export const MAX_NEIGHBORHOOD = 25;
 
 export function isTooLarge(projection: Projection): boolean {
   return projection.objects.length > MAX_OBJECTS || projection.connections.length > MAX_CONNECTIONS;

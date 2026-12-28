@@ -2,7 +2,7 @@
 
 This document answers one question: can LegacyScope be published as version 0.1.0? It records what was checked on 28 December 2026, what was not checked, and what has to happen first. The [verdict](#verdict) is at the end.
 
-All checks used the commit `37f25f8` with the version `0.1.0-dev`, in fresh clones. Later commits only change documents.
+All checks used the commit `a8d7fdb` with the version `0.1.0-dev`, in fresh clones. Afterwards only the release tool, its tests and documents were changed; [Changes after the audit](#changes-after-the-audit) lists what was checked again.
 
 | | Windows | Linux |
 |---|---|---|
@@ -52,7 +52,7 @@ count 'frontend/public/demo/*.json' 'frontend/tests/*.json'
 
 ## Contents of Git
 
-All 1,745 versions of files in the whole history were searched, not only the current ones. No file was ever deleted from the repository, so nothing is hidden there.
+All 1,745 versions of files in the whole history were searched, not only the current ones. The only files that were ever deleted are 14 empty `.gitkeep` files, so the history hides nothing in deleted files.
 
 | Looked for | Result |
 |---|---|
@@ -64,7 +64,7 @@ All 1,745 versions of files in the whole history were searched, not only the cur
 | Temporary files, programs, archives | None. The only files that are no text are the six images in `docs/images/` and `BROKEN.rpgle`, a test file that is damaged on purpose |
 | Generated reports | Only the 27 stored reports of the explorer |
 
-The metadata of Git is public as well after a publication. Every commit contains the name and the email address of its author, and its message ends with two lines of a development tool, one of them a link to a session. The author has to decide whether this is acceptable **before** the first push, because the history can hardly be changed afterwards. This check has not changed it.
+The metadata of Git is public as well after a publication. Every commit contains the name and the email address of its author, the same ones in the whole history. The author has to decide whether they may become public **before** the first push, because the history can hardly be changed afterwards.
 
 A search with patterns finds usual formats only. It is no proof that there is no secret.
 
@@ -144,11 +144,29 @@ A separate copy was changed to `0.1.0` with the [release procedure](release.md#p
 - Known vulnerabilities of the Go library, with a tool such as `govulncheck`. For the explorer, `npm ci` reported none.
 - The README on GitHub itself. It was only rendered locally with the styles of GitHub.
 
+### Changes after the audit
+
+ISSUE-095 and ISSUE-096 were corrected on the same day. This changed the release tool and its tests, but not the analyzer, the explorer, the samples or the version. The tables above still show the state of `a8d7fdb`. The commit `354a589` was checked again, as far as the change concerns it:
+
+| Check | Result |
+|---|---|
+| `go vet`, also with the tags `integration` and `performance`; `gofmt` | Passed |
+| Default suite, Windows amd64 and 386 | 20 packages, 5,467 tests passed, 30 skipped, on each |
+| Default suite, Linux amd64, without Go | 20 packages, 5,455 tests passed, 12 skipped |
+| Hashes of the 138 reference reports | The same |
+| Archives, two clones in different directories, separate caches | The same bytes in all files, four entries in each archive |
+| Archives built on Linux with the official Go 1.27.5 | The same bytes as on Windows |
+| Finished archives of `0.1.0-dev` and of a trial `0.1.0`, on Windows and Linux amd64 | Passed, with the program started |
+| Real archives with the 16 kinds of damage of ISSUE-096, ZIP and TAR.GZ, matching checksums | All 32 rejected |
+| Build without the license of Go, and with an empty one | Stopped, the previous release unchanged |
+
+The race detector, the performance checks, the large projects and the checks of the explorer were not repeated.
+
 ## Libraries and licenses
 
 This section lists facts about the licenses and is no legal advice.
 
-**Command line.** `go.mod` requires no module, and the program contains only packages of LegacyScope and of the Go library. That library is under the license BSD-3-Clause, see [ISSUE-095](#issue-095-the-archives-contain-no-license-of-go).
+**Command line.** `go.mod` requires no module, and the program contains only packages of LegacyScope and of the Go library. That library is under the license BSD-3-Clause. Its text is in every archive as `LICENSE-Go`, see [Release](release.md#license-of-go).
 
 **Explorer.** `package-lock.json` contains 121 packages: 8 direct and 20 indirect ones for production, and 93 for the development, 8 of them direct. All come from `registry.npmjs.org` and have a checksum. The build writes the libraries that it really uses to `licenses.md`:
 
@@ -200,22 +218,27 @@ To see it: `npm run build`, then look for both names in `dist/licenses.md`. This
 
 ### ISSUE-095: The archives contain no license of Go
 
-Priority: high. The programs contain the Go library. Its license requires that its copyright notice, conditions and disclaimer are reproduced "in the documentation and/or other materials provided with the distribution". An archive contains only the program, the license of LegacyScope and a guide:
+**Corrected.** Priority: high. The programs contain the Go library. Its license requires that its copyright notice, conditions and disclaimer are reproduced "in the documentation and/or other materials provided with the distribution". An archive contained only the program, the license of LegacyScope and a guide:
 
 ```bash
 tar -xzf legacyscope_0.1.0-dev_linux_amd64.tar.gz
 grep -c "The Go Authors" LICENSE README.md     # 0 in both
 ```
 
-Proposal: a fourth file with this text in every archive, and a check in `TestArtifacts`.
+Now every archive contains the text as `LICENSE-Go`. It comes from the Go that compiles the programs; without it, the tool builds nothing.
+
+### ISSUE-096: The check of the archives accepts damaged ones
+
+**Corrected.** Priority: medium. `TestArtifacts` accepted archives with a wrong text in `LICENSE`, with two entries `LICENSE`, and with the permissions 666 instead of 644, if `checksums.txt` matched them. It had put the entries into a map, where a repeated name replaces the first one, and kept only whether a file can be executed. The archives themselves were correct.
+
+Now it compares the entries as they are stored. `TestMalformedArchives` damages archives in 18 ways, each as ZIP and as TAR.GZ, and all of them are rejected; see [Release](release.md#checking-the-archives).
 
 ## Open limitations
 
 | Problem | Effect | What users are told | Priority | Blocks 0.1.0 |
 |---|---|---|---|---|
-| **ISSUE-095:** no license of Go in the archives | The archives do not follow the license | Nothing | High | **Yes** |
 | **Holder in `LICENSE`** is the placeholder "LegacyScope contributors" | It is not decided who gives the license | Nothing | High | **Yes**, a decision |
-| Name, email address and session links in the metadata of Git | Public forever after the first push | Nothing | High | **Yes**, a decision |
+| Name and email address of the author in the metadata of Git | Public forever after the first push | Nothing | High | **Yes**, a decision |
 | **ISSUE-093:** version in the screenshots | Images show an old version | Nothing | Low | No, a step of the release |
 | **ISSUE-094:** notices of ELK.js and `react-compiler-runtime` | Incomplete notices if somebody publishes the built explorer | [Explorer](../frontend/README.md#publishing-the-files) | Medium | No. Yes for hosting the explorer |
 | **ISSUE-066:** a copybook with only subfields | Wrong `UNKNOWN_SYMBOL`, and `complete` is `false` although nothing is missing | README, changelog, [MVP scope](mvp-scope.md#known-limitations), [audit](correctness-audit.md#known-defects) | Medium | No, the error is on the safe side |
@@ -279,14 +302,13 @@ Shared computers have an uneven speed. If performance checks fail without a reas
 
 ## Verdict
 
-**NOT READY** to publish today, for reasons outside of the analysis.
+**NOT READY** to publish today, because two decisions are open. Neither of them concerns the analysis.
 
-What speaks for a release: every check of the matrix passed on Windows and Linux, all control numbers are as expected, both builds are reproducible, the history contains no secret, and the known defects make results more careful, not less.
+What speaks for a release: every check of the matrix passed on Windows and Linux, all control numbers are as expected, both builds are reproducible, a search of the whole history found no secret, the archives contain the license of Go, and the known defects make results more careful, not less.
 
 What prevents it:
 
-1. The archives must contain the license of Go (ISSUE-095).
-2. The holder in `LICENSE` must be decided.
-3. The author must decide about the metadata in the history of Git.
+1. The holder in `LICENSE` must be decided.
+2. The author must decide whether the name and the email address in the history of Git may become public.
 
-None of them changes the analyzer. As soon as they are settled, and the [release procedure](release.md#preparing-a-version) was carried out, the verdict is **READY WITH KNOWN LIMITATIONS**. The most important limitations are that no compiler of IBM i and no production project has confirmed the results, and that four of six programs were never started. The release must continue to say so.
+As soon as both are settled, and the [release procedure](release.md#preparing-a-version) was carried out, the verdict is **READY WITH KNOWN LIMITATIONS**. The most important limitations are that no compiler of IBM i and no production project has confirmed the results, and that four of six programs were never started. The release must continue to say so.

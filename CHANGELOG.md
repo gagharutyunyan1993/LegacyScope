@@ -6,7 +6,7 @@ All notable changes of LegacyScope are described here.
 
 The first version: a command-line tool that analyzes RPGLE sources and writes a JSON report, and an explorer that shows this report in the browser.
 
-The archives of a release contain the command line. The explorer is not part of them: it runs [from the source code](frontend/README.md#quick-start), or its built files are hosted as a [static web application](frontend/README.md#publishing-the-files).
+The archives of a release contain the command line, its license, and the license of the Go library that is a part of it. The explorer is not part of them: it runs [from the source code](frontend/README.md#quick-start), or its built files are hosted as a [static web application](frontend/README.md#publishing-the-files).
 
 ### Added: command line
 

@@ -17,13 +17,22 @@ dist/
     legacyscope_<version>_windows_arm64.zip
 ```
 
-Each archive contains exactly three files, without a directory around them:
+Each archive contains exactly four files in this order, without a directory around them:
 
-| File | Contents |
-|---|---|
-| `legacyscope`, on Windows `legacyscope.exe` | The program. It needs no other files |
-| `LICENSE` | The license of the repository |
-| `README.md` | A short guide with commands that work as they are. Its source is `backend/tools/release/archive/README.md` |
+| File | Permissions | Contents |
+|---|---|---|
+| `legacyscope`, on Windows `legacyscope.exe` | 755 | The program. It needs no other files |
+| `LICENSE` | 644 | The license of the repository |
+| `LICENSE-Go` | 644 | The [license of the Go library](#license-of-go), which is a part of the program |
+| `README.md` | 644 | A short guide with commands that work as they are. Its source is `backend/tools/release/archive/README.md` |
+
+### License of Go
+
+The compiler puts parts of the Go library into every program. Its license, BSD-3-Clause, requires that its copyright notice, conditions and disclaimer go along with the program.
+
+The tool copies the complete file `LICENSE` from the directory of the Go that compiles the programs (`go env GOROOT`), so the text always belongs to that version. This needs no network. If the file is missing or empty, the tool stops before it builds anything. This can happen with a package of a Linux distribution that keeps licenses elsewhere; use the official download of Go then.
+
+`backend/tools/release/testdata/go-license.txt` is a copy for the tests only. If a new version of Go has another text, `TestDocuments` fails: compare the two, and replace the copy.
 
 ### Platforms
 
@@ -149,7 +158,7 @@ This takes about one minute and prints the version of Go and the checksums. **No
 The same commit and the same version of Go give the same bytes, in any directory and on any day. Builds on Windows and on Linux, both amd64 with Go 1.27.5, were equal, too:
 
 - The settings are fixed: `CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false`, and the default processor level of Go. The variables of Go in the environment and in `go env -w` are ignored, except those that name directories.
-- Files in the archives have a fixed order and time (1980-01-01 00:00 UTC), no owners, and the permissions 755 for the program and 644 for the others.
+- Files in the archives have a fixed order and time (1980-01-01 00:00 UTC), no owners, and fixed [permissions](#files-of-a-release).
 - `checksums.txt` is sorted by name and does not contain itself.
 
 To check it, build in two clones and compare. The second build needs an empty cache; otherwise Go would only copy the result of the first one:
@@ -179,7 +188,16 @@ These rules protect against mistakes, not against a program that changes the fil
 
 ## Checking the archives
 
-`TestArtifacts` also accepts finished archives. It checks the list of files, the checksums, all archives and programs, and it unpacks and runs the program for the current computer: version, help, the commands of the guide, `analyze`, `impact`, the exit codes 1 and 2, and the protection of existing reports and analyzed sources. Standard output must match exactly in every case; with `--output` it must be empty.
+`TestArtifacts` also accepts finished archives. It checks:
+
+- The list of files and the checksums.
+- The entries of all archives as they are stored, before anything is unpacked: exactly four, with these names and in this order, none of them repeated, only regular files, with exactly these permissions, and with the fixed time.
+- The complete text of both licenses, and of the guide for this version.
+- The format and the settings of all programs.
+
+`TestMalformedArchives` in the default suite proves that these checks work. It damages an archive in 18 ways, each as ZIP and as TAR.GZ, and corrects `checksums.txt` every time.
+
+Then `TestArtifacts` unpacks and runs the program for the current computer: version, help, the commands of the guide, `analyze`, `impact`, the exit codes 1 and 2, and the protection of existing reports and analyzed sources. Standard output must match exactly in every case; with `--output` it must be empty.
 
 ```bash
 LEGACYSCOPE_DIST=/absolute/path/to/dist go test -tags=integration -count=1 -run TestArtifacts ./tools/release
@@ -187,7 +205,7 @@ LEGACYSCOPE_DIST=/absolute/path/to/dist go test -tags=integration -count=1 -run 
 
 In PowerShell, set the variable first: `$env:LEGACYSCOPE_DIST = 'C:\path\to\dist'`.
 
-On a computer without Go, build the test elsewhere and run it in `backend/tools/release` of a copy of the repository, because it compares the reports with the [expected ones](../samples/rpgle/README.md):
+On a computer without Go, build the test elsewhere and run it in `backend/tools/release` of a copy of the repository, because it compares the reports with the [expected ones](../samples/rpgle/README.md), and the texts with those of the repository:
 
 ```bash
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go test -tags=integration -c -o release.test ./tools/release
@@ -213,6 +231,7 @@ The tool prints the reason and ends with the exit code 1. The previous files in 
 | Message or situation | What to do |
 |---|---|
 | `windows/arm64: go build: ...` | Correct the error of the compiler that follows |
+| `license of Go: ...` | The Go of this computer has no file `LICENSE`, or an empty one. See [License of Go](#license-of-go) |
 | `... it contains "notes.txt", which is no file of version ...` | Move or delete this file. The same applies to archives of another version |
 | `... it is no complete release`, `... it is no undamaged release` | `dist/` contains files that the tool has not created, or that were changed later. Look at them, then move or delete them |
 | `... has changed while the release was built` | Somebody has changed `dist/` in the meantime. The files are in `dist/`; the new ones were discarded. Look at them and start again |

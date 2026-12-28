@@ -4,6 +4,12 @@
 // give the same files. Run it in the directory backend:
 //
 //	go run ./tools/release
+//
+// The workflow release.yml also uses these commands, which only read:
+//
+//	go run ./tools/release check -mode "Release candidate" -tag v0.1.0
+//	go run ./tools/release compare <directory> <directory>
+//	go run ./tools/release summary ...
 package main
 
 import (
@@ -23,7 +29,7 @@ import (
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := start(ctx, os.Stdout)
+	err := start(ctx, os.Args[1:], os.Stdout)
 	stop()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "release: %v\n", err)
@@ -32,14 +38,17 @@ func main() {
 }
 
 // start creates the release of the repository that contains the current
-// directory.
-func start(ctx context.Context, out io.Writer) error {
+// directory, or carries out another command.
+func start(ctx context.Context, args []string, out io.Writer) error {
 	backend, err := os.Getwd()
 	if err != nil {
 		return err
 	}
 	if _, err := os.Stat(filepath.Join(backend, "cmd", "legacyscope")); err != nil {
 		return fmt.Errorf("run this program in the directory backend: %w", err)
+	}
+	if len(args) > 0 {
+		return newDefaultRelease(filepath.Dir(backend), version.Application, io.Discard).command(args, out)
 	}
 	compiler, err := goVersion(ctx, backend)
 	if err != nil {

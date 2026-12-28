@@ -52,7 +52,7 @@ function Result({ index, state, dispatch, panels, onPanels, onIssues, issues, ta
   const graph = useImpactGraph(index, result, impact);
   const object = entityId === null ? undefined : graph.details.get(entityId);
   // Another target is another subject, so its graph never mixes with this one.
-  const { drawing, error } = useDrawing(result, 'impact', { shown: graph, layoutInput: graph }, arrangementOf(graph));
+  const { drawing, error } = useDrawing(result, 'impact', graph, arrangementOf(graph));
   const isEmpty = result.items.length === 0;
   const dependencies = graph.connections.reduce((sum, connection) => sum + connection.dependencies.length, 0);
 

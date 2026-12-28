@@ -7,7 +7,7 @@ import { Explorer } from '../components/explorer/Explorer';
 import { Filters } from '../components/explorer/Filters';
 import { DependencyGraph } from '../components/graph/DependencyGraph';
 import { Inspector } from '../components/inspector/Inspector';
-import { useDrawing, useGraph } from '../graph/useGraph';
+import { useGraph, useGraphDrawing } from '../graph/useGraph';
 import type { ReportIndex } from '../model/index';
 import styles from './App.module.css';
 import { Footer, MissingGraph, Modes } from './controls';
@@ -58,7 +58,7 @@ function DependencyWorkspace({ index, state, dispatch, panels, onPanels, issues,
     // Not if the selection changes in another way.
   }, [reveal]);
   const graph = useGraph(index, state);
-  const { drawing, error } = useDrawing(index, state.view.mode, graph);
+  const { drawing, error } = useGraphDrawing(index, state.view.mode, graph);
   const { report } = index;
   const { shown, neighbors } = graph;
   const mayBeIncomplete = report.diagnostics.some(({ mayHideDependencies }) => mayHideDependencies);

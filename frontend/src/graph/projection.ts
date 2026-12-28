@@ -117,6 +117,18 @@ export function project(index: ReportIndex, view: View): Projection {
   return { objects, connections, ownerships, internal, hiddenObjects: candidates.length - objects.length };
 }
 
+/** Returns the part of a projection between the objects that a test chooses. */
+export function restrict<P extends Projection>(projection: P, isChosen: (id: string) => boolean): P {
+  const objects = projection.objects.filter(({ id }) => isChosen(id));
+  return {
+    ...projection,
+    objects,
+    connections: projection.connections.filter(({ source, target }) => isChosen(source) && isChosen(target)),
+    ownerships: projection.ownerships.filter(({ owner, member }) => isChosen(owner) && isChosen(member)),
+    hiddenObjects: projection.hiddenObjects + projection.objects.length - objects.length,
+  };
+}
+
 /** Returns the dependencies from one object to another, whatever the filters say. */
 export function dependenciesBetween(index: ReportIndex, source: string, target: string, mode: Mode): readonly Dependency[] {
   return index.report.dependencies.filter(
@@ -192,13 +204,5 @@ export function neighborhood(projection: Projection, center: string, steps: numb
     ring.forEach((id) => chosen.add(id));
   }
 
-  const objects = projection.objects.filter((entity) => chosen.has(entity.id));
-  return {
-    objects,
-    connections: projection.connections.filter(({ source, target }) => chosen.has(source) && chosen.has(target)),
-    ownerships: projection.ownerships.filter(({ owner, member }) => chosen.has(owner) && chosen.has(member)),
-    internal: projection.internal,
-    hiddenObjects: projection.hiddenObjects + projection.objects.length - objects.length,
-    omittedNeighbors,
-  };
+  return { ...restrict(projection, (id) => chosen.has(id)), omittedNeighbors };
 }

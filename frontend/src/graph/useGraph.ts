@@ -6,7 +6,7 @@ import { DEPENDENCY_TYPES, type ImpactResult } from '../model/schema';
 import { elk } from './elk';
 import { projectImpact, relevantView, type ImpactGraph, type ImpactView } from './impact';
 import { arrange, type Arrangement, type Layout } from './layout';
-import { isTooLarge, MAX_NEIGHBORHOOD, mostConnected, neighborhood, project, type Diagram, type Projection } from './projection';
+import { isTooLarge, MAX_NEIGHBORHOOD, mostConnected, neighborhood, project, restrict, type Diagram, type Mode, type Projection } from './projection';
 
 const ALL_TYPES = new Set(DEPENDENCY_TYPES);
 
@@ -20,6 +20,7 @@ export interface Graph {
   readonly shown: Projection;
   /** Set if the graph is too large and shows only a neighborhood. */
   readonly neighbors: Neighbors | null;
+  /** Decides the places. It can contain connections that the filters hide, so it is never shown. */
   readonly layoutInput: Projection;
 }
 
@@ -70,12 +71,13 @@ interface Finished<D> {
 }
 
 /**
- * Returns the last finished drawing of a subject in one view, for example of a
- * report in the overview. After a smaller change, like a filter, the drawing is
- * one step behind for a moment. It never shows another subject or view, whose
- * objects and connections have another meaning. None is left if the layout fails.
+ * Returns the last finished layout of a subject in one view, for example of a
+ * report in the overview, with the diagram that it was made for. After a smaller
+ * change, like a filter, it is one step behind for a moment. It never belongs to
+ * another subject or view, whose objects and connections have another meaning.
+ * None is left if the layout fails.
  */
-export function useDrawing<D extends Diagram>(subject: object, view: string, { shown, layoutInput }: { shown: D; layoutInput: D }, arrangement?: Arrangement): { drawing: Drawing<D> | null; error: string | null } {
+export function useDrawing<D extends Diagram>(subject: object, view: string, layoutInput: D, arrangement?: Arrangement): { drawing: Drawing<D> | null; error: string | null } {
   const [last, setLast] = useState<Finished<D> | null>(null);
   useEffect(() => {
     let isCurrent = true;
@@ -102,9 +104,25 @@ export function useDrawing<D extends Diagram>(subject: object, view: string, { s
     if (!finished || !('layout' in finished.outcome)) {
       return null;
     }
-    const isCurrent = finished.input === layoutInput;
-    return { projection: isCurrent ? shown : finished.input, layout: finished.outcome.layout, isCurrent };
-  }, [finished, layoutInput, shown]);
+    return { projection: finished.input, layout: finished.outcome.layout, isCurrent: finished.input === layoutInput };
+  }, [finished, layoutInput]);
   const error = finished && 'error' in finished.outcome && finished.input === layoutInput ? finished.outcome.error : null;
+  return { drawing, error };
+}
+
+/**
+ * Returns the drawing of a graph. Until a new layout is ready, it contains only
+ * what the filters allow now and what already has a place. So everything that the
+ * user can select is a part of the current graph, as the inspector describes it.
+ */
+export function useGraphDrawing(index: ReportIndex, mode: Mode, { shown, layoutInput }: Graph): { drawing: Drawing | null; error: string | null } {
+  const { drawing: last, error } = useDrawing(index, mode, layoutInput);
+  const drawing = useMemo(() => {
+    if (!last || last.isCurrent) {
+      return last && { ...last, projection: shown };
+    }
+    const projection = restrict(shown, (id) => last.layout.positions.has(id));
+    return projection.objects.length > 0 ? { ...last, projection } : null;
+  }, [last, shown]);
   return { drawing, error };
 }

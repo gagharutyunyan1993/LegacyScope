@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { buildIndex } from '../../src/model/index';
-import { CATEGORIES, connectionId, DEFAULT_VIEW, dependenciesBetween, isTooLarge, mostConnected, neighborhood, project, type Mode, type Projection, type View } from '../../src/graph/projection';
+import { CATEGORIES, connectionId, DEFAULT_VIEW, dependenciesBetween, isTooLarge, mostConnected, neighborhood, project, restrict, type Mode, type Projection, type View } from '../../src/graph/projection';
 import type { DependencyType } from '../../src/model/schema';
 import { DEMO, draftOf, fixture, load, read, type Draft } from './helpers';
 
@@ -276,6 +276,28 @@ describe('neighborhood', () => {
   });
 
   test('of an unknown object is empty', () => expect(neighborhood(projection, 'program:NONE', 2).objects).toEqual([]));
+});
+
+describe('restrict', () => {
+  const index = buildIndex(fixture(DEMO));
+  const projection = project(index, { ...DEFAULT_VIEW, mode: 'detailed', types: new Set<DependencyType>(['READS']) });
+
+  test('keeps the chosen objects and everything between them', () => {
+    const part = restrict(projection, (id) => /CREDITCHK|CUSTOMERS/.test(id));
+    expect(part.objects.map(({ id }) => id)).toEqual(projection.objects.map(({ id }) => id).filter((id) => /CREDITCHK|CUSTOMERS/.test(id)));
+    expect(part.connections.map(({ source, target }) => [source, target])).toEqual([
+      ['procedure:CREDITCHK.LOADLIMIT', 'column:CUSTOMERS.CREDIT_LIMIT'],
+      ['procedure:CREDITCHK.LOADLIMIT', 'column:CUSTOMERS.CURRENT_BALANCE'],
+      ['procedure:CREDITCHK.LOADLIMIT', 'column:CUSTOMERS.ID'],
+    ]);
+    expect(part.ownerships.every(({ owner }) => /CREDITCHK|CUSTOMERS/.test(owner))).toBe(true);
+    expect(part.objects.length + part.hiddenObjects).toBe(projection.objects.length + projection.hiddenObjects);
+  });
+
+  test('changes nothing if all objects are chosen, and keeps nothing without them', () => {
+    expect(restrict(projection, () => true)).toEqual(projection);
+    expect(restrict(projection, () => false)).toMatchObject({ objects: [], connections: [], ownerships: [] });
+  });
 });
 
 describe('isTooLarge', () => {

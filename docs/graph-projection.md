@@ -98,6 +98,8 @@ The layout depends on the objects and on all their connections, but not on the f
 
 A graph belongs to one report and one mode. After a change of the mode, the old graph is gone at once, because the same object can stand for something else in the other mode. The inspector does not wait for the new graph. If a layout fails, the page says so and shows no graph.
 
+After a change of the filters or of the neighborhood, the page does not have to wait. Until the new layout is ready, it shows the part of the new graph that already has a place: hidden objects and dependencies are gone at once, and new objects appear with the layout. So everything that the user can select is also in the inspector. If nothing of the new graph has a place yet, the page says that it is arranging the graph.
+
 After every new layout, the graph fits into its area. If the selected object, or the source of the selected connection, would be outside, the graph moves to it. A request to show an object, for example from the search, waits for the current layout and is carried out once. After that, only the user moves the graph.
 
 ## Large graphs

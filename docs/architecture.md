@@ -235,6 +235,7 @@ The core is written in Go; [ADR-001](adr/001-go-implementation.md) explains why.
 | `internal/report/` | JSON Report; see [JSON Report](json-report.md) |
 | `internal/measure/` | Measures memory and time in tests; no other code imports it. See [Testing](testing.md) |
 | `internal/tempdir/` | Temporary directories for tests; no other code imports it |
+| `tools/fuzz/` | Runs all fuzz targets and keeps the inputs that failed. It is no part of the product; see [Continuous integration](continuous-integration.md#fuzzing) |
 | `tools/release/` | Builds the archives of a release. It is no part of the product; see [Release](release.md) |
 | `tests/correctness/` | Scenarios with independent expectations and metrics; see [Correctness Audit](correctness-audit.md) |
 | `tests/demo/` | Compares the analysis of the [demo project](../demos/northstar-parts/README.md) with its documents |
@@ -249,6 +250,7 @@ Import rules:
 - `pipeline` connects the components. Only `cli` imports `pipeline`.
 - `cli` imports only `pipeline`, `report`, `model` and `version`.
 - `cmd/legacyscope` imports only `cli`, `failure` and `version`.
+- `tools/fuzz` imports nothing of the project.
 - `tools/release` imports only `version`.
 - `os.Exit` is called only in `cmd/legacyscope`. All other code returns errors or exit codes.
 

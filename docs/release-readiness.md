@@ -324,7 +324,8 @@ Now `licenses.md` names all of them; see [Third-party notices](third-party-notic
 | Name and email address of the author in the metadata of Git | Public forever after the first push | Nothing | High | **Yes**, a decision |
 | **ISSUE-093:** version in the screenshots | Images show an old version | Nothing | Low | No, a step of the release |
 | **Notices of ELK.js:** a few facts are [not certain](third-party-notices.md#uncertainties) | A notice could name a wrong version or miss a small fragment | [Third-party notices](third-party-notices.md) | Low | No |
-| The workflow of GitHub has never run | The first run can fail for reasons that no local check shows | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Medium | No, but it should pass before a release |
+| **ISSUE-102:** the build of the explorer accepts an unknown virtual module as a known tool if its code contains one of the known texts (`frontend/scripts/licenses.ts`) | Code of a new build tool could get into the page without its license. The present build contains no unknown module | Nothing | Low | No, but it must be corrected before the explorer is hosted publicly. Virtual modules must be recognized only by their identifier |
+| The workflows of GitHub have never run | The first run can fail for reasons that no local check shows | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Medium | No, but it should pass before a release |
 | **ISSUE-066:** a copybook with only subfields | Wrong `UNKNOWN_SYMBOL`, and `complete` is `false` although nothing is missing | README, changelog, [MVP scope](mvp-scope.md#known-limitations), [audit](correctness-audit.md#known-defects) | Medium | No, the error is on the safe side |
 | **ISSUE-034:** thousands of different copybooks that lead to the same large tree | Calls are resolved in quadratic time; the result is correct | [MVP scope](mvp-scope.md#planned-for-v020) | Low | No |
 | **ISSUE-038:** `x char(` and `end-ds;` on the next line | A second `SYNTAX_ERROR` for damaged code | MVP scope | Low | No |
@@ -341,25 +342,17 @@ Now `licenses.md` names all of them; see [Third-party notices](third-party-notic
 
 ## Continuous integration
 
-The fast group exists as a [workflow](continuous-integration.md) that GitHub has not run yet. The other two are proposals.
+The fast and the long group exist as [workflows](continuous-integration.md) that GitHub has not run yet. The third one is a proposal.
 
 | Group | When | Purpose |
 |---|---|---|
 | Fast, exists | Every pull request and every push to `main` | Is the change correct? Must pass before a merge |
-| Long | Once a night or week, and by hand | Rare inputs and the time. A failure creates work, but blocks nothing |
+| Long, exists | Once a week, and by hand | Rare inputs and the time. A failure creates work, but blocks nothing |
 | Release | By hand or for a tag | The complete matrix and the archives. It publishes nothing by itself |
 
 ### Long
 
-| Job | System | Commands |
-|---|---|---|
-| Race detector | Linux | `go test -race -count=1 ./...`, with the C compiler of the system |
-| Integration | Linux and Windows | `go test -tags=integration -count=1 ./tests/integration`, `npm run test:large` |
-| Fuzzing | Linux | Each target for some minutes, one after the other. An input that fails is kept as a file of the run |
-| Performance | One system, alone on its computer | `go test -tags=performance -p 1 ...`, `npm run test:performance` |
-| Other browsers | Linux | The browser tests with Firefox and WebKit, as soon as they are supported |
-
-Shared computers have an uneven speed. If performance checks fail without a reason there, run them elsewhere, and do not raise their limits.
+The [extended checks](continuous-integration.md#extended-checks): the race detector, large projects on Linux and Windows and in the explorer, all 47 fuzz targets, and all performance checks. The browser tests with Firefox and WebKit can be added as soon as these browsers are supported.
 
 ### Release
 

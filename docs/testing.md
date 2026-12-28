@@ -2,7 +2,7 @@
 
 This document describes the checks of the analysis core, how to run them, and the rules for new ones. All commands run in `backend/` and need nothing but Go, apart from the [race detector](#race-detector). The [explorer](../frontend/README.md#commands) has its own tests.
 
-[Continuous integration](continuous-integration.md) runs the default suite on Linux and Windows, also for 32 bits, and the tests of the explorer for every change. Everything else on this page is run by hand.
+[Continuous integration](continuous-integration.md) runs the default suite on Linux and Windows, also for 32 bits, and the tests of the explorer for every change. A second workflow runs the [race detector, large projects, fuzzing and the performance checks](continuous-integration.md#extended-checks) once a week. The rest of this page is run by hand.
 
 ## Kinds of checks
 
@@ -14,6 +14,7 @@ This document describes the checks of the analysis core, how to run them, and th
 | Correctness | Precision, recall and impact of 182 scenarios with [independent expectations](correctness-audit.md) | `tests/correctness/` | Always |
 | Demo | The [demo project](../demos/northstar-parts/README.md): all dependencies, and six impact results with every step of their paths, against documents written by hand | `tests/demo/` | Always |
 | Integration | Complete reports of generated projects with up to 1,002 files, made by the compiled program | `tests/integration/` | Small projects always, large ones only with the build tag `integration` |
+| Fuzz tool | The program that runs all fuzz targets, with real targets that fail, never end or skip themselves | `tools/fuzz/` | With a replaced `go` command always, with real targets only with the build tag `integration` |
 | Release | Archives of all platforms, equal results of two builds, damaged archives, the unpacked program | `tools/release/` | Failures of the tool and damaged archives always, real archives only with the build tag `integration` |
 | Explorer | The web application, with [commands of its own](../frontend/README.md#commands) | `frontend/tests/` | Separately, with Node.js |
 | Benchmarks | Exact figures for comparisons; they never fail | `Benchmark...` | Only with `-bench` |
@@ -110,7 +111,16 @@ Benchmarks need no build tag. Compare only results of the same computer, for exa
 go test ./internal/lexer -run '^$' -fuzz '^FuzzLexer$' -fuzztime 60s
 ```
 
-Go runs one fuzz target at a time. When it finds an error, it saves the input in `testdata/fuzz/`. Fix the error and add the case to an ordinary test. Many targets compare the result with a second, simpler implementation. After a change of the resolver or the graph, run `FuzzResolvedProject` in `internal/graph`: the graph must accept everything that the resolver returns.
+Go runs one fuzz target at a time. To run all of them one after the other, use the tool that the [weekly workflow](continuous-integration.md#fuzzing) uses:
+
+```bash
+go run ./tools/fuzz -out ../build/fuzz            # 60 seconds for each target, almost an hour
+go run ./tools/fuzz -time 5s -out ../build/fuzz   # a short try, about five minutes
+```
+
+`-out` must be a new or empty directory. The tool also notices targets that were not really tested, for which `go test` reports a success. It finds new targets by itself. A target must therefore be a function `Fuzz...` in a test file without a build tag; `go test -tags=integration ./tools/fuzz` compares the found targets with the sources.
+
+When Go finds an error, it saves the input in `testdata/fuzz/`. Fix the error and add the case to an ordinary test. Many targets compare the result with a second, simpler implementation. After a change of the resolver or the graph, run `FuzzResolvedProject` in `internal/graph`: the graph must accept everything that the resolver returns.
 
 ## Race detector
 

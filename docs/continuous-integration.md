@@ -1,6 +1,9 @@
 # Continuous Integration
 
-GitHub Actions checks every change with [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). The workflow only reads the repository. It publishes nothing, creates no release and needs no secret.
+GitHub Actions runs two workflows. Both only read the repository. They publish nothing, create no release and need no secret.
+
+- [`ci.yml`](../.github/workflows/ci.yml) checks every change. This page describes it first.
+- [`extended.yml`](../.github/workflows/extended.yml) runs once a week the checks that take too long for every change. See [Extended checks](#extended-checks).
 
 ## When it runs
 
@@ -84,6 +87,110 @@ The traces are kept for seven days, and only after a failure. They show only the
 
 **Never repeat a test until it passes.** No job does it by itself. A test that fails sometimes has a defect, or has found one: look for the reason. To make a race visible, repeat the test many times (`npx playwright test --project=explorer -g "name" --repeat-each=20`), or make the step slower that it does not wait for.
 
+## Extended checks
+
+`extended.yml` looks for rare errors: races, inputs that nobody thought of, large projects, and code that becomes slow. It is not needed for a merge. A failure creates work, but blocks nothing.
+
+### When it runs
+
+- every Sunday at 02:17 UTC;
+- by hand, with "Run workflow". `checks` chooses the group: `all`, `race`, `integration`, `fuzz` or `performance`.
+
+GitHub starts scheduled workflows only for the default branch, sometimes later than planned, and stops them in a public repository without activity for 60 days. "Enable workflow" on the page of the workflow starts them again.
+
+### Extended jobs
+
+The six jobs do not wait for each other.
+
+| Job | Group | System | What it runs | Limit | Local time |
+|---|---|---|---|---:|---:|
+| Race detector | `race` | Ubuntu 24.04 | The default suite of all packages with `-race`, in a random order | 40 min | 1.5 min |
+| Backend integration Linux | `integration` | Ubuntu 24.04 | [Large generated projects](integration-testing.md) with the compiled program | 20 min | 10 s |
+| Backend integration Windows | `integration` | Windows Server 2025 | The same | 30 min | 1 min |
+| Explorer integration | `integration` | Ubuntu 24.04 | The page with reports of 1,002 files, and all stored reports for another version | 30 min | 1 min |
+| Fuzzing | `fuzz` | Ubuntu 24.04 | Every fuzz target for 60 seconds, one after the other | 110 min | 48 min |
+| Performance | `performance` | Ubuntu 24.04 | 15 checks of Go, then 18 of the explorer, one after the other | 60 min | 2 min |
+
+The versions of the tools are those of [`ci.yml`](#jobs), and there is no cache either.
+
+### Extended checks on your computer
+
+```bash
+cd backend
+CGO_ENABLED=1 go test -race -count=1 -shuffle=on ./...        # needs a C compiler
+go test -tags=integration -count=1 ./tests/integration
+go test -tags=integration -count=1 ./tools/fuzz               # checks the tool itself
+go run ./tools/fuzz -out ../build/fuzz                        # all targets, almost an hour
+go run ./tools/fuzz -time 5s -out ../build/fuzz ./internal/lexer   # one package, for a short time
+go test -tags=performance -p 1 -count=1 -v -run '^TestPerformance' ./...
+```
+
+```bash
+cd frontend
+npm run test:large                      # needs Go
+npm run test:versions                   # needs Go
+npm run test:performance
+```
+
+### Fuzzing
+
+`backend/tools/fuzz` asks Go for all fuzz targets, so a new target needs no change of the workflow. There are 47 at the moment. It tests one target after the other and always goes on after a failure. At the end it prints:
+
+```text
+Discovery:  complete
+Discovered: 47
+Executed:   47
+Passed:     47
+Failed:     0
+Skipped:    0
+```
+
+The job is green only if all targets were found and all of them passed. `go test -fuzz` alone is not enough for that, because **Go also reports a success for a target that was not tested**. The tool reads the output of Go and also counts these cases as failures:
+
+- a package cannot be compiled, or there is no target at all;
+- the target skips itself, or tries nothing but its seeds;
+- an input never ends. Go stops it at the end of the time and says `PASS`. The tool notices that the time was exceeded by two seconds. Windows stops such an input earlier, so **it is only noticed on Linux and macOS**;
+- the time for all targets (`-limit`, 85 minutes) is over before the last one. The rest counts as skipped.
+
+The tool passes `-fuzzminimizetime 100x` to Go. By default, Go spends up to a minute on making one interesting input smaller. For targets whose steps differ from run to run, this used up the whole time: `FuzzResolve` tried 9 inputs in 6 seconds, and about 24,000 with the limit. The disadvantage is that a failing input is made less small.
+
+### Results of a run
+
+They are kept for seven days on the page of the run, and contain no other files of the repository.
+
+| Name | When | Content |
+|---|---|---|
+| `fuzz-results` | Always | `summary.txt`, the output of Go for every target in `logs/`, and for every failure a directory in `failures/` |
+| `performance` | Always | The measurements (`go.txt`, `explorer.txt`, `explorer.json`), and the computer and versions they belong to (`system.txt`) |
+| `playwright-traces` | After a failure in Explorer integration | As in the job [Browser](#after-a-failure) |
+
+### An input that fails
+
+1. Load `fuzz-results` and open `failures/<package>.<target>/failure.txt`. It names the package, the target, the reason and the commands.
+2. If there is a directory `input`, copy its content over `backend/`. It contains `testdata/fuzz/<target>/<name>`, where Go looks for it. Run the last command in `failure.txt`: it tries only this input.
+3. Correct the error. Add the case to an ordinary test with a name that explains it.
+4. Commit the input only if it says more than this test. All files in `testdata/fuzz/` are tried by every `go test`.
+
+**An input that did not end** is not saved by Go. To get it, run the target on Linux with one process, and end this process as soon as the number behind `execs` stops growing:
+
+```bash
+go test ./internal/lexer -run '^$' -fuzz '^FuzzLexer$' -fuzztime 10m -parallel 1
+pkill -QUIT -f test.fuzzworker          # in a second terminal
+```
+
+Go then reports `fuzzing process hung or terminated unexpectedly` and saves the input as usual.
+
+### An unstable measurement
+
+A performance check fails if the time grows much faster than the input. [Testing](testing.md#how-the-time-is-measured) describes how it is measured. The computers of GitHub are shared, so their speed can change during a run.
+
+1. Compare the times in `go.txt` or `explorer.txt` with those of an earlier run, and `system.txt` with its computer.
+2. Run the check alone on a quiet computer, with the commit of the run and with an older one.
+3. If it fails there too, the code has become slower. Find the cause.
+4. If it fails only at GitHub, write down the times of several weeks before you change anything. If they are never even enough, the check needs another computer.
+
+**Never raise a limit and never repeat the check until it passes.** The workflow does neither.
+
 ## Actions of others
 
 All actions are fixed to the full SHA of a commit, because a tag can be moved to other code. The comment behind it names the version.
@@ -107,27 +214,51 @@ To update an action:
    ```
 
 3. Open `https://github.com/actions/checkout/commit/<SHA>`. The page must show the signature "Verified", and no warning that the commit belongs to no branch of the repository.
-4. Change the SHA and the comment in the workflow, and the table above. Every action is written only once: `&checkout` names the step, and `*checkout` repeats it.
+4. Change the SHA and the comment in both workflows, and the table above. Every action is written only once in each file: `&checkout` names the step, and `*checkout` repeats it.
 5. Run [actionlint](https://github.com/rhysd/actionlint).
 
-To update Go or Node.js, change the number at the top of the workflow and the table of versions. A new Go also changes the archives of a [release](release.md#license-of-go).
+To update Go or Node.js, change the number at the top of both workflows and the table of versions. A new Go also changes the archives of a [release](release.md#license-of-go).
 
-## Not a part of this workflow
+## Not a part of the workflows
 
-These checks take longer, or need a computer without other work. They are [run by hand](testing.md) until they get workflows of their own: the race detector, new inputs for fuzzing, performance, large generated projects, the release archives, and other browsers.
+The archives of a [release](release.md) are [checked by hand](testing.md#integration), and so are other browsers.
 
 ## What was checked, and what was not
 
-The repository is not published yet, so **GitHub has never run this workflow**. The first run will be the first permitted push. Until then this was checked:
+The repository is not published yet, so **GitHub has never run these workflows**. The first run of `ci.yml` will be the first permitted push, and that of `extended.yml` the Sunday after it, or a start by hand. Until then this was checked for `ci.yml`:
 
 - `actionlint` 1.7.12 with `shellcheck` 0.12.0: no errors.
 - The commands of every job were taken from the workflow and run with `bash -eo pipefail`, as a runner does, in fresh clones: the job for Windows on Windows 11, the others on Ubuntu 22.04 with exactly these versions of Go and Node.js. All passed, after two races in the browser tests [were corrected](release-readiness.md#changes-after-the-audit).
 - Ten damaged copies, one for each kind of error: format, `go vet`, a failing Go test, an overflow on 386, types, a unit test, a changed report, a report of an old version, a license, a browser test. The expected step failed in all of them. The overflow was found only by the job for 386, as intended.
 - Every action was compared with the tag of its release, as described above.
 
+And for `extended.yml`:
+
+- `actionlint` with `shellcheck`: no errors.
+- The commands of every job were taken from the workflow and run in the same way, on Ubuntu 22.04, and those of Backend integration Windows also on Windows 11. All passed. For the race detector, the computer had no C compiler, so Clang from `zig cc` was used instead of GCC.
+- Damaged copies. In all of them, the expected step failed:
+
+  | Damage | Found by |
+  |---|---|
+  | A race in Go that the same test without `-race` does not notice | Race detector |
+  | The dependency number 5,000 gets lost | Backend integration |
+  | The impact is cut after 999 items | Backend integration |
+  | Text after the JSON report | Backend integration |
+  | An outdated stored report | Explorer integration, both commands |
+  | A quadratic loop in the graph, in Go | Performance; the checks of the explorer still ran |
+  | A quadratic loop in the projection of the explorer | Performance |
+  | A fuzz target that fails | Fuzzing. The kept input repeats the failure in another clone |
+  | The failing target is the first one | Fuzzing. All others were still tested |
+  | No fuzz targets, or the command that lists them fails | Fuzzing |
+  | A package with fuzz targets cannot be compiled | Fuzzing. The targets of other packages were still tested |
+
+- A new fuzz target was found without any other change.
+- A command that fails before `| tee` fails the step. With `bash -e`, without `pipefail`, the same command counts as a success, so `shell: bash` in the workflow must stay.
+
 Only the first run can show:
 
 - whether the actions themselves work, and the installation of Chromium with `--with-deps`, which needs rights of an administrator. Locally the two missing libraries were unpacked by hand;
 - the behavior of Ubuntu 24.04 and Windows Server 2025;
 - **links on Windows.** The runner has the right to create symbolic links, and the computer of the development has not. About 20 tests that were always skipped on Windows will run there for the first time. A failure would be a finding, not a defect of the workflow;
-- the real duration. The limits of the jobs are several times the local times.
+- the real duration. The limits of the jobs are several times the local times;
+- whether the speed of the computers of GitHub is even enough for the [performance checks](#an-unstable-measurement).

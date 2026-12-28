@@ -266,8 +266,7 @@ func checkUse(t *testing.T, p platform, content map[string]file) {
 	check := func(args []string, wantCode int, wantStdout, wantStderr string) {
 		t.Helper()
 		code, stdout, stderr := run(args...)
-		if code != wantCode || wantStdout != "" && stdout != wantStdout || wantStdout == "" && wantCode != 0 && stdout != "" ||
-			!strings.Contains(stderr, wantStderr) || wantStderr == "" && stderr != "" {
+		if code != wantCode || stdout != wantStdout || !strings.Contains(stderr, wantStderr) || wantStderr == "" && stderr != "" {
 			t.Errorf("%q: got the code %d, %.300q and %q", args, code, stdout, stderr)
 		}
 	}
@@ -292,23 +291,30 @@ func checkUse(t *testing.T, p platform, content map[string]file) {
 		}
 		return strings.Replace(string(text), `"analyzerVersion": "0.1.0"`, `"analyzerVersion": "`+version.Application+`"`, 1)
 	}
+	analyze := []string{"analyze", "order demo", "--name", "order-demo"}
 	impact := []string{"impact", "order demo", "--name", "order-demo", "--target", "column:CUSTOMERS.CUSTOMER_ID"}
-	check([]string{"analyze", "order demo", "--name", "order-demo"}, 0, expected("analyze.json"), "")
-	check(impact, 0, expected("impact.json"), "")
-
 	check([]string{"analyze", "missing"}, 1, "", "cannot read the project")
 	check([]string{"analyze"}, 2, "", "missing argument")
 	check([]string{"impact", "order demo"}, 2, "", "--target")
 
-	report := filepath.Join(dir, "report.json")
-	write(t, report, "mine")
-	check([]string{"analyze", "order demo", "--name", "order-demo", "--output", "report.json"}, 1, "", "already exists")
-	if text, err := os.ReadFile(report); string(text) != "mine" {
-		t.Errorf("the existing report was changed: %.40q, %v", text, err)
-	}
-	check([]string{"analyze", "order demo", "--name", "order-demo", "--output", "report.json", "--overwrite"}, 0, "", "")
-	if text, err := os.ReadFile(report); string(text) != expected("analyze.json") {
-		t.Errorf("the report was not replaced: %.40q, %v", text, err)
+	for name, args := range map[string][]string{"analyze.json": analyze, "impact.json": impact} {
+		check(args, 0, expected(name), "")
+
+		// With --output, nothing at all appears on standard output.
+		checkFile := func(want string) {
+			t.Helper()
+			if text, err := os.ReadFile(filepath.Join(dir, "report "+name)); string(text) != want {
+				t.Errorf("%s: got the file %.300q, %v", name, text, err)
+			}
+		}
+		args = append(args, "--output", "report "+name)
+		check(args, 0, "", "")
+		checkFile(expected(name))
+		write(t, filepath.Join(dir, "report "+name), "mine")
+		check(args, 1, "", "already exists")
+		checkFile("mine")
+		check(append(args, "--overwrite"), 0, "", "")
+		checkFile(expected(name))
 	}
 	for name := range sources {
 		if strings.HasSuffix(name, ".sqlrpgle") || strings.HasSuffix(name, ".rpgle") {

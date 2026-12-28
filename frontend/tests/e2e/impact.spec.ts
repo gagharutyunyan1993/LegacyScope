@@ -16,66 +16,71 @@ async function expectNumbers(app: ExplorerPage, numbers: Record<string, number>)
   await expect(app.summary.locator('dl > div')).toHaveText(Object.entries(numbers).map(([name, number]) => `${name}${number}`));
 }
 
-test('explains the impact of the credit limit from the first click to the evidence', async ({ app, page }) => {
-  // 1 to 4: the project, the table, the column and the analysis
-  await expect(app.project).toHaveText('Northstar Parts');
-  await app.node('CUSTOMERS').click();
-  await app.inspector.getByRole('region', { name: 'Columns' }).getByRole('button', { name: 'CREDIT_LIMIT' }).click();
-  await app.inspector.getByRole('button', { name: 'Analyze impact' }).click();
+const SIZES = [[1920, 1080], [1440, 900], [1366, 768]] as const;
 
-  // 5: nine affected entities
-  await expect(app.mode('Impact')).toHaveAttribute('aria-pressed', 'true');
-  await expect(app.summary.getByRole('heading')).toContainText(LIMIT);
-  await expect(app.summary).toContainText('Complete');
-  await expectNumbers(app, { 'Affected entities': 9, Direct: 3, Indirect: 6, 'Max depth': 4 });
-  await expect(app.affected).toContainText('8 programs · 1 procedure');
-  await expect(app.affected.locator('nav').getByRole('button')).toHaveText([/^Direct3/, /^LOADLIMIT/, /^CREDITCHK/, /^LIMITRPT/, /^Distance 22/, /^BOOKORDER/, /^RECHECK/, /^Distance 33/, /^EDI850/, /^NIGHTRUN/, /^ORDENTRY/, /^Distance 41/, /^EDIIMPORT/]);
-  await expect(app.visible).toHaveText('10 visible nodes · 8 dependencies · 1 ownership');
-  await expect(page.locator('.react-flow__node')).toHaveCount(10);
-  await expect(page.locator('.react-flow__edge')).toHaveCount(9);
-  await expect(page.locator('.react-flow__edge[aria-label$=", 1 dependency"]')).toHaveCount(8);
-  expect(await app.names()).not.toEqual(expect.arrayContaining(['RESERVE']));
-  expect(await app.names()).not.toEqual(expect.arrayContaining(['HOLDORDER']));
-  await expect(app.node('EDIIMPORT')).toContainText('D4');
-  await expect(app.node('EDIIMPORT')).toContainText('Indirect impact');
-  await expect(app.node('CREDIT_LIMIT')).toContainText('Target');
+for (const [width, height] of SIZES) {
+  test(`explains the impact of the credit limit from the first click to the evidence at ${width}×${height}`, async ({ app, page }) => {
+    await page.setViewportSize({ width, height });
+    // 1 to 4: the project, the table, the column and the analysis
+    await expect(app.project).toHaveText('Northstar Parts');
+    await app.node('CUSTOMERS').click();
+    await app.inspector.getByRole('region', { name: 'Columns' }).getByRole('button', { name: 'CREDIT_LIMIT' }).click();
+    await app.inspector.getByRole('button', { name: 'Analyze impact' }).click();
 
-  // 6 and 7: four dependencies and one ownership
-  const before = await app.positions();
-  await row(app, 'EDIIMPORT').click();
-  await expect(app.path.getByRole('heading', { name: 'Why is EDIIMPORT affected?' })).toBeVisible();
-  await expect(app.path).toContainText('4 dependency steps');
-  await expect(app.path).toContainText('dep:4 → dep:16 → dep:31 → dep:41');
-  await expect(app.path.getByRole('listitem')).toHaveText([
-    /^1LOADLIMIT reads CUSTOMERS\.CREDIT_LIMITCREDITCHK\.sqlrpgle:45–49dep:4EXACT$/,
-    /^–CREDITCHK owns LOADLIMITOwnership$/,
-    /^2BOOKORDER calls CREDITCHKBOOKORDER\.sqlrpgle:57dep:16EXACT$/,
-    /^3EDI850 calls BOOKORDEREDI850\.sqlrpgle:51–52dep:31EXACT$/,
-    /^4EDIIMPORT calls EDI850EDIIMPORT\.rpgle:17dep:41EXACT$/,
-  ]);
-  // The path is bright and all other branches are not. Nothing moves.
-  for (const name of ['CREDIT_LIMIT', 'LOADLIMIT', 'CREDITCHK', 'BOOKORDER', 'EDI850', 'EDIIMPORT']) {
-    await expect(app.node(name)).not.toHaveClass(/dimmed/);
-  }
-  for (const name of ['LIMITRPT', 'RECHECK', 'NIGHTRUN', 'ORDENTRY']) {
-    await expect(app.node(name)).toHaveClass(/dimmed/);
-  }
-  await expect(page.locator('.react-flow__edge[class*="bright"]')).toHaveCount(5);
-  await expect(arrow(app, 'CREDIT_LIMIT', 'LIMITRPT')).toHaveClass(/dimmed/);
-  expect(await app.positions()).toEqual(before);
+    // 5: nine affected entities
+    await expect(app.mode('Impact')).toHaveAttribute('aria-pressed', 'true');
+    await expect(app.summary.getByRole('heading')).toContainText(LIMIT);
+    await expect(app.summary).toContainText('Complete');
+    await expectNumbers(app, { 'Affected entities': 9, Direct: 3, Indirect: 6, 'Max depth': 4 });
+    await expect(app.affected).toContainText('8 programs · 1 procedure');
+    await expect(app.affected.locator('nav').getByRole('button')).toHaveText([/^Direct3/, /^LOADLIMIT/, /^CREDITCHK/, /^LIMITRPT/, /^Distance 22/, /^BOOKORDER/, /^RECHECK/, /^Distance 33/, /^EDI850/, /^NIGHTRUN/, /^ORDENTRY/, /^Distance 41/, /^EDIIMPORT/]);
+    await expect(app.visible).toHaveText('10 visible nodes · 8 dependencies · 1 ownership');
+    await expect(page.locator('.react-flow__node')).toHaveCount(10);
+    await expect(page.locator('.react-flow__edge')).toHaveCount(9);
+    await expect(page.locator('.react-flow__edge[aria-label$=", 1 dependency"]')).toHaveCount(8);
+    expect(await app.names()).not.toEqual(expect.arrayContaining(['RESERVE']));
+    expect(await app.names()).not.toEqual(expect.arrayContaining(['HOLDORDER']));
+    await expect(app.node('EDIIMPORT')).toContainText('D4');
+    await expect(app.node('EDIIMPORT')).toContainText('Indirect impact');
+    await expect(app.node('CREDIT_LIMIT')).toContainText('Target');
 
-  // 8 and 9: the other column has another first proof
-  await target(app).selectOption('column:CUSTOMERS.CURRENT_BALANCE');
-  await expect(app.summary.getByRole('heading')).toContainText('CUSTOMERS.CURRENT_BALANCE');
-  await expect(app.path.getByRole('heading', { name: 'Why is EDIIMPORT affected?' })).toBeVisible();
-  await expect(app.path).toContainText('dep:5 → dep:16 → dep:31 → dep:41');
-  await expect(steps(app).first()).toContainText('LOADLIMIT reads CUSTOMERS.CURRENT_BALANCE');
+    // 6 and 7: four dependencies and one ownership
+    const before = await app.positions();
+    await row(app, 'EDIIMPORT').click();
+    await expect(app.path.getByRole('heading', { name: 'Why is EDIIMPORT affected?' })).toBeVisible();
+    await expect(app.path).toContainText('4 dependency steps');
+    await expect(app.path).toContainText('dep:4 → dep:16 → dep:31 → dep:41');
+    await expect(app.path.getByRole('listitem')).toHaveText([
+      /^1LOADLIMIT reads CUSTOMERS\.CREDIT_LIMITCREDITCHK\.sqlrpgle:45–49dep:4EXACT$/,
+      /^–CREDITCHK owns LOADLIMITOwnership$/,
+      /^2BOOKORDER calls CREDITCHKBOOKORDER\.sqlrpgle:57dep:16EXACT$/,
+      /^3EDI850 calls BOOKORDEREDI850\.sqlrpgle:51–52dep:31EXACT$/,
+      /^4EDIIMPORT calls EDI850EDIIMPORT\.rpgle:17dep:41EXACT$/,
+    ]);
+    // The path is bright and all other branches are not. Nothing moves.
+    for (const name of ['CREDIT_LIMIT', 'LOADLIMIT', 'CREDITCHK', 'BOOKORDER', 'EDI850', 'EDIIMPORT']) {
+      await expect(app.node(name)).not.toHaveClass(/dimmed/);
+    }
+    for (const name of ['LIMITRPT', 'RECHECK', 'NIGHTRUN', 'ORDENTRY']) {
+      await expect(app.node(name)).toHaveClass(/dimmed/);
+    }
+    await expect(page.locator('.react-flow__edge[class*="bright"]')).toHaveCount(5);
+    await expect(arrow(app, 'CREDIT_LIMIT', 'LIMITRPT')).toHaveClass(/dimmed/);
+    expect(await app.positions()).toEqual(before);
 
-  // 10: the overview is as it was
-  await app.mode('Overview').click();
-  await expect(app.visible).toHaveText('15 visible nodes · 16 connections · 2 hidden by filters');
-  await expect(app.inspector.getByRole('heading', { name: 'CREDIT_LIMIT' })).toBeVisible();
-});
+    // 8 and 9: the other column has another first proof
+    await target(app).selectOption('column:CUSTOMERS.CURRENT_BALANCE');
+    await expect(app.summary.getByRole('heading')).toContainText('CUSTOMERS.CURRENT_BALANCE');
+    await expect(app.path.getByRole('heading', { name: 'Why is EDIIMPORT affected?' })).toBeVisible();
+    await expect(app.path).toContainText('dep:5 → dep:16 → dep:31 → dep:41');
+    await expect(steps(app).first()).toContainText('LOADLIMIT reads CUSTOMERS.CURRENT_BALANCE');
+
+    // 10: the overview is as it was
+    await app.mode('Overview').click();
+    await expect(app.visible).toHaveText('15 visible nodes · 16 connections · 2 hidden by filters');
+    await expect(app.inspector.getByRole('heading', { name: 'CREDIT_LIMIT' })).toBeVisible();
+  });
+}
 
 test('begins with the credit limit and keeps both views', async ({ app, page }) => {
   await page.getByRole('region', { name: 'Filters' }).getByLabel('Reads').uncheck();
@@ -344,7 +349,7 @@ test('shows a part of a very long path and lists all of it', async ({ app, page 
   await expect(steps(app)).toHaveCount(400);
 });
 
-for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 768]] as const) {
+for (const [width, height] of SIZES) {
   test(`the impact fits into ${width}×${height}`, async ({ app, page }) => {
     await page.setViewportSize({ width, height });
     await app.mode('Impact').click();

@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -37,18 +38,28 @@ func analyze(t *testing.T, args ...string) *model.AnalysisResult {
 	if code := cli.Run(args, &out, &messages); code != 0 || messages.Len() > 0 {
 		t.Fatalf("%q: exit code %d, %s", args, code, &messages)
 	}
-	return decode(t, out.Bytes())
-}
-
-func decode(t *testing.T, text []byte) *model.AnalysisResult {
-	t.Helper()
-	report := &model.AnalysisResult{}
-	decoder := json.NewDecoder(bytes.NewReader(text))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(report); err != nil {
-		t.Fatal(err)
+	report, err := decode(out.String())
+	if err != nil {
+		t.Fatalf("%q: %v", args, err)
 	}
 	return report
+}
+
+// decode reads a report. The text must contain exactly one JSON value; only
+// white space may follow it.
+func decode(text string) (*model.AnalysisResult, error) {
+	report := &model.AnalysisResult{}
+	decoder := json.NewDecoder(strings.NewReader(text))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(report); err != nil {
+		return nil, fmt.Errorf("the report is not valid: %w", err)
+	}
+	// The decoder stops after the first value and would ignore everything else.
+	end := decoder.InputOffset()
+	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
+		return nil, fmt.Errorf("something follows the report, which ends after %d bytes", end)
+	}
+	return report, nil
 }
 
 // read returns a document of the project.

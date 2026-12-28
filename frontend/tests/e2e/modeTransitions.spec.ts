@@ -1,7 +1,7 @@
 // What the user can do while the graph of another mode is arranged.
 import { impactThroughColumns } from '../synthetic';
 import { Layouts } from './layouts';
-import { expect, test, type ExplorerPage } from './page';
+import { expect, outside, test, viewport, type ExplorerPage } from './page';
 
 const nodes = (app: ExplorerPage) => app.page.locator('.react-flow__node');
 const edges = (app: ExplorerPage) => app.page.locator('.react-flow__edge');
@@ -120,6 +120,45 @@ test('a selected connection of a large project stays in both modes', async ({ ap
     await expect(selected).toHaveAttribute('aria-label', `P00150 to ${target}, 1 dependency`);
     await expectConnection(app, 'P00150', target, '1 dependency');
   }
+});
+
+test('a selection does not move the graph that the user arranged', async ({ app, page }) => {
+  await page.getByRole('button', { name: 'Zoom out' }).click();
+  await layouts.settle();
+  const before = await viewport(app);
+  await app.node('LIMITRPT').click();
+  await app.edge('CREDITCHK', 'CUSTOMERS').focus();
+  await page.keyboard.press('Enter');
+  await layouts.settle();
+  expect(await viewport(app)).toBe(before);
+});
+
+test('the source of a selected connection is in sight in the other mode', async ({ app, page }) => {
+  // Too high to be shown completely, but not large enough for a neighborhood.
+  await app.openReport('high.json', { ...impactThroughColumns(60), impact: null });
+  await layouts.settle();
+  for (const [mode, name] of [['Detailed', 'P00000'], ['Overview', 'P00059'], ['Detailed', 'P00059']] as const) {
+    await page.locator('.react-flow__edge[aria-label^="' + name + ' to "]').focus();
+    await page.keyboard.press('Enter');
+    await app.mode(mode).click();
+    await layouts.settle();
+    await expect(page.locator('.react-flow__edge.selected')).toHaveCount(1);
+    expect(await outside(app, page.locator(`[data-id="program:${name}"]`)), `${name} in ${mode}`).toBe(0);
+  }
+});
+
+test('a connection under the pointer does not stay bright without the pointer', async ({ app, page }) => {
+  const dimmed = page.locator('.react-flow__node[class*="dimmed"]');
+  await app.mode('Detailed').focus();
+  await app.edge('CREDITCHK', 'CUSTOMERS').dispatchEvent('mouseover');
+  await expect(dimmed).toHaveCount(13);
+  await page.keyboard.press('Enter');
+  await layouts.settle();
+  await app.mode('Overview').focus();
+  await page.keyboard.press('Enter');
+  await layouts.settle();
+  await expect(nodes(app)).toHaveCount(15);
+  await expect(dimmed).toHaveCount(0);
 });
 
 test('a filter for types keeps the graph and needs no layout', async ({ app, page }) => {

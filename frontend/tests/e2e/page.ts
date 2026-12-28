@@ -1,4 +1,4 @@
-import { expect, test as base, type Page } from '@playwright/test';
+import { expect, test as base, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 export const fixturePath = (name: string) => fileURLToPath(new URL(`../fixtures/${name}.json`, import.meta.url));
@@ -101,3 +101,13 @@ export const test = base.extend<{ app: ExplorerPage }>({
 });
 
 export { expect };
+
+/** How far an object is outside of the graph, in pixels; 0 if all of it is visible. */
+export async function outside(app: ExplorerPage, node: Locator): Promise<number> {
+  const area = (await app.page.locator('.react-flow').boundingBox())!;
+  const box = await node.boundingBox();
+  return box ? Math.max(0, area.x - box.x, area.y - box.y, box.x + box.width - area.x - area.width, box.y + box.height - area.y - area.height) : Infinity;
+}
+
+/** The part of the graph that is visible, and its zoom. */
+export const viewport = (app: ExplorerPage) => app.page.locator('.react-flow__viewport').evaluate((element) => (element as HTMLElement).style.transform);

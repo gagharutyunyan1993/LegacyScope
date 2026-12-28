@@ -70,7 +70,7 @@ The stored reports are never edited by hand. If the analyzer, its [version](../d
 
 ## Publishing the files
 
-`dist/` contains everything, including the fonts and the licenses of all libraries (`licenses.md`). Any static web server can serve it from any path. Opening `index.html` directly does not work, because browsers do not load modules from `file://`.
+`dist/` contains everything, including the fonts and the licenses of the libraries (`licenses.md`). Before you publish it for others, add [two notices that are still missing](../docs/release-readiness.md#issue-094-incomplete-license-notices-in-the-built-explorer). Any static web server can serve it from any path. Opening `index.html` directly does not work, because browsers do not load modules from `file://`.
 
 ## Structure
 

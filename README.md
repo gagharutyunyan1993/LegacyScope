@@ -222,6 +222,7 @@ Start here:
 - [Correctness audit](docs/correctness-audit.md): how many dependencies are found, missed and invented, with known defects
 - [Integration testing](docs/integration-testing.md): generated large projects, their control numbers and changes between runs
 - [Release](docs/release.md): preparing a version, building and checking the archives
+- [Release readiness](docs/release-readiness.md): what was checked before the first version, what was not, and what is still missing
 - [Reference samples](samples/rpgle/README.md): RPGLE projects with expected analysis results
 
 </details>

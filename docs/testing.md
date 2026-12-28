@@ -130,7 +130,7 @@ CGO_ENABLED=1 GOOS=linux GOARCH=amd64 CC="zig cc -target x86_64-linux-gnu" go te
 go test -count=1 -cover ./...
 ```
 
-Every package under `internal/` has 100%, also without the tag `performance`: that code runs only in performance checks is a mistake. `cmd/legacyscope` has 80%, because its tests start the program as a process, which is not counted. `tools/release` has 85% without the tag `integration`, because only the real tool runs its start. Full coverage does not prove that a test finds an error. For important rules, damage the code in a copy of the repository and make sure that a test fails.
+Every package under `internal/` has 100%, also without the tag `performance`: that code runs only in performance checks is a mistake. `cmd/legacyscope` has 80%, because its tests start the program as a process, which is not counted. `tools/release` has 87% without the tag `integration`, because only the real tool runs its start. Full coverage does not prove that a test finds an error. For important rules, damage the code in a copy of the repository and make sure that a test fails.
 
 ## Tests of the program
 

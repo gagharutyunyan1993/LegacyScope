@@ -1,0 +1,292 @@
+# Release Readiness of 0.1.0
+
+This document answers one question: can LegacyScope be published as version 0.1.0? It records what was checked on 28 December 2026, what was not checked, and what has to happen first. The [verdict](#verdict) is at the end.
+
+All checks used the commit `37f25f8` with the version `0.1.0-dev`, in fresh clones. Later commits only change documents.
+
+| | Windows | Linux |
+|---|---|---|
+| System | Windows 11, amd64 | Ubuntu in WSL 2, amd64 |
+| Go | 1.27.5 | Not installed; the tests were compiled on Windows |
+| Node.js | 22.22.1 | 22.23.0 |
+| Browser | Chromium of Playwright 1.66.1 | None |
+
+## Inventory
+
+| Part | Files | Lines |
+|---|---:|---:|
+| Production Go | 102 | 10,431 |
+| Go tests | 150 | 27,805 |
+| Production TypeScript and TSX | 40 | 4,507 |
+| Tests of the explorer | 34 | 4,444 |
+| Script and configuration of the explorer | 5 | 271 |
+| CSS | 8 | 1,821 |
+| Documentation (Markdown) | 30 | 6,000 |
+| Reference projects: 11, sources | 50 | 932 |
+| Demo project, sources | 12 | 610 |
+| Correctness audit: 182 scenarios, sources and expectations | 591 | 6,234 |
+| **Generated:** stored reports of the explorer (JSON) | 27 | 12,612 |
+
+- Production Go contains the release tool (4 files, 537 lines) and two packages that only tests use (3 files, 193 lines).
+- The audit checks 947 dependencies, 149 expected diagnostics, and 256 impact results with 380 affected entities.
+- `samples/cobol/` and `samples/sql/` are empty. They can be deleted later.
+
+### How to count again
+
+Only files in Git count, so libraries, caches, programs and results of builds are left out. Lines are all lines, with comments and empty ones.
+
+```bash
+count() { git ls-files -z -- "$@" | xargs -0 cat | wc -l; git ls-files -- "$@" | wc -l; }   # lines, then files
+count 'backend/*.go' ':!*_test.go'                       # production Go
+count 'backend/*_test.go'                                # Go tests
+count 'frontend/src/*.ts' 'frontend/src/*.tsx'           # production TypeScript
+count 'frontend/tests/*.ts'                              # tests of the explorer
+count 'frontend/scripts/*' 'frontend/*.config.ts'        # script and configuration
+count '*.css'
+count '*.md'
+count samples/rpgle ':!*.md'
+count demos/northstar-parts/src
+count backend/tests/correctness/testdata
+count 'frontend/public/demo/*.json' 'frontend/tests/*.json'
+```
+
+## Contents of Git
+
+All 1,745 versions of files in the whole history were searched, not only the current ones. No file was ever deleted from the repository, so nothing is hidden there.
+
+| Looked for | Result |
+|---|---|
+| Private keys, tokens of known services, passwords, addresses with a password | None. One test contains an invented value in an assignment, to prove that messages do not repeat it: `backend/internal/pipeline/notice_test.go` |
+| `.env`, local configuration, files of editors, instructions for tools | None |
+| Absolute paths of a developer | None. Two tests contain invented paths: `notice_test.go` and `backend/cmd/legacyscope/protect_test.go` |
+| Personal data in files | None. One audit scenario contains an address at `example.com` |
+| Sources of a company or a person | None. All RPGLE sources were written for this project |
+| Temporary files, programs, archives | None. The only files that are no text are the six images in `docs/images/` and `BROKEN.rpgle`, a test file that is damaged on purpose |
+| Generated reports | Only the 27 stored reports of the explorer |
+
+The metadata of Git is public as well after a publication. Every commit contains the name and the email address of its author, and its message ends with two lines of a development tool, one of them a link to a session. The author has to decide whether this is acceptable **before** the first push, because the history can hardly be changed afterwards. This check has not changed it.
+
+A search with patterns finds usual formats only. It is no proof that there is no secret.
+
+## Reproducibility
+
+| Check | Result |
+|---|---|
+| Archives for six platforms, two clones in different directories, separate caches | The same bytes in all files |
+| SHA-256 of the archives, on Windows and on Linux | Correct |
+| Explorer, two clones in different directories on Windows | The same bytes in all 23 files |
+| Explorer, Windows and Linux with another version of Node.js 22 | The same bytes in all 23 files |
+| Local paths in documents, in the built explorer and in the program for Windows amd64 | None |
+| Built explorer below a path of a plain static server | Works, without errors and without requests to other servers |
+| Demo project without Go | Works. The explorer was also built on a computer without Go |
+
+The builds of the explorer are equal because `package-lock.json` fixes all libraries. This is an observation and no promise: other systems and versions of Node.js were not compared.
+
+## Test matrix
+
+### Command line
+
+| Check | Result |
+|---|---|
+| `go vet`, also with the tags `integration` and `performance`; `gofmt` | Passed |
+| Default suite, Windows amd64 | 20 packages, 5,426 tests passed, 30 skipped |
+| Default suite, Windows 386 | 20 packages, 5,426 tests passed, 30 skipped |
+| Default suite, Linux amd64 | 20 packages, 5,415 tests passed, 11 skipped |
+| Race detector, Linux amd64 | 20 packages, no data race |
+| Integration, Windows amd64 | Passed |
+| Release archives, Windows amd64 and Linux amd64 | Passed, with the program started on both |
+| Performance, Windows amd64 | 15 of 15 passed |
+| Correctness audit | Passed, only the known difference of ISSUE-066 |
+| Coverage | 100 % of every package in `internal/` |
+
+On Windows, tests of symbolic links and permissions are skipped, because they need special rights; on Linux they pass. On Linux, two tests are skipped that need Go; on Windows they pass. In both, `TestExportReport` is skipped, because it is the generator for `test:large`, and eight seeds of fuzz targets do not apply.
+
+### Explorer
+
+| Check | Result |
+|---|---|
+| `npm ci`, `npm run typecheck`, `npm run build` | Passed |
+| `npm test`, Windows | 463 passed, 1 skipped, because links need special rights |
+| `npm test`, Linux | 449 passed, 15 skipped, because they need Go |
+| `npm run test:browser` | 145 passed |
+| `npm run test:large` | 2 passed. 195 ms from the file to the graph, 257 ms to the impact |
+| `npm run test:performance` | 18 passed |
+| `npm run check:reports` | 27 files are up to date |
+| `npm run test:versions` | Passed |
+
+### Control numbers
+
+| Number | Expected | Result |
+|---|---:|---:|
+| Reference projects | 11 | 11 |
+| Reference dependencies | 110 | 110 |
+| Reference diagnostics | 50 | 50 |
+| Reference reports | 138 | 138 |
+| Correctness scenarios | 182 | 182 |
+| Correct dependencies | 947 | 947 |
+| Correct impact items | 380 | 380 |
+| Northstar dependencies | 78 | 78 |
+| Northstar impact targets | 44 | 44 |
+| Northstar affected entities across targets | 195 | 195 |
+| Stored files of the explorer | 27 | 27 |
+| Stored impact results | 171 | 171 |
+
+### Trial of the stable version
+
+A separate copy was changed to `0.1.0` with the [release procedure](release.md#preparing-a-version). Before the stored reports were created again, `npm test` failed with 15 errors, as it should. Afterwards exactly 27 files were different, each in one line: 15 versions and 12 checksums. All 171 impact results were the same, and so were all entities, dependencies, diagnostics and evidence. The default suite of Go, the unit tests and the build of the explorer passed. The way back to `0.1.0-dev` gives the original bytes.
+
+### Not checked
+
+- The programs for macOS (amd64, arm64), Linux arm64 and Windows arm64 were **never started**. Their format, architecture, settings and archives were checked.
+- Windows and Linux other than the two systems above, and all tests on macOS.
+- Firefox, Safari and Edge, and the browser tests on Linux.
+- New inputs for the 47 fuzz targets. Their stored seeds are a part of the default suite.
+- Known vulnerabilities of the Go library, with a tool such as `govulncheck`. For the explorer, `npm ci` reported none.
+- The README on GitHub itself. It was only rendered locally with the styles of GitHub.
+
+## Libraries and licenses
+
+This section lists facts about the licenses and is no legal advice.
+
+**Command line.** `go.mod` requires no module, and the program contains only packages of LegacyScope and of the Go library. That library is under the license BSD-3-Clause, see [ISSUE-095](#issue-095-the-archives-contain-no-license-of-go).
+
+**Explorer.** `package-lock.json` contains 121 packages: 8 direct and 20 indirect ones for production, and 93 for the development, 8 of them direct. All come from `registry.npmjs.org` and have a checksum. The build writes the libraries that it really uses to `licenses.md`:
+
+| Library | Version | Purpose | License | In the build | Text in `licenses.md` |
+|---|---|---|---|---|---|
+| **`@fontsource-variable/inter`** | 6.0.1 | Font of the interface | OFL-1.1 | Yes | Yes |
+| **`@fontsource-variable/jetbrains-mono`** | 6.0.1 | Font for names and code | OFL-1.1 | Yes | Yes |
+| **`@xyflow/react`** | 13.1.0 | React Flow: the interactive graph | MIT | Yes | Yes |
+| **`elkjs`** | 0.12.2 | Layout of the graph | EPL-2.0 or GPL-3.0-or-later | Yes, in a file of its own | Yes |
+| **`lucide-react`** | 1.96.0 | Icons | ISC | Yes | Yes |
+| **`react`** | 19.3.1 | Interface | MIT | Yes | Yes |
+| **`react-dom`** | 19.3.1 | Interface | MIT | Yes | Yes |
+| **`zod`** | 4.6.7 | Format of reports | MIT | Yes | Yes |
+| `@xyflow/system` | 1.0.2 | Used by React Flow | MIT | Yes | Yes |
+| `classcat` | 5.0.5 | Used by React Flow | MIT | Yes | Yes |
+| `react-compiler-runtime` | 1.0.0 | Used by React Flow | MIT | Yes | **Only the name** |
+| `zustand` | 5.1.1 | Used by React Flow | MIT | Yes | Yes |
+| `d3-color` | 3.1.1 | Moving and zooming, used by React Flow | ISC | Yes | Yes |
+| `d3-dispatch` | 3.0.2 | The same | ISC | Yes | Yes |
+| `d3-drag` | 3.0.1 | The same | ISC | Yes | Yes |
+| `d3-ease` | 3.0.2 | The same | BSD-3-Clause | Yes | Yes |
+| `d3-interpolate` | 3.0.2 | The same | ISC | Yes | Yes |
+| `d3-selection` | 3.0.1 | The same | ISC | Yes | Yes |
+| `d3-timer` | 3.0.2 | The same | ISC | Yes | Yes |
+| `d3-transition` | 3.0.2 | The same | ISC | Yes | Yes |
+| `d3-zoom` | 3.0.1 | The same | ISC | Yes | Yes |
+| `scheduler` | 0.28.0 | Used by React | MIT | Yes | Yes |
+| `@types/d3-*`, 6 packages | 3.0.4 to 3.1.3 | Types for the compiler | MIT | No | Not necessary |
+
+The direct libraries are bold. Versions and licenses are those of the installed packages.
+
+- **Fonts.** The OFL allows them as a part of an application if its text stays with them. Neither font reserves its name.
+- **ELK.js and `react-compiler-runtime`:** see [ISSUE-094](#issue-094-incomplete-license-notices-in-the-built-explorer).
+
+## New defects
+
+### ISSUE-093: Screenshots show the version
+
+Priority: low. The bottom line of the explorer contains the version of the report, so all six images in `docs/images/` show `LegacyScope 0.1.0-dev`. No test can notice that they are old. The [release procedure](release.md#screenshots) now contains this step.
+
+### ISSUE-094: Incomplete license notices in the built explorer
+
+Priority: medium. `licenses.md` in the built explorer has two gaps:
+
+- `react-compiler-runtime` has only a heading, because its package contains no license file. The MIT license requires the copyright notice and the text.
+- ELK.js has its text, but no statement where its source code is. Section 3.1 of the EPL-2.0 requires one from everybody who distributes the program in another form.
+
+To see it: `npm run build`, then look for both names in `dist/licenses.md`. This concerns only those who publish the built files. The archives of a release do not contain them.
+
+### ISSUE-095: The archives contain no license of Go
+
+Priority: high. The programs contain the Go library. Its license requires that its copyright notice, conditions and disclaimer are reproduced "in the documentation and/or other materials provided with the distribution". An archive contains only the program, the license of LegacyScope and a guide:
+
+```bash
+tar -xzf legacyscope_0.1.0-dev_linux_amd64.tar.gz
+grep -c "The Go Authors" LICENSE README.md     # 0 in both
+```
+
+Proposal: a fourth file with this text in every archive, and a check in `TestArtifacts`.
+
+## Open limitations
+
+| Problem | Effect | What users are told | Priority | Blocks 0.1.0 |
+|---|---|---|---|---|
+| **ISSUE-095:** no license of Go in the archives | The archives do not follow the license | Nothing | High | **Yes** |
+| **Holder in `LICENSE`** is the placeholder "LegacyScope contributors" | It is not decided who gives the license | Nothing | High | **Yes**, a decision |
+| Name, email address and session links in the metadata of Git | Public forever after the first push | Nothing | High | **Yes**, a decision |
+| **ISSUE-093:** version in the screenshots | Images show an old version | Nothing | Low | No, a step of the release |
+| **ISSUE-094:** notices of ELK.js and `react-compiler-runtime` | Incomplete notices if somebody publishes the built explorer | [Explorer](../frontend/README.md#publishing-the-files) | Medium | No. Yes for hosting the explorer |
+| **ISSUE-066:** a copybook with only subfields | Wrong `UNKNOWN_SYMBOL`, and `complete` is `false` although nothing is missing | README, changelog, [MVP scope](mvp-scope.md#known-limitations), [audit](correctness-audit.md#known-defects) | Medium | No, the error is on the safe side |
+| **ISSUE-034:** thousands of different copybooks that lead to the same large tree | Calls are resolved in quadratic time; the result is correct | [MVP scope](mvp-scope.md#planned-for-v020) | Low | No |
+| **ISSUE-038:** `x char(` and `end-ds;` on the next line | A second `SYNTAX_ERROR` for damaged code | MVP scope | Low | No |
+| **ISSUE-040:** two `dcl-f` with one name in one scope | Both create dependencies, although the second one is invalid | MVP scope | Low | No |
+| **ISSUE-044:** hundreds of statements in one line with the same table and many schemas | Quadratic time; the result is correct | MVP scope | Low | No |
+| `dcl-c` with the name and `(1)` on the next line | The constant is taken for a call | MVP scope | Low | No |
+| Values that pass through variables, logical files and views, tables with several names | Missing dependencies **without a diagnostic**, also with `complete: true` | README, changelog, MVP scope | High | No, but it must stay visible |
+| No check with a compiler of IBM i | Valid code can be reported as damaged, and the other way round | README, changelog, audit | High | No |
+| No check with production projects | The numbers of the audit say nothing about real code | README, changelog, audit | High | No |
+| Programs are not signed | Windows and macOS warn or refuse to start them | Changelog, guide in the archive, [Release](release.md#platforms) | Medium | No |
+| macOS, Linux arm64 and Windows arm64: never started | Errors that only appear on these systems | Changelog, [Release](release.md#platforms) | Medium | No |
+| Only Chromium was tested | Errors in Firefox and Safari | Changelog, [Explorer](../frontend/README.md#quick-start) | Medium | No |
+| Git Bash changes a project name such as `/Northstar` | The report has another name; its results are correct | [Visual impact analysis](visual-impact-analysis.md#reports-of-users) | Low | No |
+
+## Proposal for continuous integration
+
+No configuration exists yet. This is the proposed structure.
+
+| Group | When | Purpose |
+|---|---|---|
+| Fast | Every pull request and every push to `main` | Is the change correct? Must pass before a merge |
+| Long | Once a night or week, and by hand | Rare inputs and the time. A failure creates work, but blocks nothing |
+| Release | By hand or for a tag | The complete matrix and the archives. It publishes nothing by itself |
+
+### Fast
+
+| Job | System | Commands |
+|---|---|---|
+| Go | Linux and Windows, amd64 | `go vet ./...`, `gofmt -l .`, `go test -count=1 -shuffle=on ./...` |
+| Go, 32 bits | Linux | `GOARCH=386 go test -count=1 ./...` |
+| Explorer | Linux | `npm ci`, `npm run typecheck`, `npm run build`, `npm test`, `npm run check:reports`, with Go installed |
+| Browser | Linux | `npx playwright install --with-deps chromium`, `npm run test:browser` |
+
+### Long
+
+| Job | System | Commands |
+|---|---|---|
+| Race detector | Linux | `go test -race -count=1 ./...`, with the C compiler of the system |
+| Integration | Linux and Windows | `go test -tags=integration -count=1 ./tests/integration`, `npm run test:large` |
+| Fuzzing | Linux | Each target for some minutes, one after the other. An input that fails is kept as a file of the run |
+| Performance | One system, alone on its computer | `go test -tags=performance -p 1 ...`, `npm run test:performance` |
+| Other browsers | Linux | The browser tests with Firefox and WebKit, as soon as they are supported |
+
+Shared computers have an uneven speed. If performance checks fail without a reason there, run them elsewhere, and do not raise their limits.
+
+### Release
+
+1. Make sure that the version has no `-dev`, that it agrees with the tag, and that the changelog has a section for it.
+2. Run both groups above, `npm run test:versions` and the tests of the release tool.
+3. Build the archives on two computers, and compare all bytes.
+4. Start the program from the archive on Windows, Linux and macOS, each on amd64 and arm64 if such a computer is available. The compiled test `TestArtifacts` needs no Go there. This closes the largest gap of today.
+5. Keep the archives and `checksums.txt` as files of the run. A person looks at them and publishes them.
+
+### Rules
+
+- Actions of others are fixed to a commit, and jobs can only read the repository. No job needs a secret.
+- The versions of Go and Node.js are fixed, because the bytes of the archives depend on Go.
+- A test is never repeated until it passes.
+
+## Verdict
+
+**NOT READY** to publish today, for reasons outside of the analysis.
+
+What speaks for a release: every check of the matrix passed on Windows and Linux, all control numbers are as expected, both builds are reproducible, the history contains no secret, and the known defects make results more careful, not less.
+
+What prevents it:
+
+1. The archives must contain the license of Go (ISSUE-095).
+2. The holder in `LICENSE` must be decided.
+3. The author must decide about the metadata in the history of Git.
+
+None of them changes the analyzer. As soon as they are settled, and the [release procedure](release.md#preparing-a-version) was carried out, the verdict is **READY WITH KNOWN LIMITATIONS**. The most important limitations are that no compiler of IBM i and no production project has confirmed the results, and that four of six programs were never started. The release must continue to say so.

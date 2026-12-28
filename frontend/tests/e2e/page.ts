@@ -1,0 +1,81 @@
+import { expect, test as base, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+
+export const fixturePath = (name: string) => fileURLToPath(new URL(`../fixtures/${name}.json`, import.meta.url));
+
+export class ExplorerPage {
+  readonly page: Page;
+
+  constructor(page: Page) {
+    this.page = page;
+  }
+
+  get inspector() {
+    return this.page.getByRole('complementary', { name: 'Inspector' });
+  }
+
+  get explorer() {
+    return this.page.getByRole('complementary', { name: 'Explorer' });
+  }
+
+  get project() {
+    return this.page.getByTestId('project');
+  }
+
+  get visible() {
+    return this.page.getByTestId('visible');
+  }
+
+  node(name: string) {
+    return this.page.locator(`.react-flow__node[aria-label$=" ${name}"]`);
+  }
+
+  edge(source: string, target: string) {
+    return this.page.locator(`.react-flow__edge[aria-label^="${source} to ${target},"]`);
+  }
+
+  async open() {
+    await this.page.goto('/');
+    await expect(this.node('CREDITCHK')).toBeVisible();
+  }
+
+  async openFile(path: string) {
+    await this.page.getByTestId('file').setInputFiles(path);
+  }
+
+  async openReport(name: string, report: unknown) {
+    const buffer = Buffer.from(typeof report === 'string' ? report : JSON.stringify(report));
+    await this.page.getByTestId('file').setInputFiles({ name, mimeType: 'application/json', buffer });
+  }
+
+  /** Where the objects of the graph are, for example to see that they stay. */
+  async positions(): Promise<Record<string, string>> {
+    return this.page.locator('.react-flow__node').evaluateAll((nodes) => Object.fromEntries(nodes.map((node) => [node.getAttribute('data-id'), (node as HTMLElement).style.transform])));
+  }
+}
+
+/** Every test also fails if the page reports an error or leaves its own server. */
+export const test = base.extend<{ app: ExplorerPage }>({
+  app: async ({ page, baseURL }, use) => {
+    const problems: string[] = [];
+    page.on('pageerror', (error) => problems.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error' || message.type() === 'warning') {
+        problems.push(message.text());
+      }
+    });
+    page.on('request', (request) => {
+      const isOwn = request.url().startsWith(`${baseURL}/`) || request.url().startsWith('data:');
+      if (!isOwn || request.method() !== 'GET' || request.postData() !== null) {
+        problems.push(`${request.method()} ${request.url()}`);
+      }
+    });
+    page.on('websocket', (socket) => problems.push(`WebSocket ${socket.url()}`));
+    const app = new ExplorerPage(page);
+    await app.open();
+    await use(app);
+    expect(problems).toEqual([]);
+  },
+});
+
+export { expect };

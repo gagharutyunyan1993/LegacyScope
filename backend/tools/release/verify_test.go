@@ -240,6 +240,16 @@ func TestCompare(t *testing.T) {
 	}
 }
 
+// The jobs of both workflows. They are written out here, so that a job cannot
+// disappear from the tool without a failing test.
+var (
+	wantCI       = []string{"backend-linux", "backend-windows", "backend-32-bit", "explorer", "browser"}
+	wantExtended = []string{"race", "integration-linux", "integration-windows", "integration-explorer", "fuzz", "performance"}
+)
+
+// results describes jobs that have all passed.
+func results(jobs []string) string { return strings.Join(jobs, "=success ") + "=success" }
+
 // runs returns the description of a complete run of the workflow with this
 // release. All programs were started except the one for Windows on arm64.
 func runs(t *testing.T, mode string) (release, run) {
@@ -247,7 +257,7 @@ func runs(t *testing.T, mode string) (release, run) {
 	write(t, filepath.Join(r.root, "CHANGELOG.md"), changelog)
 	in := run{
 		mode: mode, commit: strings.Repeat("0123456789", 4), proofs: filepath.Join(r.root, "proofs"), first: first, second: second,
-		ci: "backend-linux=success browser=success", extended: "race=success\nfuzz=success",
+		ci: results(wantCI), extended: results(wantExtended),
 	}
 	files := readTree(t, first)
 	for _, p := range platforms {
@@ -286,8 +296,8 @@ Nothing was published. The files are in the artifact ` + "`legacyscope-release-0
 | Commit | 0123456789012345678901234567890123456789 |
 | Go | go1.27.5 |
 | Builds on Linux and Windows | The same bytes in all 7 files |
-| CI | 2 jobs passed: backend-linux, browser |
-| Extended CI | 2 jobs passed: race, fuzz |
+| CI | 5 jobs passed: backend-linux, backend-windows, backend-32-bit, explorer, browser |
+| Extended CI | 6 jobs passed: race, integration-linux, integration-windows, integration-explorer, fuzz, performance |
 
 ## Platforms
 
@@ -337,12 +347,6 @@ func TestSummaryFails(t *testing.T) {
 			refresh(t, in.second)
 		}, []string{wantNames[0] + " is different"}},
 
-		"a job failed":           {func(_ *testing.T, _ *release, in *run) { in.ci = "browser=failure backend=success" }, []string{"CI: browser=failure"}},
-		"a job was skipped":      {func(_ *testing.T, _ *release, in *run) { in.extended = "race=success fuzz=skipped" }, []string{"Extended CI: fuzz=skipped"}},
-		"a job without a result": {func(_ *testing.T, _ *release, in *run) { in.extended = "race= fuzz=success" }, []string{"Extended CI: race="}},
-		"no results of CI":       {func(_ *testing.T, _ *release, in *run) { in.ci = " " }, []string{"CI: no results"}},
-		"no results at all":      {func(_ *testing.T, _ *release, in *run) { in.ci, in.extended = "", "" }, []string{"CI: no results", "Extended CI: no results"}},
-
 		"not started": {func(t *testing.T, _ *release, in *run) {
 			if err := os.Remove(filepath.Join(in.proofs, amd.proofFile())); err != nil {
 				t.Fatal(err)
@@ -385,6 +389,72 @@ func TestSummaryFails(t *testing.T) {
 	}
 }
 
+// TestResultsOfJobs makes sure that a summary needs every job of both workflows
+// exactly once, and that all of them have passed.
+func TestResultsOfJobs(t *testing.T) {
+	r, in := runs(t, candidate)
+	want, err := r.summary(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fails := func(in run, problems ...string) {
+		t.Helper()
+		text, err := r.summary(in)
+		if text != "" || err == nil {
+			t.Errorf("%q and %q were accepted", in.ci, in.extended)
+			return
+		}
+		checkProblems(t, err, problems)
+	}
+	for _, w := range []struct {
+		name string
+		jobs []string
+		set  func(in run, results string) run
+	}{
+		{"CI", wantCI, func(in run, results string) run { in.ci = results; return in }},
+		{"Extended CI", wantExtended, func(in run, results string) run { in.extended = results; return in }},
+	} {
+		// The order and the kind of space do not matter, also not for the summary.
+		for i := range w.jobs {
+			turned := slices.Concat(w.jobs[i:], w.jobs[:i])
+			reversed := slices.Clone(turned)
+			slices.Reverse(reversed)
+			for _, text := range []string{results(turned), results(reversed), "\n" + strings.ReplaceAll(results(turned), " ", "\n\t ")} {
+				if got, err := r.summary(w.set(in, text)); err != nil || got != want {
+					t.Errorf("%s %q: got %v and\n%s", w.name, text, err, got)
+				}
+			}
+		}
+		for i, job := range w.jobs {
+			others := results(slices.Delete(slices.Clone(w.jobs), i, i+1))
+			missing := w.name + ": " + job + " is missing"
+			fails(w.set(in, others), missing)
+			fails(w.set(in, others+" "+strings.Fields(others)[0]), missing, "is repeated") // the right number
+			fails(w.set(in, others+" other=success"), missing, `"other=success" belongs to no job`)
+			fails(w.set(in, others+" "+strings.ToUpper(job)+"=success"), missing)
+			fails(w.set(in, results(w.jobs)+" "+job+"=success"), w.name+": "+job+" is repeated")
+			fails(w.set(in, others+" "+job+"=failure "+job+"=success"), w.name+": "+job+"=failure", job+" is repeated")
+			for _, status := range []string{"failure", "cancelled", "skipped", "", "Success", "success=", "=success", "failure=success", "success=success"} {
+				fails(w.set(in, others+" "+job+"="+status), w.name+": "+job+"="+status)
+			}
+			fails(w.set(in, others+" "+job), job)
+		}
+		fails(w.set(in, results(w.jobs)+" =success"), w.name+`: "=success" belongs to no job`)
+		fails(w.set(in, results(w.jobs)+" other=failure"), w.name+`: "other=failure" belongs to no job`)
+		fails(w.set(in, results(w.jobs)+" ="), `"=" belongs to no job`)
+		fails(w.set(in, strings.Repeat("x=success ", len(w.jobs))), "belongs to no job", w.jobs[0]+" is missing")
+		for _, empty := range []string{"", " \n"} {
+			fails(w.set(in, empty), w.name+": "+w.jobs[0]+" is missing", w.name+": "+w.jobs[len(w.jobs)-1]+" is missing")
+		}
+	}
+	in.ci, in.extended = results(wantExtended), results(wantCI)
+	fails(in, "CI: browser is missing", "Extended CI: race is missing")
+	in.ci = "backend-linux=failure explorer=success explorer=success browser=skipped x=success"
+	in.extended = strings.Replace(results(wantExtended), "fuzz=success", "fuzz=cancelled", 1)
+	fails(in, "CI: backend-linux=failure", "CI: explorer is repeated", "CI: browser=skipped", `CI: "x=success"`,
+		"CI: backend-windows is missing", "CI: backend-32-bit is missing", "Extended CI: fuzz=cancelled")
+}
+
 // TestCommands calls the commands as the workflow does.
 func TestCommands(t *testing.T) {
 	r, in := runs(t, rehearsal)
@@ -410,15 +480,15 @@ func TestCommands(t *testing.T) {
 	expect(summary, "summary", "-mode", in.mode, "-commit", in.commit, "-ci", in.ci, "-extended", in.extended, "-proofs", in.proofs, in.first, in.second)
 
 	for want, args := range map[string][]string{
-		"unknown command":     {"publish"},
-		"flag provided":       {"check", "-force"},
-		"the mode":            {"check"},
-		"unexpected argument": {"check", "-mode", rehearsal, "more"},
-		"two directories":     {"compare", in.first},
-		"two directories ":    {"summary", in.first, in.second, "more"},
-		"it contains no":      {"compare", in.first, filepath.Join(r.root, "missing")},
-		"the tag is":          {"check", "-mode", candidate, "-tag", "v0.1.1"},
-		"CI: no results":      {"summary", "-mode", rehearsal, "-commit", in.commit, "-proofs", in.proofs, in.first, in.second},
+		"unknown command":        {"publish"},
+		"flag provided":          {"check", "-force"},
+		"the mode":               {"check"},
+		"unexpected argument":    {"check", "-mode", rehearsal, "more"},
+		"two directories":        {"compare", in.first},
+		"two directories ":       {"summary", in.first, in.second, "more"},
+		"it contains no":         {"compare", in.first, filepath.Join(r.root, "missing")},
+		"the tag is":             {"check", "-mode", candidate, "-tag", "v0.1.1"},
+		"CI: browser is missing": {"summary", "-mode", rehearsal, "-commit", in.commit, "-proofs", in.proofs, in.first, in.second},
 	} {
 		if got, err := call(args...); err == nil || !strings.Contains(err.Error(), strings.TrimSpace(want)) || got != "" {
 			t.Errorf("%q: got %q, %v", args, got, err)

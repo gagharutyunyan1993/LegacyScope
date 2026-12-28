@@ -215,8 +215,8 @@ func (r release) summary(in run) (string, error) {
 	if in.commit == "" {
 		commitErr = errors.New("the commit is not known")
 	}
-	ci, ciErr := passed("CI", in.ci)
-	extended, extendedErr := passed("Extended CI", in.extended)
+	ciErr := checkResults("CI", ciJobs, in.ci)
+	extendedErr := checkResults("Extended CI", extendedJobs, in.extended)
 	files, err := r.compare(in.first, in.second)
 	if err := errors.Join(versionErr, commitErr, ciErr, extendedErr, err); err != nil {
 		return "", err
@@ -240,8 +240,8 @@ func (r release) summary(in run) (string, error) {
 	}
 	fmt.Fprintf(&out, "\n| | |\n|---|---|\n| Version | %s |\n| Tag | %s |\n| Commit | %s |\n| Go | %s |\n", r.version, tag, in.commit, compiler)
 	fmt.Fprintf(&out, "| Builds on Linux and Windows | The same bytes in all %d files |\n", len(files))
-	fmt.Fprintf(&out, "| CI | %d jobs passed: %s |\n", len(ci), strings.Join(ci, ", "))
-	fmt.Fprintf(&out, "| Extended CI | %d jobs passed: %s |\n", len(extended), strings.Join(extended, ", "))
+	fmt.Fprintf(&out, "| CI | %d jobs passed: %s |\n", len(ciJobs), strings.Join(ciJobs, ", "))
+	fmt.Fprintf(&out, "| Extended CI | %d jobs passed: %s |\n", len(extendedJobs), strings.Join(extendedJobs, ", "))
 	out.WriteString("\n## Platforms\n\n| Archive for | Program |\n|---|---|\n")
 	for _, p := range platforms {
 		state := "**Inspected only**"
@@ -254,21 +254,41 @@ func (r release) summary(in run) (string, error) {
 	return out.String(), nil
 }
 
-// passed returns the names of the jobs. All of them must have passed: a job
-// that was skipped does not make a workflow fail.
-func passed(workflow, results string) (jobs []string, err error) {
+// The jobs of the two workflows that a release needs. TestJobsOfWorkflows
+// compares them with the files of the workflows.
+var (
+	ciJobs       = []string{"backend-linux", "backend-windows", "backend-32-bit", "explorer", "browser"}
+	extendedJobs = []string{"race", "integration-linux", "integration-windows", "integration-explorer", "fuzz", "performance"}
+)
+
+// checkResults makes sure that every job of a workflow is in the results
+// exactly once, and that it has passed. A job that was skipped or left out does
+// not make a workflow fail, so its absence must be noticed here.
+func checkResults(workflow string, jobs []string, results string) error {
 	var problems []error
+	complain := func(format string, args ...any) {
+		problems = append(problems, fmt.Errorf(workflow+": "+format, args...))
+	}
+	seen := map[string]int{}
 	for _, result := range strings.Fields(results) {
-		job, isPassed := strings.CutSuffix(result, "=success")
-		if !isPassed {
-			problems = append(problems, fmt.Errorf("%s: %s", workflow, result))
+		job, status, _ := strings.Cut(result, "=")
+		if !slices.Contains(jobs, job) {
+			complain("%q belongs to no job", result)
+			continue
 		}
-		jobs = append(jobs, job)
+		seen[job]++
+		if status != "success" {
+			complain("%s", result)
+		}
 	}
-	if len(jobs) == 0 {
-		problems = append(problems, fmt.Errorf("%s: no results of jobs", workflow))
+	for _, job := range jobs {
+		if seen[job] == 0 {
+			complain("%s is missing", job)
+		} else if seen[job] > 1 {
+			complain("%s is repeated", job)
+		}
 	}
-	return jobs, errors.Join(problems...)
+	return errors.Join(problems...)
 }
 
 // started reads the proofs. They must belong to these files, and all programs

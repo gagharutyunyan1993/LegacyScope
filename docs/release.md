@@ -1,6 +1,8 @@
 # Release
 
-This document describes how to prepare a version of LegacyScope and how to build and check its archives. The tool only creates files in `dist/`, which Git ignores. It publishes nothing.
+This document describes how to prepare a version of LegacyScope, and how to build and check its archives. A version concerns the whole repository, although the archives contain only the command line: the [explorer](../frontend/README.md) stores reports, and they name the version, too.
+
+The tool that builds the archives only creates files in `dist/`, which Git ignores. It publishes nothing.
 
 ## Files of a release
 
@@ -37,13 +39,14 @@ The programs are not signed. For macOS on arm64, the Go linker adds the signatur
 
 ## Development and stable versions
 
-`Application` in `backend/internal/version/version.go` is the only place with the version of the program. Everything else is derived from it:
+`Application` in `backend/internal/version/version.go` is the only place with the version of the program. The program, its reports and the archives take it from there. [Stored reports](#reports-of-the-explorer) and [screenshots](#screenshots) contain it as well, but do not change by themselves:
 
 | | `0.1.0-dev` | `0.1.0` |
 |---|---|---|
 | Meaning | Any state between two versions | Exactly one commit |
 | `legacyscope --version` | `LegacyScope 0.1.0-dev` | `LegacyScope 0.1.0` |
 | `analyzerVersion` in reports | `0.1.0-dev` | `0.1.0` |
+| Bottom line of the explorer, from the report | `LegacyScope 0.1.0-dev` | `LegacyScope 0.1.0` |
 | Names of the archives, title of the guide | `0.1.0-dev` | `0.1.0` |
 | For users | No | Yes |
 
@@ -52,15 +55,57 @@ Nothing else is different: both are built in the same way and pass the same test
 ## Preparing a version
 
 1. Set `Application` to the stable version, without `-dev`.
-2. In `CHANGELOG.md`, rename `[Unreleased]` to the version with the date of the release.
-3. Look for the old version in the documents with `git grep -n -e -dev -- docs README.md`, and change what describes the current state.
-4. Make sure that `LICENSE` names the right holder.
-5. Commit this, and do everything below with exactly that commit.
-6. After the release, set the next version with `-dev` and add a new section `[Unreleased]`.
+2. Create the [reports of the explorer](#reports-of-the-explorer) again.
+3. Take the [screenshots](#screenshots) again.
+4. In `CHANGELOG.md`, rename `[Unreleased]` to the version with the date of the release.
+5. Look for the old version in the documents with `git grep -n -e -dev -- '*.md'`, and change what describes the current state.
+6. Make sure that `LICENSE` names the right holder.
+7. Commit all of this together, and do everything below with exactly that commit.
+8. After the release, set the next version with `-dev`, repeat step 2, and add a new section `[Unreleased]`. The screenshots keep the version of the release.
+
+### Reports of the explorer
+
+The explorer stores 27 files that the command line has created: 15 reports with `analyzerVersion`, and 12 files with impact results, which contain the CRC-32 of the report that they belong to. A new version changes one line in each of them. In `frontend/`, with Go installed:
+
+```bash
+npm ci
+npm run generate:demo
+npm run generate:fixtures
+npm run check:reports        # 27 files are up to date
+npm run typecheck
+npm run build
+npm test
+```
+
+Then look at the changes. Every file must have exactly one added and one removed line:
+
+```bash
+git diff --numstat -- public/demo tests/fixtures tests/impacts   # 27 lines that begin with "1 1"
+git diff -U0 -- public/demo tests/fixtures | grep '^+ '          # 15 times the new version
+```
+
+More changes mean that the analysis itself gives other results. Find the reason before you go on.
+
+If this step is forgotten, `npm test` fails, also without Go. `npm run test:versions` tries the change in advance: it creates all files with the stable instead of the development version and back, in a copy, and makes sure that nothing but 15 versions and 12 checksums is different. The 171 impact results stay the same.
+
+### Screenshots
+
+The six images in `docs/images/` show the version in the bottom line on the right. No test notices that they are old. Take them with Chromium, the built page (`npm run build`, `npm run preview`) and a window of 1440 × 900 pixels, without the frame of the browser. The [walkthrough](demo-walkthrough.md) leads to each of them:
+
+| Image | Place in the walkthrough |
+|---|---|
+| `dependency-overview.png` | Scenario A, at the beginning |
+| `dependency-evidence.png` | Scenario A, `CREDITCHK` in the list and then the arrow to `CUSTOMERS` selected |
+| `impact-credit-limit.png` | Scenario B, after **Analyze impact** |
+| `impact-ediimport-path.png` | Scenario B, `EDIIMPORT` selected |
+| `empty-impact.png` | Scenario C, target `EDIIMPORT` |
+| `incomplete-analysis.png` | Scenario D, `LOADRATES` selected and the issues open |
 
 ## Required checks
 
-Run them in `backend/`. All of them must pass; [Testing](testing.md) explains them.
+All of them must pass; [Testing](testing.md) explains those of the command line, and [Explorer](../frontend/README.md#commands) its own.
+
+In `backend/`:
 
 ```bash
 go vet ./...
@@ -71,7 +116,20 @@ go test -tags=integration -count=1 ./tests/integration ./tools/release
 go test -tags=performance -p 1 -count=1 -run '^TestPerformance' ./...   # nothing else at the same time
 ```
 
-- Run the default suite on Windows and on Linux, and there also with the [race detector](testing.md#race-detector).
+In `frontend/`, after `npm ci` and once `npx playwright install chromium`:
+
+```bash
+npm run typecheck
+npm run build
+npm test
+npm run check:reports
+npm run test:versions
+npm run test:browser
+npm run test:large                          # nothing else at the same time, as for the next one
+npm run test:performance
+```
+
+- Run the default suite of the command line on Windows and on Linux, and there also with the [race detector](testing.md#race-detector).
 - The [correctness audit](correctness-audit.md) must show no differences except the known ones.
 
 ## Building

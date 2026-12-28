@@ -19,7 +19,7 @@
     "test:large": "npm run generate:large && playwright test --project=large",
     "generate:demo": "node scripts/reports.mjs demo",
     "generate:fixtures": "node scripts/reports.mjs fixtures",
-    "generate:large": "node scripts/reports.mjs large",
+    "generate:large": "node scripts/reports.mjs large && node scripts/reports.mjs large-impact",
     "check:reports": "node scripts/reports.mjs check"
   },
   "dependencies": {

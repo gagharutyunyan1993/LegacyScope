@@ -4,6 +4,8 @@ import { expect, test } from './page';
 // A project with 1,002 files and 5,000 dependencies. "npm run test:large" creates
 // the report with the generator of the integration tests.
 const REPORT = fileURLToPath(new URL('../generated/mass-dependency.json', import.meta.url));
+/** The same project with the impact of a change of its table. */
+const IMPACT = fileURLToPath(new URL('../generated/mass-dependency-impact.json', import.meta.url));
 
 /** Limits in milliseconds, about five times the usual values. */
 const LIMITS: Record<string, number> = { load: 1000, projection: 250, layout: 3000, render: 1000 };
@@ -55,4 +57,30 @@ test('explores a large project', async ({ app, page }) => {
   await page.getByRole('region', { name: 'Filters' }).getByLabel('Reads').uncheck();
   await expect(app.visible).toContainText('visible nodes');
   await expect(page.getByText('5,000 Dependencies', { exact: true })).toBeVisible();
+});
+
+test('shows the impact on a large project', async ({ app, page }) => {
+  const start = Date.now();
+  await app.openFile(IMPACT);
+  await expect(app.summary).toContainText('1,000');
+  await expect(app.node('ORDERS')).toBeInViewport({ ratio: 1 });
+  const total = Date.now() - start;
+  const time = await page.evaluate(() => Math.max(...performance.getEntriesByName('legacyscope:impact').map(({ duration }) => duration)));
+  console.log(`From the file to the impact: ${total} ms, of which the graph needs ${time.toFixed(1)} ms`);
+  expect(time).toBeLessThan(100);
+
+  await expect(page.getByRole('status').filter({ hasText: 'too large' })).toContainText('23 of 1,000 affected entities');
+  await expect(page.locator('.react-flow__node')).toHaveCount(25);
+  await expect(app.affected.getByRole('button', { name: 'Show more (900 items left)' })).toBeVisible();
+
+  // The path of an entity that the graph left out is complete.
+  await page.getByRole('searchbox').fill('app0999');
+  await page.keyboard.press('Enter');
+  await expect(app.node('APP0999')).toBeInViewport();
+  await expect(app.path.getByRole('heading', { name: 'Why is APP0999 affected?' })).toBeVisible();
+  await expect(app.path.locator('[data-testid^="dep:"]')).toHaveCount(1);
+  await expect(page.locator('.react-flow__node')).toHaveCount(25);
+  await page.getByRole('button', { name: 'Selected path' }).click();
+  await expect(app.visible).toContainText('3 visible nodes · 1 dependency · 1 ownership');
+  await expect(app.summary).toContainText('1,000');
 });

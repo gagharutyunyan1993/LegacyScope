@@ -5,6 +5,7 @@
 //   node scripts/reports.mjs fixtures    the reports in tests/fixtures and impact results in tests/impacts
 //   node scripts/reports.mjs check       fails if one of these files is out of date
 //   node scripts/reports.mjs large       a project with 1,002 files, in tests/generated
+//   node scripts/reports.mjs large-impact   the same with the impact on its table
 //
 // LEGACYSCOPE_BINARY can name a compiled program. Otherwise Go must be installed.
 import { execFileSync } from 'node:child_process';
@@ -176,14 +177,16 @@ function check(reports) {
 }
 
 /** Uses the generator of the integration tests in backend/tests/integration. */
-function generateLarge() {
-  renew([{ file: 'tests/generated/mass-dependency.json', files: 1002, dependencies: 5000 }], () =>
+function generateLarge(name, target = '') {
+  // checkReport needs the command to know whether there must be an impact.
+  const args = [target ? 'impact' : 'analyze'];
+  renew([{ file: `tests/generated/${name}.json`, args, files: 1002, dependencies: 5000 }], () =>
     withDirectory((directory) => {
       const file = join(directory, 'report.json');
       execFileSync(go(), ['test', '-count=1', '-run', '^TestExportReport$', './tests/integration'], {
         cwd: backend,
         stdio: 'inherit',
-        env: { ...process.env, LEGACYSCOPE_EXPORT: file },
+        env: { ...process.env, LEGACYSCOPE_EXPORT: file, LEGACYSCOPE_EXPORT_TARGET: target },
       });
       return readFileSync(file);
     }),
@@ -194,7 +197,8 @@ const COMMANDS = {
   demo: () => generate(demo),
   fixtures: () => generate(fixtures),
   check: () => check([...demo, ...fixtures]),
-  large: generateLarge,
+  large: () => generateLarge('mass-dependency'),
+  'large-impact': () => generateLarge('mass-dependency-impact', 'table:ORDERS'),
 };
 
 const command = process.argv[2] ?? '';

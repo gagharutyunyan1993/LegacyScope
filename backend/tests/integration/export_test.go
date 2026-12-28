@@ -13,13 +13,19 @@ import (
 
 // TestExportReport writes the report of the largest "Mass Dependency" project to
 // the new file that LEGACYSCOPE_EXPORT names. The performance checks of the
-// frontend use it. Without the variable, there is nothing to do.
+// frontend use it. Without the variable, there is nothing to do. The report has
+// an impact analysis if LEGACYSCOPE_EXPORT_TARGET names its target.
 func TestExportReport(t *testing.T) {
 	file := os.Getenv("LEGACYSCOPE_EXPORT")
 	if file == "" {
 		t.Skip("LEGACYSCOPE_EXPORT is not set")
 	}
-	succeed(t, "", exportTo(file, create(t, massDependency(1000)))...)
+	arguments := exportTo(file, create(t, massDependency(1000)))
+	if target := os.Getenv("LEGACYSCOPE_EXPORT_TARGET"); target != "" {
+		arguments[0] = "impact"
+		arguments = append(arguments, "--target", target)
+	}
+	succeed(t, "", arguments...)
 }
 
 // exportTo returns the arguments that write the report of a project to a file.

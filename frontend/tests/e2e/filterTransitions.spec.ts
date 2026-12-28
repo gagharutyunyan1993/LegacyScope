@@ -15,9 +15,16 @@ interface Picture {
 const filter = (app: ExplorerPage, name: string) => app.page.getByRole('region', { name: 'Filters' }).getByLabel(name);
 const waiting = (app: ExplorerPage) => app.page.getByText('Arranging the graph');
 
+/**
+ * What the user sees. React Flow measures new objects in the next frame and only
+ * then draws their connections, so the page is read after that frame is painted.
+ */
 async function picture(app: ExplorerPage): Promise<Picture> {
-  const read = (kind: string) => app.page.locator(`.react-flow__${kind}`).evaluateAll((all) => all.map((element): [string, string] => [element.getAttribute('data-id')!, element.getAttribute('aria-label')!]));
-  const [nodes, edges] = [await read('node'), await read('edge')];
+  const [nodes, edges] = await app.page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+    const read = (kind: string) => [...document.querySelectorAll(`.react-flow__${kind}`)].map((element): [string, string] => [element.getAttribute('data-id')!, element.getAttribute('aria-label')!]);
+    return [read('node'), read('edge')] as const;
+  });
   return { nodes: nodes.map(([id]) => id).sort(), edges: new Map(edges.sort(([a], [b]) => (a < b ? -1 : 1))) };
 }
 
@@ -155,6 +162,7 @@ test('the neighborhood in a large project follows the filters at once', async ({
     { source: `program:${name}`, target: `program:${names[i + 1]}`, type: 'CALLS', times: 1 },
   ]);
   await app.openReport('large.json', reportOf(names, uses));
+  await expect(app.node('T')).toBeVisible(); // the first layout of this report has begun and ended
   await layouts.settle();
   await expect(app.visible).toContainText('25 visible nodes');
   const off = await expectTransition(app, async () => {

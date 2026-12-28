@@ -61,13 +61,15 @@ export class ExplorerPage {
     await expect(this.node('CREDITCHK')).toBeVisible();
   }
 
-  async openFile(path: string) {
-    await this.page.getByTestId('file').setInputFiles(path);
+  /** Opens a report, and waits until the page shows it or an error. Until then it still shows the report before. */
+  async openFile(file: Parameters<Locator['setInputFiles']>[0]) {
+    await this.page.getByTestId('file').setInputFiles(file);
+    await expect(this.page.getByText('Loading…', { exact: true })).toHaveCount(0);
   }
 
   async openReport(name: string, report: unknown) {
     const buffer = Buffer.from(typeof report === 'string' ? report : JSON.stringify(report));
-    await this.page.getByTestId('file').setInputFiles({ name, mimeType: 'application/json', buffer });
+    await this.openFile({ name, mimeType: 'application/json', buffer });
   }
 
   /** Where the objects of the graph are, for example to see that they stay. */

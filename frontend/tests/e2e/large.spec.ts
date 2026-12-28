@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { beginMeasuring, endMeasuring } from './measures';
 import { expect, test } from './page';
 
 // A project with 1,002 files and 5,000 dependencies. "npm run test:large" creates
@@ -7,31 +8,25 @@ const REPORT = fileURLToPath(new URL('../generated/mass-dependency.json', import
 /** The same project with the impact of a change of its table. */
 const IMPACT = fileURLToPath(new URL('../generated/mass-dependency-impact.json', import.meta.url));
 
-/** Limits in milliseconds, about five times the usual values. */
-const LIMITS: Record<string, number> = { load: 1000, projection: 250, layout: 3000, render: 1000 };
+/** Limits in milliseconds, far above the usual values, because computers differ. */
+const LIMITS = { load: 1000, projection: 250, layout: 3000, render: 1000 };
 
 test('explores a large project', async ({ app, page }) => {
+  const begin = await beginMeasuring(page);
   await page.evaluate(() => {
-    performance.clearMeasures();
     const pauses: number[] = [];
     Object.assign(window, { pauses });
     new PerformanceObserver((list) => pauses.push(...list.getEntries().map(({ duration }) => duration))).observe({ entryTypes: ['longtask'] });
   });
-  const start = Date.now();
   await app.openFile(REPORT);
   await expect(app.project).toHaveText('Mass Dependency');
   await expect(page.getByText('This graph is too large to read.')).toBeVisible();
   await expect(app.node('APP0000')).toBeVisible();
-  const total = Date.now() - start;
-  await expect.poll(() => page.evaluate(() => performance.getEntriesByName('legacyscope:render').length)).toBe(1);
-
-  const { times, pauses } = await page.evaluate(() => ({
-    times: Object.fromEntries(performance.getEntriesByType('measure').map(({ name, duration }) => [name.replace('legacyscope:', ''), Math.round(duration)])),
-    pauses: (window as unknown as { pauses: number[] }).pauses,
-  }));
+  const { times, total } = await endMeasuring(page, begin);
+  const pauses = await page.evaluate(() => (window as unknown as { pauses: number[] }).pauses);
   console.log(`From the file to the picture: ${total} ms`, times, `longest pause: ${Math.round(Math.max(0, ...pauses))} ms`);
-  for (const [step, limit] of Object.entries(LIMITS)) {
-    expect(times[step], step).toBeLessThan(limit);
+  for (const step of ['load', 'projection', 'layout', 'render'] as const) {
+    expect(times[step], step).toBeLessThan(LIMITS[step]);
   }
   expect(Math.max(0, ...pauses)).toBeLessThan(1000);
 

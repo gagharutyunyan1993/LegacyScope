@@ -95,7 +95,7 @@ The page contains one link to another site: the name of React Flow in the corner
 
 ## Performance
 
-The four steps from a file to a picture are recorded as `legacyscope:load`, `projection`, `layout` and `render`, and the graph of an impact as `impact`; the developer tools of the browser show them. `npm run test:large` prints them for a project with 1,002 files and 5,000 dependencies and fails if one takes several times as long as usual.
+The four steps from a file to a picture are recorded as `legacyscope:load`, `projection`, `layout` and `render`, and the graph of an impact as `impact`; the developer tools of the browser show them. `npm run test:large` prints them for a project with 1,002 files and 5,000 dependencies and fails if one takes many times as long as usual. It first waits until the demo project is painted, so its times never count for the large one.
 
 ELK.js works in a web worker, so the page stays usable during the layout.
 

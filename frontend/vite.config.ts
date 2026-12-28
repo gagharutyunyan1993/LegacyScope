@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vitest/config';
+import { licenseNotices } from './scripts/licenses.ts';
 
 // The built page can load only its own files and cannot send anything elsewhere.
 // Inline styles are allowed because React Flow positions its nodes with them.
@@ -22,10 +23,12 @@ const contentSecurityPolicy: Plugin = {
   transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: POLICY }, injectTo: 'head-prepend' }],
 };
 
+const LICENSES = 'licenses.md';
+
 export default defineConfig({
   // Relative addresses, so the built files can be in any directory of a server.
   base: './',
-  plugins: [react(), contentSecurityPolicy],
-  build: { license: { fileName: 'licenses.md' }, assetsInlineLimit: 0, chunkSizeWarningLimit: 1700 },
+  plugins: [react(), contentSecurityPolicy, licenseNotices(LICENSES)],
+  build: { license: { fileName: LICENSES }, assetsInlineLimit: 0, chunkSizeWarningLimit: 1700 },
   test: { include: ['tests/unit/**/*.test.ts'], environment: 'node' },
 });

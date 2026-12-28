@@ -63,8 +63,10 @@ export class ExplorerPage {
 
   /** Opens a report, and waits until the page shows it or an error. Until then it still shows the report before. */
   async openFile(file: Parameters<Locator['setInputFiles']>[0]) {
-    await this.page.getByTestId('file').setInputFiles(file);
-    await expect(this.page.getByText('Loading…', { exact: true })).toHaveCount(0);
+    const input = this.page.getByTestId('file');
+    await input.setInputFiles(file);
+    // The indicator is next to the input. A project or a file can have the same name.
+    await expect(input.locator('..').getByText('Loading…', { exact: true })).toHaveCount(0);
   }
 
   async openReport(name: string, report: unknown) {

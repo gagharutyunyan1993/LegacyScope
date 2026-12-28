@@ -141,6 +141,13 @@ func TestExistingFiles(t *testing.T) {
 				return compile(ctx, p, path)
 			}
 			before := readTree(t, r.root)
+			rename := r.rename
+			r.rename = func(from, to string) error {
+				if tt.want != "" {
+					t.Errorf("%s was moved", from) // the change was visible before
+				}
+				return rename(from, to)
+			}
 			err := r.run(t.Context())
 			if tt.want == "" {
 				if files := readTree(t, dist); err != nil || len(files) != 7 || strings.Contains(files["checksums.txt"], line("previous", archive)) || strings.Contains(output.String(), "warning") {
@@ -251,6 +258,24 @@ func TestChangeBeforeDeletion(t *testing.T) {
 	}
 	if got := readTree(t, previous); !equal(got, want) || !strings.Contains(output.String(), "warning: the previous files are still in "+previous+": ") {
 		t.Errorf("got %q\n%s", names(got), output)
+	}
+}
+
+// Not even a file that appears after the last comparison is deleted.
+func TestRemovePrevious(t *testing.T) {
+	r, _ := newRelease(t)
+	dir := filepath.Join(r.root, "previous")
+	writeBundle(t, dir, "previous")
+	files, err := r.inspect(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "notes.txt"), "mine")
+	if err := r.removePrevious(dir, files); err == nil {
+		t.Error("no error")
+	}
+	if got := readTree(t, dir); !equal(got, map[string]string{"notes.txt": "mine"}) {
+		t.Errorf("got %q", names(got))
 	}
 }
 

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { expect, fixturePath, test, type ExplorerPage } from './page';
 
-// openFile() waits for the end of the loading. Here reading a file is slow, and
-// the page is looked at only once, without waiting. So these tests fail if
-// openFile() returns too early, or takes another text for the indicator.
+// openFile() and loadDemo() wait for the end of the loading. Here reading a file
+// is slow, and the page is looked at only once, without waiting. So these tests
+// fail if one of them returns too early, or takes another text for the indicator.
 const DELAY = 400;
 
 const report = (name: string | null, fixture = '01-basic') => {
@@ -75,4 +75,16 @@ test('shows the error of a damaged report, and then a correct report', async ({ 
   const after = await shown(app);
   expect(after).toMatchObject({ title: 'Loading…', alert: null, filesRead: '3' });
   expect(after.visible).not.toBe(before.visible);
+});
+
+test('loads the demo project again', async ({ app, page }) => {
+  await page.route('**/demo/*.json', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, DELAY));
+    await route.continue();
+  });
+  await app.mode('Detailed').click();
+  await expect(app.mode('Detailed')).toHaveAttribute('aria-pressed', 'true');
+  await app.loadDemo();
+  expect(await app.mode('Overview').getAttribute('aria-pressed')).toBe('true');
+  expect(await shown(app)).toMatchObject({ title: 'Northstar Parts', alert: null });
 });

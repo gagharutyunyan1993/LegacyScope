@@ -211,14 +211,14 @@ test('hides and shows the panels', async ({ app, page }) => {
   await expect(app.inspector).toBeVisible();
 });
 
-test('opens another report and then the demo again', async ({ app, page }) => {
+test('opens another report and then the demo again', async ({ app }) => {
   await app.node('CUSTOMERS').click();
   await app.openFile(fixturePath('11-order-demo'));
   await expect(app.project).toHaveText('11-order-demo.json');
   await expect(app.inspector).toContainText('Select an object');
   await expect(app.node('INVOICE')).toBeVisible();
   await expect(app.node('INVOICE')).toContainText('External program');
-  await page.getByRole('button', { name: 'Load demo' }).click();
+  await app.loadDemo();
   await expect(app.project).toHaveText('Northstar Parts');
 });
 

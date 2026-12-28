@@ -302,7 +302,7 @@ for (const [name, change, message] of [
       return body === null ? route.fulfill({ status: 404 }) : route.fulfill({ body, contentType: 'application/json' });
     });
     page.removeAllListeners('console'); // the browser reports the missing file
-    await page.getByRole('button', { name: 'Load demo' }).click();
+    await app.loadDemo();
     await expect(app.node('CUSTOMERS')).toBeVisible();
     await app.mode('Impact').click();
     await expect(page.getByText('The stored results of the demo project cannot be used.')).toContainText(message);

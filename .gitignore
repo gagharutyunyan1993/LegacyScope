@@ -28,6 +28,7 @@ pnpm-debug.log*
 # Playwright
 test-results/
 playwright-report/
+/frontend/tests/generated/
 
 # Editors and OS
 .idea/

@@ -3,18 +3,13 @@
 package main
 
 import (
-	"archive/tar"
-	"archive/zip"
 	"bytes"
-	"compress/gzip"
-	"crypto/sha256"
 	"debug/buildinfo"
 	"debug/elf"
 	"debug/macho"
 	"debug/pe"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -83,81 +78,17 @@ func copySources(t *testing.T, root string) {
 }
 
 func TestArtifacts(t *testing.T) {
-	dist := finished(t)
-	files := readTree(t, dist)
-	r := release{version: version.Application}
-	want := r.fileNames()
-	slices.Sort(want)
-	if got := names(files); !slices.Equal(got, want) {
-		t.Fatalf("got the files %q", got)
-	}
-	var checksums strings.Builder
-	for _, name := range want[1:] { // without checksums.txt
-		fmt.Fprintf(&checksums, "%x  %s\n", sha256.Sum256([]byte(files[name])), name)
-	}
-	if want[0] != checksumsFile || files[checksumsFile] != checksums.String() {
-		t.Errorf("got the checksums\n%swant\n%s", files[checksumsFile], &checksums)
-	}
-	for _, p := range platforms {
-		t.Run(p.os+"_"+p.arch, func(t *testing.T) {
-			name := r.archiveName(p)
-			readArchive(t, name, files[name]) // checks times, owners and the format
-			content := unpack(t, name, files[name])
-			if got := slices.Sorted(func(yield func(string) bool) {
-				for name, file := range content {
-					if !yield(fmt.Sprintf("%s %s", name, file.mode())) {
-						return
-					}
-				}
-			}); !slices.Equal(got, []string{"LICENSE -rw-r--r--", "LICENSE-Go -rw-r--r--", "README.md -rw-r--r--", p.program() + " -rwxr-xr-x"}) {
-				t.Errorf("got %q", got)
-			}
-			checkProgram(t, p, content[p.program()].data)
-			if p.os == runtime.GOOS && p.arch == runtime.GOARCH {
-				checkUse(t, p, content)
-			}
-		})
-	}
-}
-
-func unpack(t *testing.T, name, text string) map[string]file {
-	t.Helper()
-	files := map[string]file{}
-	add := func(name string, mode fs.FileMode, content io.Reader) {
-		data, err := io.ReadAll(content)
-		if err != nil {
-			t.Fatal(err)
-		}
-		files[name] = file{name, data, mode&0o111 != 0}
-	}
-	if strings.HasSuffix(name, ".zip") {
-		archive, err := zip.NewReader(strings.NewReader(text), int64(len(text)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, f := range archive.File {
-			content, err := f.Open()
-			if err != nil {
-				t.Fatal(err)
-			}
-			add(f.Name, f.Mode(), content)
-			content.Close()
-		}
-		return files
-	}
-	compressed, err := gzip.NewReader(strings.NewReader(text))
+	archives, err := checkFiles(readTree(t, finished(t)), version.Application, wantDocuments(t, version.Application))
 	if err != nil {
 		t.Fatal(err)
 	}
-	archive := tar.NewReader(compressed)
-	for {
-		h, err := archive.Next()
-		if err == io.EOF {
-			return files
-		} else if err != nil {
-			t.Fatal(err)
-		}
-		add(h.Name, h.FileInfo().Mode(), archive)
+	for _, p := range platforms {
+		t.Run(p.os+"_"+p.arch, func(t *testing.T) {
+			checkProgram(t, p, []byte(archives[p][0].data))
+			if p.os == runtime.GOOS && p.arch == runtime.GOARCH {
+				checkUse(t, p, archives[p])
+			}
+		})
 	}
 }
 
@@ -237,17 +168,17 @@ func checkProgram(t *testing.T, p platform, program []byte) {
 }
 
 // checkUse unpacks the archive like a user and runs the program.
-func checkUse(t *testing.T, p platform, content map[string]file) {
+func checkUse(t *testing.T, p platform, entries []entry) {
 	dir := filepath.Join(tempdir.New(t), "папка with space")
 	if err := os.Mkdir(dir, 0o777); err != nil {
 		t.Fatal(err)
 	}
-	for name, f := range content {
-		if err := os.WriteFile(filepath.Join(dir, name), f.data, f.mode()); err != nil {
+	for _, e := range entries {
+		if err := os.WriteFile(filepath.Join(dir, e.name), []byte(e.data), e.mode); err != nil {
 			t.Fatal(err)
 		}
 	}
-	checkGuide(t, p, dir, string(content[guideFile].data))
+	checkGuide(t, p, dir, entries[len(entries)-1].data) // the README is the last one
 
 	run := func(args ...string) (code int, stdout, stderr string) {
 		t.Helper()

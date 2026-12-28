@@ -1,14 +1,9 @@
 package main
 
 import (
-	"archive/tar"
-	"archive/zip"
 	"bytes"
-	"compress/gzip"
 	"context"
-	"crypto/sha256"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -107,28 +102,26 @@ func TestRelease(t *testing.T) {
 	if got, want := names(dist), append([]string{"checksums.txt"}, wantNames...); !slices.Equal(got, want) {
 		t.Errorf("got %q", got)
 	}
-	var checksums strings.Builder
 	for _, name := range wantNames {
-		fmt.Fprintf(&checksums, "%x  %s\n", sha256.Sum256([]byte(dist[name])), name)
-
 		target := strings.Split(strings.Split(name, ".")[2], "_") // "0_windows_amd64"
 		system, architecture := target[1], target[2]
 		program := "legacyscope"
 		if system == "windows" {
 			program += ".exe"
 		}
-		want := []string{
-			program + " -rwxr-xr-x program for " + system + " " + architecture,
-			"LICENSE -rw-r--r-- the license\n", "LICENSE-Go -rw-r--r-- the license of Go\n", "README.md -rw-r--r-- # LegacyScope 0.1.0\n",
+		want := []entry{
+			{program, 0o755, "program for " + system + " " + architecture},
+			{"LICENSE", 0o644, "the license\n"}, {"LICENSE-Go", 0o644, "the license of Go\n"}, {"README.md", 0o644, "# LegacyScope 0.1.0\n"},
 		}
-		if got := readArchive(t, name, dist[name]); !slices.Equal(got, want) {
-			t.Errorf("%s: got %q", name, got)
+		if got, err := readArchive(name, dist[name]); err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: got %+v, %v", name, got, err)
 		}
 	}
-	if got := dist["checksums.txt"]; got != checksums.String() {
-		t.Errorf("got\n%swant\n%s", got, checksums.String())
+	checksums := checksumsOf(dist)
+	if got := dist["checksums.txt"]; got != checksums {
+		t.Errorf("got\n%swant\n%s", got, checksums)
 	}
-	if !strings.HasSuffix(output.String(), checksums.String()+"Created "+filepath.Join(r.root, "dist")+"\n") || strings.Contains(output.String(), "warning") {
+	if !strings.HasSuffix(output.String(), checksums+"Created "+filepath.Join(r.root, "dist")+"\n") || strings.Contains(output.String(), "warning") {
 		t.Errorf("got the output\n%s", output)
 	}
 	checkNothingLeft(t, r)
@@ -141,67 +134,6 @@ func checkNothingLeft(t *testing.T, r release) {
 		t.Errorf("temporary files are left: %q", names(readTree(t, filepath.Join(r.root, "build"))))
 	}
 }
-
-// readArchive describes the files of an archive in their order, and checks
-// everything that must not depend on the computer.
-func readArchive(t *testing.T, name, text string) (files []string) {
-	t.Helper()
-	add := func(name string, mode fs.FileMode, content io.Reader) {
-		data, err := io.ReadAll(content)
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		files = append(files, fmt.Sprintf("%s %s %s", name, mode, data))
-	}
-	if strings.HasSuffix(name, ".zip") {
-		archive, err := zip.NewReader(strings.NewReader(text), int64(len(text)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, file := range archive.File {
-			if !file.Modified.Equal(wantTime) || file.CreatorVersion>>8 != 3 || file.Method != zip.Deflate || file.Comment != "" {
-				t.Errorf("%s: got %+v", name, file.FileHeader)
-			}
-			content, err := file.Open()
-			if err != nil {
-				t.Fatal(err)
-			}
-			add(file.Name, file.Mode(), content)
-			content.Close()
-		}
-		return files
-	}
-	compressed, err := gzip.NewReader(strings.NewReader(text))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if h := compressed.Header; !h.ModTime.IsZero() || h.Name != "" || h.Comment != "" || h.Extra != nil || h.OS != 255 {
-		t.Errorf("%s: got %+v", name, h)
-	}
-	data, err := io.ReadAll(compressed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.HasSuffix(data, make([]byte, 1024)) {
-		t.Errorf("%s: the two empty blocks at the end are missing", name)
-	}
-	archive := tar.NewReader(bytes.NewReader(data))
-	for {
-		h, err := archive.Next()
-		if err == io.EOF {
-			break
-		} else if err != nil {
-			t.Fatal(err)
-		}
-		if !h.ModTime.Equal(wantTime) || h.Uid != 0 || h.Gid != 0 || h.Uname != "" || h.Gname != "" || h.Typeflag != tar.TypeReg || h.Format != tar.FormatUSTAR || h.PAXRecords != nil {
-			t.Errorf("%s: got %+v", name, h)
-		}
-		add(h.Name, h.FileInfo().Mode(), archive)
-	}
-	return files
-}
-
-var wantTime = time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC)
 
 // The same contents give the same files, wherever and whenever they are built.
 func TestSameFiles(t *testing.T) {
@@ -497,6 +429,9 @@ func TestDocuments(t *testing.T) {
 		if text := string(file.data); strings.Contains(text, "\r") || strings.Contains(text, "{{") || strings.Contains(text, "](") {
 			t.Errorf("%s contains a carriage return, a placeholder or a link", file.name)
 		}
+	}
+	if string(files[1].data) != goLicense(t) {
+		t.Error("this Go has another license than testdata/go-license.txt; compare them, and copy the new one")
 	}
 	if !strings.HasPrefix(string(files[2].data), "# LegacyScope 0.1.0\n") {
 		t.Errorf("got %.40q", files[2].data)

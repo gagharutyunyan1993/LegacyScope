@@ -68,7 +68,7 @@ Nothing else is different: both are built in the same way and pass the same test
 3. Take the [screenshots](#screenshots) again.
 4. In `CHANGELOG.md`, rename `[Unreleased]` to the version with the date of the release, in exactly this form: `## [0.1.0] - 2027-01-15`.
 5. Look for the old version in the documents with `git grep -n -e -dev -- '*.md'`, and change what describes the current state.
-6. Settle what [Release readiness](release-readiness.md#verdict) lists as open, for example the holder in `LICENSE`, and update that document.
+6. Review the [release readiness verdict](release-readiness.md#verdict) and update it with the remaining release checks.
 7. Commit all of this together, and do everything below with exactly that commit.
 8. After the release, set the next version with `-dev`, repeat step 2, and add a new section `[Unreleased]`. The screenshots keep the version of the release.
 

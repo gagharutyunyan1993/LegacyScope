@@ -2,7 +2,7 @@
 
 This document answers one question: can LegacyScope be published as version 0.1.0? It records what was checked on 28 December 2026, what was not checked, and what has to happen first. The [verdict](#verdict) is at the end.
 
-All checks used the commit `a8d7fdb` with the version `0.1.0-dev`, in fresh clones. Afterwards only the release tool, the licenses in the built explorer, tests and documents were changed; [Changes after the audit](#changes-after-the-audit) lists what was checked again.
+All checks used the commit `2110514` with the version `0.1.0-dev`, in fresh clones. See [Changes after the audit](#changes-after-the-audit) for subsequent changes and checks.
 
 | | Windows | Linux |
 |---|---|---|
@@ -64,7 +64,7 @@ All 1,745 versions of files in the whole history were searched, not only the cur
 | Temporary files, programs, archives | None. The only files that are no text are the six images in `docs/images/` and `BROKEN.rpgle`, a test file that is damaged on purpose |
 | Generated reports | Only the 27 stored reports of the explorer |
 
-The metadata of Git is public as well after a publication. Every commit contains the name and the email address of its author, the same ones in the whole history. The author has to decide whether they may become public **before** the first push, because the history can hardly be changed afterwards.
+At the time of the audit, the Git history contained a personal email address. The author replaced it before publication. See [Changes after the audit](#changes-after-the-audit).
 
 A search with patterns finds usual formats only. It is no proof that there is no secret.
 
@@ -146,9 +146,11 @@ A separate copy was changed to `0.1.0` with the [release procedure](release.md#p
 
 ### Changes after the audit
 
-ISSUE-094 to ISSUE-101 and ISSUE-103 to ISSUE-111 were corrected afterwards. The analyzer, the source code of the explorer, the samples, the libraries and the version are the same. The tables above still show the state of `a8d7fdb`.
+ISSUE-094 to ISSUE-101 and ISSUE-103 to ISSUE-111 were corrected afterwards. The analyzer, the source code of the explorer, the samples, the libraries and the version are the same. The tables above still show the state of `2110514`.
 
-**Release archives.** The commit `354a589` was checked again, as far as the change concerns it:
+**Copyright and Git history.** On 29 December 2026, Gagik Harutyunyan chose to publish under his name. The [MIT license](../LICENSE) now names him as the copyright holder. All 256 commits on `main` at the time of the change use his GitHub noreply address for both author and committer. The rewrite preserved the file trees, names, timestamps and messages. The commit references in this document point to the rewritten history.
+
+**Release archives.** The commit `bf899dd` was checked again, as far as the change concerns it:
 
 | Check | Result |
 |---|---|
@@ -162,7 +164,7 @@ ISSUE-094 to ISSUE-101 and ISSUE-103 to ISSUE-111 were corrected afterwards. The
 | Real archives with the 16 kinds of damage of ISSUE-096, ZIP and TAR.GZ, matching checksums | All 32 rejected |
 | Build without the license of Go, and with an empty one | Stopped, the previous release unchanged |
 
-**Licenses of the explorer.** The commit `60e73fc` was checked again:
+**Licenses of the explorer.** The commit `0c7b64f` was checked again:
 
 | Check | Result |
 |---|---|
@@ -175,7 +177,7 @@ ISSUE-094 to ISSUE-101 and ISSUE-103 to ISSUE-111 were corrected afterwards. The
 | Built files before and after the correction | Only `licenses.md` is different |
 | 12 kinds of missing or wrong notices | All found by the build or the tests |
 
-**Libraries inside of ELK.js, and stored license texts.** The commit `cf4f300` was checked again:
+**Libraries inside of ELK.js, and stored license texts.** The commit `2d1c88d` was checked again:
 
 | Check | Result |
 |---|---|
@@ -196,9 +198,9 @@ The race detector, the performance checks and the large projects were not repeat
 - After opening a report, 24 tests did not wait until the page showed it. If the file was read 400 ms later, they used the report before. Now opening a report in a test waits for the end of the loading.
 - After a change of the filters, React Flow measures the objects in the next picture and only then draws the connections. A test could read the page in between, when a user cannot see it. Now it waits for the picture.
 
-With the commit `ef917d2`, all 145 passed in two complete runs on Linux and two on Windows. If the graph is made empty on purpose during a change, the corrected tests still fail.
+With the commit `eabeaf4`, all 145 passed in two complete runs on Linux and two on Windows. If the graph is made empty on purpose during a change, the corrected tests still fail.
 
-**Worker of ELK.js, code of build tools, and opening a report in a test.** The commit `dd06506` was checked again:
+**Worker of ELK.js, code of build tools, and opening a report in a test.** The commit `b633e1b` was checked again:
 
 | Check | Result |
 |---|---|
@@ -374,8 +376,6 @@ Now the test describes the steps of the three jobs that use the files, and finds
 
 | Problem | Effect | What users are told | Priority | Blocks 0.1.0 |
 |---|---|---|---|---|
-| **Holder in `LICENSE`** is the placeholder "LegacyScope contributors" | It is not decided who gives the license | Nothing | High | **Yes**, a decision |
-| Name and email address of the author in the metadata of Git | Public forever after the first push | Nothing | High | **Yes**, a decision |
 | **ISSUE-093:** version in the screenshots | Images show an old version | Nothing | Low | No, a step of the release |
 | **Notices of ELK.js:** a few facts are [not certain](third-party-notices.md#uncertainties) | A notice could name a wrong version or miss a small fragment | [Third-party notices](third-party-notices.md) | Low | No |
 | **ISSUE-102:** the build of the explorer accepts an unknown virtual module as a known tool if its code contains one of the known texts (`frontend/scripts/licenses.ts`) | Code of a new build tool could get into the page without its license. The present build contains no unknown module | Nothing | Low | No, but it must be corrected before the explorer is hosted publicly. Virtual modules must be recognized only by their identifier |
@@ -423,13 +423,8 @@ The first rehearsal will close the largest gap of today: the programs that were 
 
 ## Verdict
 
-**NOT READY** to publish today, because two decisions are open. Neither of them concerns the analysis.
+**NOT READY** for publication. The copyright and author identity decisions are complete. The [release procedure](release.md#preparing-a-version) is still pending.
 
-What speaks for a release: every check of the matrix passed on Windows and Linux, all control numbers are as expected, both builds are reproducible, a search of the whole history found no secret, the archives contain the license of Go, and the known defects make results more careful, not less.
+The local audit passed on Windows and Linux. GitHub has yet to run the workflows, including the rehearsal that starts all six binaries. Only the Windows and Linux amd64 binaries have run locally.
 
-What prevents it:
-
-1. The holder in `LICENSE` must be decided.
-2. The author must decide whether the name and the email address in the history of Git may become public.
-
-As soon as both are settled, and the [release procedure](release.md#preparing-a-version) was carried out, the verdict is **READY WITH KNOWN LIMITATIONS**. The most important limitations are that no compiler of IBM i and no production project has confirmed the results, and that four of six programs were never started. The release must continue to say so.
+After the release checks pass and the candidate and tag builds match, the verdict can change to **READY WITH KNOWN LIMITATIONS**. The release notes must still disclose that the samples have not been compiled on IBM i and that the analyzer has not been validated on a production project.

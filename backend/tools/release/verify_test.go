@@ -144,6 +144,73 @@ func TestSectionOfChangelog(t *testing.T) {
 	}
 }
 
+// TestExamplesInLists tries blocks of code that begin directly behind the mark
+// of a list item.
+func TestExamplesInLists(t *testing.T) {
+	const section = "## [0.1.0] - 2027-01-15\n\nNews\n"
+	const missing, repeated = "no section", "2 sections"
+	for _, marker := range []string{"- ", "+ ", "* ", "1. ", "1) ", "12. ", "-   ", "-    ", " - ", "- - ", "1. * ", "-\t"} {
+		for _, fence := range []string{"```", "~~~", "`````", "~~~~"} {
+			// The block belongs to the item as long as the lines are indented so far.
+			indent := strings.Repeat(" ", len(marker))
+			if marker == "-\t" {
+				indent = "\t"
+			}
+			inside := func(text string) string {
+				return indent + strings.ReplaceAll(strings.TrimSuffix(text, "\n"), "\n", "\n"+indent) + "\n"
+			}
+			begin := "# Changelog\n\n" + marker + fence + "markdown\n"
+			example := begin + inside(section+fence)
+			command := begin + inside("legacyscope --version\n"+fence)
+			for name, test := range map[string]struct{ changelog, problem string }{
+				"only the example":                {example, missing},
+				"section after another example":   {command + "\n" + section, ""},
+				"section after the example":       {example + "\n" + section, ""},
+				"section directly after it":       {example + section, ""},
+				"section before the example":      {section + "\n" + example, ""},
+				"no end":                          {begin + inside(section), missing},
+				"no end, another version follows": {begin + inside(section) + "\n## [0.0.9] - 2027-01-01\nNews\n", missing},
+				"no end, the item ends":           {begin + inside("a\n\nb") + section, ""},
+				"end of another block":            {begin + inside("a\n"+fence[1:]+"\n"+section), missing},
+				"end is indented too far":         {begin + inside("a\n    "+fence+"\n"+section), missing},
+				"end outside of the item":         {begin + inside("a") + fence + "\n" + section, missing}, // it begins a new block
+				"two examples":                    {command + marker + fence + "\n" + inside(section+fence), missing},
+				"two sections":                    {section + example + section, repeated},
+				"only an empty example":           {"## [0.1.0] - 2027-01-15\n" + marker + fence + "\n\n" + inside(fence), "is empty"},
+				"empty lines in the block":        {begin + "\n" + inside(section) + "\n\n" + inside(section+fence), missing},
+			} {
+				for _, newline := range []string{"\n", "\r\n"} {
+					changelog := strings.ReplaceAll(test.changelog, "\n", newline)
+					_, err := checkVersion("0.1.0", candidate, "v0.1.0", changelog)
+					if test.problem == "" && err != nil || test.problem != "" && (err == nil || !strings.Contains(err.Error(), test.problem)) {
+						t.Errorf("%s: got %v for\n%q", name, err, changelog)
+					}
+				}
+			}
+		}
+	}
+	for text, problem := range map[string]string{
+		// The text begins before the block, so it ends the item.
+		"-   ```\n  " + section: "",
+		// What a reader sees is a description, also if it looks almost like a block.
+		"## [0.1.0] - 2027-01-15\n-     ```\n":       "",
+		"## [0.1.0] - 2027-01-15\n-```\n":            "",
+		"## [0.1.0] - 2027-01-15\n1234567890. ```\n": "",
+		"-     ```\n" + section:                      "", // code because of its spaces
+		"-```\n" + section:                           "", // no item
+		"- ```not a block```\n" + section:            "",
+		"1234567890. ```\n" + section:                "",
+		"    - ```\n" + section:                      "",
+		"- Text ```\n" + section:                     "",
+		"<!--\n- ```\n-->\n" + section:               "",
+		"- ~~~ a`b\n  " + section:                    missing,
+	} {
+		if _, err := checkVersion("0.1.0", candidate, "", text); (err == nil) != (problem == "") {
+			t.Errorf("%q: got %v", text, err)
+		}
+	}
+}
+
 func checkProblems(t *testing.T, err error, want []string) {
 	t.Helper()
 	if err == nil && want != nil || err != nil && want == nil {

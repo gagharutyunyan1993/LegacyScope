@@ -420,13 +420,19 @@ The test now checks file handling in all three jobs and detects 28 kinds of mist
 
 ### ISSUE-112: Damaged text in this report
 
-**Corrected.** Priority: low. An edit on 29 December 2026 dropped the paragraph on copyright and Git history, along with two table rows. It repeated two introductions and merged the text that followed into the tables. A later change replaced a dash and two ellipses with `â€”` and `â€¦`.
+**Corrected.** Priority: low. An edit on 29 December 2026 dropped the paragraph on copyright and Git history, along with two table rows. It repeated two introductions and merged the text that followed into the tables. A later change saved a dash and two ellipses in the wrong encoding.
 
 The missing content is back, and the characters are correct. No other tracked text file contained such characters.
 
 ### ISSUE-113: Unit tests of the explorer time out on a busy computer
 
 **Open.** Priority: low. Tests in `frontend/tests/unit/reportScript.test.ts` start many Node.js processes and must finish within the five seconds that Vitest allows by default. With two large Go suites running at the same time, one or two of them exceeded this limit, on commit `73322fe` as well. They pass on an otherwise idle computer and on GitHub, where every job has its own computer.
+
+### ISSUE-114: Installation continues after a failed checksum
+
+**Corrected.** Priority: medium. The installation examples in the README were separate commands. After a wrong or missing checksum, a pasted example went on to extract and start the program. The PowerShell example did not compare the checksums at all. On Linux, `sha256sum --ignore-missing` could report success for another archive.
+
+Each example is now one block that stops at the first error and leaves the terminal open. It needs exactly one entry with the right SHA-256, and does not use an existing `legacyscope` directory. We passed the examples, unchanged from the README, to running shells, with intact, damaged and missing files: Bash and zsh on Linux, and PowerShell 5.1 and 7 on Windows. The macOS example ran on Linux with a stand-in for the program. It has yet to run on macOS.
 
 ## Open limitations
 

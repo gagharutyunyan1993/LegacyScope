@@ -229,7 +229,7 @@ In the directory with the archives:
 | macOS | `shasum -a 256 -c checksums.txt` |
 | Windows PowerShell | `Get-FileHash *.zip, *.tar.gz` and compare with `checksums.txt` |
 
-A user who has downloaded only one archive adds `--ignore-missing` on Linux.
+These commands check a complete set. For a single archive, use the examples in the [README](../README.md#download-the-cli). `sha256sum --ignore-missing` is not enough: it also succeeds if `checksums.txt` has no entry for the archive but another file matches.
 
 ## Publishing
 

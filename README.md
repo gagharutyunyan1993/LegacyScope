@@ -55,7 +55,7 @@ Use the affected entities as candidates for code review and regression testing. 
 
 ### Download the CLI
 
-Release archives are attached to [GitHub Releases](https://github.com/gagharutyunyan1993/LegacyScope/releases). If the page does not list the version you need, [build it from source](#analyze-your-own-project).
+Download the CLI for your platform from [GitHub Releases](https://github.com/gagharutyunyan1993/LegacyScope/releases). If the version you need is unavailable, [build it from source](#analyze-your-own-project).
 
 | System | amd64 (x64) | arm64 |
 |---|---|---|
@@ -63,30 +63,69 @@ Release archives are attached to [GitHub Releases](https://github.com/gagharutyu
 | Linux | `legacyscope_0.1.0_linux_amd64.tar.gz` | `legacyscope_0.1.0_linux_arm64.tar.gz` |
 | macOS | `legacyscope_0.1.0_darwin_amd64.tar.gz` | `legacyscope_0.1.0_darwin_arm64.tar.gz` |
 
-Download the archive and `checksums.txt` into one directory. Verify the archive, extract it and start the program. On Linux amd64, run
-
-```bash
-sha256sum --ignore-missing -c checksums.txt
-mkdir legacyscope
-tar -xzf legacyscope_0.1.0_linux_amd64.tar.gz -C legacyscope
-./legacyscope/legacyscope --version
-```
-
-On macOS, run `shasum -a 256` with the name of the archive and compare the result with `checksums.txt`. The other commands are the same.
+Save the archive and `checksums.txt` in one directory that has no `legacyscope` directory yet. Open a terminal there and paste the whole example for your system. For the other architecture, change the name of the archive.
 
 <details>
-<summary>The same in Windows PowerShell</summary>
+<summary>Linux amd64</summary>
 
-```powershell
-(Get-FileHash legacyscope_0.1.0_windows_amd64.zip).Hash.ToLower()
-Select-String windows_amd64 checksums.txt
-Expand-Archive legacyscope_0.1.0_windows_amd64.zip -DestinationPath legacyscope
-.\legacyscope\legacyscope.exe --version
+```bash
+(
+  set -e
+  archive=legacyscope_0.1.0_linux_amd64.tar.gz
+  actual=$(sha256sum "$archive")
+  entries=$(grep -F "$archive" checksums.txt) || true
+  if [ "$entries" != "$actual" ]; then
+    echo "Checksum verification failed." >&2
+    exit 1
+  fi
+  mkdir legacyscope
+  tar -xzf "$archive" -C legacyscope
+  ./legacyscope/legacyscope --version
+)
 ```
 
-The first two commands must show the same checksum.
+</details>
+
+<details>
+<summary>macOS arm64 (Apple silicon)</summary>
+
+```bash
+(
+  set -e
+  archive=legacyscope_0.1.0_darwin_arm64.tar.gz
+  actual=$(shasum -a 256 "$archive")
+  entries=$(grep -F "$archive" checksums.txt) || true
+  if [ "$entries" != "$actual" ]; then
+    echo "Checksum verification failed." >&2
+    exit 1
+  fi
+  mkdir legacyscope
+  tar -xzf "$archive" -C legacyscope
+  ./legacyscope/legacyscope --version
+)
+```
 
 </details>
+
+<details>
+<summary>Windows amd64, PowerShell</summary>
+
+```powershell
+& {
+  $ErrorActionPreference = 'Stop'
+  $archive = 'legacyscope_0.1.0_windows_amd64.zip'
+  $actual = (Get-FileHash -LiteralPath $archive -ErrorAction Stop).Hash + "  $archive"
+  $entries = @(Get-Content checksums.txt | Where-Object { $_.Contains($archive) })
+  if ($entries.Count -ne 1 -or $entries[0] -ne $actual) { throw 'Checksum verification failed.' }
+  New-Item -ItemType Directory legacyscope | Out-Null
+  Expand-Archive -LiteralPath $archive -DestinationPath legacyscope -ErrorAction Stop
+  .\legacyscope\legacyscope.exe --version
+}
+```
+
+</details>
+
+Each example requires exactly one entry for the archive in `checksums.txt`, with the right SHA-256. It stops at the first error, before it extracts or starts anything unverified. If the extraction fails, delete the `legacyscope` directory before you try again.
 
 The executables have no publisher signature, so Windows and macOS may warn you or block them. The `README.md` in the archive contains a short example to try.
 

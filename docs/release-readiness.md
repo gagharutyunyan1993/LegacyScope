@@ -1,6 +1,6 @@
 # Release Readiness of 0.1.0
 
-**[Verdict](#verdict) â€” not ready for a stable release.** This audit records the checks performed on 28 December 2026, the gaps in coverage and the remaining steps for version 0.1.0.
+**[Verdict](#verdict) — not ready for a stable release.** This audit records the checks performed on 28 December 2026, the gaps in coverage and the remaining steps for version 0.1.0.
 
 The audit used fresh clones of commit `2110514` (`0.1.0-dev`). [Changes after the audit](#changes-after-the-audit) records later fixes and the checks repeated for each one.
 
@@ -148,9 +148,9 @@ We followed the [release procedure](release.md#preparing-a-version) in a separat
 
 Subsequent changes resolved ISSUE-094 through ISSUE-101 and ISSUE-103 through ISSUE-111. They left the analyzer, explorer application code, samples, dependencies and version unchanged. The tables above retain the original results for `2110514`.
 
-**Release archives.** We repeated the following checks on `bf899dd`.
+**Copyright and Git history.** On 29 December 2026, Gagik Harutyunyan chose to publish under his name. The [MIT license](../LICENSE) names him as the copyright holder. Before publication, the Git history was rewritten to replace the personal email address and clean up commit messages. Every commit on `main` uses his GitHub noreply address for author and committer. Commit references in this document point to the rewritten history.
 
-**Release archives.** The commit `bf899dd` was checked again, as far as the change concerns it:
+**Release archives.** We repeated the checks affected by the change on `bf899dd`.
 
 | Check | Result |
 |---|---|
@@ -162,9 +162,9 @@ Subsequent changes resolved ISSUE-094 through ISSUE-101 and ISSUE-103 through IS
 | Archives built on Linux with the official Go 1.27.5 | The same bytes as on Windows |
 | Finished archives of `0.1.0-dev` and of a trial `0.1.0`, on Windows and Linux amd64 | Passed, with the program started |
 | Real archives with the 16 kinds of damage of ISSUE-096, ZIP and TAR.GZ, matching checksums | All 32 rejected |
-**Explorer licenses.** We checked `0c7b64f`.
+| Build without the license of Go, and with an empty one | Stopped, the previous release unchanged |
 
-**Licenses of the explorer.** The commit `0c7b64f` was checked again:
+**Explorer licenses.** We checked `0c7b64f`.
 
 | Check | Result |
 |---|---|
@@ -175,9 +175,9 @@ Subsequent changes resolved ISSUE-094 through ISSUE-101 and ISSUE-103 through IS
 | `npm run check:reports` | 27 files are up to date |
 | Built files, two clones in different directories on Windows, and Linux | The same bytes in all 23 files |
 | Built files before and after the correction | Only `licenses.md` is different |
-**Libraries embedded in ELK.js and stored license texts.** We checked `2d1c88d`.
+| 12 kinds of missing or wrong notices | All found by the build or the tests |
 
-**Libraries inside of ELK.js, and stored license texts.** The commit `2d1c88d` was checked again:
+**Libraries embedded in ELK.js and stored license texts.** We checked `2d1c88d`.
 
 | Check | Result |
 |---|---|
@@ -314,9 +314,9 @@ The build now follows the worker import and verifies that the generated code ref
 
 Now `licenses.md` names all of them; see [Third-party notices](third-party-notices.md#code-of-build-tools).
 
-### ISSUE-101: A project named "Loadingâ€¦" stops a test
+### ISSUE-101: A project named "Loading…" stops a test
 
-**Corrected, low priority.** The tests used to wait for "Loadingâ€¦" to disappear from the entire page. A project or file with that name kept the tests waiting even after the report had loaded. Tests now check the loading indicator next to the report controls, including when reloading the demo.
+**Corrected, low priority.** The tests used to wait for "Loading…" to disappear from the entire page. A project or file with that name kept the tests waiting even after the report had loaded. Tests now check the loading indicator next to the report controls, including when reloading the demo.
 
 ### ISSUE-103: One damaged package stops all fuzzing
 
@@ -371,6 +371,12 @@ Now such blocks are recognized, with the place where their item ends. The expect
 **Corrected.** Priority: low. The test for ISSUE-109 read how the steps are defined, but not where they are used. It did not notice a job without the check of the numbers, or one that loaded the same files twice. The workflow itself was correct.
 
 The test now checks file handling in all three jobs and detects 28 kinds of mistakes.
+
+### ISSUE-112: Damaged text in this report
+
+**Corrected.** Priority: low. An edit on 29 December 2026 dropped the paragraph on copyright and Git history, along with two table rows. It repeated two introductions and merged the text that followed into the tables. A later change replaced a dash and two ellipses with `â€”` and `â€¦`.
+
+The missing content is back, and the characters are correct. No other tracked text file contained such characters.
 
 ## Open limitations
 

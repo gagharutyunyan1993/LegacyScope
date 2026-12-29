@@ -1,8 +1,8 @@
 # Embedded SQL Parser
 
-The package `internal/parser/sql` finds the tables and columns that an embedded SQL statement uses. It knows nothing about the language around the statement, so other parsers can use it, too. The [RPGLE parser](rpgle-parser.md#sql) calls it for every `SQL_BLOCK` of the [lexer](lexer.md#embedded-sql).
+The `internal/parser/sql` package finds table and column references in embedded SQL. It is independent of the host language and can be reused by other parsers. The [RPGLE parser](rpgle-parser.md#sql) calls it for every `SQL_BLOCK` of the [lexer](lexer.md#embedded-sql).
 
-It is not an SQL compiler. It reads a statement as far as needed to say reliably which names are tables and columns. Everything it cannot read gets a [diagnostic](#diagnostics).
+The parser reads enough of a statement to identify table and column names reliably. Everything it cannot read gets a [diagnostic](#diagnostics).
 
 ## Contract
 
@@ -60,7 +60,7 @@ func Parse(text string, location model.SourceLocation, scope []string) ([]Refere
 
 ### Tables of a column
 
-`CandidateTables` contains every table that can own the column, in the order of the statement and without repetitions.
+`CandidateTables` contains each possible owner of the column once, in statement order.
 
 - Without a qualifier, these are all tables of the query, or the target of `UPDATE`, `DELETE` or the list of columns of `INSERT`. The target of `INSERT` never owns columns of the `SELECT` that supplies the rows.
 - A qualifier is a correlation name or, for tables without one, the name of the table. Correlation names are replaced with the names of their tables.
@@ -81,7 +81,7 @@ func Parse(text string, location model.SourceLocation, scope []string) ([]Refere
 
 ### Keywords as arguments
 
-These words are keywords only as the given argument of the given function. Everywhere else, as in `COALESCE(PRICE, OCTETS)`, they are names of columns.
+These words count as keywords only in the specified function and argument position. Elsewhere, as in `COALESCE(PRICE, OCTETS)`, they are column names.
 
 | Words | Function and position of the argument |
 |---|---|
@@ -133,7 +133,7 @@ Ordinary names are stored in upper case. Delimited names keep their case and are
 | `UNSUPPORTED_SQL` | The statement, or a part of it, is outside of the [scope](mvp-scope.md#supported-constructs) |
 | `SYNTAX_ERROR` | A supported statement is damaged |
 
-A statement gets one diagnostic at most: the one for the first problem. It then creates no references at all. Statements before and after it are not affected. If the lexer has already found an error in a statement, the RPGLE parser reports that error, and the statement never gets here.
+A statement gets at most one diagnostic, for its first problem. That statement produces no references. Parsing the surrounding statements continues as usual. If the lexer has already found an error in a statement, the RPGLE parser reports that error, and the statement never gets here.
 
 These parts of otherwise supported statements get `UNSUPPORTED_SQL`:
 

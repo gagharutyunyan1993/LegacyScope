@@ -2,23 +2,23 @@
 
 ## The company
 
-Northstar Parts sells bearings, seals and drive belts to factories. About 4,000 customers buy on credit: they receive the goods first and pay later. The order processing runs on IBM i, has grown for many years, and most of the people who wrote it have left.
+Northstar Parts sells bearings, seals and drive belts to factories. About 4,000 customers buy on credit: they receive the goods first and pay later. Its order processing system has evolved over many years on IBM i. Most of the original developers have left.
 
 ## How an order is processed
 
-1. **An order arrives.** A clerk types it in (`ORDENTRY`), or it comes as an EDI 850 message. The EDI translator, a product of another company, writes such messages to the table `EDI_STAGE`. Every 15 minutes, `EDIIMPORT` starts `EDI850`, which books them one after the other.
-2. **The order is registered.** Both ways lead to `BOOKORDER`. It stores the order and takes the stock (`RESERVE`). Without enough stock, the order is refused.
-3. **The credit is checked.** `CREDITCHK` compares the amount with the available credit of the customer.
-4. **The order is approved or put on hold.** `HOLDORDER` stores the reason for a hold. The order keeps its stock, so nothing is missing when it is released.
-5. **Held orders are checked again.** Every night, after the payments of the day were posted, `NIGHTRUN` starts `RECHECK`. It releases the orders that now fit into the limit, the oldest hold first.
+1. **An order arrives.** A clerk enters it in `ORDENTRY`, or it arrives as an EDI 850 message. A third-party EDI translator writes messages to `EDI_STAGE`. Every 15 minutes, `EDIIMPORT` starts `EDI850` to process the pending messages in sequence.
+2. **The order is registered.** Both entry points call `BOOKORDER`, which stores the order and reserves stock through `RESERVE`. Orders with insufficient stock are rejected.
+3. **The credit is checked.** `CREDITCHK` compares the order amount with the customer's available credit.
+4. **The order is approved or put on hold.** `HOLDORDER` records the reason for the hold. Held orders retain their stock reservation until release.
+5. **Held orders are checked again.** Every night, after the day's payments have been posted, `NIGHTRUN` starts `RECHECK`. It releases orders that now fit within the credit limit, starting with the oldest hold.
 
-Once a week, the credit department prints `LIMITRPT`: the customers who have used at least 80 % of their limit.
+Once a week, the credit department runs `LIMITRPT` to print a list of customers who have used at least 80% of their credit limit.
 
-An order is one transaction. If a step fails, the order, its stock and its hold are all undone.
+Each order is processed in a single transaction. If a step fails, the order, stock reservation and hold record are rolled back.
 
 ## EDI messages that need a check
 
-An EDI message is deleted in a transaction of its own, after its order was booked. All other messages stay in `EDI_STAGE`:
+After an order is booked, its EDI message is deleted in a separate transaction. Messages that cannot be processed or deleted remain in `EDI_STAGE`.
 
 | Result of `BOOKORDER` | Message | Counted as |
 |---|---|---|
@@ -26,9 +26,9 @@ An EDI message is deleted in a transaction of its own, after its order was booke
 | `APPROVED`, `ON_HOLD`, but the deletion fails | Stays | To check |
 | `DUPLICATE`, `REJECTED`, `NO_STOCK`, `NO_ACCOUNT`, `ERROR` | Stays | To check |
 
-`EDIIMPORT` shows both numbers after every run. A message that stays is tried again by the next run. This helps if, for example, new stock has arrived. It never helps with a `DUPLICATE`: the number of the order already exists, and the program cannot know why. An operator compares the message with the row in `ORDERS` that has the same number: customer, part, quantity and amount.
+`EDIIMPORT` reports both counts after every run. The next run retries any remaining messages. A new stock delivery may resolve a shortage, for example. A `DUPLICATE` requires an operator to compare the customer, part, quantity and amount in the message with the existing `ORDERS` row. The program cannot determine why the order number appears twice.
 
-**The same order was delivered twice.** All values are equal. Either the partner has sent the message again, or an earlier run was interrupted after it had booked the order and before it could delete the message. The order must not be booked a second time, so the operator deletes the message.
+**The same order was delivered twice.** All values match. The partner may have resent the message, or an earlier import may have stopped after booking the order but before deleting the message. The operator deletes the duplicate message to prevent a second booking.
 
 **Two different orders have the same number.** At least one value is different:
 
@@ -39,9 +39,9 @@ An EDI message is deleted in a transaction of its own, after its order was booke
 | Part | `BEARING-01` | `BELT-02` |
 | Amount | 250 | 8,500 |
 
-If the program deleted this message, the order of customer 900 would be lost without a trace. The operator finds out where the number comes from and gives the message a free one. The next run then books it.
+Deleting the message would lose customer 900's order. The operator investigates the conflicting order number and assigns an unused number to the new message. The next import books it.
 
-After an interrupted import, the next run books the remaining messages, but it does not repair everything by itself: a message whose order is already booked waits for the operator.
+After an interrupted import, the next run can book the remaining new orders. Messages for orders that have already been booked require an operator's review.
 
 ## The credit rule
 
@@ -59,35 +59,35 @@ order amount >  available credit   on hold
 | 10,000 | 6,000 | 4,000 | 4,001 | `ON_HOLD` |
 | 10,000 | 10,000 | 0 | 100 | `ON_HOLD` |
 
-The rule is in one place only, in [`CREDITCHK`](src/CREDITCHK.sqlrpgle#L29-L34).
+The rule is implemented in [`CREDITCHK`](src/CREDITCHK.sqlrpgle#L29-L34).
 
 ## The change
 
-`CUSTOMERS.CREDIT_LIMIT` is a `DECIMAL(9,2)`, so no limit can be higher than 9,999,999.99. Northstar Parts has won a manufacturer of wind turbines as a customer and has agreed on a limit of 15 million. The column must become a `DECIMAL(13,2)`. The same is true for `CURRENT_BALANCE`, because the customer may then owe more than ten million. Both columns are used by the same statements, so this document only follows the limit.
+`CUSTOMERS.CREDIT_LIMIT` is a `DECIMAL(9,2)` with a maximum value of 9,999,999.99. Northstar Parts has signed a wind turbine manufacturer as a customer and agreed to a credit limit of 15 million. The column must change to `DECIMAL(13,2)`. `CURRENT_BALANCE` needs the same change to accommodate the customer's potential debt. The same statements use both columns, so the following analysis focuses on the credit limit.
 
-This looks like a small change of one column. Before anybody touches it, the developer has to know:
+Before changing the column, the developer needs to answer these questions.
 
 - Which programs use the column, and in which lines?
 - Which programs depend on it indirectly?
-- Does the change concern the import of EDI orders? A mistake there would stop the orders of the largest customers.
+- Could the change affect EDI orders? A failure there could disrupt orders from the largest customers.
 - What must be tested?
 
-A text search for `CREDIT_LIMIT` finds `CREDITCHK` and `LIMITRPT`, and nothing about the other programs. The complete answer is in [Expected impact](expected-impact.md).
+A text search for `CREDIT_LIMIT` finds `CREDITCHK` and `LIMITRPT`. The other affected programs are reached through dependencies. See [Expected impact](expected-impact.md).
 
 ### What a developer would do with the answer
 
-LegacyScope shows what may be affected. The following conclusions are drawn by reading the code that it points to:
+Reading the source files identified by LegacyScope gives the following change and test plan.
 
 | Program | Work |
 |---|---|
-| `CREDITCHK` | Change. The limit is kept in fields with the type `packed(9:2)`, also in the parameters of `LoadLimit`. `availableCredit`, a `packed(11:2)`, must have room for the new type, too |
-| `LIMITRPT` | Change. The field in the data structure `customer` is `packed(9:2)`, and the printed column must be wide enough |
-| `BOOKORDER`, `RECHECK`, `EDI850`, `EDIIMPORT`, `NIGHTRUN`, `ORDENTRY` | Test. They only receive the decision |
-| `HOLDORDER`, `RESERVE` | Nothing. `BOOKORDER` calls them, but they do not depend on the limit |
+| `CREDITCHK` | Widen the `packed(9:2)` fields and `LoadLimit` parameters. Increase the size of `availableCredit`, currently `packed(11:2)`, to accommodate the new values |
+| `LIMITRPT` | Widen the `packed(9:2)` field in the `customer` data structure and the printed column |
+| `BOOKORDER`, `RECHECK`, `EDI850`, `EDIIMPORT`, `NIGHTRUN`, `ORDENTRY` | Test their handling of the credit decision |
+| `HOLDORDER`, `RESERVE` | No credit limit changes required |
 
 ## Simplifications
 
-- `CURRENT_BALANCE` belongs to the receivables system, which is not part of this project. No program here changes it. Several orders of one customer are therefore checked against the same balance until that system posts them. A real system would have to reserve the credit, too.
+- The external accounts receivable system maintains `CURRENT_BALANCE`. Multiple orders for the same customer are therefore checked against the same balance until that system posts them. A production system would also need to reserve the credit.
 - An order has one part and one currency.
-- `EDIIMPORT` only shows how many messages need a check. There is no list of them and no program for the operator, who works directly with the tables.
-- Clerks would use a display. Here, `ORDENTRY` receives the values as parameters.
+- `EDIIMPORT` reports the number of messages requiring review. The operator works directly with the tables.
+- `ORDENTRY` takes its input as parameters. A production system would provide a display for clerks.

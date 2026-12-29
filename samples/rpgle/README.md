@@ -1,12 +1,12 @@
 # RPGLE Reference Samples
 
-Small RPGLE projects with hand-written expected results. They define what a correct analysis looks like, independently of any implementation. The rules behind the results are in the [data model](../../docs/data-model.md) and the [analysis pipeline](../../docs/analysis-pipeline.md).
+Small RPGLE projects with hand-written expected results verify the analyzer against the [data model](../../docs/data-model.md) and [analysis pipeline](../../docs/analysis-pipeline.md).
 
-> **These sources have not been compiled.** They are written to follow the ILE RPG documentation, but no IBM i compiler has checked them. All names and data are fictional.
+> **These sources have not been compiled on IBM i.** They follow the ILE RPG documentation. All names and data are fictional.
 
 ## Scenarios
 
-Each directory is a separate project: its root is the project root for the analysis.
+Analyze each directory as a separate project.
 
 | Scenario | Checks |
 |---|---|
@@ -24,7 +24,7 @@ Each directory is a separate project: its root is the project root for the analy
 
 ### Intentionally invalid files
 
-These files are wrong on purpose. Do not fix them.
+These intentionally invalid files test error handling. Keep them as they are.
 
 | File | Problem |
 |---|---|
@@ -48,7 +48,7 @@ The reports for `11-order-demo` use the project name `order-demo`. `impact.json`
 
 ### Format of expectations.json
 
-This is a test format, not a LegacyScope report. It describes the parts of a report that matter for a scenario. All scenarios are analyzed without a project name or impact target.
+This test fixture format describes the relevant parts of a report. The tests analyze scenarios `01`?`10` without a project name or impact target.
 
 ```json
 {
@@ -96,23 +96,23 @@ This is a test format, not a LegacyScope report. It describes the parts of a rep
 }
 ```
 
-The lists in this example are shortened. `scenario` is the name of the directory. The fields of `expected` are:
+The shortened example uses the directory name as `scenario`. The `expected` fields follow these rules.
 
 | Field | Required | Rule |
 |---|---|---|
 | `files`, `programs`, `procedures`, `variables`, `tables`, `columns` | yes | Exact number of entries in the report list with the same name. External programs and procedures count too |
 | `fileStates` | yes | Complete list. Every file in the report must be listed with the same `role` and `status` |
 | `entities` | no | Partial list. The report must contain an entity with each `id`, and every field given here must have the same value. Other fields and other entities are not checked |
-| `dependencies` | yes | Complete list. Every expected dependency must be in the report, and the report must contain no others |
+| `dependencies` | yes | Complete list of dependencies that must match the report exactly |
 | `diagnosticCodes` | yes | Complete list. Each code appears as many times as there are diagnostics with it |
 
-Dependencies are compared by all fields shown above. The `id` of a dependency is not part of the expectations, because it follows from the sort order.
+The comparison uses all fields shown above and omits the dependency `id`, which follows from the sort order.
 
-The order of lists does not matter for the comparison. In the files, `fileStates` are sorted by `path`, `entities` by `id`, `diagnosticCodes` alphabetically, and dependencies [as in a report](../../docs/data-model.md#analysisresult).
+The comparison is order-independent. Fixtures sort `fileStates` by `path`, `entities` by `id`, `diagnosticCodes` alphabetically and dependencies [as in a report](../../docs/data-model.md#analysisresult).
 
 ## Changing samples
 
-- Work out the expected result from the documentation, not from the output of the analyzer.
+- Derive the expected result independently from the documentation.
 - Evidence contains line numbers, so adding or removing a line changes the expectations.
 - All sources use LF line endings, which `.gitattributes` enforces. The hashes in `11-order-demo` depend on it.
 - The sources of `11-order-demo` must match the listings in the [data model](../../docs/data-model.md#entities) exactly, without the line numbers.

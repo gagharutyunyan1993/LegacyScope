@@ -1,6 +1,6 @@
 # Analysis Pipeline
 
-This document describes what happens during one analysis run, from source files to the JSON report. [`pipeline.Analyze`](architecture.md#analysis-pipeline) carries out the stages 1 to 8 and returns the result; its caller, the [command line](cli.md), writes the report. Component contracts are in [Architecture](architecture.md); entities, fields and diagnostic codes are in the [data model](data-model.md).
+This document describes what happens during one analysis run, from source files to the JSON report. [`pipeline.Analyze`](architecture.md#analysis-pipeline) runs stages 1 to 8 and returns the result; its caller, the [command line](cli.md), writes the report. Component contracts are in [Architecture](architecture.md); entities, fields and diagnostic codes are in the [data model](data-model.md).
 
 ## Overview
 
@@ -43,7 +43,7 @@ Stages 2 to 5 handle each file independently, so a failure affects only that fil
 
 The scanner walks the project root recursively and lists the regular files of every type, sorted by relative path. Paths keep their case and use `/` on every platform.
 
-Skipped are:
+The scanner skips the following.
 
 - files and directories whose names start with a dot, with everything in such a directory
 - symbolic links, and junctions on Windows, wherever they point
@@ -57,13 +57,13 @@ Skipped are:
 
 These rules apply only below the project root. The root itself may have a name that starts with a dot or be a symbolic link, because the user chose it.
 
-A skipped file does not exist for the rest of the analysis. An include directive that refers to it gets `UNRESOLVED_INCLUDE`.
+The remaining stages ignore skipped files. An include directive that refers to it gets `UNRESOLVED_INCLUDE`.
 
 If a directory cannot be listed, the run stops with a [fatal error](#fatal-errors), because an incomplete list would hide dependencies without a trace. The same applies to a name that is not valid Unicode: it cannot be written to the report unchanged.
 
 ### 2. Detect language
 
-The registry decides by the last extension of the file name, ignoring the case of ASCII letters:
+The registry uses the file's last extension, ignoring ASCII letter case.
 
 | Extensions | Language | MVP |
 |---|---|---|
@@ -83,7 +83,7 @@ A file with any of these extensions is a **recognized file** and always appears 
 
 ### 3. Read source
 
-The file is processed in this order:
+The scanner processes the file in the following order.
 
 1. Read the raw bytes. If this fails, for example because the file was removed after stage 1, the file gets `UNREADABLE_FILE`.
 2. Compute the SHA-256 hash of the raw bytes.
@@ -91,7 +91,7 @@ The file is processed in this order:
 4. Remove one byte order mark from the start.
 5. Replace every CRLF and every remaining CR with LF.
 
-Later stages see only LF, and line numbers are the same as in the file. Two files that differ only in line endings have the same text but different hashes.
+Later stages receive LF line endings without changes to line numbers. Two files that differ only in line endings have the same text but different hashes.
 
 The scanner reads only regular files inside the project root and never writes to the project. The path is checked again on every read, so a file that was replaced by a link after stage 1 is not read either.
 
@@ -103,7 +103,7 @@ The RPGLE parser first checks the source format. A source is fully free-form onl
 
 **Fully free-form files.** The parser splits the text into statements and recognizes the constructs listed in [MVP scope](mvp-scope.md#supported-constructs). A statement ends at its semicolon. Statements that cannot create a dependency are only searched for calls and checked for unbalanced parentheses and unterminated literals.
 
-**Column-limited files.** These are supported only as copybooks, and only for free-form declarations. The parser cannot know whether another file includes the current one, so it reads every column-limited file in the same limited way and sets `copybookOnly` in the result. Stage 6 [decides whether to keep it](#6-resolve-references).
+**Column-limited files.** These are supported only as copybooks, and only for free-form declarations. The parser cannot determine whether another file includes the current one, so it reads every column-limited file in the same limited way and sets `copybookOnly` in the result. Stage 6 [decides whether to keep it](#6-resolve-references).
 
 | Part of a line | Treatment |
 |---|---|
@@ -114,7 +114,7 @@ The RPGLE parser first checks the source format. A source is fully free-form onl
 | Blank lines | Ignored |
 | Anything else | `UNSUPPORTED_SYNTAX`, one for each unbroken block of such lines |
 
-In both formats, compile-time data at the end of the source (`**CTDATA`, `**FTRANS`, `**ALTSEQ`, or `**` and a blank, in column 1) is not code and is ignored.
+In both formats, compile-time data at the end of the source (`**CTDATA`, `**FTRANS`, `**ALTSEQ`, or `**` and a blank, in column 1) is ignored as data.
 
 In both formats, conditional directives (`/if`, `/elseif`, `/else`, `/endif`, `/define`, `/undefine`, `/eof`) are not evaluated. All branches, and everything after `/eof`, are analyzed, and the file gets one `CONDITIONAL_COMPILATION` diagnostic.
 
@@ -167,7 +167,7 @@ The resolver works in this order:
 1. **Includes and roles.** Each include directive takes the first pattern that matches at least one file. The source of `INCLUDES` is the procedure that contains the directive, otherwise the program or copybook. All directives count for roles and cycles, but the place of a directive decides [where the names of the copybook are visible](symbol-resolver.md#visible-names). The [roles](data-model.md#sourcefile) of files are set as described below.
 2. **Entities.** Programs, procedures and variables get their identifiers. If a name is declared twice in one scope, the first declaration is used and the resolver reports `DUPLICATE_DECLARATION`. A prototype and the procedure it describes are not duplicates, and neither are declarations in different files. A prototype with `extpgm` describes a program, so it cannot share its name with a procedure. What a duplicate contains is [not used](symbol-resolver.md#duplicate-declarations).
 3. **Calls.** Names are looked up as described below.
-4. **Database objects.** Tables and columns are created from SQL references, `extname`, `ext` and `dcl-f`. The details are in [Symbol Resolver](symbol-resolver.md#tables-and-columns).
+4. **Database objects.** Tables and columns are created from SQL references, `extname`, `ext` and `dcl-f`. See [Symbol Resolver](symbol-resolver.md#tables-and-columns).
 5. **Resolved project.** The results are merged, files get their [final status](symbol-resolver.md#final-status), all lists are sorted, and dependencies and diagnostics are numbered. Later stages keep the order and the numbers, because impact paths refer to them.
 
 **Roles** are found by following include directives:
@@ -241,7 +241,7 @@ The details, with examples, are in [Impact Analysis](impact-analysis.md).
 
 Entities in the start set are not listed. If the target is a procedure, its owner is listed with distance 0 and an empty path; this is the only item without evidence of its own.
 
-The result shows what **may** be affected. It does not check whether a particular change would really break the code.
+The result identifies potential effects of a change. Determining whether the change actually breaks the code requires further review.
 
 ### 9. Write JSON report
 
@@ -251,7 +251,7 @@ A report file is first written under a temporary name and gets its final name wh
 
 ## Notices
 
-The report must be [the same on every computer](#determinism), so its diagnostics do not say why the system could not read a file, or where a parser failed. The caller can get these details through the callback `OnNotice`:
+To keep reports [identical across computers](#determinism), diagnostics omit system-specific read errors and parser failure locations. The caller can get these details through the callback `OnNotice`:
 
 | Code | `Detail` |
 |---|---|
@@ -268,7 +268,7 @@ The report must be [the same on every computer](#determinism), so its diagnostic
 
 ### Safe reasons
 
-Errors can be wrapped several times, and the text of every wrapper can contain a path or anything else. The text of an error is therefore never searched or shortened. It is used only if it is known to be harmless:
+Errors can be wrapped several times, and the text of every wrapper can contain a path or anything else. The error text is used without searching or truncating it. It is used only if it is known to be harmless:
 
 - the message of the operating system for an error number;
 - a fixed text of LegacyScope or the Go library, such as `file does not exist`.
@@ -391,7 +391,7 @@ All lists are empty only if the project has no recognized files at all.
 
 ## Determinism
 
-The same input must produce a byte-identical report on any machine. The input consists of:
+The same input must produce a byte-identical report on any machine. The following values define the input.
 
 | Input | Appears in the report as |
 |---|---|
@@ -402,7 +402,7 @@ The same input must produce a byte-identical report on any machine. The input co
 
 Nothing else may influence the report. In particular, the location and name of the root directory and the output path are not part of the input. Without `--name`, `project.name` is `null` rather than the directory name.
 
-File content counts as raw bytes. If a version control system converts line endings on checkout, the input is different and so are the hashes.
+File contents are compared as raw bytes. If a version control system converts line endings on checkout, both the input and file hashes change.
 
 A file that cannot be read because of its permissions or a disk error counts as different input, since its bytes are not available.
 

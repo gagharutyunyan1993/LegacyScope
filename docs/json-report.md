@@ -7,7 +7,7 @@ func Write(w io.Writer, result *model.AnalysisResult) error
 func WriteFile(outputPath, projectRoot string, result *model.AnalysisResult, mode WriteMode) error
 ```
 
-Both write the same bytes. They differ in what is left after an error:
+Both functions produce identical bytes. Their behavior after an error differs.
 
 | | `Write` | `WriteFile` |
 |---|---|---|
@@ -34,7 +34,7 @@ The package imports only `model` and the standard library.
 
 The report contains exactly what the result contains, in the same order. The package does not sort, number or calculate anything, adds no metadata and does not read the source files. It also does not check whether the result makes sense, for example whether a dependency leads to an existing entity: that is the work of the [graph](dependency-graph.md).
 
-The result is only read. One result can be written several times, also at the same time, and always gives the same bytes on every platform.
+Writing leaves the result unchanged. It can be written multiple times, including concurrently, and produces identical bytes across platforms.
 
 ## Format
 
@@ -59,7 +59,7 @@ The canonical format is defined in the [data model](data-model.md#json-format). 
 }
 ```
 
-Every field is always present. A missing optional value is `null`, and a list without elements is `[]`, also if it is `nil` in the result.
+Every field is present. A missing optional value is `null`, and an empty list is `[]`, including a `nil` list in the result.
 
 ## Text
 
@@ -101,9 +101,9 @@ Both versions come from the result, never from this package. A real run uses the
 | The writer returns an error | Error; the original one can be found with `errors.Is` |
 | The writer takes fewer bytes than it was given and returns no error | `io.ErrShortWrite` |
 
-After the first failure, the writer is not called again. It is never closed.
+The function stops writing after the first failure and leaves the writer open.
 
-**After an error, the writer may have received the beginning of a report.** The report is written while it is created, so the caller must not use the output if there was an error. `WriteFile` does not have this problem.
+**After an error, the writer may have received a partial report.** Treat that output as invalid. `WriteFile` avoids partial publication.
 
 ## Report files
 
@@ -135,7 +135,7 @@ flowchart TD
     LINK -->|Error| CLEAN
 ```
 
-If any step before "Done" fails in the mode `Overwrite`, the old report still has all its bytes. If the new file cannot replace the old one, that is an error; the old one is never removed to make place.
+If any step before "Done" fails in `Overwrite` mode, the old report remains intact. Failure to replace it returns an error, and the old report is never removed to make room.
 
 ### Creating without replacing
 
@@ -157,7 +157,7 @@ A caller may recommend to overwrite only for `ErrWouldOverwrite`. A directory, a
 
 ### Output path
 
-A relative path begins at the current directory, not at the project. The report can be inside or outside of the project and needs no particular extension.
+A relative path starts at the current working directory. Reports can be inside or outside the project and use any extension.
 
 | Path | Result |
 |---|---|
@@ -182,7 +182,7 @@ All files in the `files` list of the result are protected in both modes, whateve
 - **It leads to the same file.** The operating system compares the files, not their names. This covers absolute paths, `..`, linked directories, a project root that is a link, hard links, and names in another case if the file system ignores it.
 - **It is the place of a source file**, that is, the same name in the same directory, even if the source file has disappeared since the analysis. On Windows and macOS, the case of the name does not matter here.
 
-If a file cannot be compared, for example because the project directory has disappeared, the report is not written: it would not be known whether a source file is lost.
+If a comparison fails, for example when the project directory has disappeared, writing stops because source file protection cannot be verified.
 
 Files that the analysis does not list, such as text files, [hidden files and links](analysis-pipeline.md#1-discover-files), are protected only by the mode `CreateOnly`.
 
@@ -204,7 +204,7 @@ On Unix, a new report can be read and written only by its owner (`0600`), becaus
 
 ## Performance
 
-The time grows in proportion to the size of the report. The report is not collected in memory: apart from the result, writing needs about 64 KB, whatever the size. Only a single text that is longer needs more.
+Writing time grows in proportion to report size. The serializer streams the report and needs around 64 KB of additional memory, except when a single large string needs more.
 
 The largest part can be the paths of an impact analysis. Every affected entity has its [complete path](impact-analysis.md#complexity), so a chain of 2,000 programs gives a report of about 42 MB.
 

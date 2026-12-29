@@ -1,8 +1,8 @@
 # Release
 
-This document describes how to prepare a version of LegacyScope, and how to build and check its archives. A version concerns the whole repository, although the archives contain only the command line: the [explorer](../frontend/README.md) stores reports, and they name the version, too.
+The release archives contain the CLI. A version change also affects the [explorer](../frontend/README.md), since its stored reports include the CLI version.
 
-The tool that builds the archives only creates files in `dist/`, which Git ignores. It publishes nothing. The workflow [Release CI](continuous-integration.md#release-checks) runs all checks of this page, builds the archives on two systems and starts them on six platforms. It publishes nothing either.
+The local build writes archives to `dist/`, which Git ignores. [Release CI](continuous-integration.md#release-checks) runs the checks, compares two independent builds and tests the binaries on six platforms. Publication is a [separate manual step](#publishing).
 
 ## Files of a release
 
@@ -28,9 +28,9 @@ Each archive contains exactly four files in this order, without a directory arou
 
 ### License of Go
 
-The compiler puts parts of the Go library into every program. Its license, BSD-3-Clause, requires that its copyright notice, conditions and disclaimer go along with the program.
+Each executable includes parts of the Go standard library. Its BSD-3-Clause license requires distributors to include the copyright notice, conditions and disclaimer.
 
-The tool copies the complete file `LICENSE` from the directory of the Go that compiles the programs (`go env GOROOT`), so the text always belongs to that version. This needs no network. If the file is missing or empty, the tool stops before it builds anything. This can happen with a package of a Linux distribution that keeps licenses elsewhere; use the official download of Go then.
+The build copies `LICENSE` from the active Go installation (`go env GOROOT`) without accessing the network. A missing or empty file stops the build before compilation. If your Linux distribution packages licenses separately, use the official Go distribution.
 
 `backend/tools/release/testdata/go-license.txt` is a copy for the tests only. If a new version of Go has another text, `TestDocuments` fails: compare the two, and replace the copy.
 
@@ -42,9 +42,9 @@ The tool copies the complete file `LICENSE` from the directory of the Go that co
 | Linux | Started | Checked without starting it | TAR.GZ |
 | macOS | Checked without starting it | Checked without starting it | TAR.GZ |
 
-This is the state of the checks by hand. [Release CI](continuous-integration.md#starting-the-programs) starts the programs of all six platforms, but GitHub has not run it yet. "Checked without starting it" means the format of the file, the architecture, the settings of the build and the contents of the archive. The default suite also runs with `GOARCH=386`, but there is no archive for 32-bit systems.
+The table records manual checks. For binaries marked "Checked without starting it", we verified the file format, architecture, build settings and archive contents. [Release CI](continuous-integration.md#starting-the-programs) covers execution on all six platforms. The default test suite also runs with `GOARCH=386`. We ship no 32-bit archives.
 
-The programs are not signed. For macOS on arm64, the Go linker adds the signature without a certificate that the system requires; it does not replace the one of a registered developer. Windows and macOS can therefore warn users or refuse to start a downloaded program. The guide in the archive says so.
+The executables have no publisher signature. The Go linker adds the ad hoc signature required on Apple silicon, which does not identify a registered developer. Windows and macOS may warn users or block execution, as the bundled README explains.
 
 ## Development and stable versions
 
@@ -59,7 +59,7 @@ The programs are not signed. For macOS on arm64, the Go linker adds the signatur
 | Names of the archives, title of the guide | `0.1.0-dev` | `0.1.0` |
 | For users | No | Yes |
 
-Nothing else is different: both are built in the same way and pass the same tests. Reports of the two differ in `analyzerVersion` only.
+Both versions follow the same build and test process. For the same input, only `analyzerVersion` differs in the reports.
 
 ## Preparing a version
 
@@ -74,7 +74,7 @@ Nothing else is different: both are built in the same way and pass the same test
 
 ### Reports of the explorer
 
-The explorer stores 27 files that the command line has created: 15 reports with `analyzerVersion`, and 12 files with impact results, which contain the CRC-32 of the report that they belong to. A new version changes one line in each of them. In `frontend/`, with Go installed:
+The explorer stores 15 CLI reports with an `analyzerVersion` field and 12 impact files with the CRC-32 of the corresponding report. A version bump changes one line in each file. With Go installed, run the following commands in `frontend/`.
 
 ```bash
 npm ci
@@ -86,20 +86,20 @@ npm run build
 npm test
 ```
 
-Then look at the changes. Every file must have exactly one added and one removed line:
+Check the diff. Each of the 27 files should have one line removed and one added.
 
 ```bash
 git diff --numstat -- public/demo tests/fixtures tests/impacts   # 27 lines that begin with "1 1"
 git diff -U0 -- public/demo tests/fixtures | grep '^+ '          # 15 times the new version
 ```
 
-More changes mean that the analysis itself gives other results. Find the reason before you go on.
+Investigate any other changes before proceeding.
 
-If this step is forgotten, `npm test` fails, also without Go. `npm run test:versions` tries the change in advance: it creates all files with the stable instead of the development version and back, in a copy, and makes sure that nothing but 15 versions and 12 checksums is different. The 171 impact results stay the same.
+`npm test` catches stale versions even without Go. To rehearse the upgrade, run `npm run test:versions`. In a temporary copy it switches to the stable version and back, verifying that only the 15 version fields and 12 checksums change. All 171 impact results must stay identical.
 
 ### Screenshots
 
-The six images in `docs/images/` show the version in the bottom line on the right. No test notices that they are old. Take them with Chromium, the built page (`npm run build`, `npm run preview`) and a window of 1440 × 900 pixels, without the frame of the browser. The [walkthrough](demo-walkthrough.md) leads to each of them:
+The bottom right of each screenshot in `docs/images/` shows the report version. Check it manually. Build and serve the explorer with `npm run build` and `npm run preview`, then follow the [walkthrough](demo-walkthrough.md) in Chromium. Capture the 1440 × 900 viewport without the browser frame.
 
 | Image | Place in the walkthrough |
 |---|---|
@@ -152,17 +152,17 @@ cd release/backend
 go run ./tools/release
 ```
 
-This takes about one minute and prints the version of Go and the checksums. **Note the version of Go**, because the files depend on it.
+The build takes about a minute and prints the Go version and checksums. **Record the Go version** so you can reproduce the archives.
 
 ### Same sources, same files
 
-The same commit and the same version of Go give the same bytes, in any directory and on any day. Builds on Windows and on Linux, both amd64 with Go 1.27.5, were equal, too:
+Two independent builds of the same commit with Go 1.27.5 produced identical bytes on Windows and Linux amd64. The build fixes the settings and archive metadata that could otherwise vary between machines.
 
 - The settings are fixed: `CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false`, and the default processor level of Go. The variables of Go in the environment and in `go env -w` are ignored, except those that name directories.
 - Files in the archives have a fixed order and time (1980-01-01 00:00 UTC), no owners, and fixed [permissions](#files-of-a-release).
 - `checksums.txt` is sorted by name and does not contain itself.
 
-To check it, build in two clones and compare. The second build needs an empty cache; otherwise Go would only copy the result of the first one:
+To verify reproducibility, build in two clones and compare their output. Give the second build an empty cache so it cannot reuse the first build.
 
 ```bash
 GOCACHE=$(mktemp -d) go run ./tools/release
@@ -173,19 +173,19 @@ The test `TestArtifacts` does the same. `go run ./tools/release compare <directo
 
 ### Safety
 
-- All files are created in a new directory `build/release-*`. Only when everything has succeeded, this directory takes the place of `dist/` as a whole. `dist/` never contains files of two builds.
-- `dist/` is replaced only if it is missing, empty, or contains a complete and undamaged release of the same version. Otherwise the tool stops before it builds anything and changes nothing: move or delete the files yourself.
-- A release is complete and undamaged if the directory contains exactly the seven expected regular files, and `checksums.txt` is, byte for byte, the list that the tool would write for the six archives. A missing archive, a changed file, a repeated or unknown line, another version, an additional file, a directory or a link are therefore reasons to stop. The names in `checksums.txt` are never used to open files.
-- The tool remembers the SHA-256 of all seven files and compares them again directly before the replacement, after the old files were moved to `build/release-*/previous`, and before they are deleted. If anything is different before the new files are in place, the old ones stay in `dist/` or return to it. If the difference appears later, or if they cannot return, they are kept, and the message says where they are.
-- The old files are deleted one by one by their names, after the new ones are in place.
+- The tool builds the entire set in `build/release-*` before replacing `dist/`. A failed build cannot mix files from different runs.
+- The build starts only if `dist/` is absent, empty or contains a complete, intact set for the same version. Move any other files to a safe location first.
+- A valid set contains exactly seven regular files. `checksums.txt` must match the manifest the tool computes from the six expected archives, byte for byte. The tool uses its own list of filenames when opening files. Links, directories, extra files and malformed or duplicate entries all fail validation.
+- The tool rechecks the seven SHA-256 hashes before replacement, after moving the old set to `build/release-*/previous` and before deletion. If it detects a change before installing the new set, it keeps or restores the old set in `dist/`. If restoration fails or the change appears later, the error message gives the location of the preserved files.
+- Once the new set is in place, the tool removes the old files individually by name.
 
 #### Limits
 
-These rules protect against mistakes, not against a program that changes the files on purpose at the same time:
+Concurrent changes can still interfere with replacement.
 
-- Between a comparison and the next step there is a short moment in which a change is not noticed. This includes a file that is changed between the last comparison and its deletion.
-- Anybody can create a directory with seven files that follow these rules. The checksums prove that the files belong together, not who has created them.
-- Between the two renames, `dist/` does not exist for a moment.
+- A file can change between a check and the next operation, including the final deletion.
+- Anyone can create a matching manifest. Checksums alone cannot establish who built the archives.
+- `dist/` is briefly absent between the two renames.
 
 ## Checking the archives
 
@@ -198,7 +198,7 @@ These rules protect against mistakes, not against a program that changes the fil
 
 `TestMalformedArchives` in the default suite proves that these checks work. It damages an archive in 18 ways, each as ZIP and as TAR.GZ, and corrects `checksums.txt` every time.
 
-Then `TestArtifacts` unpacks and runs the program for the current computer: version, help, the commands of the guide, `analyze`, `impact`, the exit codes 1 and 2, and the protection of existing reports and analyzed sources. Standard output must match exactly in every case; with `--output` it must be empty.
+`TestArtifacts` then unpacks the native executable and checks its version, help, README commands, `analyze`, `impact`, exit codes 1 and 2, and protection of existing reports and analyzed sources. It verifies stdout byte for byte, including empty stdout with `--output`.
 
 ```bash
 LEGACYSCOPE_DIST=/absolute/path/to/dist go test -tags=integration -count=1 -run TestArtifacts ./tools/release
@@ -206,7 +206,7 @@ LEGACYSCOPE_DIST=/absolute/path/to/dist go test -tags=integration -count=1 -run 
 
 In PowerShell, set the variable first: `$env:LEGACYSCOPE_DIST = 'C:\path\to\dist'`.
 
-On a computer without Go, build the test elsewhere and run it in `backend/tools/release` of a copy of the repository, because it compares the reports with the [expected ones](../samples/rpgle/README.md), and the texts with those of the repository:
+If the target machine has no Go installation, compile the test elsewhere. Run it from `backend/tools/release` in a checkout of the same revision so it can compare the documents and [reference reports](../samples/rpgle/README.md).
 
 ```bash
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go test -tags=integration -c -o release.test ./tools/release
@@ -233,12 +233,12 @@ A user who has downloaded only one archive adds `--ignore-missing` on Linux.
 
 ## Publishing
 
-A person does all of this. No workflow creates a tag or a release.
+The maintainer creates the tag and publishes the release manually.
 
-1. Long before the release, start [Release CI](continuous-integration.md#release-checks) by hand with the mode `Rehearsal`. It works with a development version and shows problems early. **Never publish its files**, also not if the version is stable.
+1. Run [Release CI](continuous-integration.md#release-checks) in `Rehearsal` mode early, while the version still ends in `-dev`. **Never publish rehearsal artifacts**, even from a stable version.
 2. [Prepare the version](#preparing-a-version) and push the commit.
-3. Start Release CI by hand for this commit with the mode `Release candidate`. This is before the tag, because a tag that others have seen should not be moved.
-4. After a success, create the tag for exactly this commit and push it alone. It starts Release CI again:
+3. Run Release CI manually in `Release candidate` mode for that commit. This catches failures before anyone sees a public tag.
+4. Once the candidate passes, tag the exact commit and push only that tag. This triggers a second Release CI run.
 
    ```bash
    git tag -a v0.1.0 -m "LegacyScope 0.1.0" <commit>
@@ -246,15 +246,15 @@ A person does all of this. No workflow creates a tag or a release.
    ```
 
 5. Compare the summaries of both runs: the commit and all checksums must be the same.
-6. Download `legacyscope-release-0.1.0` from the run of the tag. GitHub packs it into a ZIP file; unpack it. It must contain exactly the [seven files](#files-of-a-release). Check them with [`checksums.txt`](#sha-256), and compare `checksums.txt` itself with the last line of the checksums in the summary.
-7. Look at the platforms in the summary. If one of them is `Inspected only`, say so in the notes of the release.
-8. Create the release for the tag on GitHub by hand, with the seven files and the section of the changelog.
+6. Download `legacyscope-release-0.1.0` from the tag run. Extract the ZIP and confirm it contains exactly the [seven expected files](#files-of-a-release). Verify the archives against [`checksums.txt`](#sha-256), then compare the hash of `checksums.txt` with the last checksum in the run summary.
+7. List any platforms marked `Inspected only` in the release notes.
+8. Create a GitHub release for the tag. Attach the seven files and include the changelog entry.
 
-GitHub keeps the files of the run for 30 days. If a run for a tag fails and nothing was published, delete the tag, correct the cause with a new commit and begin again with step 3. If the version was published, never change the tag or the files: publish a new version.
+GitHub retains the run artifacts for 30 days. If the tag run fails before publication, delete the unpublished tag, fix the cause in a new commit and resume at step 3. Once published, keep the tag and files intact and issue a new version for any correction.
 
 ## If the build fails
 
-The tool prints the reason and ends with the exit code 1. The previous files in `dist/` are unchanged, and the temporary files are deleted.
+The tool prints the cause and exits with code 1. If replacement has already started, check the error message for the location of any preserved files before retrying.
 
 | Message or situation | What to do |
 |---|---|
@@ -268,4 +268,4 @@ The tool prints the reason and ends with the exit code 1. The previous files in 
 | `warning: the previous files are still in ...` | The new release is complete. The old files were changed at the last moment or could not be deleted. Look into the directory in the message before you delete it |
 | The computer or the process was stopped | `dist/` is unchanged, or, if this happened between the two renames, it is missing and `build/release-*/previous` contains the old files: rename that directory to `dist`. Then `build/release-*` can be deleted |
 
-Never repair an archive by hand: correct the cause and build all of them again.
+Fix the cause and rebuild the full set. Never edit an archive by hand.

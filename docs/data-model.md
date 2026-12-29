@@ -36,7 +36,7 @@ An identifier is a type prefix followed by a key.
 | Copybook | `@<path>:` | `procedure:@copybooks/tax.rpgleinc:CALC` |
 | Procedure or variable | Key of the owner, then `.` | `variable:ORDER.CALC.TOTAL` |
 
-**Escaping.** Every name and path is escaped before it is put into an identifier. An escaped character is written as `%` and two upper-case hexadecimal digits.
+**Escaping.** Each name and path is escaped before it becomes part of an identifier. An escaped character is written as `%` and two upper-case hexadecimal digits.
 
 | Character | Escaped as | In names | In paths |
 |---|---|---|---|
@@ -46,7 +46,7 @@ An identifier is a type prefix followed by a key.
 | `.` | `%2E` | yes | no |
 | Control characters U+0000–U+001F and U+007F | `%00`–`%1F`, `%7F` | yes | yes |
 
-All other characters, including spaces and non-ASCII letters, are kept. Only identifiers are escaped: fields such as `name`, `schema` and `path` hold the original value.
+All other characters, including spaces and non-ASCII letters, are preserved. Only identifiers are escaped: fields such as `name`, `schema` and `path` hold the original value.
 
 After escaping, `.`, `:` and `@` can only be separators, except for a `.` inside a path. A path always follows `file:` or `@` and ends at the next `:` or at the end of the identifier, so every identifier can be read in only one way.
 
@@ -113,7 +113,7 @@ A copybook can also own procedures and variables; those links are left out of th
 
 ## Entities
 
-The JSON examples below describe one small project with two files. [AnalysisResult](#analysisresult) shows the complete report for it.
+The JSON examples below use a small project with two source files. [AnalysisResult](#analysisresult) shows the complete report for it.
 
 `ORDER.sqlrpgle`:
 
@@ -176,7 +176,7 @@ Relations: contains all other entities of the report. The path and name of the r
 
 ### SourceFile
 
-A file in a recognized language, whether or not it could be parsed.
+A file in a recognized language, including files that could not be parsed.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -235,7 +235,7 @@ Relations: always refers to the physical file that contains the code. Code in a 
 
 ### Program
 
-A program that is defined in the project or called from it.
+A program defined in the project or called by its code.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -257,7 +257,7 @@ Relations: defined by a `SourceFile`; owns procedures and variables. Module sour
 
 ### Procedure
 
-A procedure that is defined in the project or called from it.
+A procedure defined in the project or called by its code.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -728,7 +728,7 @@ Complete report for the example project, named `order-demo`, with `column:CUSTOM
 
 ## Intermediate representation
 
-Parsers produce these types and only the Symbol Resolver reads them. They are internal and can change without a new `schemaVersion`.
+Parsers produce these types for the Symbol Resolver. They are internal and can change without a new `schemaVersion`.
 
 **ParsedUnit** is the result of parsing one file:
 

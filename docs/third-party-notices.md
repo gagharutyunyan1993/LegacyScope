@@ -1,18 +1,18 @@
 # Third-Party Notices
 
-Vite writes the license of every library in the built explorer to `licenses.md`. Two kinds of code need more: the [libraries inside of ELK.js](#components-in-the-worker), and the [code of build tools](#code-of-build-tools).
+Vite generates `licenses.md` for the libraries in the explorer build. We supplement it with notices for [components embedded in ELK.js](#components-in-the-worker) and [runtime code added by build tools](#code-of-build-tools).
 
-The layout of the explorer comes from ELK.js. Its worker, `elk-worker.min.js`, was translated from Java to JavaScript and contains parts of further libraries. Neither the package `elkjs` nor the worker names them. This document lists what is inside, under which license, and which notices follow from that.
+ELK.js lays out the graph in a worker, `elk-worker.min.js`. Compiling the worker from Java to JavaScript embedded parts of several libraries. Neither the worker nor the `elkjs` package lists these components. The tables below identify them and explain which notices we include.
 
-This document describes ELK.js 0.12.2 and states facts about files. It is no legal advice. The build adds the notices to `licenses.md` and checks them; the [README of the explorer](../frontend/README.md#licenses-of-the-libraries) describes how, and what to do [after an update of ELK.js](../frontend/README.md#updating-elkjs).
+This inventory covers ELK.js 0.12.2. It documents the files we inspected and does not provide legal advice. The [explorer README](../frontend/README.md#licenses-of-the-libraries) explains how the build checks notices and [how to review an ELK.js update](../frontend/README.md#updating-elkjs).
 
 ## How the contents were determined
 
-- **Classes.** The compiler of GWT registers most classes with the name of their package, also in the minified file. All package names of the worker were extracted and assigned to a library. `elk-worker.js` of the same package, which is not minified, also shows classes with static functions only.
-- **Versions.** The [build file of ELK.js 0.12.2](https://github.com/kieler/elkjs/blob/0.12.2/build.gradle) names them. The worker itself contains no version numbers.
-- **Licenses.** For every class outside of ELK, the header of its source file was read, in the source archives of exactly these versions on Maven Central. The licenses in the source repositories and in the Maven metadata were compared with it.
+- **Classes.** GWT registers most classes by package name, even in minified output. We matched each package to a library and checked the unminified `elk-worker.js` for classes containing only static methods.
+- **Versions.** We used the versions in the [ELK.js 0.12.2 build file](https://github.com/kieler/elkjs/blob/0.12.2/build.gradle). The worker contains no version numbers.
+- **Licenses.** For each class outside ELK, we checked the source header in the matching Maven Central source archive against the license in the source repository and the Maven metadata.
 
-The worker that was examined has the SHA-256 `217396b27499391bf3a44890a9c54946ce9e1449fec5c2e195ad1df7f8aa7443`. The built explorer contains the same bytes.
+The worker in the explorer build matches the file we inspected byte for byte. Its SHA-256 is `217396b27499391bf3a44890a9c54946ce9e1449fec5c2e195ad1df7f8aa7443`.
 
 ## Components in the worker
 
@@ -24,7 +24,7 @@ The worker that was examined has the SHA-256 `217396b27499391bf3a44890a9c54946ce
 | EMF for GWT, `emf-common` and `emf-ecore` of `com.genmymodel.emf.gwt` | 2.12.4 | `BasicEList`, `EObject`, `EcorePackageImpl` | EPL-1.0 |
 | Xtext Xbase library, `org.eclipse.xtext.xbase.lib` | 2.36.0 | `ExclusiveRange`, the only class | EPL-2.0 |
 
-Two of them contain code of others in turn:
+Two of these components embed code from other projects.
 
 | Origin | Inside of | In the worker | License |
 |---|---|---|---|
@@ -45,7 +45,7 @@ All other package names in the worker begin with `java.` or `javaemul.` and belo
 | Xbase | Header; `about.html` in the archive; [`LICENSE`](https://github.com/eclipse-xtext/xtext/blob/v2.36.0/LICENSE) | [`NOTICE.md`](https://github.com/eclipse-xtext/xtext/blob/v2.36.0/NOTICE.md) describes the project and names libraries that are not in the worker. It asks for no further notice | [Tag v2.36.0](https://github.com/eclipse-xtext/xtext/tree/v2.36.0) |
 | ELK | Headers; [`LICENSE.md`](https://github.com/eclipse-elk/elk/blob/v0.12.2/LICENSE.md) | [`NOTICE.md`](https://github.com/eclipse-elk/elk/blob/v0.12.2/NOTICE.md), the same. libavoid (LGPL), which it names, is not in the worker | [Release v0.12.2](https://github.com/eclipse-elk/elk/releases/tag/v0.12.2) |
 
-What the section of ELK.js in `licenses.md` therefore contains, in addition to the license of ELK.js and the place of its source code:
+In addition to the ELK.js license and source links, the ELK.js section of `licenses.md` includes the following notices.
 
 - **Apache License 2.0.** Section 4 requires a copy of the license. One copy is enough for GWT, Guava, Harmony and Android, if their names stand next to it.
 - **Eclipse Public License 1.0.** Section 3 requires a statement that the source code is available, and how to obtain it. The text is different from version 2.0.
@@ -56,14 +56,14 @@ What the section of ELK.js in `licenses.md` therefore contains, in addition to t
 
 ## Only used to build
 
-These are not in the worker or in the built explorer, and need no notice there:
+The following build dependencies are absent from both the worker and the explorer bundle.
 
 - of the build of ELK.js: the compiler of GWT (`gwt-dev`) with its tools, the generator of the ELK metadata (`melk`), Xtext and Xtend. The Xtend library is on the class path, but no class of it is in the worker;
 - of the explorer: the development packages in `package-lock.json`, except for the [code that Vite and Rolldown write](#code-of-build-tools) into the built files.
 
 ## Code of build tools
 
-Some tools write small parts of their own code into the files that they create. `licenses.md` names them in the section "Runtime code included by build tools". All of them are under the MIT License with the same words, so the text is there once, with the copyright notice of every tool. To find the parts, the explorer was built without minification, and every part was compared with the source code of the tool.
+Some build tools insert their own runtime code into generated files. We compared an unminified explorer build with the source of each tool. The section "Runtime code included by build tools" in `licenses.md` lists the individual copyright notices followed by the shared MIT license text.
 
 | Tool | In the built explorer | Origin and evidence | Notice |
 |---|---|---|---|
@@ -75,20 +75,20 @@ Some tools write small parts of their own code into the files that they create. 
 | Vite | `vite/modulepreload-polyfill.js` | Vite 8 takes this file from [Rolldown](https://github.com/rolldown/rolldown/tree/v1.6.0/crates/rolldown_plugin_vite_module_preload_polyfill); earlier versions of Vite contained it themselves | VoidZero Inc. and Vite contributors |
 | es-module-shims | The same code | The README of that directory says that it is based on es-module-shims, and contains the license | Guy Bedford |
 
-Two tools need no notice:
+We found no separate runtime code from two other tools.
 
-- **Browserify** itself. It leaves nothing besides the code of `browser-pack` and `umd`. It can add replacements for modules of Node.js, whose license is a different one, but `elk-api.js` contains only two modules, both of ELK.js.
-- **Rollup.** Rolldown names it in `THIRD-PARTY-LICENSE`, but the runtime contains no code of it, and none of its helper functions is in the built files.
+- **Browserify.** The bundle includes only its `browser-pack` and `umd` output. Browserify can also inject Node.js module replacements under a separate license. `elk-api.js` contains only two modules, both from ELK.js.
+- **Rollup.** Rolldown lists Rollup in `THIRD-PARTY-LICENSE`, but its runtime and the built files contain no Rollup helpers.
 
-The worker contains no code of these tools.
+Neither tool contributed runtime code to the worker.
 
-The notices name no versions. Those of Vite and Rolldown are in `package-lock.json`. Nobody knows for sure which versions built the published files of the libraries; the versions in the table are only the ones that were compared.
+The notices omit version numbers. `package-lock.json` pins our Vite and Rolldown versions. For prebuilt libraries we could identify the source versions listed in the table for comparison, but could not confirm which tools built the published files.
 
-The build finds the parts by the names of the modules that Vite and Rolldown add, and by typical texts in the code of the libraries. If a tool adds a module that is not in the table, the build stops.
+The build checks module identifiers and characteristic snippets in bundled code. It rejects unrecognized modules. A virtual module can still match a known snippet by accident. See [ISSUE-102](release-readiness.md#open-limitations).
 
 ## Uncertainties
 
-- **The versions come from the build file**, not from the worker. Nobody has built ELK.js again to compare the result.
-- **The version of Harmony is unknown.** GWT does not say which one it took over. The `NOTICE` is the [last one of the project](https://github.com/apache/harmony/blob/02970cb7227a335edd2c8457ebdde0195a735733/classlib/NOTICE).
-- **Methods can be moved.** The compiler puts single functions of a class into others and removes unused ones. A class without a name in the worker could be missing in this list, but not a whole library, because all of them have registered classes.
-- **Code of tools inside of the libraries** is recognized by typical texts. A library that contains only other fragments, without them, would not be noticed. After an update, look at the [code of build tools](#code-of-build-tools) again.
+- **Component versions.** The inventory relies on the build file. We have not independently rebuilt the ELK.js worker.
+- **Apache Harmony.** GWT does not identify the Harmony version it used. We used the [last NOTICE in the Harmony repository](https://github.com/apache/harmony/blob/02970cb7227a335edd2c8457ebdde0195a735733/classlib/NOTICE).
+- **Class coverage.** The compiler can move methods between classes and remove unused methods. We found registered classes for each listed library, but individual classes may have lost their names.
+- **Runtime detection.** Code embedded in a prebuilt library may lack the snippets we search for. Review the [build tool code](#code-of-build-tools) after each update.

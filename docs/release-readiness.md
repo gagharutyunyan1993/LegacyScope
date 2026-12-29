@@ -1,8 +1,8 @@
 # Release Readiness of 0.1.0
 
-This document answers one question: can LegacyScope be published as version 0.1.0? It records what was checked on 28 December 2026, what was not checked, and what has to happen first. The [verdict](#verdict) is at the end.
+**[Verdict](#verdict) — not ready for a stable release.** This audit records the checks performed on 28 December 2026, the gaps in coverage and the remaining steps for version 0.1.0.
 
-All checks used the commit `2110514` with the version `0.1.0-dev`, in fresh clones. See [Changes after the audit](#changes-after-the-audit) for subsequent changes and checks.
+The audit used fresh clones of commit `2110514` (`0.1.0-dev`). [Changes after the audit](#changes-after-the-audit) records later fixes and the checks repeated for each one.
 
 | | Windows | Linux |
 |---|---|---|
@@ -33,7 +33,7 @@ All checks used the commit `2110514` with the version `0.1.0-dev`, in fresh clon
 
 ### How to count again
 
-Only files in Git count, so libraries, caches, programs and results of builds are left out. Lines are all lines, with comments and empty ones.
+Counts cover tracked files only. Line counts include comments and blank lines. Dependencies, caches and build outputs are excluded.
 
 ```bash
 count() { git ls-files -z -- "$@" | xargs -0 cat | wc -l; git ls-files -- "$@" | wc -l; }   # lines, then files
@@ -52,7 +52,7 @@ count 'frontend/public/demo/*.json' 'frontend/tests/*.json'
 
 ## Contents of Git
 
-All 1,745 versions of files in the whole history were searched, not only the current ones. The only files that were ever deleted are 14 empty `.gitkeep` files, so the history hides nothing in deleted files.
+The scan covered all 1,745 file versions in the history at the time of the audit. The only deleted files were 14 empty `.gitkeep` placeholders.
 
 | Looked for | Result |
 |---|---|
@@ -66,7 +66,7 @@ All 1,745 versions of files in the whole history were searched, not only the cur
 
 At the time of the audit, the Git history contained a personal email address. The author replaced it before publication. See [Changes after the audit](#changes-after-the-audit).
 
-A search with patterns finds usual formats only. It is no proof that there is no secret.
+Pattern matching can miss secrets in unfamiliar formats.
 
 ## Reproducibility
 
@@ -80,7 +80,7 @@ A search with patterns finds usual formats only. It is no proof that there is no
 | Built explorer below a path of a plain static server | Works, without errors and without requests to other servers |
 | Demo project without Go | Works. The explorer was also built on a computer without Go |
 
-The builds of the explorer are equal because `package-lock.json` fixes all libraries. This is an observation and no promise: other systems and versions of Node.js were not compared.
+The explorer builds matched byte for byte with dependencies pinned by `package-lock.json`. The comparison covered only the systems and Node.js versions listed above.
 
 ## Test matrix
 
@@ -99,7 +99,7 @@ The builds of the explorer are equal because `package-lock.json` fixes all libra
 | Correctness audit | Passed, only the known difference of ISSUE-066 |
 | Coverage | 100 % of every package in `internal/` |
 
-On Windows, tests of symbolic links and permissions are skipped, because they need special rights; on Linux they pass. On Linux, two tests are skipped that need Go; on Windows they pass. In both, `TestExportReport` is skipped, because it is the generator for `test:large`, and eight seeds of fuzz targets do not apply.
+The Windows account lacked permission to run some symlink and permission tests. Those passed on Linux. The two tests that needed Go ran on Windows. Both platforms skipped `TestExportReport`, the fixture generator for `test:large`, and eight inapplicable fuzz seeds.
 
 ### Explorer
 
@@ -133,7 +133,7 @@ On Windows, tests of symbolic links and permissions are skipped, because they ne
 
 ### Trial of the stable version
 
-A separate copy was changed to `0.1.0` with the [release procedure](release.md#preparing-a-version). Before the stored reports were created again, `npm test` failed with 15 errors, as it should. Afterwards exactly 27 files were different, each in one line: 15 versions and 12 checksums. All 171 impact results were the same, and so were all entities, dependencies, diagnostics and evidence. The default suite of Go, the unit tests and the build of the explorer passed. The way back to `0.1.0-dev` gives the original bytes.
+We followed the [release procedure](release.md#preparing-a-version) in a separate copy. Switching to `0.1.0` before regenerating the stored reports caused the expected 15 `npm test` failures. Regeneration changed one line in each of 27 files (15 versions and 12 checksums). All 171 impact results, entities, dependencies, diagnostics and evidence stayed the same. The Go suite, explorer unit tests and explorer build passed. Switching back to `0.1.0-dev` restored the original bytes.
 
 ### Not checked
 
@@ -146,9 +146,9 @@ A separate copy was changed to `0.1.0` with the [release procedure](release.md#p
 
 ### Changes after the audit
 
-ISSUE-094 to ISSUE-101 and ISSUE-103 to ISSUE-111 were corrected afterwards. The analyzer, the source code of the explorer, the samples, the libraries and the version are the same. The tables above still show the state of `2110514`.
+Subsequent changes resolved ISSUE-094 through ISSUE-101 and ISSUE-103 through ISSUE-111. They left the analyzer, explorer application code, samples, dependencies and version unchanged. The tables above retain the original results for `2110514`.
 
-**Copyright and Git history.** On 29 December 2026, Gagik Harutyunyan chose to publish under his name. The [MIT license](../LICENSE) now names him as the copyright holder. All 256 commits on `main` at the time of the change use his GitHub noreply address for both author and committer. The rewrite preserved the file trees, names, timestamps and messages. The commit references in this document point to the rewritten history.
+**Release archives.** We repeated the following checks on `bf899dd`.
 
 **Release archives.** The commit `bf899dd` was checked again, as far as the change concerns it:
 
@@ -162,7 +162,7 @@ ISSUE-094 to ISSUE-101 and ISSUE-103 to ISSUE-111 were corrected afterwards. The
 | Archives built on Linux with the official Go 1.27.5 | The same bytes as on Windows |
 | Finished archives of `0.1.0-dev` and of a trial `0.1.0`, on Windows and Linux amd64 | Passed, with the program started |
 | Real archives with the 16 kinds of damage of ISSUE-096, ZIP and TAR.GZ, matching checksums | All 32 rejected |
-| Build without the license of Go, and with an empty one | Stopped, the previous release unchanged |
+**Explorer licenses.** We checked `0c7b64f`.
 
 **Licenses of the explorer.** The commit `0c7b64f` was checked again:
 
@@ -175,7 +175,7 @@ ISSUE-094 to ISSUE-101 and ISSUE-103 to ISSUE-111 were corrected afterwards. The
 | `npm run check:reports` | 27 files are up to date |
 | Built files, two clones in different directories on Windows, and Linux | The same bytes in all 23 files |
 | Built files before and after the correction | Only `licenses.md` is different |
-| 12 kinds of missing or wrong notices | All found by the build or the tests |
+**Libraries embedded in ELK.js and stored license texts.** We checked `2d1c88d`.
 
 **Libraries inside of ELK.js, and stored license texts.** The commit `2d1c88d` was checked again:
 
@@ -193,14 +193,14 @@ ISSUE-094 to ISSUE-101 and ISSUE-103 to ISSUE-111 were corrected afterwards. The
 
 The race detector, the performance checks and the large projects were not repeated.
 
-**Browser tests on Linux.** They ran there for the first time while the [workflow](continuous-integration.md) was written. One of 145 failed in some runs, and another one failed once on Windows. The explorer was correct, and the tests read it too early:
+**Browser tests on Linux.** The first Linux runs exposed two timing issues in the tests. One also occurred on Windows. Both tests read the page before the explorer finished updating.
 
-- After opening a report, 24 tests did not wait until the page showed it. If the file was read 400 ms later, they used the report before. Now opening a report in a test waits for the end of the loading.
-- After a change of the filters, React Flow measures the objects in the next picture and only then draws the connections. A test could read the page in between, when a user cannot see it. Now it waits for the picture.
+- With a 400 ms delay in file loading, 24 tests still read the previous report. The tests now wait for the new report to appear.
+- After a filter change, React Flow measures nodes in the next animation frame before drawing edges. The test now waits until those edges appear.
 
-With the commit `eabeaf4`, all 145 passed in two complete runs on Linux and two on Windows. If the graph is made empty on purpose during a change, the corrected tests still fail.
+On `eabeaf4`, all 145 tests passed in two full runs on each system. Deliberately clearing the graph during a transition still caused the affected tests to fail.
 
-**Worker of ELK.js, code of build tools, and opening a report in a test.** The commit `b633e1b` was checked again:
+**ELK.js worker, build tools and report loading.** We checked `b633e1b`.
 
 | Check | Result |
 |---|---|
@@ -214,11 +214,11 @@ With the commit `eabeaf4`, all 145 passed in two complete runs on Linux and two 
 | 13 cases of right and wrong files for the worker | 5 accepted, 8 rejected, as intended |
 | 16 changes of `scripts/licenses.ts`, such as a missing tool or a check that is switched off | All found by the tests |
 
-The first complete run on Windows found another test that did not wait: after "Load demo", three tests could press a button of the project before. With a file that is read 400 ms later, all three failed. They wait now, and the runs above are later.
+The first full Windows run exposed another timing issue. After clicking "Load demo", three tests could still interact with the previous project. They now wait for the demo to finish loading.
 
 ## Libraries and licenses
 
-This section lists facts about the licenses and is no legal advice.
+This inventory describes the files reviewed during the audit. It does not provide legal advice.
 
 **Command line.** `go.mod` requires no module, and the program contains only packages of LegacyScope and of the Go library. That library is under the license BSD-3-Clause. Its text is in every archive as `LICENSE-Go`, see [Release](release.md#license-of-go).
 
@@ -250,7 +250,7 @@ This section lists facts about the licenses and is no legal advice.
 | `scheduler` | 0.28.0 | Used by React | MIT | Yes | Yes |
 | `@types/d3-*`, 6 packages | 3.0.4 to 3.1.3 | Types for the compiler | MIT | No | Not necessary |
 
-The direct libraries are bold. Versions and licenses are those of the installed packages.
+Bold entries are direct dependencies. Versions and licenses come from the installed packages.
 
 - **Fonts.** The OFL allows them as a part of an application if its text stays with them. Neither font reserves its name.
 - **ELK.js and `react-compiler-runtime`:** the build [completes and checks](../frontend/README.md#licenses-of-the-libraries) their notices.
@@ -260,7 +260,7 @@ The direct libraries are bold. Versions and licenses are those of the installed 
 
 ### ISSUE-093: Screenshots show the version
 
-Priority: low. The bottom line of the explorer contains the version of the report, so all six images in `docs/images/` show `LegacyScope 0.1.0-dev`. No test can notice that they are old. The [release procedure](release.md#screenshots) now contains this step.
+**Low priority.** All six screenshots in `docs/images/` show `LegacyScope 0.1.0-dev` in the footer. Tests cannot detect a stale screenshot. The [release checklist](release.md#screenshots) now includes a manual refresh.
 
 ### ISSUE-094: Incomplete license notices in the built explorer
 
@@ -280,7 +280,7 @@ tar -xzf legacyscope_0.1.0-dev_linux_amd64.tar.gz
 grep -c "The Go Authors" LICENSE README.md     # 0 in both
 ```
 
-Now every archive contains the text as `LICENSE-Go`. It comes from the Go that compiles the programs; without it, the tool builds nothing.
+Every archive now includes `LICENSE-Go` from the active Go installation. A missing or empty license stops the build before compilation.
 
 ### ISSUE-096: The check of the archives accepts damaged ones
 
@@ -300,13 +300,13 @@ What [remains uncertain](third-party-notices.md#uncertainties) are the versions,
 
 **Corrected.** Priority: medium. The build looked only at the beginning and the end of the stored license of React. It accepted a missing paragraph, a changed character, `shall be excluded` instead of `shall be included`, another middle, and invalid UTF-8.
 
-Now every stored text must have an approved SHA-256; see [Explorer](../frontend/README.md#stored-texts).
+The build verifies each stored license text against an approved SHA-256. See [stored texts](../frontend/README.md#stored-texts).
 
 ### ISSUE-099: The check of the layout worker accepts another file
 
 **Corrected.** Priority: low. The build looked for the approved worker of ELK.js among all files that it creates. If the approved file was also there under another name, a changed worker was accepted.
 
-Now the build checks the file that comes from the import of the worker, and that the code uses it. No such file, or more than one, is an error.
+The build now follows the worker import and verifies that the generated code references exactly one matching asset.
 
 ### ISSUE-100: No notices for the code of build tools
 
@@ -316,7 +316,7 @@ Now `licenses.md` names all of them; see [Third-party notices](third-party-notic
 
 ### ISSUE-101: A project named "Loading…" stops a test
 
-**Corrected.** Priority: low. The browser tests waited until the text "Loading…" was nowhere on the page. A report of a project or a file with this name therefore failed. The explorer itself was correct. Now the tests look only next to the buttons that open a report, and wait in the same way when the demo project is loaded again.
+**Corrected, low priority.** The tests used to wait for "Loading…" to disappear from the entire page. A project or file with that name kept the tests waiting even after the report had loaded. Tests now check the loading indicator next to the report controls, including when reloading the demo.
 
 ### ISSUE-103: One damaged package stops all fuzzing
 
@@ -346,19 +346,19 @@ Now the names come only from the source files; see [Fuzzing](continuous-integrat
 
 **Corrected.** Priority: medium. The summary of a release only looked for results other than `success`. It did not know which jobs exist, so `browser=success` alone was enough for the whole CI, and so were unknown, repeated and empty names. The workflow has always named all eleven jobs, but a line that is deleted by mistake would not have been noticed.
 
-Now every expected job must be there exactly once. A test compares the list with both workflows.
+The release check now requires every expected job exactly once. A test compares the list with both workflows.
 
 ### ISSUE-108: An example in the changelog is taken for a section
 
 **Corrected.** Priority: medium. The check of the changelog read every line for itself. A section in a block of code or in a comment was therefore accepted, although a reader sees none, and a comment was enough as a description.
 
-Now blocks of code, comments and indented code are recognized. This is no complete parser of Markdown: it knows what a changelog needs.
+The check skips fenced examples, HTML comments and indented code. It handles a subset of Markdown. See [changelog examples](continuous-integration.md#examples-in-the-changelog) for the limits.
 
 ### ISSUE-109: A build is compared with itself
 
 **Corrected.** Priority: medium. `go run ./tools/release compare` accepted the same directory twice, and reported the same bytes in all files. The workflow has always named two directories, but a mistake there would have made the comparison useless.
 
-Now two paths to one directory are an error, however they are written, and the workflow makes sure that GitHub has given two different numbers to the files of the builds.
+The comparison rejects paths that resolve to the same directory. Before downloading either build, the workflow checks that GitHub assigned distinct artifact IDs.
 
 ### ISSUE-110: Examples in list items of the changelog
 
@@ -370,7 +370,7 @@ Now such blocks are recognized, with the place where their item ends. The expect
 
 **Corrected.** Priority: low. The test for ISSUE-109 read how the steps are defined, but not where they are used. It did not notice a job without the check of the numbers, or one that loaded the same files twice. The workflow itself was correct.
 
-Now the test describes the steps of the three jobs that use the files, and finds 28 kinds of mistakes there.
+The test now checks file handling in all three jobs and detects 28 kinds of mistakes.
 
 ## Open limitations
 
@@ -397,23 +397,23 @@ Now the test describes the steps of the three jobs that use the files, and finds
 
 ## Continuous integration
 
-All three groups exist as [workflows](continuous-integration.md) that GitHub has not run yet.
+The [workflow definitions](continuous-integration.md) cover three groups of checks. The audit predates their first hosted run.
 
 | Group | When | Purpose |
 |---|---|---|
-| Fast, exists | Every pull request and every push to `main` | Is the change correct? Must pass before a merge |
-| Long, exists | Once a week, and by hand | Rare inputs and the time. A failure creates work, but blocks nothing |
-| Release, exists | By hand or for a tag | The complete matrix and the archives. It publishes nothing by itself |
+| CI | Pull requests targeting `main` and pushes to `main` | Check each change before merging |
+| Extended CI | Weekly and on demand | Check concurrency, large projects, fuzz targets and performance |
+| Release CI | On demand or when a version tag is pushed | Verify the full matrix and release archives. Publication is manual |
 
 ### Long
 
-The [extended checks](continuous-integration.md#extended-checks): the race detector, large projects on Linux and Windows and in the explorer, all 47 fuzz targets, and all performance checks. The browser tests with Firefox and WebKit can be added as soon as these browsers are supported.
+[Extended checks](continuous-integration.md#extended-checks) cover the race detector, large projects on Linux and Windows, the explorer, all 47 fuzz targets and performance regressions. Browser automation currently covers Chromium.
 
 ### Release
 
-The [release checks](continuous-integration.md#release-checks) make sure that the version, the tag, the changelog and the stored reports agree, run both groups above, build the archives on Linux and Windows, compare all bytes, and start the programs on Windows, Linux and macOS, each on amd64 and arm64. The files are kept only if everything has passed. A person looks at them and [publishes them](release.md#publishing).
+[Release CI](continuous-integration.md#release-checks) verifies the version, tag, changelog and stored reports. It runs both other workflows, compares archives built on Linux and Windows byte for byte, then runs the binaries on Windows, Linux and macOS on amd64 and arm64. The maintainer reviews the verified bundle before [publishing](release.md#publishing).
 
-The first rehearsal will close the largest gap of today: the programs that were never started.
+The first rehearsal should establish whether the four binaries we could only inspect locally also run on their target platforms.
 
 ### Rules
 
@@ -425,6 +425,6 @@ The first rehearsal will close the largest gap of today: the programs that were 
 
 **NOT READY** for publication. The copyright and author identity decisions are complete. The [release procedure](release.md#preparing-a-version) is still pending.
 
-The local audit passed on Windows and Linux. GitHub has yet to run the workflows, including the rehearsal that starts all six binaries. Only the Windows and Linux amd64 binaries have run locally.
+Local checks passed on Windows and Linux. Only the Windows and Linux amd64 executables ran locally. Verify all six platforms in a hosted Release CI rehearsal before publishing.
 
 After the release checks pass and the candidate and tag builds match, the verdict can change to **READY WITH KNOWN LIMITATIONS**. The release notes must still disclose that the samples have not been compiled on IBM i and that the analyzer has not been validated on a production project.

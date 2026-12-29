@@ -1,8 +1,8 @@
 # Correctness Audit
 
-This audit measures how well LegacyScope 0.1.0-dev understands RPGLE: how many dependencies it finds, misses and invents, and whether it says so when something is missing. It consists of 182 small projects in `backend/tests/correctness/testdata/`. Their expected results were worked out from the documentation of IBM and the contracts of this repository, never from the output of LegacyScope.
+The audit measures dependency and impact accuracy in LegacyScope 0.1.0-dev, including whether diagnostics identify missing dependencies. It uses 182 small projects in `backend/tests/correctness/testdata/`, with independent expected results derived from IBM's documentation and the contracts in this repository.
 
-The numbers describe these scenarios. They are not an estimate for any real code: the scenarios were written by the authors of LegacyScope, and none of them was [compiled on IBM i](#limitations).
+These figures apply only to the audit scenarios. The project's authors wrote them, and none has been [compiled on IBM i](#limitations).
 
 ## Result
 
@@ -15,9 +15,9 @@ The numbers describe these scenarios. They are not an estimate for any real code
 | When does `complete: true` promise too much? | Never |
 | How correct is the impact of a change? | All 380 affected entities are found and none is added; `complete` is right in 255 of 256 results and wrongly `false` in 1 ([ISSUE-066](#issue-066-subfields-in-a-copybook-are-taken-for-calls)) |
 
-A recall of 100 % means that the scenarios find no more missing dependencies, not that there are none. The same applies to `complete`: ISSUE-070 was a wrong `true` that no scenario showed.
+The 100% recall applies to dependencies represented in the scenarios. The same limitation applies to `complete`. For example, the review identified ISSUE-070, a false `true` result that the original scenarios did not exercise.
 
-1 of the 182 scenarios shows [a defect](#known-defects) that is not corrected yet: ISSUE-066, which is planned for after the first release. Five others are [corrected](#corrected-defects):
+One of the 182 scenarios exposes [ISSUE-066](#known-defects), scheduled for after the first release. Five other defects have been [fixed](#corrected-defects).
 
 | | First audit | After ISSUE-062 and ISSUE-063 | After ISSUE-064, ISSUE-065 and ISSUE-070 |
 |---|---:|---:|---:|
@@ -32,7 +32,7 @@ A recall of 100 % means that the scenarios find no more missing dependencies, no
 
 ## Metrics
 
-The test compares these tables with its own results, so they cannot become outdated.
+The test verifies these tables against the calculated metrics.
 
 <!-- metrics: start -->
 | Category | Scenarios | Without differences | TP | FP | FN | Precision | Recall | F1 |
@@ -93,7 +93,7 @@ The test compares these tables with its own results, so they cannot become outda
 | Silent miss | A missing dependency without a diagnostic with `mayHideDependencies` at its lines or for its whole file. The second row counts those in reports where no diagnostic at all has this property, so that the impact would be `complete: true` |
 | No result for the target | The command fails, or the report has no impact or one for another target. All expected items are missing then, and `complete` is neither right nor wrong |
 
-Constructs that are [not supported](mvp-scope.md#supported-constructs) have no expected dependencies and are not part of precision and recall. Their scenarios expect the right diagnostic instead, which has its own row.
+The scenarios for [unsupported constructs](mvp-scope.md#supported-constructs) expect diagnostics. Their results count toward the separate diagnostic metric.
 
 ## Scenarios
 
@@ -121,7 +121,7 @@ Constructs that are [not supported](mvp-scope.md#supported-constructs) have no e
 | B09 EDI Order Import | Orders from two tables of another system are checked and taken over. The format X12 itself is not read |
 | B10 Account Reconciliation | Two tables with the same name in different schemas, and a program that does not name the schema |
 
-The control projects of B01 differ only in what is added. In all of them a change of `column:CUSTOMERS.STATUS` affects `program:APP` at distance 1:
+The incremental B01 projects all expect a change to `column:CUSTOMERS.STATUS` to affect `program:APP` at distance 1.
 
 | Project | Dependencies | Ambiguous | Diagnostics | `complete` |
 |---|---:|---:|---:|---|
@@ -131,7 +131,7 @@ The control projects of B01 differ only in what is added. In all of them a chang
 
 ### Sources
 
-Each scenario says how sure it is that its code is valid:
+Each scenario records the basis for its source code.
 
 | Status | Scenarios | Meaning |
 |---|---:|---|
@@ -142,13 +142,13 @@ Each scenario says how sure it is that its code is valid:
 
 ### Expected results
 
-The expectations say what the code really does. A limitation in the documentation of LegacyScope is no reason to expect less, with these exceptions, which follow the contracts:
+Expectations reflect the documented semantics of the source code, subject to these explicit boundaries of the analyzer.
 
-- Constructs that [mvp-scope.md](mvp-scope.md#supported-constructs) lists as not supported need a diagnostic, not a dependency.
-- `dcl-f` concerns all columns, because the declaration does not show which ones are used.
+- [Unsupported constructs](mvp-scope.md#supported-constructs) require a diagnostic.
+- `dcl-f` counts as a reference to all columns because file declarations alone cannot identify the columns used.
 - All branches of `/if` count.
 
-Each scenario is a project that `legacyscope analyze` can read, with a file `expected.txt` that the scanner ignores:
+Each scenario is a project suitable for `legacyscope analyze` and includes an `expected.txt` file ignored by the scanner.
 
 ```text
 purpose: What the scenario checks.
@@ -171,15 +171,15 @@ known: ISSUE-066 | What is wrong
 extra diagnostic: ...
 ```
 
-- `AMBIGUOUS` and `ALL_COLUMNS` follow a dependency if they apply. A place is `file:line` or `file:first-last`; a diagnostic for a whole file has only the name of the file.
-- An impact item is a distance and an entity. The test also follows the path of each item, from the target that it asked for, through the dependencies of the report. Everything except the impact must be equal to the report of `analyze`, which has no impact.
-- `known` lists the exact differences that a defect causes. Any other difference fails the test. So does a known one that no longer occurs: whoever corrects a defect must remove it here.
+- `AMBIGUOUS` and `ALL_COLUMNS` follow a dependency where applicable. Source locations use `file:line` or `file:first-last`. Whole-file diagnostics use the filename alone.
+- An impact item specifies a distance and an entity. The test follows each path from the requested target through the reported dependencies. The fields outside `impact` must match the `analyze` report.
+- `known` lists the exact differences caused by a defect. Unexpected differences fail the test, as does a missing expected difference. Remove the entry when the defect is fixed.
 
 ## Known defects
 
 ### ISSUE-066: Subfields in a copybook are taken for calls
 
-Priority: medium; a separate task, because the same copybook can be included in different places, and a list of names such as `CHAR` that are never calls would create new errors. A copybook can contain only subfields and be included between `dcl-ds` and `end-ds`. LegacyScope reads the file alone and takes data types with a length for unknown procedures. No dependency is lost or invented, but every impact result of the project is `complete: false`.
+Priority: medium. A copybook may contain only subfields, intended for inclusion between `dcl-ds` and `end-ds`. LegacyScope parses it independently and reports data types with a length as unknown procedures. All dependencies are still correct, but the diagnostic sets every impact result to `complete: false`. A fix must account for different inclusion contexts, since globally excluding names such as `CHAR` could suppress real calls.
 
 ```rpgle
 **FREE
@@ -190,11 +190,11 @@ Expected: no diagnostic. Actual: `UNKNOWN_SYMBOL`, because `CHAR` is used like a
 
 ## Corrected defects
 
-These defects were found by the audit, except ISSUE-070. Their scenarios have no known differences any more.
+The audit identified these defects, with ISSUE-070 found during the review. Their scenarios now pass without known discrepancies.
 
 ### ISSUE-062: `EXT` without `EXTNAME` is lost
 
-Priority: high. Corrected. Without `EXTNAME`, [the name of the data structure is used to locate the external file](https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/dkwext.htm). LegacyScope created no dependency and no diagnostic, and the table did not exist as an impact target.
+Priority: high. Without `EXTNAME`, RPG [uses the data structure's name to locate the external file](https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/dkwext.htm). LegacyScope previously omitted both the dependency and diagnostic, leaving the table unavailable as an impact target.
 
 ```rpgle
 **FREE
@@ -202,11 +202,11 @@ dcl-ds CUSTINFO ext;
 end-ds;
 ```
 
-Expected: `program:APP REFERENCES table:CUSTINFO` with `allColumns`. Actual before the correction: nothing. Now the name of the structure is used, but never in place of an `EXTNAME` that cannot be read. Scenario: `04-native-files/ext-without-extname`.
+Expected: `program:APP REFERENCES table:CUSTINFO` with `allColumns`. Actual before the correction: nothing. The fix uses the structure name only when `EXTNAME` is absent. Scenario: `04-native-files/ext-without-extname`.
 
 ### ISSUE-063: Reserved words instead of data types are a syntax error
 
-Priority: medium. Corrected. The subfields of `PSDS` and `INFDS` structures can have [a reserved word in place of the data type](https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/freesubfield.htm). LegacyScope reported valid code as damaged. No dependency was lost, but the file became `PARTIAL` and every impact result of the project `complete: false`.
+Priority: medium. `PSDS` and `INFDS` subfields may use [a reserved word as their data type](https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/freesubfield.htm). LegacyScope misidentified valid code as damaged, marking the file `PARTIAL` and setting every impact result to `complete: false` while preserving the dependencies.
 
 ```rpgle
 **FREE
@@ -219,7 +219,7 @@ Expected: no diagnostic. Actual before the correction: `SYNTAX_ERROR` in line 3.
 
 ### ISSUE-064: Procedures that are passed on get no diagnostic
 
-Priority: high. Corrected. `%paddr` returns the address of a procedure, which proves no call but makes one possible, and `%handler` names a procedure that the system calls. That this creates no dependency is a [documented limitation](rpgle-parser.md#limitations), but [unsupported constructs always produce a diagnostic](mvp-scope.md#supported-constructs). Without one, the impact of a change of the procedure was `complete: true`, although the caller was missing.
+Priority: high. `%paddr` returns a procedure address that enables later calls. `%handler` names a procedure that the system calls. Both fall under a [documented limitation](rpgle-parser.md#limitations) on resolving indirect dependencies and require a [diagnostic](mvp-scope.md#supported-constructs). A missing diagnostic previously allowed `complete: true` even without the caller in the result.
 
 ```rpgle
 **FREE
@@ -235,7 +235,7 @@ Expected: `UNSUPPORTED_SYNTAX` for `%paddr`, `complete: false`, all other depend
 
 ### ISSUE-065: Programs in `HANDLER` and `%PARSER` get no diagnostic
 
-Priority: high, because `complete: true` could be wrong. Corrected. [`HANDLER`](https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/fkwhandler.htm) of `dcl-f` and [`%PARSER`](https://www.ibm.com/docs/en/i/7.5.0?topic=functions-parser-parser-options) of `DATA-INTO` name a program that the operation calls. The program was not mentioned anywhere in the report. A `DISK` file is not affected, because its declaration always gets `UNSUPPORTED_NATIVE_IO`.
+Priority: high because this could cause a false `complete: true`. `dcl-f` with [`HANDLER`](https://www.ibm.com/docs/api/v1/content/ssw_ibm_i_75/rzasd/fkwhandler.htm) and `DATA-INTO` with [`%PARSER`](https://www.ibm.com/docs/en/i/7.5.0?topic=functions-parser-parser-options) name a program invoked by the operation. The report previously omitted that program without a warning. `DISK` file declarations already receive `UNSUPPORTED_NATIVE_IO`.
 
 ```rpgle
 **FREE
@@ -246,7 +246,7 @@ Expected: `UNSUPPORTED_SYNTAX`, and `complete: false`. Actual before the correct
 
 ### ISSUE-070: `%GEN` gets no diagnostic
 
-Priority: high. Corrected. `DATA-GEN` calls the program or procedure that [`%GEN`](https://www.ibm.com/docs/en/i/7.6.0?topic=functions-gen-generator-options) names. This was found in the review and not by the audit, because no scenario contained the operation. The generator did not appear in the report, and its impact was `complete: true`.
+Priority: high. `DATA-GEN` calls the program or procedure named by [`%GEN`](https://www.ibm.com/docs/en/i/7.6.0?topic=functions-gen-generator-options). The review identified this gap because the original audit contained no scenario for the operation. The report omitted the generator and returned `complete: true`.
 
 ```rpgle
 **FREE
@@ -263,9 +263,9 @@ Expected: `UNSUPPORTED_SYNTAX`, and `complete: false`. Actual before the correct
 
 ## How the audit was done
 
-1. 161 scenarios were written, sources and expectations together, before LegacyScope analyzed any of them.
-2. The first run gave 858 TP, 0 FP and 3 FN. 11 scenarios had differences. Each one was compared with the documentation.
-3. In five of them the scenario was wrong, not LegacyScope. They were corrected:
+1. The authors wrote 161 scenarios, including sources and expectations, before running the analyzer.
+2. The first run gave 858 TP, 0 FP and 3 FN. The authors reviewed the 11 scenarios with discrepancies against the documentation.
+3. Five scenarios contained mistakes in their source code or expectations. The following corrections were made.
 
    | Scenario | Correction | Reason |
    |---|---|---|
@@ -281,7 +281,7 @@ Expected: `UNSUPPORTED_SYNTAX`, and `complete: false`. Actual before the correct
 
 ### Check of the audit
 
-An audit that finds little must prove that it could find more. 30 artificial defects were built into LegacyScope, one at a time and without changing the files of the project (`go test -overlay`). The audit found all of them:
+To verify the audit's ability to catch regressions, the authors introduced 30 artificial defects individually using `go test -overlay`. The audit detected all 30.
 
 | Artificial defect | Scenarios that fail |
 |---|---:|
@@ -316,11 +316,11 @@ An audit that finds little must prove that it could find more. 30 artificial def
 | The report of `impact` contains no impact | 182 |
 | The report of `analyze` contains an impact | 182 |
 
-The numbers of scenarios are those with an unexpected difference.
+Each count records scenarios with an unexpected difference.
 
 ### Defects of the audit
 
-The review of the audit found three defects in the audit itself. They are corrected and had no influence on the measured results:
+The review uncovered three defects in the audit itself. All have been fixed, with no change to the measured results.
 
 | Defect | Correction |
 |---|---|
@@ -328,18 +328,18 @@ The review of the audit found three defects in the audit itself. They are correc
 | ISSUE-068: the target of an impact result was not compared. A result without items could belong to any target | The target must be the one that the test asked for. A missing impact, and one in the report of `analyze`, are errors |
 | ISSUE-069: the table of a column was recognized by the beginning of its name, so the schema `SALES` of `column:SALES.ORDERS.ID` was taken for its table | The test splits the identifier at its dots. It does not use the functions of LegacyScope for that |
 
-While these were corrected, two more gaps were found with artificial defects and closed: the dependencies in the report of `impact` were not compared with those of `analyze`, and an unknown resolution was read as `EXACT`.
+Testing the corrections with artificial defects exposed two more gaps. The audit now checks that `impact` and `analyze` report the same dependencies and rejects unknown resolutions.
 
 ## Limitations
 
-- **No compiler was available.** Whether IBM i accepts the sources is only derived from its documentation. No scenario is `COMPILER_VERIFIED`.
-- **The authors wrote both sides.** The expectations are independent of the program, but not of its authors: a construct that they do not know is in neither of them. Real code from other people is the next step.
-- **Small projects.** Large ones are the subject of [Integration Testing](integration-testing.md).
-- **Known limitations of the product are not measured** where they have no syntax to show, such as values that pass through variables, logical files, and tables with two names; see [mvp-scope.md](mvp-scope.md#known-limitations).
+- **Compiler verification.** No scenario has been compiled on IBM i (`COMPILER_VERIFIED` is zero). Validity was assessed from IBM's documentation.
+- **Scenario selection.** The same authors wrote the analyzer and its independent expectations. Production source code from other developers is needed to broaden the coverage.
+- **Small projects.** [Integration testing](integration-testing.md) covers larger projects.
+- **Unmeasured limitations.** The audit leaves out indirect data flow through variables, logical files and alternate table names. See [Known limitations](mvp-scope.md#known-limitations).
 
 ## Commands
 
-Run in `backend/`; the audit is part of the default suite and takes about a second:
+Run these commands from `backend/`. The audit is part of the default suite and takes about one second.
 
 ```bash
 go test -count=1 ./tests/correctness

@@ -25,7 +25,7 @@ func Parse(file model.SourceFile, text string) model.ParsedUnit
 
 ## Statements
 
-The splitter groups tokens into statements. It decides nothing about their meaning.
+The splitter groups tokens into statements without interpreting them.
 
 ```go
 type statement struct {
@@ -48,7 +48,7 @@ type statement struct {
 - `Location` has the physical lines of the first and last token. The exact range in the text is from the start of the first token to the end of the last one.
 - `Tokens` is a part of one shared list, not a copy. The only exception is a statement with a directive inside. The list is the one of the lexer, or one copy of it if the source has split names.
 
-Comments, blank lines and the end of the file create no statements. A single semicolon is a statement without content.
+Comments, blank lines and the end of the file create no statements. A semicolon on its own produces an empty statement.
 
 ## Splitting rules
 
@@ -62,11 +62,11 @@ A directive is always a statement of its own, even if it lies inside another sta
 
 Conditional directives are [not evaluated](analysis-pipeline.md#4-parse), so a statement contains the tokens of all its branches. The file gets one `CONDITIONAL_COMPILATION`, located at the first such directive.
 
-Every block of consecutive fixed-format lines gets one `UNSUPPORTED_SYNTAX`. Blank lines, comments, directives and free-form code divide blocks.
+Each block of consecutive fixed-format lines gets one `UNSUPPORTED_SYNTAX` diagnostic. Blank lines, comments, directives and free-form code break up these blocks.
 
 ## Names and literals
 
-Tokens keep their original spelling. The lexer provides the values, so the rules for continued text exist only once:
+Tokens preserve their original spelling. The lexer supplies their values using shared continuation rules.
 
 ```go
 func (r Result) Name(token Token) string
@@ -176,7 +176,7 @@ A reference is a place in the code that may become a [dependency](data-model.md#
 - **Location** is the whole statement, on all its lines.
 - Damaged statements create no references. Neither does the code of a procedure whose name cannot be read, because the owner is not known. Only [includes](#includes) are kept.
 
-The parser only reports what a file contains. Looking up names, declarations in copybooks, the values of constants, and `UNKNOWN_SYMBOL` and similar diagnostics are the work of the [resolver](analysis-pipeline.md#6-resolve-references).
+The parser describes the contents of a single file. The [resolver](analysis-pipeline.md#6-resolve-references) handles name lookup, copybook declarations, constant values, `UNKNOWN_SYMBOL` and related diagnostics.
 
 ### Order
 
@@ -208,7 +208,7 @@ Every name before an opening parenthesis in an executable statement is a candida
 | `message = %trim(getName(id));` | `GETNAME` |
 | `quantities(1) = 10;` | `QUANTITIES` |
 
-The last line can be a call or an array element. The parser does not decide this, even if the array is declared in the same file, so that names are resolved by one set of rules.
+The final line may be a call or an array access. Name resolution determines which it is, even if the array is declared in the same file.
 
 These are not candidates:
 
@@ -269,7 +269,7 @@ The source of an include follows the [common rule](data-model.md#dependency): it
 
 In the last case the reference has the mark `unknownOwner`. The resolver needs it, because the names of such a copybook [are not visible](symbol-resolver.md#visible-names) in the rest of the file.
 
-Other references in a procedure with an unreadable name are left out, because they would get a wrong source.
+Other references in a procedure whose name cannot be read are discarded to prevent assigning them to the wrong source.
 
 ### Tables
 
@@ -332,7 +332,7 @@ A lexical error belongs to the statement in which it **starts**. In the followin
 exec sql select 'broken; realCall();
 ```
 
-A damaged statement ends at its semicolon. Without one, it ends before the first of these:
+A damaged statement ends at its semicolon. If the semicolon is missing, the first of the following conditions ends it.
 
 | Next token | Condition |
 |---|---|
@@ -358,7 +358,7 @@ The last rule has two exceptions, because these lines clearly continue the damag
 - any name that is followed by an assignment, a dot, a data type or the word of a predefined subfield: `value = 1;` or `value int(10);`
 - a special value or a built-in function; for a constant, only after a complete value
 
-The declaration gets `SYNTAX_ERROR`, and the rest is a statement of its own.
+The declaration gets `SYNTAX_ERROR`, and the remaining tokens become a separate statement.
 
 A declaration also gets `SYNTAX_ERROR` if it has no name, contains anything but keywords and their parameters, or has a data type that is not [the first keyword](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/freesubfield.htm). For constants, two operands without an operator between them are an error.
 
@@ -381,7 +381,7 @@ A declaration also gets `SYNTAX_ERROR` if it has no name, contains anything but 
 | `dcl-proc`<br>`  helper export;`<br>`end-proc;` | Procedure `HELPER` |
 | `dcl-proc helper();`<br>`end-proc;` | `SYNTAX_ERROR`; the name on the line of the keyword is kept |
 
-Other statements cannot be told apart from a name: `return;` after `dcl-proc` declares a procedure `RETURN`.
+A statement such as `return;` after `dcl-proc` remains ambiguous and is treated as a procedure declaration with the name `RETURN`.
 
 **An open parenthesis does not hide the end of a procedure.** If `end-proc;` or `end-proc total;` starts a line while a parenthesis is open, the statement ends before it and gets the `SYNTAX_ERROR` for the missing parenthesis. This applies to all statements, for example `dcl-proc total export(`, `dcl-s x char(` and `y = fn(`. If the parenthesis is closed, as in `y = fn(` and `end-proc);`, the code is a valid subtraction.
 
@@ -391,7 +391,7 @@ On one line, a declaration or damaged text ends before `end-proc`, and before a 
 
 All other statements are only checked for a missing semicolon. Such a statement ends before the first line that clearly starts another one. It gets `SYNTAX_ERROR` and is left out, and the statement after it is kept.
 
-What is clear depends on the first word:
+The first word determines which recovery rules apply.
 
 | Statement | Ends before a line that starts with |
 |---|---|

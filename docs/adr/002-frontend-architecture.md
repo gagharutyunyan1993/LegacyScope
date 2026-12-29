@@ -6,13 +6,13 @@ Accepted, December 2026.
 
 ## Context
 
-A JSON report answers every question about the dependencies of a project, but people cannot read it. The explorer shows the report as a graph. The [principles](../architecture.md#principles) of the core apply to it as well:
+JSON reports describe project dependencies. The explorer presents them as a graph for visual inspection. The [principles](../architecture.md#principles) of the core apply to it as well:
 
 - **Local-first.** Names of programs and tables can be confidential. A report must not leave the computer.
 - **Evidence-based.** Everything on the screen must lead to the lines of code that prove it. Grouping must not lose a dependency.
 - **Deterministic.** Two people with the same report should see the same picture.
 
-The command line is useful without the explorer and must stay independent of it.
+The command line must remain usable independently of the explorer.
 
 ## Decision
 
@@ -44,7 +44,7 @@ flowchart LR
 | Styles | CSS Modules and CSS variables |
 | Tests | Vitest, Playwright |
 
-All versions are exact in `package.json`, and `package-lock.json` fixes the indirect ones.
+`package.json` specifies exact versions, and `package-lock.json` locks transitive dependencies.
 
 ## Alternatives Considered
 

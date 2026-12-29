@@ -1,6 +1,6 @@
 # Expected impact
 
-This document shows what LegacyScope must answer for six changes in this project. The tables were worked out from the sources by hand, following the [rules of the impact analysis](../../docs/impact-analysis.md). They were not copied from a report. The test `backend/tests/demo` reads them and compares them with the real results, including every step of every path.
+These are the expected results for six changes to Northstar Parts. The tables were derived by hand from the source code and the [impact analysis rules](../../docs/impact-analysis.md). Tests in `backend/tests/demo` compare each result against the analyzer, including every dependency in each path.
 
 | Target of the change | Affected | Greatest distance |
 |---|---:|---:|
@@ -11,13 +11,13 @@ This document shows what LegacyScope must answer for six changes in this project
 | `file:credit.rpgleinc` | 6 | 3 |
 | `program:EDIIMPORT` | 0 | 0 |
 
-`impact.complete` is `true` for all of them: nothing in the project gets a diagnostic.
+`impact.complete` is `true` for all six targets. The project produces no diagnostics.
 
-**How to read the tables.** Distance 1 is a direct dependency, everything above is indirect. "Reason" names the previous step, which is either the target or another row of the same table, so the path of every row can be followed back to the target. "Evidence" is the statement that proves the step. A program that *contains* an affected procedure is affected, too. Ownership is no dependency, so the program has the same distance and the same evidence as the procedure.
+Distance 1 means a direct dependency. Higher distances indicate indirect dependencies. The **Reason** column names the preceding step toward the target, and **Evidence** links to the source statement supporting that step. A program containing an affected procedure is also affected. Ownership adds no dependency step, so the program inherits the procedure's distance and evidence.
 
 ## column:CUSTOMERS.CREDIT_LIMIT
 
-The main scenario: the data type of the [credit limit changes](business-scenario.md#the-change).
+The main scenario changes the data type of the [credit limit](business-scenario.md#the-change).
 
 ```mermaid
 flowchart BT
@@ -38,7 +38,7 @@ flowchart BT
     style EDIIMPORT fill:#f59e0b,color:#111
 ```
 
-Here the arrows show how the change spreads, against the direction of the dependencies. The labels contain the distance and the lines in the program to which the arrow leads. The blue and orange programs are the longest path: a change of the column reaches the EDI import through four statements in four programs.
+The arrows follow the spread of the change in the reverse dependency direction. Each label shows the distance and source lines in the affected program. The blue and orange nodes mark the longest path, through four statements in four programs to the EDI import.
 
 | Distance | Affected | Reason | Evidence |
 |---:|---|---|---|
@@ -52,11 +52,11 @@ Here the arrows show how the change spreads, against the direction of the depend
 | 3 | `program:ORDENTRY` | CALLS `program:BOOKORDER` | [ORDENTRY.rpgle:22](src/ORDENTRY.rpgle#L22) |
 | 4 | `program:EDIIMPORT` | CALLS `program:EDI850` | [EDIIMPORT.rpgle:17](src/EDIIMPORT.rpgle#L17) |
 
-`HOLDORDER` and `RESERVE` are not in the list. `BOOKORDER` calls them, so `BOOKORDER` depends on them, and not the other way round.
+`HOLDORDER` and `RESERVE` are outside the affected set because they are dependencies of `BOOKORDER`.
 
 ## program:CREDITCHK
 
-For example, the program gets another parameter. Every caller must be changed, and their callers must be tested.
+Adding a required parameter to the program would require changes to its direct callers and testing of their callers.
 
 | Distance | Affected | Reason | Evidence |
 |---:|---|---|---|
@@ -67,11 +67,11 @@ For example, the program gets another parameter. Every caller must be changed, a
 | 2 | `program:ORDENTRY` | CALLS `program:BOOKORDER` | [ORDENTRY.rpgle:22](src/ORDENTRY.rpgle#L22) |
 | 3 | `program:EDIIMPORT` | CALLS `program:EDI850` | [EDIIMPORT.rpgle:17](src/EDIIMPORT.rpgle#L17) |
 
-`LoadLimit` is a part of the program that changes, so it is not listed.
+`LoadLimit` is part of the changed program itself and is excluded from the affected set.
 
 ## procedure:CREDITCHK.LOADLIMIT
 
-For example, the procedure reads the limit from another table. The program that contains it changes with it and has the distance 0. This is the only row without evidence.
+Suppose the procedure starts reading the limit from another table. Its owning program is affected at distance 0, the only row without evidence.
 
 | Distance | Affected | Reason | Evidence |
 |---:|---|---|---|
@@ -95,7 +95,7 @@ For example, the stock is counted in boxes instead of pieces.
 | 3 | `program:ORDENTRY` | CALLS `program:BOOKORDER` | [ORDENTRY.rpgle:22](src/ORDENTRY.rpgle#L22) |
 | 4 | `program:EDIIMPORT` | CALLS `program:EDI850` | [EDIIMPORT.rpgle:17](src/EDIIMPORT.rpgle#L17) |
 
-The statement in `RESERVE` reads, compares and updates the column. A path contains only one of these dependencies, the one with the lowest number. The nightly batch is not affected, because orders on hold keep their stock.
+The statement in `RESERVE` reads, compares and updates the column. The path uses the dependency with the lowest number. Held orders retain their reserved stock, so the nightly batch is unaffected.
 
 ## file:credit.rpgleinc
 
@@ -110,8 +110,8 @@ For example, the prototype in the copybook changes.
 | 2 | `program:ORDENTRY` | CALLS `program:BOOKORDER` | [ORDENTRY.rpgle:22](src/ORDENTRY.rpgle#L22) |
 | 3 | `program:EDIIMPORT` | CALLS `program:EDI850` | [EDIIMPORT.rpgle:17](src/EDIIMPORT.rpgle#L17) |
 
-`CREDITCHK` does not include the copybook. It describes its parameters itself, with `dcl-pi`. If the prototype changes, `CREDITCHK` must be changed as well, but no line of code connects the two, so LegacyScope cannot show it.
+`CREDITCHK` declares its own parameters with `dcl-pi`. A prototype change may require a corresponding update to `CREDITCHK`, which LegacyScope cannot infer because the program does not include the copybook.
 
 ## program:EDIIMPORT
 
-Nothing in the project calls this program: the job scheduler starts it. The list is empty, and that is a result, not an error.
+The job scheduler starts this program. It has no callers in the project, so the affected set is empty.

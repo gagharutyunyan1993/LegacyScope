@@ -1,6 +1,6 @@
 # Symbol Resolver
 
-The package `internal/resolver` decides what the names in the parsed files of a project refer to. It carries out [stage 6](analysis-pipeline.md#6-resolve-references) of the analysis.
+The `internal/resolver` package resolves names across a project's parsed files. It implements [stage 6](analysis-pipeline.md#6-resolve-references) of the analysis.
 
 `Resolve` is the entry point for the pipeline. It carries out these steps and [merges their results](#resolved-project):
 
@@ -11,7 +11,7 @@ The package `internal/resolver` decides what the names in the parsed files of a 
 | `ResolveCalls` | [Calls](#calls), external programs and external procedures |
 | `ResolveDatabase` | [Tables, columns and native files](#tables-and-columns) |
 
-The package works only on the [intermediate representation](data-model.md#intermediate-representation). It opens no files, calls no parser, writes no JSON and does not change its input.
+The package works entirely with the [intermediate representation](data-model.md#intermediate-representation) and leaves its inputs unchanged.
 
 ## Contract of ResolveIncludes
 
@@ -37,9 +37,9 @@ func ResolveIncludes(sources []Source) (*Result, error)
 | `Includes` | One link for each directive and each file it matches, with resolution, scope, number of the enclosing procedure and location. `UnknownOwner` says that this procedure has no readable name |
 | `Diagnostics` | All diagnostics that count, in the order of the files. They are not numbered yet |
 
-Files refer to each other by their position in `Files`.
+Files refer to one another by their position in `Files`.
 
-The links have no source entity yet, because programs and procedures do not exist at this point. `BuildEntities` [adds it](#owners-of-includes).
+The links receive a source entity after programs and procedures have been created, during `BuildEntities`. See [owners of includes](#owners-of-includes).
 
 An error is returned only if the input contradicts itself: a path is given twice, a unit or a diagnostic belongs to another file, the identifier does not fit the path, the status does not fit the unit, or a diagnostic contradicts the [catalog of codes](data-model.md#diagnostic-codes) or has no message. This is a mistake of the caller, never a problem of the analyzed project.
 
@@ -104,7 +104,7 @@ A parsed file that counts is `PARTIAL` if the parser reported one of the codes [
 
 ## Circular includes
 
-All links of a cycle are kept. Each file is followed once, so cycles do not matter for the search.
+The resolver retains all links in a cycle and visits each file once.
 
 Files that include each other, directly or through others, form a group (a strongly connected component, found with Tarjan's algorithm). Each group gets one `CIRCULAR_INCLUDE`: in its first file by path, at the first directive of this file that leads to a file of the group or to itself. Two cycles with a common file are one group. A file that includes itself is a group of its own, unless it also belongs to a larger one. Then the larger group gets the only diagnostic.
 
@@ -191,7 +191,7 @@ Each file, procedure and data structure has a scope: its owner, the scope around
 | Which programs have a name? | Index by name |
 | Which procedures are exported with an external name? | Index by external name with its case. All candidates are kept, those in copybooks as well |
 
-A copybook has its declarations once, no matter how many files include it.
+Each copybook's declarations are recorded once, regardless of how many files include it.
 
 ### Duplicate declarations
 
@@ -206,7 +206,7 @@ A name can be declared once in a scope. Later declarations are reported and not 
 | Procedure and prototype | Allowed: the prototype describes the procedure |
 | Procedure and prototype with `extpgm` | Duplicate: the prototype describes a program |
 
-Different scopes never conflict: a local name can be the same as a global one, and different structures and files can use the same names.
+Different scopes can reuse names, including local and global names or names in separate structures and files.
 
 Nothing inside a duplicate is used, and it gets no diagnostics of its own. If a procedure is declared twice, the variables of the second one do not become those of the first one, and its references have no scope. The same applies to a data structure: a duplicate with `extname` creates no dependency on its table. The number of the enclosing declaration in the [intermediate representation](data-model.md#intermediate-representation) tells both apart. The diagnostic says that dependencies may be missing.
 
@@ -274,7 +274,7 @@ The place of a directive decides where the names of a copybook can be used:
 | In a procedure that is a [duplicate](#duplicate-declarations) | Nowhere |
 | In a procedure whose name cannot be read | Nowhere |
 
-A name is looked up in this order, and the first declaration decides:
+Name lookup uses the first declaration found in this search order.
 
 1. Declarations of the enclosing procedure
 2. Copybooks that this procedure includes
@@ -341,7 +341,7 @@ dcl-proc bar;
 end-proc;
 ```
 
-If the copybook is included outside of the calling procedure, the constants of this procedure have no influence. If it is included at both places, the procedure comes first.
+If the copybook is included outside of the calling procedure, the constants of this procedure have no influence. If both scopes include the copybook, the procedure's scope takes precedence.
 
 A constant that only another procedure declares or includes is never used.
 
@@ -362,7 +362,7 @@ The procedure for a prototype with the external name `E` is searched in this ord
 1. In the copybooks of the calling procedure, in the calling file, and in the copybooks of this file, in the [order for names](#visible-names). A procedure fits if it is exported as `E`, or if it is not exported and its own name is `E`. The search ends at the first file with a procedure that fits.
 2. In all files, but only exported procedures.
 
-Names are compared with their case. The name of a procedure without `extproc` is in upper case.
+Name comparisons are case-sensitive. A procedure without `extproc` has an uppercase name.
 
 ### Repeated calls
 
@@ -458,7 +458,7 @@ Other names in the same declaration are not affected.
 
 ### Repeated references
 
-Within one source, two references of the same type to the same target with the same location are one dependency. It is `EXACT` if one of them is exact, and has `allColumns` if one of them has it. A problem is reported once for each location.
+Within one source, two references of the same type to the same target with the same location are one dependency. It is `EXACT` if one of them is exact, and has `allColumns` if one of them has it. Each problem is reported once per location.
 
 ### Performance of tables and columns
 
@@ -489,7 +489,7 @@ flowchart TD
     H --> I[ResolvedProject]
 ```
 
-If the input contradicts itself, there is an error and no result. The conditions are those of `ResolveIncludes` and `BuildEntities`.
+Inconsistent input returns an error without a result. The conditions are those of `ResolveIncludes` and `BuildEntities`.
 
 ### Merged lists
 

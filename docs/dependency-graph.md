@@ -1,8 +1,8 @@
 # Dependency Graph
 
-This document defines the contract of the package `backend/internal/graph`. The graph answers two questions about every entity of a project: what does it depend on, and what depends on it? The impact analysis is built on the second one.
+The `backend/internal/graph` package indexes both a project's dependencies and the entities that depend on them. Impact analysis uses incoming dependencies.
 
-The graph is an index in memory. It is built from the result of the [Symbol Resolver](symbol-resolver.md#resolved-project), and it knows nothing about source code or languages. It adds, merges and drops no dependencies.
+The graph is an in-memory index of the [Symbol Resolver](symbol-resolver.md#resolved-project) result. It is independent of source code and language rules and preserves all dependencies.
 
 ## Building
 
@@ -10,13 +10,13 @@ The graph is an index in memory. It is built from the result of the [Symbol Reso
 func Build(input Input) (*Graph, error)
 ```
 
-`Input` contains the files, programs, procedures, variables, tables, columns and dependencies of an [analysis result](data-model.md#analysisresult). Diagnostics are not part of it: only the impact analysis needs them. The package imports only `model`, so the pipeline fills in the input.
+`Input` contains the files, programs, procedures, variables, tables, columns and dependencies of an [analysis result](data-model.md#analysisresult). Only impact analysis needs diagnostics. The package imports only `model` and receives its input from the pipeline.
 
-The order of the lists has no influence on the graph.
+The graph is independent of input list order.
 
 ## Nodes
 
-Every entity is a node with the identifier that it has in the data model.
+Each entity becomes a node with the same identifier as in the data model.
 
 | Kind | Entity |
 |---|---|
@@ -27,15 +27,15 @@ Every entity is a node with the identifier that it has in the data model.
 | `TABLE` | `DatabaseTable` |
 | `COLUMN` | `DatabaseColumn` |
 
-Entities without dependencies are nodes, too. Variables never have any, because their [uses are not tracked](data-model.md#variable).
+Entities without dependencies also become nodes. This includes all variables, whose [uses are not tracked](data-model.md#variable).
 
 A `Node` contains the identifier, the kind, the role of a file and whether the entity is external.
 
 ## Edges
 
-Every dependency is exactly one edge from `source` to `target`, with all its fields. The direction is that of the dependency: if `ORDER` calls `INVOICE`, the edge starts at `ORDER`.
+Each dependency is represented by one edge from `source` to `target`, with all its fields. If `ORDER` calls `INVOICE`, the edge points from `ORDER` to `INVOICE`.
 
-This is the graph of the example `11-order-demo`. Its four nodes without edges are left out: the source file of `ORDER` and three variables.
+The graph of `11-order-demo` below omits four isolated nodes (the source file of `ORDER` and three variables).
 
 ```mermaid
 flowchart LR
@@ -56,12 +56,12 @@ flowchart LR
 ```
 
 - **Parallel edges.** The same source can depend on the same target in several places. Each place is an edge with its own evidence.
-- **Cycles** are valid, and so is a procedure that calls itself. Such an edge is both an incoming and an outgoing one of its node.
+- **Cycles.** Cycles and self-calls are valid. A self-call appears among both the incoming and outgoing edges of its node.
 - **Ambiguous dependencies** are ordinary edges. Their `resolution` says that the target is one of several candidates.
 
 ## Ownership
 
-Some entities belong to others. This is not a dependency, so it does not create an edge. It has its own indexes.
+Ownership is recorded in separate indexes without creating dependency edges.
 
 | Entity | Owner |
 |---|---|
@@ -83,17 +83,17 @@ Some entities belong to others. This is not a dependency, so it does not create 
 | `Columns(tableID)` | The known columns of a table, sorted by identifier |
 | `NodeCount()`, `EdgeCount()` | The size of the graph |
 
-`Outgoing` and `Incoming` are sorted by the number of the dependency, so `dep:9` comes before `dep:10`. The impact analysis relies on this order when it chooses between equally short paths.
+`Outgoing` and `Incoming` are sorted by numeric dependency ID, so `dep:9` comes before `dep:10`. The impact analysis relies on this order when it chooses between equally short paths.
 
-Methods that return a list never return `nil`. The list of an unknown identifier is empty; `Node` tells whether an entity exists.
+Methods that return a list never return `nil`. An unknown identifier returns an empty list. Use `Node` to check whether an entity exists.
 
 ## Immutability
 
-A graph never changes. It shares no data with its input, and all lists that it returns are copies. Several goroutines can use it at the same time.
+A graph is immutable and shares no data with its input. It returns copies of all lists and can be used concurrently.
 
 ## Errors
 
-If the input contradicts itself or the [data model](data-model.md), `Build` returns an error and no graph. This is a mistake of the caller, never a problem of the analyzed project. The error names the entity or dependency and the reason; if there are several problems, it does not depend on the order of the input which one is reported.
+If the input is inconsistent or violates the [data model](data-model.md), `Build` returns a caller error without producing a graph. The error identifies the entity or dependency and the reason. If there are several errors, input order does not affect which error is reported.
 
 | Part | Conditions |
 |---|---|
@@ -108,7 +108,7 @@ If the input contradicts itself or the [data model](data-model.md), `Build` retu
 
 ### File of the evidence
 
-A dependency is proven only by the code of its source, so its evidence must be in the file that contains this code:
+Evidence for a dependency must come from the file that contains its source entity's code.
 
 | Source | File |
 |---|---|
@@ -117,15 +117,15 @@ A dependency is proven only by the code of its source, so its evidence must be i
 | Copybook | The copybook itself |
 | Procedure of a copybook | This copybook |
 
-The file is found through the fields of the entities. The graph never reads a meaning into an identifier.
+The graph identifies this file through entity fields and treats identifiers as opaque.
 
 ### What is not an error
 
-An empty input is valid and gives an empty graph. That two dependencies have the same source, type, target and evidence is not checked, because the graph works with them as well; the resolver does not create such dependencies.
+Empty input produces an empty graph. The graph also accepts dependencies with the same source, type, target and evidence, although the resolver never creates duplicates of this kind.
 
 ## Complexity
 
-V is the number of entities, E the number of dependencies and k the size of the result.
+Let V be the number of entities, E the number of dependencies and k the size of a query result.
 
 | Operation | Time |
 |---|---|
@@ -133,4 +133,4 @@ V is the number of entities, E the number of dependencies and k the size of the 
 | `Node`, `Dependency`, `Owner` | O(1) on average |
 | `Outgoing`, `Incoming`, `Procedures`, `Columns` | O(k). If the entity cannot have such members, for example for the columns of a program, the answer is empty at once |
 
-The graph needs O(V + E) memory. Each dependency is stored once; the indexes contain only positions in the list of dependencies. [`TestPerformanceBuild`](testing.md#performance) finds time that grows faster than the size, and the benchmarks measure up to 100,000 nodes and 500,000 edges.
+The graph needs O(V + E) memory. Each dependency is stored once, and the indexes hold its position in the dependency list. [`TestPerformanceBuild`](testing.md#performance) checks scaling. Benchmarks cover up to 100,000 nodes and 500,000 edges.

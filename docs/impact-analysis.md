@@ -1,14 +1,14 @@
 # Impact Analysis
 
-This document defines the contract of the package `backend/internal/impact`. The analysis answers the main question of LegacyScope: if one entity changes, which others may be affected, and where is the proof in the code?
+The `backend/internal/impact` package finds which entities may be affected by a change and provides source evidence for each dependency in the path.
 
 ```go
 func Analyze(g *graph.Graph, diagnostics []model.Diagnostic, target string) (*model.ImpactResult, error)
 ```
 
-It works only on the [dependency graph](dependency-graph.md) and the diagnostics of the project. It reads no source code, changes nothing and imports only `model` and `graph`. The result is part of the [report](data-model.md#analysisresult).
+The analysis uses only the [dependency graph](dependency-graph.md) and project diagnostics. It leaves its inputs untouched, requires no source files and imports only `model` and `graph`. Its result becomes part of the [report](data-model.md#analysisresult).
 
-The result shows what **may** be affected. It does not say whether a particular change would really break the code.
+The result identifies potential effects of a change. Whether a specific change actually breaks the code requires further review.
 
 ## Targets
 
@@ -22,13 +22,13 @@ The result shows what **may** be affected. It does not say whether a particular 
 | Source file of a program | No: the program is the target |
 | File with an unknown role | No |
 
-Other targets, also those that do not exist, are an error that names the target and the reason. There is no result then. An empty result means that the target exists and nothing depends on it.
+Unsupported targets, including nonexistent entities, return an error identifying the target and the reason. An empty result means that the target is valid and has no dependents.
 
 ## Search
 
-Dependencies lead from the code that uses something to what is used. The analysis goes the other way: it begins at the target and follows incoming dependencies.
+The analysis follows incoming dependencies, starting at the entity being changed.
 
-This is a part of the sample `03-program-calls`, seen from the target `program:LEDGER`:
+The following example uses part of `03-program-calls` with the target `program:LEDGER`.
 
 ```mermaid
 flowchart LR
@@ -53,7 +53,7 @@ The distance is the number of dependencies in the path. The path begins at the t
 
 ### Start
 
-A change of the target is also a change of its parts:
+The search starts with the target and its applicable members.
 
 | Target | The search begins at |
 |---|---|
@@ -63,17 +63,17 @@ A change of the target is also a change of its parts:
 | Table | The table and its columns |
 | Column | The column, and the dependencies on its table with `allColumns` |
 
-These entities have changed, so they are never listed as affected.
+The result excludes these starting entities because they are themselves part of the change.
 
 ### Owners
 
-If a procedure is affected, the program or copybook that owns it is affected, too. Ownership is not a dependency, so the owner has the same distance and the same path. If the target itself is a procedure, its owner has distance 0 and an empty path. This is the only item without evidence of its own.
+An affected procedure also affects its owner (program or copybook). Following ownership leaves the distance and path unchanged. If the target is a procedure, its owner has distance 0 and an empty path. This is the only item without its own evidence.
 
-The opposite is not true: an affected program does not affect its procedures. They are only added if the program is the target.
+The search adds a program's procedures only when the program is the target.
 
 ### Cycles
 
-Every entity is listed once, and the search does not return to the target. This is the sample `08-circular-dependencies`, in which three programs call each other, with the target `file:copybooks/address.rpgleinc`:
+Every entity is listed once, and the search does not return to the target. The example `08-circular-dependencies` illustrates a three-program cycle with the target `file:copybooks/address.rpgleinc`.
 
 ```mermaid
 flowchart LR
@@ -93,14 +93,14 @@ flowchart LR
 | `program:REORDER` | 3 | `dep:2`, `dep:5`, `dep:7` |
 | `program:STOCKCHK` | 4 | `dep:2`, `dep:5`, `dep:7`, `dep:8` |
 
-The diagram leaves out other dependencies, for example that `address.rpgleinc` also includes `customer.rpgleinc`. It would lead back to the target.
+The diagram omits other dependencies, including the include from `address.rpgleinc` to `customer.rpgleinc` that would lead the search back to its target.
 
 ## Choice of the path
 
-An entity has exactly one path:
+Each entity has exactly one path, chosen by these rules.
 
-1. the one with the fewest dependencies;
-2. among these, the one with the lowest numbers, compared one after the other from the target. The numbers are compared as numbers of any size, so `dep:9` comes before `dep:10`.
+1. Choose the path with the fewest dependencies.
+2. Break ties by comparing numeric dependency IDs in sequence from the target. The IDs can have arbitrary size, so `dep:9` comes before `dep:10`.
 
 | Paths | Chosen |
 |---|---|
@@ -108,7 +108,7 @@ An entity has exactly one path:
 | `[2, 50]` and `[3, 1]` | `[2, 50]` |
 | `[5, 8, 1]` and `[5, 7, 99]` | `[5, 7, 99]` |
 
-An ordinary breadth-first search keeps the first path that it finds, which can be the wrong one. In the sample `11-order-demo`, the program `ORDER` depends on the table `CUSTOMERS` through `dep:5` and on its column `NAME` through `dep:4`. If the table is the target, both are parts of the start, and `dep:4` must win although the table comes first:
+An ordinary breadth-first search keeps the first path it finds. This can violate the tie-breaking rule. In `11-order-demo`, `ORDER` depends on the table `CUSTOMERS` through `dep:5` and on its column `NAME` through `dep:4`. If the table is the target, both dependencies are one step from the start. The lower ID `dep:4` must win even though the table comes first.
 
 ```mermaid
 flowchart LR
@@ -123,17 +123,17 @@ flowchart LR
     style ID fill:#ffb4b4,color:#111
 ```
 
-The search therefore goes one distance after the other:
+The search proceeds in order of increasing distance.
 
 1. It collects all entities at the next distance. If there are several ways to one of them, the better path replaces the other one.
 2. It adds the owners of the procedures among them, with the same rule.
 3. It sorts these entities by path and gives them ranks. Equal paths, such as those of a procedure and its owner, have the same rank.
 
-To compare two paths, it is enough to compare the ranks of the entities before the last step and then the last dependencies. No path is copied during the search; every entity only knows the previous one. The paths are built at the end.
+The search compares paths by their predecessor's rank and their final dependency ID. Each entity stores its predecessor, allowing full paths to be reconstructed at the end without copying them during the search.
 
 ## All columns
 
-A dependency on a table does not affect its columns in general, because the columns that the code names have dependencies of their own. The exception are dependencies with [`allColumns`](data-model.md#dependency), such as `SELECT *` or `dcl-f`: they may use any column.
+A dependency on a table alone does not imply a dependency on its individual columns. Named columns have their own dependencies. Dependencies marked [`allColumns`](data-model.md#dependency), such as `SELECT *` or `dcl-f`, may use any column.
 
 | Target | Dependencies at the beginning |
 |---|---|
@@ -144,11 +144,11 @@ A column that the code never names is not in the graph and is not added to it. I
 
 ## Completeness
 
-`complete` is `false` if any diagnostic of the project has [`mayHideDependencies`](data-model.md#diagnostic-codes), also if its file is not affected: nobody knows what a dynamic call in it would lead to. `AMBIGUOUS_REFERENCE`, `CIRCULAR_INCLUDE` and `CONDITIONAL_COMPILATION` alone leave the result complete.
+`complete` is `false` if any project diagnostic has [`mayHideDependencies`](data-model.md#diagnostic-codes), including diagnostics in unaffected files. A dynamic call in one of those files could still reach the target. `AMBIGUOUS_REFERENCE`, `CIRCULAR_INCLUDE` and `CONDITIONAL_COMPILATION` alone leave the result complete.
 
 ## Result
 
-The items are sorted by distance and then by identifier. The lists are never `nil`. The same graph always gives the same result, and several analyses can run on it at the same time.
+Items are sorted by distance and then identifier. Lists are never `nil`. Results are deterministic, and multiple analyses can use the same graph concurrently.
 
 ## Complexity
 
@@ -159,4 +159,4 @@ V is the number of entities that are found, E the number of dependencies on them
 | Search | O(E + V log V) comparisons | O(V), and for a moment the dependencies on one entity |
 | Result | O(P + V log V) | O(P) |
 
-P can be much larger than V. In a chain of 2,000 programs that call each other, the paths contain two million identifiers together. This is the price of a result in which every item has its complete path. [`TestPerformanceSearch`](testing.md#performance) finds a search that grows faster than the project; the benchmarks measure the search and the result separately.
+P can grow much larger than V because the result contains the complete path for each item. A chain of 2,000 programs produces about two million identifiers across all paths. [`TestPerformanceSearch`](testing.md#performance) checks search scaling, and benchmarks measure the search and result construction separately.

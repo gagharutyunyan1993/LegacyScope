@@ -1,6 +1,6 @@
 # Lexer
 
-The package `internal/lexer` splits RPGLE source text into tokens with exact positions. It recognizes only the form of the text. What a name, declaration or call means is decided by the [parser](architecture.md#parsers).
+The `internal/lexer` package tokenizes RPGLE source text and records exact positions. The [parser](architecture.md#parsers) interprets names, declarations and calls.
 
 ## Contract
 
@@ -30,9 +30,9 @@ For every token, `source[Start.Offset:End.Offset] == Lexeme`. Tokens do not over
 | `Line` | Physical line, starting at 1 |
 | `Column` | Unicode character in the line, starting at 1 |
 
-`Start` is the first character of a token and `End` is the position after its last character. A tab counts as one character, also when columns decide how a line is read.
+`Start` is the first character of a token and `End` is the position after its last character. A tab counts as one character, including when interpreting column positions.
 
-There are no tokens for line breaks. `Start.Line` and `End.Line` show where a line ends.
+Line breaks have no separate tokens. `Start.Line` and `End.Line` identify their line positions.
 
 ## Tokens
 
@@ -100,7 +100,7 @@ An asterisk that is followed directly by a name is a special value if an operand
 
 A literal continues on a later line after `+` or `-` at the end of a line, and a name after `...`. This follows the [continuation rules](https://www.ibm.com/docs/en/i/7.5.0?topic=entries-continuation-rules) of RPGLE. Only blank lines and comments can stand between the two parts.
 
-The result is one token whose lexeme contains everything from the first part to the last one, including line breaks, blank lines and comments. `Result.Name` and `Result.Literal` return the value [without them](rpgle-parser.md#names-and-literals). After `+`, the value goes on with the first nonblank character of the line, and after `-` with its first character. In a column-limited source, that is column 8.
+The resulting token includes all text between the first and last parts, including line breaks, blank lines and comments. `Result.Name` and `Result.Literal` return the value [without them](rpgle-parser.md#names-and-literals). After `+`, the value goes on with the first nonblank character of the line, and after `-` with its first character. In column-limited source, that is column 8.
 
 IBM does not say what `//` at the start of a line means between two parts of a literal. These rules apply in both formats:
 
@@ -121,7 +121,7 @@ A continuation is damaged if no line with code follows. The text before it is th
 
 ## Source formats
 
-A source is fully free-form if its first line is `**FREE`, in any case, starting in column 1 and followed only by blanks. Any other source is column-limited, also an empty one.
+A source is fully free-form if its first line is `**FREE`, in any case, starting in column 1 and followed only by blanks. All other sources, including empty ones, are column-limited.
 
 **Fully free-form.** Every column contains code.
 
@@ -172,9 +172,9 @@ These are the IBM rules for [continuation](https://www.ibm.com/docs/en/ssw_ibm_i
 
 Errors are not diagnostics yet: the parser turns them into `SYNTAX_ERROR`, one for each damaged statement. If an `INVALID` literal is not followed by a semicolon on its line, the statement ends there, and the parser continues with the next line.
 
-The amount of damage does not matter: the thousandth damaged statement is handled like the first one. In particular, an SQL comment that has its `*/` is recognized however many comments before it have none, so its text cannot look like calls. How far a single error reaches is limited by the recovery rules above and by the [limitations](#limitations).
+The lexer handles the thousandth damaged statement like the first. In particular, an SQL comment that has its `*/` is recognized however many comments before it have none, so its text cannot look like calls. How far a single error reaches is limited by the recovery rules above and by the [limitations](#limitations).
 
-To avoid searching the same text again for every comment without an end, the lexer creates an index of the comments when it finds the first one. With n comment marks, this takes O(n log n) time.
+The lexer indexes comments when it encounters the first one to avoid rescanning the text for each unterminated comment. With n comment marks, this takes O(n log n) time.
 
 Unbalanced parentheses and missing `end-proc` are not lexical errors. The parser checks them.
 

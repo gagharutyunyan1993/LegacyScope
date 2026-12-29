@@ -1,12 +1,10 @@
 # LegacyScope Explorer
 
-A web application that shows a [JSON report](../docs/json-report.md) of LegacyScope as an interactive graph: which programs use which tables, what a change can affect, and which lines of code prove it.
-
-Reports are read in the browser. They are not uploaded, not stored, and there is no server to send them to.
+The explorer visualizes [LegacyScope JSON reports](../docs/json-report.md) as interactive dependency and impact graphs with source evidence. It reads reports locally in the browser without uploads or persistent storage.
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org/) 22.12 or later. Go is not necessary.
+From the repository root, use [Node.js](https://nodejs.org/) 22.12 or later. The bundled demo requires only Node.js.
 
 ```bash
 cd frontend
@@ -14,35 +12,35 @@ npm ci
 npm run dev
 ```
 
-Open the address that the command prints. The explorer starts with the demo project [Northstar Parts](../demos/northstar-parts/README.md). It is tested with Chromium; other browsers have not been checked yet.
+Open the address printed by the development server. The default project is [Northstar Parts](../demos/northstar-parts/README.md). Browser testing currently covers Chromium.
 
-To see your own project, create a report and open it with **Open report**, or drop the file on the page:
+To view your own project, generate a report with the [CLI](../docs/cli.md). Choose **Open report** in the explorer or drag the file onto the page.
 
 ```bash
 legacyscope analyze ./project --name ERP --output analysis.json
 ```
 
-Reports of `analyze` and `impact` with the schema version `1.0` are accepted. A report must follow the [data model](../docs/data-model.md) and must not [contradict itself](../docs/dependency-graph.md#errors). If a file cannot be read, the page says why, and the current project stays open.
+The explorer accepts `analyze` and `impact` reports with schema version `1.0`. Validation checks the [data model](../docs/data-model.md) and [graph invariants](../docs/dependency-graph.md#errors). An invalid report displays an error and leaves the current project open.
 
 ## What you see
 
-- **Overview** shows programs and tables. Procedures belong to their programs and columns to their tables. An arrow leads from the code to what it uses, and its number says how many dependencies it stands for.
-- **Detailed** shows procedures and columns as objects of their own.
-- **Impact** shows what a change can affect, see [below](#impact-of-a-change).
-- **Explorer** lists all objects. The search finds names and identifiers, for example `creditchk`, `CUSTOMERS.ID` or `dep:4`, and switches the view if the object is hidden.
-- **Inspector** shows the relations of the selected object, or every dependency behind the selected arrow with its file and lines. A dependency that is chosen in the search is marked there, and long lists begin near it. Reports contain no source text, so the explorer cannot show code.
-- **Issues** lists the diagnostics. The page warns if one of them can hide dependencies.
+- **Overview** shows programs and tables. Procedures belong to their programs and columns to their tables. Arrows run from code to its dependencies. Labels show the number of grouped dependencies.
+- **Detailed** shows individual procedures and columns.
+- **Impact** shows affected entities and their [dependency paths](#impact-of-a-change).
+- **Explorer** lists all objects. The search finds names and identifiers, including `creditchk`, `CUSTOMERS.ID` and `dep:4`. It switches views when necessary to reveal an entity.
+- **Inspector** shows relationships for a selected entity, or all dependencies behind a selected arrow, with file and line numbers. Search highlights a matching dependency and opens the relevant section of long lists. Source text is outside the report.
+- **Issues** lists diagnostics and highlights issues that can hide dependencies.
 
-`Escape` resets the selection. Objects can be moved, and **Reset** puts them back. [Graph projection](../docs/graph-projection.md) defines all rules.
+Press `Escape` to clear the selection. Drag nodes to reposition them and use **Reset** to restore the layout. [Graph projection](../docs/graph-projection.md) defines all rules.
 
 ## Impact of a change
 
 In the demo project, choose **Impact**, or select an object and press **Analyze impact**. The list on the left groups the affected entities by distance. Select one to see its path in the graph and every step with its file and lines.
 
-The results come from the command line; the explorer never calculates them:
+The CLI computes impact results. The explorer loads them from the report.
 
-- The **demo project** has stored results for all its targets.
-- **Your own report** contains the result for one target if `legacyscope impact` created it. For any other target, the page shows the command with a button to copy it. Run it and open the new file:
+- The **demo project** includes precomputed results for all its targets.
+- **Your own report** contains the result for one target when created with `legacyscope impact`. For another target, copy the generated command, run it and open the new report.
 
 ```bash
 legacyscope impact ./project --name ERP --target column:CUSTOMERS.CREDIT_LIMIT --output impact.json
@@ -57,47 +55,47 @@ legacyscope impact ./project --name ERP --target column:CUSTOMERS.CREDIT_LIMIT -
 | `npm run dev` | Development server |
 | `npm run build` | Checks the types and creates `dist/` |
 | `npm run preview` | Serves `dist/` |
-| `npm test` | Unit tests. Those that run the command for a missing result need Bash and Go, and are skipped without them |
-| `npm run test:browser` | Browser tests with the built files. Once before: `npx playwright install chromium` |
-| `npm run test:versions` | Creates the stored reports with another version of the command line and back, in a copy, and checks that only the version and the checksums change. Needs Go |
-| `npm run test:performance` | Checks that the time for lists grows with the size of the report and not with its square. Nothing else should run at the same time |
-| `npm run test:large` | Creates a project with 1,002 files and measures how the explorer opens it and shows an impact. Needs Go |
-| `npm run check:reports` | Checks that all stored reports are what LegacyScope reports now. Needs Go |
-| `npm run generate:demo` | Creates the demo report and its impact results again. Needs Go |
-| `npm run generate:fixtures` | Creates the reports and impact results for the tests again. Needs Go |
+| `npm test` | Unit tests. CLI command tests require Bash and Go and skip when those are unavailable |
+| `npm run test:browser` | Browser tests against the built app. First run `npx playwright install chromium` |
+| `npm run test:versions` | Regenerates reports with a different CLI version and restores them in a temporary copy. Verifies that only versions and checksums change. Requires Go |
+| `npm run test:performance` | Checks list processing for quadratic performance regressions. Run in isolation |
+| `npm run test:large` | Generates a project with 1,002 files and measures report loading and impact rendering. Requires Go |
+| `npm run check:reports` | Compares stored reports with current CLI output. Requires Go |
+| `npm run generate:demo` | Regenerates the demo report and impact results. Requires Go |
+| `npm run generate:fixtures` | Regenerates test reports and impact results. Requires Go |
 
-The stored reports are never edited by hand. If the analyzer, its [version](../docs/release.md#reports-of-the-explorer) or a sample changes, run `check:reports`, generate the reports and look at the difference. Old reports are only replaced after all new ones are complete and checked, so they survive a failure. The environment variable `LEGACYSCOPE_BINARY` can name a compiled program instead of Go.
+Regenerate and review the stored reports whenever the analyzer, its [version](../docs/release.md#reports-of-the-explorer) or a sample changes. Use `check:reports` to verify them. Generation replaces old reports only after validating all new ones. Set `LEGACYSCOPE_BINARY` to use an existing executable.
 
 ## Publishing the files
 
-`npm run build` creates everything in `dist/`, including the fonts and the [licenses of the libraries](#licenses-of-the-libraries). Publish the directory as a whole, so that `licenses.md` stays with the application. Any static web server can serve it from any path. Opening `index.html` directly does not work, because browsers do not load modules from `file://`.
+`npm run build` creates everything in `dist/`, including the fonts and the [licenses of the libraries](#licenses-of-the-libraries). Publish the entire directory, including `licenses.md`. Use a static web server at any path. Browsers block module loading through `file://`.
 
 ## Licenses of the libraries
 
-Vite writes the license of every library in the built files to `dist/licenses.md`. `scripts/licenses.ts` adds what Vite cannot know:
+Vite creates `dist/licenses.md` and `scripts/licenses.ts` adds the notices that the package metadata omits.
 
 - **`react-compiler-runtime`** contains no license file. Its notice comes from `scripts/licenses/react.txt`, a copy of the [license of React](https://github.com/facebook/react/blob/v19.3.1/LICENSE), whose repository contains this package.
-- **ELK.js** is distributed under the EPL-2.0, which requires a statement where its source code is. The notice names ELK.js and the Java project ELK, from which it is generated.
-- **The worker of ELK.js** contains parts of GWT, Guava, EMF for GWT and Xbase, which the package does not mention. The section of ELK.js lists them with their versions, licenses, source code and copyright notices. [Third-party notices](../docs/third-party-notices.md) explains where this list comes from and what is uncertain.
+- **ELK.js** is distributed under the EPL-2.0, which requires source code availability information. The notice points to ELK.js and its Java source project, ELK.
+- **The worker of ELK.js** contains parts of GWT, Guava, EMF for GWT and Xbase, which the package does not mention. The ELK.js section lists their versions, licenses, source links and copyright notices. [Third-party notices](../docs/third-party-notices.md) explains where this list comes from and what is uncertain.
 - **Build tools** write parts of their own code into the files. The section "Runtime code included by build tools" names them; see [Code of build tools](../docs/third-party-notices.md#code-of-build-tools).
 
-The page never loads these addresses; they are only text in `licenses.md`. The build needs no network for them.
+Source links are text in `licenses.md`. Generating these notices requires no network access.
 
-`npm run build` fails and leaves no `licenses.md` if
+`npm run build` fails and leaves no `licenses.md` when any of these checks fails.
 
-- a library has no license;
-- ELK.js has a version that nobody has checked, or the worker that the page starts is not the file whose components are listed. Another file with the right content does not help;
-- it is not clear which file the page starts as the worker;
-- a tool adds code that nobody has looked at;
-- `react-compiler-runtime` has a version that nobody has checked and still contains no license. If a new version contains one, the build uses that text;
-- a text in `scripts/licenses/` is missing, damaged or changed;
+- a library has no license,
+- the ELK.js version or actual worker asset has not been verified,
+- the build cannot identify which worker the page starts,
+- a build tool contributes unrecognized code,
+- `react-compiler-runtime` has an unverified version and no license file (the build uses a license included in the package when present),
+- a text in `scripts/licenses/` is missing, damaged or changed,
 - a notice in `licenses.md` is missing, repeated or changed.
 
-`npm test` builds the explorer in a temporary directory and compares the file with the installed packages, with a list of all 22 libraries, with a list of the build tools, and with a list of the components in the worker.
+`npm test` builds the explorer in a temporary directory and checks the notices against the installed packages and the expected lists of 22 libraries, build tools and worker components.
 
 ### Stored texts
 
-`scripts/licenses/` holds the texts that no package contains. `APPROVED` in `scripts/licenses.ts` holds the SHA-256 of each file. The build compares all of them, byte by byte, and never repairs a file.
+`scripts/licenses/` holds the texts that no package contains. `APPROVED` in `scripts/licenses.ts` holds the SHA-256 of each file. The build verifies each stored license against its approved hash.
 
 | File | Source |
 |---|---|
@@ -108,27 +106,27 @@ The page never loads these addresses; they are only text in `licenses.md`. The b
 | `mit.txt` | The license of [Vite](https://github.com/vitejs/vite/blob/v8.4.6/LICENSE) without the heading and the copyright notice. The words are the same for all build tools |
 | `harmony-notice.txt` | The first three paragraphs of the [`NOTICE` of Apache Harmony](https://github.com/apache/harmony/blob/02970cb7227a335edd2c8457ebdde0195a735733/classlib/NOTICE) |
 
-If the build says that a text is not the approved one, restore the file with Git. To change a text on purpose, or to add one: compare it with its source, read it, and only then put the new checksum (`sha256sum scripts/licenses/*`) into the same commit.
+Restore a damaged license with Git. Before intentionally updating or adding one, review it against the source and commit the verified text together with its checksum (`sha256sum scripts/licenses/*`).
 
 ### After an update or a new library
 
 1. Run `npm test`. It names every library, version or license that is not in the list of `tests/unit/licenses.test.ts`.
-2. Look at the license in the new package: is it still the same one, and may the library be distributed with the explorer? Then correct the list.
+2. Review the new package license and redistribution terms, then update the expected list.
 3. For another version of `react-compiler-runtime`: if the package now contains a license file, the build uses it, and the entry and the copy in `scripts/` can be deleted. Otherwise compare the copy with the license in the repository of React, and change the version in `scripts/licenses.ts`.
 4. For another version of ELK.js: follow [Updating ELK.js](#updating-elkjs).
 5. For another version of Vite, or if the build finds code of an unknown tool: look at the code and its origin as in [Code of build tools](../docs/third-party-notices.md#code-of-build-tools), and update that table, `TOOLS` in `scripts/licenses.ts` and the list in `tests/unit/licenses.test.ts`.
-6. Read the difference of `dist/licenses.md` before and after the update.
+6. Review the diff of `dist/licenses.md`.
 
 ### Updating ELK.js
 
-The worker is one generated file, and the package does not say what is inside. Every new version therefore has to be looked at, even if only the last number changes.
+The generated worker lacks a component inventory in the package. Review every new ELK.js version, including patches.
 
 1. Open the [release](https://github.com/kieler/elkjs/releases) of ELK.js. It says which version of ELK it contains; the two numbers can be different. Open both addresses.
 2. Compare `build.gradle` of the old and the new version. It names the versions of GWT, Guava, EMF for GWT and Xbase, and any new library.
 3. Run `npm test`. "the worker contains no library that is not in the list" names every new package. It cannot notice another version of a known library: that is only in `build.gradle`.
 4. For every component with another version, and for every new one: read the license, the `NOTICE` and the headers of the files in the source code of exactly this version, as in [Third-party notices](../docs/third-party-notices.md#how-the-contents-were-determined). Look for code of others, such as that of Apache Harmony and Apache Xerces.
 5. Update that document, the notices, versions and addresses in `scripts/licenses.ts`, and the lists in `tests/unit/licenses.test.ts`.
-6. At last, put the SHA-256 of `node_modules/elkjs/lib/elk-worker.min.js` into `scripts/licenses.ts` and into the document. It says that the steps before were done for this file.
+6. After the review, record the SHA-256 of `node_modules/elkjs/lib/elk-worker.min.js` in `scripts/licenses.ts` and the documentation.
 
 ## Structure
 
@@ -156,7 +154,7 @@ The page contains one link to another site: the name of React Flow in the corner
 
 ## Performance
 
-The four steps from a file to a picture are recorded as `legacyscope:load`, `projection`, `layout` and `render`, and the graph of an impact as `impact`; the developer tools of the browser show them. `npm run test:large` prints them for a project with 1,002 files and 5,000 dependencies and fails if one takes many times as long as usual. It first waits until the demo project is painted, so its times never count for the large one.
+Browser developer tools display timings for `legacyscope:load`, `projection`, `layout`, `render` and `impact`. `npm run test:large` prints them for a project with 1,002 files and 5,000 dependencies and fails if one takes many times as long as usual. It waits for the initial demo to render before measuring the large project.
 
 ELK.js works in a web worker, so the page stays usable during the layout.
 

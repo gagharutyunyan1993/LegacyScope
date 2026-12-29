@@ -1,17 +1,17 @@
 # Demo walkthrough
 
-A guided demonstration of LegacyScope in about three minutes. It uses [Northstar Parts](../demos/northstar-parts/README.md), the order processing of an invented distributor of industrial components, and answers one question: **what breaks if we change a customer's credit limit?**
+Explore [Northstar Parts](../demos/northstar-parts/README.md), a fictional distributor of industrial components, in about three minutes. Which parts of its order-processing system could be affected by a higher customer credit limit?
 
 | Scenario | Shows | Time |
 |---|---|---:|
 | [A. Understand the system](#a-understand-the-system) | Programs, tables, and the code behind an arrow | 45 s |
 | [B. Trace a change](#b-trace-a-change) | Which programs a change may affect, and why | 60 s |
 | [C. Compare changes](#c-compare-changes) | Different changes, and an empty result | 40 s |
-| [D. Understand incomplete analysis](#d-understand-incomplete-analysis) | What LegacyScope says when it cannot see everything | 35 s |
+| [D. Understand incomplete analysis](#d-understand-incomplete-analysis) | Diagnostics and analysis gaps | 35 s |
 
 ## Before you start
 
-You need [Node.js](https://nodejs.org/) 22.12 or later:
+From the repository root, use [Node.js](https://nodejs.org/) 22.12 or later.
 
 ```bash
 cd frontend
@@ -19,27 +19,27 @@ npm ci
 npm run dev
 ```
 
-Open the address that the command prints. The explorer starts with Northstar Parts, and the results for scenarios A to C are stored with it.
+Open the address printed by the development server. Northstar Parts loads with all the results for scenarios A to C.
 
-Scenario D needs another report. Create it with the [command line](../README.md#analyze-your-own-project), in the directory `backend/`:
+For scenario D, build the [CLI](../README.md#analyze-your-own-project) and run the following from `backend/`.
 
 ```bash
 ./legacyscope impact ../samples/rpgle/06-native-files --name "Native files" --target table:CURRATES --output native-files.json
 ```
 
-In Windows PowerShell, the command begins with `.\legacyscope.exe`. Without Go, use the stored report [`06-native-files-impact.json`](../frontend/tests/fixtures/06-native-files-impact.json) instead. It has the same warnings, but its target is a column of `CURRATES`, so it shows the table between the target and the program.
+In Windows PowerShell, the command begins with `.\legacyscope.exe`. Without Go, use the stored report [`06-native-files-impact.json`](../frontend/tests/fixtures/06-native-files-impact.json) instead. The stored result has the same warnings and targets a column of `CURRATES`, with the table shown between the target and program.
 
 ## A. Understand the system
 
 ![The overview of Northstar Parts: ten programs and five tables, connected by arrows. Numbers on the arrows say how many dependencies they stand for.](images/dependency-overview.png)
 
-1. The page opens with the **Overview**. Ten programs and five tables are visible. An arrow leads from a program to what it calls or uses. The number on an arrow says how many dependencies it stands for.
+1. The **Overview** shows ten programs and five tables. Arrows run from programs to the entities they call or use, with a label for the number of grouped dependencies.
 
-   > Orders come in on the left, by hand through `ORDENTRY` or as electronic messages through `EDIIMPORT`. Both ways lead to `BOOKORDER`. The tables are on the right.
+   > Manual orders enter through `ORDENTRY` and electronic orders through `EDIIMPORT`. Both paths reach `BOOKORDER`.
 
-2. Select **CREDITCHK** in the list on the left. Its neighbors stay bright. The inspector says that `BOOKORDER` and `RECHECK` call this program, and that it uses the table `CUSTOMERS`.
+2. Select **CREDITCHK** in the list on the left. Its neighbors remain highlighted, and the inspector lists its callers (`BOOKORDER` and `RECHECK`) and the `CUSTOMERS` table it uses.
 
-3. Select the arrow from `CREDITCHK` to `CUSTOMERS`, or its number **4**. The inspector shows the evidence:
+3. Select the arrow from `CREDITCHK` to `CUSTOMERS`, or its number **4**. The inspector lists four dependencies.
 
 | Dependency | Evidence | Identifier |
 |---|---|---|
@@ -50,13 +50,13 @@ In Windows PowerShell, the command begins with `.\legacyscope.exe`. Without Go, 
 
 ![The arrow from CREDITCHK to CUSTOMERS is selected. The inspector lists its four dependencies with their file and lines.](images/dependency-evidence.png)
 
-All four come from [one SQL statement](../demos/northstar-parts/src/CREDITCHK.sqlrpgle#L45-L49). Open the file to check it: LegacyScope never asks you to believe a dependency.
+All four dependencies originate in [one SQL statement](../demos/northstar-parts/src/CREDITCHK.sqlrpgle#L45-L49). Open the file to verify them.
 
 ## B. Trace a change
 
-The company has a new customer with a credit limit of 15 million, and the column [has no room for it](../demos/northstar-parts/business-scenario.md#the-change).
+A new customer needs a credit limit of 15 million, beyond the range of [the existing column](../demos/northstar-parts/business-scenario.md#the-change).
 
-1. Type `CREDIT_LIMIT` in the search and press `Enter`. The explorer switches to the detailed view, because columns are not visible in the overview. The inspector says that the column is used by `LIMITRPT` and `LOADLIMIT`.
+1. Type `CREDIT_LIMIT` in the search and press `Enter`. The explorer opens Detailed view and selects the column. The inspector identifies `LIMITRPT` and `LOADLIMIT` as users of it.
 
 2. Press **Analyze impact**.
 
@@ -66,10 +66,10 @@ The company has a new customer with a credit limit of 15 million, and the column
 |---:|---:|---:|---:|---:|---:|
 | 9 | 8 | 1 | 3 | 6 | 4 |
 
-- **Direct** impact means a distance of one dependency step. It also includes the owner of a directly affected procedure. `LOADLIMIT` and `LIMITRPT` read the column, and the program `CREDITCHK` owns `LOADLIMIT`.
-- **Indirect** impact means two or more steps. These entities do not name the column, so a text search does not find them.
+- **Direct** impact is one dependency step away, including the owner of a directly affected procedure. `LOADLIMIT` and `LIMITRPT` read the column, and the program `CREDITCHK` owns `LOADLIMIT`.
+- **Indirect** impact is two or more dependency steps away. These entities are reached through other dependencies.
 
-3. Select **EDIIMPORT** at the end of the list. This program starts the import of electronic orders. Nobody would expect it to depend on a credit limit. The panel on the right explains why it does:
+3. Select **EDIIMPORT** at the end of the list. This program starts electronic order imports. The panel lists its dependency path to the credit limit.
 
 ![The path from CUSTOMERS.CREDIT_LIMIT to EDIIMPORT is highlighted in the graph, and the panel on the right lists its steps.](images/impact-ediimport-path.png)
 
@@ -83,9 +83,9 @@ The company has a new customer with a credit limit of 15 million, and the column
 
 4. Press **Selected path**. Only this path stays in the graph.
 
-**Why the ownership has no number.** `LOADLIMIT` is a part of `CREDITCHK`. If the procedure is affected, its program is affected as well, by the same statement. No other code lies between them, so this is not another step, and both have the distance 1. The distance counts dependencies, and each of them is a statement in the code.
+The ownership link from `LOADLIMIT` to `CREDITCHK` adds no dependency step. The same SQL statement affects the procedure and its owning program, so both are at distance 1.
 
-> The change concerns the import of electronic orders. So the regression test must include it, although nobody has to change a line in `EDIIMPORT`.
+> Include electronic order imports in the regression test plan, even if `EDIIMPORT` itself needs no edits.
 
 ## C. Compare changes
 
@@ -97,47 +97,47 @@ Press **All paths**, keep `EDIIMPORT` selected, and choose other targets in the 
 | `STOCK.AVAILABLE` | 5 | 4 |
 | `EDIIMPORT` | 0 | 0 |
 
-1. **STOCK.AVAILABLE.** `EDIIMPORT` is affected here, too, and stays selected. Its path is another one: it now leads through `RESERVE`, which takes the stock of an order. The nightly batch is not in the list.
+1. **STOCK.AVAILABLE.** `EDIIMPORT` is also affected and stays selected. Its path now passes through `RESERVE`, which reserves stock for an order. The nightly batch is not in the list.
 
-2. **EDIIMPORT.** Nothing is affected.
+2. **EDIIMPORT.** No affected entities were found.
 
 ![The impact of a change of EDIIMPORT is empty. The page says that no dependencies on this program were found in the analyzed project.](images/empty-impact.png)
 
-An empty result is an answer and not an error. No program in the analyzed sources calls `EDIIMPORT`, because a job scheduler starts it. The sources do not contain this job, so LegacyScope cannot know it. **An empty result means "no dependencies were found", and not "this change is safe".**
+No program in the analyzed sources calls `EDIIMPORT`. A job scheduler starts it outside the project, so the result is empty. Check dependencies outside the analyzed code before assuming a change is safe.
 
 ## D. Understand incomplete analysis
 
-Real systems contain code that no static analysis can follow completely. LegacyScope says so.
+Detected analysis gaps produce diagnostics and an incomplete impact result.
 
-1. Press **Open report** and choose `native-files.json`. This is a [small sample](../samples/rpgle/README.md) whose programs open files directly, some of them with names that are known only at run time. The target is `CURRATES`, a table with exchange rates.
+1. Press **Open report** and choose `native-files.json`. This [sample project](../samples/rpgle/README.md) uses native files, including some with names known only at run time. The target is `CURRATES`, a table with exchange rates.
 
 2. The page says **Incomplete** and warns: *Impact analysis may be incomplete. Some dependencies could not be resolved.*
 
-3. Press **Show issues**. Ten warnings may hide dependencies:
+3. Press **Show issues**. Review the ten warnings that may hide dependencies.
 
 | Diagnostic | Number | Meaning |
 |---|---:|---|
-| `UNSUPPORTED_NATIVE_IO` | 8 | Operations such as `READ` on this file are not analyzed. The table is known, but not how it is used |
-| `DYNAMIC_FILE` | 2 | The name of the file is in a variable. The table that is used at run time is not known |
+| `UNSUPPORTED_NATIVE_IO` | 8 | Table known. Record operations such as `READ` are unsupported |
+| `DYNAMIC_FILE` | 2 | Runtime file name stored in a variable |
 
-4. Close the issues and select **LOADRATES**. The results that exist still have their evidence: the procedure declares a file for `CURRATES`, and [the line that proves it](../samples/rpgle/06-native-files/REGIONLD.rpgle#L29) is there. The page marks it with **All columns**, because the declaration does not say which columns are used.
+4. Close the issues and select **LOADRATES**. The procedure declares a file for `CURRATES`. The inspector links the dependency to [line 29](../samples/rpgle/06-native-files/REGIONLD.rpgle#L29). The page marks it with **All columns**, because the declaration does not say which columns are used.
 
 ![The result for CURRATES is incomplete. The page shows a warning, two affected entities, and a list of diagnostics that may hide dependencies.](images/incomplete-analysis.png)
 
-An incomplete result shows a part of the truth: what is in the list may be affected, but something can be missing. The diagnostics name the places that a person has to read.
+An incomplete result can omit affected entities. Review the flagged source locations alongside the dependency evidence.
 
 ### What "Complete" means
 
-`complete: true` means that the analysis detected nothing that could hide a dependency. It is no guarantee, because some things cannot be detected:
+`complete: true` means the analyzer detected no issue that could hide a dependency. Review these undetected cases separately.
 
-- values that pass from a column through variables into other code
+- data flow through variables
 - logical files, views and tables with several names, which count as separate tables
-- everything outside of the analyzed sources: CL programs, job schedulers and other systems
+- dependencies outside the analyzed sources, including CL programs, job schedulers and other systems
 
 [Known limitations](mvp-scope.md#known-limitations) has the complete list.
 
 ## Next steps
 
 - [Analyze your own project](../README.md#analyze-your-own-project)
-- [Expected impact](../demos/northstar-parts/expected-impact.md): six changes of Northstar Parts, worked out by hand
-- [Visual impact analysis](visual-impact-analysis.md): all rules of the impact view
+- [Expected impact](../demos/northstar-parts/expected-impact.md): manually derived results for six changes in Northstar Parts
+- [Visual impact analysis](visual-impact-analysis.md): impact view and its rules

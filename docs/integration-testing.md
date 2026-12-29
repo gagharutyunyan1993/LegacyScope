@@ -1,12 +1,12 @@
 # Integration Testing
 
-The [reference samples](../samples/rpgle/README.md) are small and written by hand. The tests in `backend/tests/integration/` add what they cannot show: projects with a thousand programs, several levels of calls, programs with the same name in different libraries, damaged files, and sources that change between two runs. Other kinds of tests are described in [Testing](testing.md).
+The integration suite in `backend/tests/integration/` complements the hand-written [reference samples](../samples/rpgle/README.md). It covers projects with up to a thousand business programs, nested calls, duplicate program names across libraries, damaged files and changes between runs. See [Testing](testing.md) for the other test suites.
 
 All projects are generated in temporary directories. Neither the sources nor the reports are stored in Git.
 
 ## Commands
 
-Run in `backend/`:
+Run these commands from `backend/`.
 
 ```bash
 go test ./tests/integration                             # small projects
@@ -15,42 +15,42 @@ go test -tags=integration -count=1 ./tests/integration  # the compiled program a
 
 | | Default suite | With the tag `integration` |
 |---|---|---|
-| What runs | The command line inside the process of the tests, so that the race detector sees it | The compiled program as a process of its own |
+| What runs | The CLI in the test process, visible to the race detector | The compiled CLI in a separate process |
 | Programs in "Mass Dependency" | 1, 10 | 1, 10, 100, 1,000 |
 | Programs in "Settlement System" | 1, 32 | 1, 32, 1,000 |
 | Tests | All | The same |
 
-On a computer without Go, build the tests with `go test -c -tags=integration` and name the program in the variable `LEGACYSCOPE_BINARY`. The tests have no limit for the time.
+On a machine without Go, use tests built elsewhere with `go test -c -tags=integration` and set the compiled CLI's path in `LEGACYSCOPE_BINARY`. There are no performance thresholds in these tests.
 
 ## Structure
 
 | File | Contents |
 |---|---|
-| `generator_test.go` | Sources of the projects, and ways to write them |
-| `helpers_test.go` | Expected reports, running of commands, comparison |
+| `generator_test.go` | Source generators and file creation helpers |
+| `helpers_test.go` | Expected reports, CLI invocation and comparisons |
 | `binary_test.go` | Program and sizes for the tag `integration` |
 | `large_project_test.go` | "Mass Dependency" |
 | `enterprise_test.go` | "Settlement System", also with a damaged file |
-| `changes_test.go` | One directory that changes between the runs |
-| `decode_test.go` | What counts as a report: exactly one JSON document |
-| `determinism_test.go` | Order of creation, place of the project, line ends |
-| `export_test.go` | Writes the largest report for the [explorer](../frontend/README.md#commands) to the new file that `LEGACYSCOPE_EXPORT` names, and is skipped without it. With `LEGACYSCOPE_EXPORT_TARGET`, the report contains the impact of this target. The other tests check that files, directories and links that exist are never changed |
+| `changes_test.go` | Analysis of a directory that changes between runs |
+| `decode_test.go` | Validation of exactly one JSON document |
+| `determinism_test.go` | File creation order, project location and line endings |
+| `export_test.go` | Exports the largest report for the [explorer](../frontend/README.md#commands) to the new file specified by `LEGACYSCOPE_EXPORT`. Skipped when the variable is unset. `LEGACYSCOPE_EXPORT_TARGET` adds impact for that target. Other tests verify that existing files, directories and links remain untouched |
 
 ### Generators
 
-`massDependency(programs)` and `settlement(programs, libraries...)` return a map from paths to contents. The same arguments always give the same map. `damaged` adds a file that is not text, and `withCRLF` changes the line ends. `write` creates the files in a given order; `shuffled` returns an order that depends only on a seed.
+`massDependency(programs)` and `settlement(programs, libraries...)` produce deterministic maps of file paths to contents. `damaged` adds a non-text file and `withCRLF` changes the line endings. `write` creates the files in a specified order. `shuffled` generates an order from a seed.
 
 ### Expected reports
 
-Each project has a function that builds the **complete** expected report: all entities, dependencies, diagnostics and, for each target, all items with their paths. The tests compare the whole lists, not only their lengths.
+Each project generates its complete expected report, including all entities, dependencies, diagnostics, impact items and paths. The tests compare the full lists.
 
-The expectations follow from the structure of the project and from the [data model](data-model.md), [Impact Analysis](impact-analysis.md) and [Command Line](cli.md). They must never come from the analyzer: the tests do not call `resolver.Resolve`, `graph.Build`, `impact.Analyze` or `pipeline.Analyze` for them, and they write out identifiers instead of using the functions of `model`.
+The expectations derive independently from the project structure and the documented contracts in [Data model](data-model.md), [Impact Analysis](impact-analysis.md) and [Command Line](cli.md). Their generators construct identifiers explicitly without the functions of `model` and never call `resolver.Resolve`, `graph.Build`, `impact.Analyze` or `pipeline.Analyze`.
 
-- **One document.** The output must contain exactly one JSON value without unknown fields. Only white space may follow it, so a line of text or a second report is an error. `TestDecode` checks this rule. The exact format is checked by the tests of the [report](json-report.md).
-- **Evidence.** The expected lines are found by searching for the text of the statement in the generated source.
-- **Numbers.** The expected dependencies are sorted as the data model says and then numbered.
-- **Paths.** The expectation names the dependencies of each path by source, type and target. In addition, `checkPaths` follows each path from the target with nothing but the report.
-- **Texts of diagnostics** are not part of the data model. Only the names and numbers in them are checked.
+- **One document.** `TestDecode` requires exactly one JSON value without unknown fields, followed only by whitespace. The [report](json-report.md) tests verify its exact format.
+- **Evidence.** The tests locate the expected line ranges by searching for each statement in the generated source.
+- **Numbers.** The expected dependencies are sorted and numbered according to the data model.
+- **Paths.** The expected paths identify dependencies by source, type and target. `checkPaths` also follows each reported path from the target using the report alone.
+- **Diagnostic messages.** The data model leaves the message text unspecified. The tests compare the names and numbers in the messages.
 
 ## Mass Dependency
 
@@ -94,11 +94,11 @@ Each program also reads the column `AMOUNT` and references the column `ID`.
 | `program:APP0000` | 0 | |
 | `column:ORDERS.UNKNOWN` | Error, exit code 1 | |
 
-If the table is the target, each path contains the dependency on the column `AMOUNT`: it has the lowest number of the three.
+When the table itself is the target, each path contains the dependency on `AMOUNT`, since it has the lowest of the three dependency numbers.
 
 ## Settlement System
 
-N programs call `SETTLE`, which calls `POSTENTRY`. Only a procedure of `POSTENTRY` uses the table. There are two variants: with the library `LIBA`, and with `LIBA` and `LIBB`, which both contain a program `POSTENTRY`.
+N programs call `SETTLE`, which calls `POSTENTRY`. The only access to the table comes from a procedure in `POSTENTRY`. One variant uses `LIBA`, and the other uses `LIBA` and `LIBB`, each containing a program named `POSTENTRY`.
 
 ```mermaid
 flowchart TD
@@ -115,7 +115,7 @@ flowchart TD
     FB -->|READS| T
 ```
 
-K is the number of libraries, and the columns with numbers are for N = 32.
+K is the number of libraries. The example values use N = 32.
 
 | Number of | Formula | K = 1 | K = 2 |
 |---|---|---|---|
@@ -131,7 +131,7 @@ K is the number of libraries, and the columns with numbers are for N = 32.
 | All dependencies | 2N + 5K | 69 | 74 |
 | Diagnostics | 1 `AMBIGUOUS_REFERENCE` if K > 1 | 0 | 1 |
 
-With one library, the program is `program:POSTENTRY`. With two, both identifiers contain the path, and `program:POSTENTRY` does not exist.
+With one library, the program's identifier is `program:POSTENTRY`. With two libraries, both identifiers include their paths, and the unqualified identifier is absent.
 
 Impact of `column:ORDERS.AMOUNT`:
 
@@ -142,15 +142,15 @@ Impact of `column:ORDERS.AMOUNT`:
 | 3 | The business programs | 32 | 32 |
 | All | | 35 | 37 |
 
-Both programs `POSTENTRY` are affected. The path of `SETTLE` and of its callers leads through `LIBA`, because its dependencies have the lower numbers. The tests also use the other targets, among them each program `POSTENTRY` and each procedure.
+Both copies of `POSTENTRY` are affected. The path for `SETTLE` and its callers goes through `LIBA` because its dependencies have lower numbers. The tests also check each `POSTENTRY` program and procedure as an impact target.
 
 ### Damaged file
 
-Both variants are also analyzed with the additional file `BAD.rpgle`, which contains a NUL byte. The exit code stays 0. There is one more file with the status `FAILED` and its hash, one more diagnostic `INVALID_ENCODING`, one warning on standard error, and `complete` is `false`. All programs, dependencies, items and paths stay as they were.
+Each variant is analyzed again with `BAD.rpgle`, containing a NUL byte. The exit code remains 0. The report gains one file with status `FAILED` and its hash, one `INVALID_ENCODING` diagnostic and one warning on standard error. `complete` becomes `false`. Programs, dependencies, impact items and paths remain identical.
 
 ## Changes of a project
 
-`TestChanges` analyzes one directory with N = 32 after each step. The complete comparison finds everything that is left from an earlier state.
+`TestChanges` analyzes the same directory with N = 32 after each step. Comparing the full report catches data left over from an earlier state.
 
 | Step | Files | Dependencies | Items | Complete |
 |---|---|---|---|---|
@@ -163,25 +163,25 @@ Both variants are also analyzed with the additional file `BAD.rpgle`, which cont
 | 7. Remove all files | 0 | 0 | The target is an error | |
 | 8. Restore all files | 35 | 69 | 35 | yes |
 
-The reports of the steps 1, 5 and 8 have the same bytes, and so have those of the steps 2 and 4. At the end, all reports and results of earlier steps are compared again: later runs must not change them.
+Reports from steps 1, 5 and 8 must match byte for byte, as must reports from steps 2 and 4. The final check compares all earlier reports and results to detect any mutation by later runs.
 
 ## Determinism
 
-The same files are created in reverse order, in random orders with a fixed seed, and in directories with other names, spaces and Unicode characters. The project is also analyzed as the current directory. All reports have the same bytes.
+The tests create the same files in reverse order, in seeded random orders and in directories whose names vary, including spaces and Unicode characters. They also analyze the project from within its root. The resulting reports must be byte-identical.
 
-With CRLF instead of LF, the hash of every file is different and nothing else.
+Changing LF to CRLF changes only the file hashes in the report.
 
 ## Limitations
 
-- The sources are valid, short and nearly the same in every program. They use few constructs, so they say nothing about the share of a real system that LegacyScope understands. The [samples](../samples/rpgle/README.md) and the tests of the [parser](rpgle-parser.md) check single constructs.
-- No compiler has checked the sources. They follow the documented rules of the language.
-- There is one table and at most two programs with the same name. A real library list, service programs and conditional compilation are missing.
-- Between two entities, there is only one dependency of each type. The expected reports rely on that.
-- Large projects are checked for correct results, not for speed; for that, see [Performance](testing.md#performance).
+- The sources are short and nearly identical across programs. Their limited syntax covers scalability and dependencies, while the [samples](../samples/rpgle/README.md) and [parser tests](rpgle-parser.md) cover individual constructs.
+- The sources follow the language specification and have not been compiled on IBM i.
+- The projects use one table and at most two programs with the same name. They omit real library lists, service programs and conditional compilation.
+- The expected reports rely on there being at most one dependency of each type between any two entities.
+- The large-project tests check results. Timing checks run separately under [Performance](testing.md#performance).
 
 ## New scenarios
 
-1. Write a function that returns the `sources`, and compare at least one file of each kind in `TestGenerators`.
-2. Build the expected report from the structure of the project. Work the control numbers out by hand and check them separately, so that a mistake in the expectation is found, too.
+1. Write a function that returns the `sources`, and verify at least one file of each kind in `TestGenerators`.
+2. Derive the expected report from the project structure. Calculate and check the expected counts independently to catch mistakes in the generator.
 3. Use small sizes in the default suite, and add large ones in `binary_test.go`.
-4. Damage the analyzer in a copy of the repository and make sure that the new test fails.
+4. Introduce an intentional analyzer defect in a copy of the repository and verify that the new test catches it.

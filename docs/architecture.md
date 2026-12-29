@@ -38,7 +38,7 @@ flowchart TD
     IMPACT --> REPORT[/JSON Report/]
 ```
 
-The [analysis pipeline](#analysis-pipeline) runs the components in this order. It passes data between them and collects diagnostics. Components do not call each other.
+The [analysis pipeline](#analysis-pipeline) runs the components in this order. It passes data between components and collects diagnostics. The components operate independently.
 
 ## Components
 
@@ -66,7 +66,7 @@ Entity names such as `SourceFile` and `Dependency` are defined in the [data mode
 | **Error handling** | A language or extension that is registered twice, in any case of letters, or an invalid extension: fatal at startup |
 | **Boundaries** | Decides by extension only. Does not read or parse files. Cannot be changed after it was created. Knows no particular language |
 
-The registry gets one entry for each language:
+Each language has one registry entry.
 
 ```go
 type Registration struct {
@@ -79,7 +79,7 @@ func NewRegistry(registrations ...Registration) (*Registry, error)
 func (r *Registry) Lookup(file string) (model.Language, Func)
 ```
 
-`Lookup` returns an empty language for a file that is no source file, and no parser for a language that is known but not supported. All entries are in one place, `internal/pipeline/languages.go`.
+`Lookup` returns an empty language for an unrecognized file and no parser for a recognized but unsupported language. All entries are registered in `internal/pipeline/languages.go`.
 
 ### Parsers
 
@@ -89,7 +89,7 @@ Every parser is a function with the same contract:
 type Func func(file model.SourceFile, text string) model.ParsedUnit
 ```
 
-The file is a copy for the parser. Whatever the parser does with it, even if it panics or keeps the pointer to the hash, the report contains the values of the scanner.
+The parser receives a copy of the file metadata. If it changes the metadata, panics or retains a pointer to the hash, the report still contains the scanner's original values.
 
 | | |
 |---|---|
@@ -100,7 +100,7 @@ The file is a copy for the parser. Whatever the parser does with it, even if it 
 | **Error handling** | Reports `SYNTAX_ERROR` or an `UNSUPPORTED_*` diagnostic and continues with the next statement. An unexpected failure (a panic) is caught by the pipeline and becomes `PARSER_FAILURE`. Go cannot catch a stack overflow, so the depth of recursion must not depend on the source |
 | **Boundaries** | Sees one file at a time. Does not open other files, follow includes, or decide what a name refers to |
 
-All language-specific rules live here: statement syntax, name case, built-in functions, comments, embedded SQL extraction and include path conventions.
+Parsers implement the language-specific rules for statement syntax, name casing, built-in functions, comments, embedded SQL extraction and include paths.
 
 **RPGLE Parser** is the only parser in the MVP. It accepts fully free-form sources and, for copybooks only, free-form declarations in column-limited sources. Embedded SQL is handled by a separate SQL component, `parser/sql`, so that a future COBOL parser can reuse it.
 
@@ -208,9 +208,9 @@ There are two kinds of errors:
 - **Diagnostics** describe problems in the analyzed code. They are part of the report, and the analysis continues.
 - **Fatal errors** mean that no meaningful report can be produced. They stop the run with a message and a non-zero exit code.
 
-A panic of a parser is a diagnostic, because it concerns only one file. Any other panic is a mistake in LegacyScope or in the callback of the caller. No package under `internal/` catches it, neither `pipeline.Analyze` nor `cli.Run`, so tests and other callers see it. Only the program in `cmd/legacyscope` does: it ends with [exit code 1](cli.md#internal-errors) and shows the line that failed, but never the value of the panic or a stack trace.
+A parser panic becomes a diagnostic for that file. Any other panic is a mistake in LegacyScope or in the callback of the caller. No package under `internal/` catches it, neither `pipeline.Analyze` nor `cli.Run`, so tests and other callers see it. Only the program in `cmd/legacyscope` does: it ends with [exit code 1](cli.md#internal-errors) and shows the line that failed, but never the value of the panic or a stack trace.
 
-This protects one goroutine, so code that starts goroutines must handle their panics itself. Fatal errors of the Go runtime, such as a stack overflow, cannot be caught.
+Recovery applies to the current goroutine. Code that starts other goroutines must handle their panics separately. Fatal errors of the Go runtime, such as a stack overflow, cannot be caught.
 
 ## Code layout
 
@@ -256,7 +256,7 @@ Import rules:
 
 ## Explorer
 
-The explorer in `frontend/` is a separate web application. It reads JSON reports and nothing else: it does not call the core, and the core does not know it. Therefore the [JSON format](data-model.md#json-format) is the only contract between them.
+The explorer in `frontend/` is a separate web application that reads JSON reports. Its only contract with the core is the [JSON format](data-model.md#json-format).
 
 The explorer adds no facts. It groups dependencies for display, and every arrow leads back to the original dependencies and their evidence. It also calculates no impact: it shows results of the [Impact Analyzer](#impact-analyzer), and gives the command for a missing one. See [Graph projection](graph-projection.md), [Visual impact analysis](visual-impact-analysis.md), [ADR-002](adr/002-frontend-architecture.md) and the [README of the explorer](../frontend/README.md).
 

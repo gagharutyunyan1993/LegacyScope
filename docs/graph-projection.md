@@ -1,17 +1,17 @@
 # Graph Projection
 
-The [explorer](../frontend/README.md) shows a report as a graph. This document defines how the entities and dependencies of a report become objects and connections on the screen. The code is `frontend/src/graph/projection.ts`. The third view, Impact, has [rules of its own](visual-impact-analysis.md).
+The [explorer](../frontend/README.md) projects report entities and dependencies into graph nodes and connections. Overview and Detailed projections live in `frontend/src/graph/projection.ts`. See [Visual impact analysis](visual-impact-analysis.md) for the Impact view.
 
-A projection is a pure function of the report and the view. The view consists of the mode, the visible categories of objects and the visible types of dependencies. The report never changes, and the same input gives the same result, in the same order.
+Projection is a pure function of the report, display mode, enabled entity categories and enabled dependency types. It preserves report data and produces a deterministic order.
 
 ## Terms
 
 | Term | Meaning |
 |---|---|
-| Dependency | An entry of `dependencies` in the report, with its identifier and evidence |
-| Object | A card in the graph. It stands for one entity, and in the overview also for its parts |
-| Connection | An arrow from one object to another. It contains one or more dependencies |
-| Ownership | The relation between a program and its procedure, or a table and its column. **It is not a dependency** and is never counted as one |
+| Dependency | A report entry in `dependencies` with an identifier and source evidence |
+| Object | A graph card representing an entity and, in Overview, its members |
+| Connection | An arrow between objects representing one or more dependencies |
+| Ownership | The relation between a program and its procedure, or a table and its column. Excluded from dependency counts |
 
 ## Modes
 
@@ -29,17 +29,17 @@ An external procedure has no owner, so it is an object in both modes. Files that
 
 ## Steps
 
-1. **Objects.** All entities that the mode shows as objects and whose category is visible.
-2. **Filter.** A dependency stays if its type is visible and if there are objects for its source and its target.
-3. **Grouping.** Dependencies with the same two objects become one connection. It keeps the original dependencies in the order of the report.
+1. **Objects.** Include entities visible in the mode and category filters.
+2. **Filter.** Keep dependencies with an enabled type and visible source and target objects.
+3. **Grouping.** Combine dependencies with identical endpoints into one connection, preserving report order.
 
-The filter comes before the grouping. If only `UPDATES` is visible, the number on an arrow counts only updates.
+Connection counts reflect filtering. With only `UPDATES` enabled, a label counts updates alone.
 
 ### Internal dependencies and recursion
 
-In the overview, a call of an own procedure leads from an object to itself. An arrow would look like recursion, so there is none. The inspector lists these dependencies as internal calls of the program.
+In Overview, a call to a procedure owned by the same program is grouped within the program. Its inspector lists the dependency as an internal call.
 
-Real recursion stays visible: a dependency is only internal if its target is a *part* of the object, not the object itself.
+A direct call to the program itself remains a recursive connection. A dependency is internal when its target is a member of the projected object.
 
 | Dependency | Overview | Detailed |
 |---|---|---|
@@ -49,11 +49,11 @@ Real recursion stays visible: a dependency is only internal if its target is a *
 
 ### Ambiguous dependencies
 
-A connection is ambiguous if at least one of its dependencies has the resolution `AMBIGUOUS`. It has a dashed line and a question mark, for example `2?`. The inspector shows the resolution of each dependency.
+A connection containing an `AMBIGUOUS` dependency uses a dashed line and a question mark in its count label, such as `2?`. The inspector shows the resolution of each dependency.
 
 ### Change of the mode
 
-The filters stay as they are. A selected connection can be divided in the other mode, or become a part of a larger one. One of its dependencies decides which connection is selected then:
+Switching modes preserves filters. A selected connection may split or merge. The following priorities determine its selection in the new mode.
 
 1. the dependency that the user chose, for example in the search, if it is visible;
 2. otherwise the first visible one in the order of the report;
@@ -68,7 +68,7 @@ A dependency is visible if the filters show its type and the objects at both end
 
 ## Control numbers
 
-The unit tests compare these numbers with reports of the real program.
+Unit tests verify these counts against CLI reports.
 
 | Northstar Parts | Objects | Connections |
 |---|---|---|
@@ -77,7 +77,7 @@ The unit tests compare these numbers with reports of the real program.
 | Detailed | 42 | 62 |
 | Detailed with copybooks | 44 | 71 |
 
-With copybooks, both modes contain all 78 dependencies. In the overview, 5 of them are internal.
+With copybooks enabled, both modes include all 78 dependencies. Overview presents five as internal calls.
 
 | Reference sample, detailed with copybooks | Objects | Connections | Dependencies |
 |---|---|---|---|
@@ -92,22 +92,22 @@ With copybooks, both modes contain all 78 dependencies. In the overview, 5 of th
 
 ## Layout
 
-ELK places the objects from left to right in layers and leads the lines around them. The labels are placed afterwards: each one gets the first free place on its line, beginning with the middle of the longest part.
+ELK lays out nodes in layers from left to right and routes connections around them. Labels use the first available position on their connection, starting at the midpoint of its longest segment.
 
-The layout depends on the objects and on all their connections, but not on the filter for types of dependencies. So objects stay where they are if the user changes this filter, and also if something is selected. Another mode, other categories or another report need a new layout, and the view of an impact has its own. Objects that the user moved go back to their places then.
+Layout uses every connection between visible objects, regardless of the enabled dependency types. Selection and type filters preserve node positions. Changing the mode, entity categories or report triggers a new layout and resets manual positions. Impact has its own layout.
 
-A graph belongs to one report and one mode. After a change of the mode, the old graph is gone at once, because the same object can stand for something else in the other mode. The inspector does not wait for the new graph. If a layout fails, the page says so and shows no graph.
+Each graph belongs to a report and mode. Switching mode immediately clears the previous graph while the inspector updates. Layout failures display an error and clear the graph.
 
-After a change of the filters or of the neighborhood, the page does not have to wait. Until the new layout is ready, it shows the part of the new graph that already has a place: hidden objects and dependencies are gone at once, and new objects appear with the layout. So everything that the user can select is also in the inspector. If nothing of the new graph has a place yet, the page says that it is arranging the graph.
+While recalculating a filtered graph or neighborhood, the explorer renders only currently visible objects that have coordinates. Hidden objects and dependencies disappear immediately. New objects appear after layout. All selectable objects match the current inspector. If no coordinates are available, the graph shows a loading message.
 
-After every new layout, the graph fits into its area. If the selected object, or the source of the selected connection, would be outside, the graph moves to it. A request to show an object, for example from the search, waits for the current layout and is carried out once. After that, only the user moves the graph.
+After layout, the graph fits its viewport and moves to the selected node or the source of the selected connection if needed. Requests to reveal a node, including those from search, wait for the current layout and execute once. Manual panning remains until the next layout or reveal request.
 
 ## Large graphs
 
-A graph with more than 150 objects or 400 connections cannot be read. The explorer then shows the neighborhood of one object: everything within one or two steps, in both directions, up to 25 objects. The nearest objects come first, and among those the first in the order of the projection.
+For graphs with more than 150 objects or 400 connections, the explorer displays a neighborhood of up to 25 objects within two steps in either direction. It prioritizes nearest objects and uses projection order to break ties.
 
-At the beginning, the center is the object with the most connections. An object that is chosen in the explorer or in the search becomes the new center. The first picture has a zoom of at least 50 %, so names stay readable, and **Fit** shows all of it. The page says how many objects there are, how many are hidden and how many direct neighbors were left out.
+Initially, the center is the object with the most connections. Select an entity in the explorer or search to change the center. Initial zoom is at least 50% to keep names readable. Choose **Fit** to show the entire neighborhood. The page says how many objects there are, how many are hidden and how many direct neighbors were left out.
 
 If a connection is selected and the mode changes, one of its ends becomes the center and the other one is always shown.
 
-This limits only the picture. The search, the explorer and the inspector always use the whole report.
+Search, the entity list and the inspector continue to use the full report.

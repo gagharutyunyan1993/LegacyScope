@@ -1,8 +1,8 @@
 # Northstar Parts
 
-Northstar Parts is a demo project for LegacyScope: the order processing of an invented distributor of industrial components that runs its business on IBM i. It consists of ten RPGLE programs, two copybooks and five Db2 for i tables.
+Northstar Parts is a fictional industrial parts distributor whose order processing runs on IBM i. The demo includes ten RPGLE programs, two copybooks and five Db2 for i tables.
 
-The question it answers: **what happens if the column `CUSTOMERS.CREDIT_LIMIT` changes?** The column is read in two places. The change concerns nine programs and procedures, among them the import of electronic orders, which is four steps away and never mentions a credit limit.
+**What happens if `CUSTOMERS.CREDIT_LIMIT` changes?** Two places in the code read the column. Nine programs and procedures may be affected, including the EDI import, which is four steps away and never references the credit limit directly.
 
 | Document | Contents |
 |---|---|
@@ -12,7 +12,7 @@ The question it answers: **what happens if the column `CUSTOMERS.CREDIT_LIMIT` c
 
 ## Architecture
 
-An arrow leads from the code that uses something to what is used.
+Arrows point from callers and data consumers to their dependencies.
 
 ```mermaid
 flowchart TD
@@ -43,13 +43,13 @@ flowchart TD
     style LOADLIMIT fill:#2563eb,color:#fff
 ```
 
-The copybook `orders.rpgleinc` contains the results of an order and the prototypes of the order programs. `credit.rpgleinc` contains the prototype of `CREDITCHK`; the programs that ask for a credit decision include it.
+The `orders.rpgleinc` copybook defines the order result codes and program prototypes. Programs that request a credit decision include `credit.rpgleinc`, which declares the prototype for `CREDITCHK`.
 
 ## Try it
 
-Run the commands in the directory `backend/` of this repository. In PowerShell, write each command on one line, without the `\`.
+Run these commands from `backend/`. In PowerShell, put each command on a single line and omit the `\`.
 
-All programs, tables and dependencies:
+Analyze the entire project.
 
 ```bash
 go run ./cmd/legacyscope analyze \
@@ -57,7 +57,7 @@ go run ./cmd/legacyscope analyze \
   --name "Northstar Parts"
 ```
 
-What a change of the credit limit affects:
+Find what a credit limit change may affect.
 
 ```bash
 go run ./cmd/legacyscope impact \
@@ -66,12 +66,12 @@ go run ./cmd/legacyscope impact \
   --target column:CUSTOMERS.CREDIT_LIMIT
 ```
 
-The answer is the list `impact.items` at the end of the report. Its `path` refers to entries of `dependencies`, and each of these names a file and its lines in `evidence`. [Expected impact](expected-impact.md) shows the same in readable form.
+The `impact.items` list at the end of the report gives each affected entity and its dependency path. Each dependency in the path includes a source file and line range in `evidence`. See [Expected impact](expected-impact.md) for the corresponding results in a table.
 
 ## What this project is not
 
 - All names, numbers and rules are invented.
-- It is made for static analysis. It is no complete system: there are no table definitions, no displays, no CL and no EDI translator.
-- **It has never been compiled or run on IBM i.** The code follows the documentation of IBM, but no compiler has checked it.
+- The demo is designed for static analysis and omits table definitions, displays, CL programs and the EDI translator.
+- **The code has never been compiled or run on IBM i.** It follows IBM's documentation.
 
-The test `backend/tests/demo` compares the analysis with these documents.
+Tests in `backend/tests/demo` verify the analyzer's output against these documents.

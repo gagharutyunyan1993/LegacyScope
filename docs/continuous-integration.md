@@ -1,21 +1,21 @@
 # Continuous Integration
 
-GitHub Actions runs three workflows. All of them only read the repository. They publish nothing, create no release and no tag, and need no secret.
+Three GitHub Actions workflows check LegacyScope with read-only access to the repository. They need no repository secrets and never create tags or publish releases.
 
-- [`ci.yml`](../.github/workflows/ci.yml) checks every change. This page describes it first.
-- [`extended.yml`](../.github/workflows/extended.yml) runs once a week the checks that take too long for every change. See [Extended checks](#extended-checks).
-- [`release.yml`](../.github/workflows/release.yml) runs both of them, and builds and checks the files of a [release](release.md). See [Release checks](#release-checks).
+- [`ci.yml`](../.github/workflows/ci.yml) checks each change to `main`.
+- [`extended.yml`](../.github/workflows/extended.yml) runs the longer [extended checks](#extended-checks) weekly.
+- [`release.yml`](../.github/workflows/release.yml) runs both workflows, builds the [release archives](release.md) and [verifies them](#release-checks).
 
 ## When it runs
 
-- for every push to `main`;
-- for every pull request to `main`. A new commit cancels the run of the one before;
-- by hand, with "Run workflow" on the page of the workflow;
-- as a part of [`release.yml`](#release-checks).
+- On every push to `main`.
+- On pull requests targeting `main`. A new commit cancels the previous run for that pull request.
+- Manually, via "Run workflow" in GitHub Actions.
+- As part of [`release.yml`](#release-checks).
 
 ## Jobs
 
-The five jobs do not wait for each other. A failure in one of them never hides the result of another one.
+The five jobs run independently. A failure in one job leaves the others running.
 
 | Job | System | What it checks | Limit |
 |---|---|---|---:|
@@ -25,7 +25,7 @@ The five jobs do not wait for each other. A failure in one of them never hides t
 | Explorer | Ubuntu 24.04, x64 | Types, build with all [license checks](../frontend/README.md#licenses-of-the-libraries), unit tests, the 27 stored reports | 20 min |
 | Browser | Ubuntu 24.04, x64 | All browser tests with Chromium and the built page | 30 min |
 
-Every job first compares the versions of its tools with the expected ones:
+Each job checks the versions of the tools it uses before running tests.
 
 | Tool | Version | Where it is set |
 |---|---|---|
@@ -33,18 +33,18 @@ Every job first compares the versions of its tools with the expected ones:
 | Node.js | 22.22.1 | `NODE_VERSION` in the workflow |
 | Playwright, which brings its own Chromium | 1.66.1 | `frontend/package-lock.json` |
 
-At the moment there are 684 unit tests and 153 browser tests.
+At the time of the local checks, the explorer had 684 unit tests and 153 browser tests.
 
-The job Explorer has two more checks:
+The Explorer job also checks two conditions.
 
-- **No unit test was skipped.** 15 tests run the real command line in Bash and are skipped on a computer without Go, and one needs links. Here everything exists, so a skipped test is an error. The check sees only tests that Vitest finds, so it does not notice a file of tests that is missing.
-- **No file was changed.** The commands must leave the repository as it was.
+- **No skipped unit tests.** The runner has Go and Bash for the 15 CLI tests and supports the symlinks required by another test. Any skip fails the job. This check covers only tests Vitest discovers, so a missing test file can go unnoticed.
+- **Clean working tree.** The commands must leave the repository unchanged.
 
-There is no cache, so an old one can never influence a result.
+The workflows do not restore build caches from previous runs.
 
 ## The same on your computer
 
-These are the commands of the jobs. On Windows, use Git Bash.
+Run each block from the repository root. On Windows, use Git Bash.
 
 ```bash
 cd backend
@@ -85,7 +85,7 @@ npm run test:browser
 | Check that no file was changed | The output contains the difference. Commit it, or correct the command that writes the file |
 | Test, in Browser | Load `playwright-traces-browser` from the page of the run and open a file with `npx playwright show-trace trace.zip`. It contains pictures, the page and the network at every step |
 
-The traces are kept for seven days, and only after a failure. They show only the page and the reports of this repository.
+GitHub retains traces from failed runs for seven days. They contain only the explorer page and the reports bundled with this repository.
 
 **Never repeat a test until it passes.** No job does it by itself. A test that fails sometimes has a defect, or has found one: look for the reason. To make a race visible, repeat the test many times (`npx playwright test --project=explorer -g "name" --repeat-each=20`), or make the step slower that it does not wait for.
 
@@ -103,7 +103,7 @@ GitHub starts scheduled workflows only for the default branch, sometimes later t
 
 ### Extended jobs
 
-The six jobs do not wait for each other.
+The six jobs run independently.
 
 | Job | Group | System | What it runs | Limit | Local time |
 |---|---|---|---|---:|---:|
@@ -114,7 +114,7 @@ The six jobs do not wait for each other.
 | Fuzzing | `fuzz` | Ubuntu 24.04 | Every fuzz target for 60 seconds, one after the other | 110 min | 48 min |
 | Performance | `performance` | Ubuntu 24.04 | 15 checks of Go, then 18 of the explorer, one after the other | 60 min | 2 min |
 
-The versions of the tools are those of [`ci.yml`](#jobs), and there is no cache either.
+These jobs use the same [tool versions](#jobs) as `ci.yml` and restore no caches.
 
 ### Extended checks on your computer
 
@@ -148,33 +148,33 @@ Failed:     0
 Skipped:    0
 ```
 
-The job is green only if the list of targets is complete and all of them passed.
+The job passes only if discovery is complete and every target passes.
 
-**The list.** A fuzz target is tested if
+**Discovery.** The tool checks three conditions for each fuzz target.
 
-1. it is a function with the right name and parameter in a test file, which the tool reads with the parser of Go;
-2. Go uses this file (`go list`), so it is not left out, for example because of a build tag;
-3. Go can compile and start the tests of its package (`go test -list`).
+1. The Go parser finds a test function with a valid fuzz target name and signature.
+2. `go list` includes its file in the build. A build tag, for example, can exclude it.
+3. `go test -list` can compile and start the package's tests.
 
-A target that only meets the first condition is missing. The tool does not use the text that `go test -list` prints, because everything that the package itself prints, for example in `init` or `TestMain`, is mixed into it. Such a text never adds, hides or confirms a target.
+A function that meets only the first condition counts as missing. The tool reads target names from source code because the text printed by `go test -list` can also include output from `init` and `TestMain`.
 
-If a target is missing, or if a package cannot be compiled, all known targets are still tested. The job then fails, with `Discovery:  INCOMPLETE` and the reasons at the end of the summary. The same happens if there is no target at all.
+If discovery misses a target or a package fails to compile, the tool still runs every available target. It then fails with `Discovery:  INCOMPLETE` and lists the reasons in the summary. An empty target list also fails the job.
 
-The step `Test the tool` before it uses only small projects of its own, so an error in another package does not stop the fuzzing. The one exception is `internal/tempdir`, which the tests of the tool use.
+The preliminary `Test the tool` step uses small, self-contained projects. Its only dependency on other project packages is `internal/tempdir`, so a build failure there can still stop fuzzing.
 
-**The targets.** `go test -fuzz` alone is not enough for that, because **Go also reports a success for a target that was not tested**. The tool reads the output of Go and also counts these cases as failures:
+**Execution.** `go test -fuzz` can exit successfully without exercising the target. The tool checks the output and fails the job in the following cases.
 
-- the target skips itself, or tries nothing but its seeds;
-- an input never ends. Go stops it at the end of the time and says `PASS`. The tool notices that the time was exceeded by two seconds. Windows stops such an input earlier, so **it is only noticed on Linux and macOS**;
-- the time for all targets (`-limit`, 85 minutes) is over before the last one, or the run is cancelled. The rest counts as skipped.
+- The target skips itself or runs only its seed corpus.
+- An input hangs until Go ends the run with `PASS`. On Linux and macOS the tool detects a two-second overrun. Windows stops the input earlier, so this check cannot detect it there.
+- The run reaches the 85-minute limit (`-limit`) or is cancelled. Remaining targets count as skipped.
 
-**What it cannot see.** Go only says how many inputs it has tried, not what the target did with them. If a target calls `t.Skip()` or returns early for every input, the tool counts thousands of inputs and reports a success. Whether a target checks anything useful must be seen in its code, or tried by damaging the code that it tests.
+**Limits.** Go counts attempted inputs. A target that immediately returns or calls `t.Skip()` for every input can still appear to pass. Review the target or introduce a deliberate defect to check whether it catches errors.
 
-The tool passes `-fuzzminimizetime 100x` to Go. By default, Go spends up to a minute on making one interesting input smaller. For targets whose steps differ from run to run, this used up the whole time: `FuzzResolve` tried 9 inputs in 6 seconds, and about 24,000 with the limit. The disadvantage is that a failing input is made less small.
+The tool sets `-fuzzminimizetime 100x` to limit the effort spent shrinking each interesting input. The default can take up to a minute per input. In one six-second run, `FuzzResolve` tried only 9 inputs with the default and about 24,000 with the limit. The trade-off is that saved failures can be larger.
 
 ### Results of a run
 
-They are kept for seven days on the page of the run, and contain no other files of the repository.
+GitHub keeps these artifacts on the run page for seven days. They contain no other repository files.
 
 | Name | When | Content |
 |---|---|---|
@@ -202,7 +202,7 @@ As soon as the number behind `execs` stops growing, end this process in the same
 kill -QUIT "$(pgrep -P "$(pgrep -P "$run")")"
 ```
 
-Do not look for the process by its name: this would also end other checks that run at the same time.
+Use the PID from this run. Killing processes by name could interrupt unrelated tests.
 
 Go then reports `fuzzing process hung or terminated unexpectedly` and saves the input as usual.
 
@@ -238,12 +238,12 @@ GitHub starts no workflow if more than three tags are pushed at once.
 
 #### Examples in the changelog
 
-The check knows these places, where a heading is no section:
+The changelog check ignores headings inside the following Markdown constructs.
 
-- blocks of code with ` ``` ` or `~~~`, also directly behind the mark of a list item (`-`, `+`, `*`, `1.`, `1)`). Such a block ends with its last line, or where the text is indented less than the block;
-- comments (`<!-- -->`), and code that is indented by four spaces.
+- Fenced code blocks using ` ``` ` or `~~~`, including fences directly after a list marker (`-`, `+`, `*`, `1.`, `1)`). A fence within a list item ends at its closing fence or the item boundary.
+- HTML comments (`<!-- -->`) and code indented by four spaces.
 
-It is no complete parser of Markdown. A block of code that begins later in a list item should have an end: without one, the check looks for it behind the item as well.
+The check handles a subset of Markdown. Close every fence explicitly. If a second block in a list item has a missing or misplaced closing fence, the check can accept an example heading or miss a real section.
 
 ### Release jobs
 
@@ -258,13 +258,13 @@ It is no complete parser of Markdown. A block of code that begins later in a lis
 | Start on ... | Build Linux, Compare | Six computers. Each starts the program for its platform from the files of Build Linux | 20 min |
 | Keep the release | All others | Checks all results together, keeps the files, writes the summary | 10 min |
 
-The last job starts only if all others have passed, so **after any failure there is no result**. No job has a condition of its own.
+Only a successful run of all required jobs produces a final release bundle. Jobs in `release.yml` have no custom conditions.
 
-- **One commit.** The action `checkout` gets the commit of the run in every job, and stops if the tag was moved in the meantime. The jobs of `release.yml` itself also compare what they have checked out with `GITHUB_SHA`. The jobs of `ci.yml` and `extended.yml` have no such step; GitHub takes both files from the commit of the run.
-- **Two builds.** The files of the builds are handed on by the numbers that GitHub gives them, and not by a name. Before they are loaded, `go run ./tools/release builds` makes sure that there are two different numbers, and `compare` refuses two paths to the same directory. So a mistake in the workflow cannot compare one build with itself. `TestFilesOfWorkflow` in the default suite describes every step of Compare, Start and Keep the release that loads, uses or keeps files, and fails if one of them is missing, comes too early, uses other files or has a condition. Whoever changes these steps must change the test as well.
-- **Proofs of the platforms** are loaded by the pattern `proof-*`. Without other settings, `download-artifact` looks only at the current run. A proof names the SHA-256 of its archive, so one for other files is refused.
-- **Separate runs.** No run cancels another one. A new start has a new `run_id`. "Re-run" keeps the `run_id` and has a new `run_attempt`, so files of the attempt before can still be there. How this works together can only be seen [at GitHub](#what-was-checked-and-what-was-not).
-- **Nothing left out.** A job that is skipped does not make a workflow fail. The last job therefore gets the result of every single job of both workflows. The tool knows the names of all eleven: each must be there exactly once with `success`, and no other name is accepted. Whoever adds a job to `ci.yml` or `extended.yml` must add it to `results` at the top of the file and to the list in `backend/tools/release/verify.go`; `TestJobsOfWorkflows` in the default suite fails otherwise.
+- **One commit.** Each job checks out the run's commit. Checkout fails if the tag has moved. Jobs defined in `release.yml` also compare the checkout with `GITHUB_SHA`. GitHub loads `ci.yml` and `extended.yml` from the same commit. Their jobs omit this extra comparison.
+- **Two builds.** GitHub assigns an artifact ID to each build. The `builds` command checks that the two IDs are numeric and distinct before download. `compare` rejects paths to the same directory. `TestFilesOfWorkflow` verifies the order, inputs and conditions of the steps that download, use or save artifacts in Compare, Start and Keep the release. Update the test when changing these steps.
+- **Platform checks.** `download-artifact` collects `proof-*` files from the current run. Each proof must match the SHA-256 of its archive.
+- **Separate runs.** Each new run gets a distinct `run_id`. Runs never cancel one another. A rerun keeps the same `run_id` and increments `run_attempt`, so earlier artifacts can remain available. [Verify this on GitHub](#what-was-checked-and-what-was-not).
+- **All jobs required.** GitHub can mark a workflow successful even if a job was skipped. The release tool therefore checks the results of both workflows. Each of the eleven expected jobs must appear exactly once with `success`. Unknown jobs fail the check. When adding a job, update `results` in the workflow and the list in `backend/tools/release/verify.go`. `TestJobsOfWorkflows` checks that the lists agree.
 
 ### Starting the programs
 
@@ -279,9 +279,9 @@ The last job starts only if all others have passed, so **after any failure there
 
 All of them are [standard computers of GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners): free for public repositories. In a private repository, all jobs use the included minutes and cost money after that; macOS costs about ten times as much as Linux.
 
-`TestArtifacts` is not enough here: it also passes if no archive belongs to the computer. `TestNativeArtifact` gets the expected platform and fails on any other. It never builds the program. It [unpacks the archive and uses the program](release.md#checking-the-archives), and only after a success it writes a small file with the platform and the SHA-256 of the archive. The last job compares this SHA-256 with the files that it keeps.
+`TestArtifacts` can pass when no archive matches the host. `TestNativeArtifact` requires a specific platform, [unpacks and runs the binary](release.md#checking-the-archives) without rebuilding it, then records the platform and archive SHA-256 only after success. The final job checks that hash against the archive it keeps.
 
-The summary shows `Started` only for a platform with such a file, and otherwise **Inspected only**. The programs for amd64 must be started on all three systems, otherwise there is no result. If GitHub stops offering a computer for arm64, its line can be removed from the workflow.
+The summary marks a platform `Started` only with matching evidence. Otherwise it shows `Inspected only`. All three amd64 platforms must run for the bundle to qualify. If GitHub discontinues an arm64 runner, remove its entry from the matrix before rebuilding.
 
 ### Results of a release run
 
@@ -324,7 +324,7 @@ These commands change nothing.
 
 ## Actions of others
 
-All actions are fixed to the full SHA of a commit, because a tag can be moved to other code. The comment behind it names the version.
+Each action is pinned to a full commit SHA. The comment beside it records the release tag, which can move.
 
 | Action | Version | Commit |
 |---|---|---|
@@ -334,7 +334,7 @@ All actions are fixed to the full SHA of a commit, because a tag can be moved to
 | [`actions/upload-artifact`](https://github.com/actions/upload-artifact/releases/tag/v7.0.2) | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
 | [`actions/download-artifact`](https://github.com/actions/download-artifact/releases/tag/v8.0.2) | v8.0.2 | `9000827ccba6bdab643e8b6fd33ac0654aef8333` |
 
-For every one of them was checked: the tag of the release in the repository of GitHub points to this commit, the commit is signed, and it is a part of the branch `main`. The last point matters, because GitHub also finds commits of forks under the address of the original.
+For each action we checked that the release tag points to the pinned commit, the commit is signed and it belongs to the upstream `main` branch. The branch check matters because GitHub can also display commits from forks under the upstream URL.
 
 To update an action:
 
@@ -353,18 +353,18 @@ To update Go or Node.js, change the number at the top of all three workflows and
 
 ## Not a part of the workflows
 
-Other browsers are checked by hand. So is everything that follows a [release run](#release-checks): signing does not exist, and [publishing](release.md#publishing) is a decision of a person.
+Browser automation covers Chromium only. Other browsers require manual testing. The [release workflow](#release-checks) leaves [publication](release.md#publishing) to the maintainer. The binaries have no publisher signature.
 
 ## What was checked, and what was not
 
-The repository is not published yet, so **GitHub has never run these workflows**. The first run of `ci.yml` will be the first permitted push, that of `extended.yml` the Sunday after it, or a start by hand, and that of `release.yml` a rehearsal by hand. Until then this was checked for `ci.yml`:
+These results come from local runs before the first push. Check GitHub Actions for hosted results. A push to `main` triggers `ci.yml`. Extended CI runs on Sundays or on demand. Start Release CI manually in `Rehearsal` mode.
 
 - `actionlint` 1.7.12 with `shellcheck` 0.12.0: no errors.
 - The commands of every job were taken from the workflow and run with `bash -eo pipefail`, as a runner does, in fresh clones: the job for Windows on Windows 11, the others on Ubuntu 22.04 with exactly these versions of Go and Node.js. All passed, after two races in the browser tests [were corrected](release-readiness.md#changes-after-the-audit).
 - Ten damaged copies, one for each kind of error: format, `go vet`, a failing Go test, an overflow on 386, types, a unit test, a changed report, a report of an old version, a license, a browser test. The expected step failed in all of them. The overflow was found only by the job for 386, as intended.
 - Every action was compared with the tag of its release, as described above.
 
-And for `extended.yml`:
+Local checks for `extended.yml` included the following.
 
 - `actionlint` with `shellcheck`: no errors.
 - The commands of every job were taken from the workflow and run in the same way, on Ubuntu 22.04, and those of Backend integration Windows also on Windows 11. All passed. For the race detector, the computer had no C compiler, so Clang from `zig cc` was used instead of GCC.
@@ -387,7 +387,7 @@ And for `extended.yml`:
 - A new fuzz target was found without any other change.
 - A command that fails before `| tee` fails the step. With `bash -e`, without `pipefail`, the same command counts as a success, so `shell: bash` in the workflow must stay.
 
-And for `release.yml`:
+Local checks for `release.yml` included the following.
 
 - `actionlint` with `shellcheck`: no errors, apart from the message above.
 - **Run locally:** the commands of all its own jobs, taken from the workflow, each in a fresh clone, on Windows 11. The files were handed on by their numbers as on GitHub. This was a rehearsal of `0.1.0-dev`, and a release candidate with the tag `v0.1.0` in a copy with that version. The builds were also made on Ubuntu 22.04 and Windows 11, and their bytes compared. The programs for Windows amd64 and Linux amd64 were started.
@@ -408,13 +408,13 @@ And for `release.yml`:
   | A job of Extended CI is skipped (modelled) | Keep the release |
   | The workflow gives the number of one build twice | Compare the builds, before anything is loaded |
 
-Only the first run can show:
+Verify the following on GitHub runners.
 
-- whether the actions themselves work, and the installation of Chromium with `--with-deps`, which needs rights of an administrator. Locally the two missing libraries were unpacked by hand;
-- the behavior of Ubuntu 24.04 and Windows Server 2025;
-- whether the program works on macOS and on arm64. It was **never started** there;
-- how files are handed on between jobs, the results of the called workflows, and a start by a tag;
-- **that runs do not mix their files:** two starts by hand, one after the other and at the same time, and "Re-run failed jobs" and "Re-run all jobs" of one run. Compare the summaries and the lists of files;
-- **links on Windows.** The runner has the right to create symbolic links, and the computer of the development has not. About 20 tests that were always skipped on Windows will run there for the first time. A failure would be a finding, not a defect of the workflow;
-- the real duration. The limits of the jobs are several times the local times;
-- whether the speed of the computers of GitHub is even enough for the [performance checks](#an-unstable-measurement).
+- Action execution and Chromium installation with `--with-deps`. The local Linux tests used two libraries unpacked manually because installing system packages requires administrator privileges.
+- Behavior on Ubuntu 24.04 and Windows Server 2025.
+- Execution on macOS and arm64. These platforms were unavailable locally.
+- Artifact transfers, results from reusable workflows and the tag trigger.
+- **Isolation between runs.** Compare summaries and file lists for consecutive and concurrent manual runs. Repeat with "Re-run failed jobs" and "Re-run all jobs".
+- **Windows symlinks.** About 20 tests skipped locally may run for the first time if the runner permits symlinks. Investigate any failures before changing the workflow.
+- Actual job durations against the configured timeouts.
+- Whether runner performance is stable enough for the [timing checks](#an-unstable-measurement).

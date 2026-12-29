@@ -15,7 +15,7 @@ The analysis core is a command-line tool that reads a directory of source files 
 
 The lexer, parser and resolver are written by hand, and the only graph algorithm needed is breadth-first search. The core therefore depends little on third-party libraries.
 
-No implementation code existed when this decision was made, so changing the language cost nothing but documentation.
+No code had been implemented when the decision was made, so changing languages required only documentation updates.
 
 ## Decision
 
@@ -25,7 +25,7 @@ The analysis core and the CLI are written in Go. The module is named `legacyscop
 - Packages are placed under `internal/`, so there is no public Go API to keep stable. The public interfaces are the CLI and the JSON report.
 - Tests use the standard `testing` package.
 
-The decision does not cover the web interface.
+The web interface has a separate architecture decision.
 
 ## Alternatives Considered
 

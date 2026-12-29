@@ -137,7 +137,7 @@ The generated worker lacks a component inventory in the package. Review every ne
 | `src/app/` | State, page and measurement of times |
 | `src/features/report/` | Opening and dropping files |
 | `src/components/` | Graph, explorer, inspector, impact and issues |
-| `scripts/reports.mjs` | Creates and checks reports with the real command line |
+| `scripts/reports.mjs`, `scripts/reportCommands.mjs` | Creates and checks reports with the real command line |
 | `scripts/licenses.ts`, `scripts/licenses/` | Completes and checks the licenses of the built files; the texts that no package contains |
 | `public/demo/` | Report of the demo project and its impact results |
 | `tests/unit/`, `tests/e2e/`, `tests/performance/` | Unit tests, browser tests and measurements |

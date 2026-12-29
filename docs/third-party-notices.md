@@ -84,7 +84,12 @@ Neither tool contributed runtime code to the worker.
 
 The notices omit version numbers. `package-lock.json` pins our Vite and Rolldown versions. For prebuilt libraries we could identify the source versions listed in the table for comparison, but could not confirm which tools built the published files.
 
-The build checks module identifiers and characteristic snippets in bundled code. It rejects unrecognized modules. A virtual module can still match a known snippet by accident. See [ISSUE-102](release-readiness.md#open-limitations).
+The build recognizes this code in two ways, which it never mixes:
+
+- **Modules that a tool adds** are recognized only by their complete identifier. `\0rolldown/runtime.js` and `\0vite/modulepreload-polyfill.js` are known. Any other module whose identifier contains `\0` or is no complete path fails the build, whatever its code looks like. Different letters, a query or a longer name make it another module.
+- **Code inside of a library** has no identifier of its own. It is recognized by characteristic snippets in ordinary files.
+
+Modules without any code in the built files are not checked. Vite adds `\0vite/preload-helper.js` as soon as the page loads code with `import(...)`. The explorer does not do that, so nobody has checked this module, and the build would fail.
 
 ## Uncertainties
 

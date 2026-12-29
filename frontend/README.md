@@ -86,7 +86,7 @@ Source links are text in `licenses.md`. Generating these notices requires no net
 - a library has no license,
 - the ELK.js version or actual worker asset has not been verified,
 - the build cannot identify which worker the page starts,
-- a build tool contributes unrecognized code,
+- a build tool adds a module that is not one of the [known ones](../docs/third-party-notices.md#code-of-build-tools). Look at its code and its license first, then add its exact identifier and its notices to `TOOLS` in `scripts/licenses.ts`,
 - `react-compiler-runtime` has an unverified version and no license file (the build uses a license included in the package when present),
 - a text in `scripts/licenses/` is missing, damaged or changed,
 - a notice in `licenses.md` is missing, repeated or changed.

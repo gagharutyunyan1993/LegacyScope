@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Plugin, Rolldown } from 'vite';
 
@@ -118,26 +118,30 @@ From the file NOTICE of Apache Harmony, the parts that can concern the code in G
 ${quoted(texts['harmony-notice.txt'])}`,
 };
 
-/** A module of the built files. The name of one that a tool has added begins with "\0". */
+/** A module of the built files, with the part of its code that is really there. */
 interface Module {
   id: string;
   code: string;
 }
 
-/** Code that build tools write into the files that they create, and how to recognize it. docs/third-party-notices.md explains every line. */
-const TOOLS: { isIn: (module: Module) => boolean; notices: string[] }[] = [
-  { isIn: ({ code }) => code.includes('MODULE_NOT_FOUND'), notices: ['**browser-pack**, a part of Browserify: a loader for the modules inside of a library. Its license names no copyright holder. The package names James Halliday as the author. https://github.com/browserify/browser-pack'] },
-  { isIn: ({ code }) => /module\.exports ?= ?f\(\)/.test(code), notices: ['**umd**: a wrapper around a library. Copyright (c) 2013 Forbes Lindesay. https://github.com/ForbesLindesay/umd'] },
-  { isIn: ({ code }) => code.includes('@babel/helpers'), notices: ['**Babel**: helper functions inside of libraries. Copyright (c) 2014-present Sebastian McKenzie and other contributors. https://github.com/babel/babel'] },
+/**
+ * Code that build tools write into the files that they create. It is a module of
+ * its own, which only its exact identifier proves, or it is a part of a library
+ * and recognized by a text. docs/third-party-notices.md explains every line.
+ */
+const TOOLS: ({ module: string; notices: string[] } | { text: RegExp; notices: string[] })[] = [
+  { text: /MODULE_NOT_FOUND/, notices: ['**browser-pack**, a part of Browserify: a loader for the modules inside of a library. Its license names no copyright holder. The package names James Halliday as the author. https://github.com/browserify/browser-pack'] },
+  { text: /module\.exports ?= ?f\(\)/, notices: ['**umd**: a wrapper around a library. Copyright (c) 2013 Forbes Lindesay. https://github.com/ForbesLindesay/umd'] },
+  { text: /@babel\/helpers/, notices: ['**Babel**: helper functions inside of libraries. Copyright (c) 2014-present Sebastian McKenzie and other contributors. https://github.com/babel/babel'] },
   {
-    isIn: ({ id }) => id === '\0rolldown/runtime.js',
+    module: '\0rolldown/runtime.js',
     notices: [
       '**Rolldown**: the functions that connect the modules. Copyright (c) 2024-present VoidZero Inc. & Contributors. https://github.com/rolldown/rolldown',
       '**esbuild**: the origin of these functions of Rolldown. Copyright (c) 2020 Evan Wallace. https://github.com/evanw/esbuild',
     ],
   },
   {
-    isIn: ({ id }) => id === '\0vite/modulepreload-polyfill.js',
+    module: '\0vite/modulepreload-polyfill.js',
     notices: [
       '**Vite**: the code that loads modules in advance. Copyright (c) 2019-present, VoidZero Inc. and Vite contributors. https://github.com/vitejs/vite',
       '**es-module-shims**: the origin of this code of Vite. Copyright (C) 2018-2021 Guy Bedford. https://github.com/guybedford/es-module-shims',
@@ -146,11 +150,20 @@ const TOOLS: { isIn: (module: Module) => boolean; notices: string[] }[] = [
 ];
 const RUNTIME = '## Runtime code included by build tools';
 
+/** Tools mark the modules that they add with "\0". All others are files, with their complete paths. */
+const isVirtual = (id: string) => id.includes('\0') || !isAbsolute(id);
+
 /** The section about the code of build tools, or an empty text if there is none. */
 function runtimeNotice(modules: Module[], texts: Texts): string {
-  const unknown = modules.find((module) => module.id.startsWith('\0') && !TOOLS.some(({ isIn }) => isIn(module)));
-  if (unknown) throw new Error(`${unknown.id.slice(1)}: a tool has added this code, and nobody has checked its license, see "Licenses of the libraries" in the README`);
-  const notices = TOOLS.filter(({ isIn }) => modules.some(isIn)).flatMap((tool) => tool.notices);
+  const [added, files] = [modules.filter(({ id }) => isVirtual(id)), modules.filter(({ id }) => !isVirtual(id))];
+  // The content proves nothing: code that nobody has looked at can contain any text.
+  const unknown = added.filter(({ id }) => !TOOLS.some((tool) => 'module' in tool && tool.module === id));
+  if (unknown.length > 0) {
+    const names = [...new Set(unknown.map(({ id }) => id.replaceAll('\0', '\\0')))].sort();
+    throw new Error(`${names.join(', ')}: a tool has added this code, and nobody has checked its license, see "Licenses of the libraries" in the README`);
+  }
+  const isUsed = (tool: (typeof TOOLS)[number]) => ('module' in tool ? added.some(({ id }) => id === tool.module) : files.some(({ code }) => tool.text.test(code)));
+  const notices = TOOLS.filter(isUsed).flatMap((tool) => tool.notices);
   if (notices.length === 0) return '';
   return `${RUNTIME}
 

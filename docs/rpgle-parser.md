@@ -271,6 +271,36 @@ In the last case the reference has the mark `unknownOwner`. The resolver needs i
 
 Other references in a procedure whose name cannot be read are discarded to prevent assigning them to the wrong source.
 
+`place` names the innermost declaration around the directive, other than a procedure: a data structure, an interface, a prototype or an enumeration. For a data structure with a name, `declaration` is its number. If the [end keyword is missing](#missing-end-keywords), only a directive in front of a member surely belongs to the declaration. Any later one gets the place around it.
+
+### Files inside declarations
+
+A copybook can contain only a part of a declaration:
+
+```rpgle
+// APP.rpgle                      // copybooks/audit.rpgleinc
+dcl-ds order qualified;           changedBy char(10);
+  /copy copybooks/audit.rpgleinc  changedAt timestamp;
+end-ds;                           amount packed(11:2);
+```
+
+In a data structure, `amount packed(11:2);` declares a subfield. By itself, the same text looks like a statement that calls `PACKED`. Neither the name of the type nor the extension of the file can decide between them, because a procedure can be named `packed`. Only the place of the directive can, and the parser does not know it: it reads one file at a time.
+
+The parser therefore reads such a file several times and puts all results into the `ParsedUnit`. The [resolver](symbol-resolver.md#places-of-files) chooses.
+
+| Meaning | The text is read as if it stood |
+|---|---|
+| The unit itself | Outside of all declarations |
+| `asSubfields` | Between `dcl-ds` and `end-ds` |
+| `asParameters` | Between `dcl-pi` and `end-pi`, or `dcl-pr` and `end-pr` |
+| `asConstants` | Between `dcl-enum` and `end-enum` |
+
+- The additional results exist only if the file contains, outside of all its own declarations, a statement that can be a member, or if it contains only data structures and directives. All other files mean the same everywhere.
+- All rules for members, damaged statements and missing end keywords apply as in a single file. A damaged subfield still gets its `SYNTAX_ERROR`.
+- The declaration around the text begins and ends in the other file. An `end-ds` in the copybook that belongs to no `dcl-ds` there gets `SYNTAX_ERROR` and ends nothing.
+- `outside` is the first statement that cannot stand in another declaration, such as an assignment, a `dcl-s` or a `dcl-proc`. It is still analyzed as usual. With conditional directives, `outside` stays empty, because the branch with this statement may not count.
+- A call has the mark `isDeclaration` if its statement is only a name followed by keywords of declarations. `total packed(11:2);` has it, `packed(11);` and `return packed(11);` do not.
+
 ### Tables
 
 `dcl-f`, `extname` and `ext` create references of the type `REFERENCES` with the target kind `TABLE`. `allColumns` is always `true`, because the declaration does not show which columns are used. The location is the declaration itself, for a data structure only its first statement.
@@ -442,6 +472,7 @@ The first operand can always stand on the next line. An assignment to an indicat
 - **Missing `end-ds` of a qualified structure.** A `dcl-ds` after it is taken as nested, so its scope contains the name of the open structure, up to the next statement that ends both.
 - **Keywords are not checked further.** Combinations that a compiler rejects, and invalid parameters, are accepted.
 - **Predefined subfields are not checked against their structure.** `*opcode` is accepted in any data structure, not only in one that `infds` of a `dcl-f` names, because both can be in different copybooks. Words of the program status and of a file information data structure are not told apart.
+- **SQL in declarations.** An SQL statement [ends](#missing-end-keywords) an open data structure, interface or prototype, also `EXEC SQL INCLUDE`. Only `/copy` and `/include` can bring in members.
 - **`*inlr` after a missing semicolon.** The lexer reads the asterisk as a multiplication, so the statement contains `*` and `inlr` as two tokens.
 - **Conditional branches with their own parentheses.** If two branches of one statement each contain its closing parenthesis, the statement gets a `SYNTAX_ERROR` although it is valid.
 - **Lost end of a literal.** If a damaged literal is followed by a line that looks like a statement but is not one, such as `dim(5);`, this line becomes a statement.

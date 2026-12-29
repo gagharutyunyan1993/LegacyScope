@@ -120,10 +120,11 @@ In both formats, conditional directives (`/if`, `/elseif`, `/else`, `/endif`, `/
 
 ### 5. Build intermediate representation
 
-The parser returns a `ParsedUnit` with declarations, unresolved references and diagnostics. Three details matter for later stages:
+The parser returns a `ParsedUnit` with declarations, unresolved references and diagnostics. Four details matter for later stages:
 
 - In RPGLE, `name(x)` can be a call or an array element. The parser cannot always tell, because `name` may be declared in a copybook. It records a reference for every such name and stage 6 decides. Built-in functions, operation codes, operators and qualified subfields are [never calls](rpgle-parser.md#calls).
 - A `dcl-f` declaration becomes one or two table references, as described under [native files](#native-files). If a name is given by a variable or constant, the reference contains its name as a symbol, and stage 6 decides between a table and `DYNAMIC_FILE`.
+- The meaning of a copybook such as `amount packed(11:2);` depends on where another file includes it. The parser returns [every possible meaning](rpgle-parser.md#files-inside-declarations), and stage 6 chooses.
 - Include directives are converted to file patterns:
 
 | Directive | Patterns |
@@ -178,7 +179,7 @@ The resolver works in this order:
 
 Directives in a skipped program are therefore ignored: they create no dependencies and do not change the roles of other files. The roles do not depend on the order in which files are processed.
 
-Copybooks are not pasted into programs. Each is parsed once, and its declarations are visible where it is included, directly or through another copybook.
+Copybooks are not pasted into programs. Each is parsed once, and its declarations are visible where it is included, directly or through another copybook. If its text is a part of a data structure, interface or prototype, the [place of the directive](symbol-resolver.md#places-of-files) decides what it means. A file with several places has several meanings, but its entities exist only once.
 
 **Names** are looked up in this order. The first declaration found decides:
 

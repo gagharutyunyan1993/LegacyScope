@@ -68,7 +68,7 @@ See [Command line](cli.md) for arguments, exit codes and messages.
 - **Table definitions are not read.** LegacyScope derives columns from references in the code and treats long and short names of the same table as distinct tables.
 - **Variable uses are not tracked.** Impact analysis does not follow a value from a column through variables.
 - **Binding is not known.** Without module binding information, calls to exported procedures are resolved by name across the project.
-- **Subfields in a copybook of their own (ISSUE-066).** LegacyScope parses copybooks independently of the surrounding `dcl-ds`. It can mistake types such as `char(10)` for procedure calls and report `UNKNOWN_SYMBOL`. All dependencies are retained, but `ImpactResult.complete` is `false`.
+- **Subfields in a copybook that nothing includes.** What `amount packed(11:2);` means depends on [where the copybook is included](symbol-resolver.md#places-of-files). If no analyzed file includes it, it is read as code and gets `UNKNOWN_SYMBOL` for `PACKED`.
 - **Only UTF-8 files are read.** Sources in other encodings must be converted first. LF, CRLF and CR line endings are accepted.
 - **Hidden files and links are skipped.** Files and directories whose names start with a dot, and symbolic links, are not analyzed and do not appear in the report. See [Discover files](analysis-pipeline.md#1-discover-files).
 

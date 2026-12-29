@@ -21,12 +21,12 @@ func ResolveDatabase(files *Result, entities *Entities) *Database {
 	// A name without a schema can mean a table in a later file, so all tables
 	// must be known before the first reference is resolved.
 	var uses []databaseUse
-	for i, file := range files.Files {
-		if file.Unit == nil {
+	for i, reading := range files.Readings {
+		if reading.Unit == nil {
 			continue
 		}
-		for n := range file.Unit.References {
-			reference := &file.Unit.References[n]
+		for n := range reading.Unit.References {
+			reference := &reading.Unit.References[n]
 			from := entities.symbols.scopeOf(i, *reference)
 			switch {
 			case from == nil: // in a declaration that is not used

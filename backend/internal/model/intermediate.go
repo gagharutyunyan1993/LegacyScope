@@ -12,6 +12,50 @@ type ParsedUnit struct {
 	References   []Reference
 	Diagnostics  []Diagnostic // not numbered yet
 	CopybookOnly bool         // the source format is supported only for copybooks
+
+	// What the text means if another file includes it inside a declaration, where
+	// "total packed(11:2);" is a subfield and not a calculation. All three are nil
+	// if the text means the same there. They contain the same includes, in the
+	// same order. At chooses between them.
+	AsSubfields  *ParsedUnit // in a data structure
+	AsParameters *ParsedUnit // in a procedure interface or a prototype
+	AsConstants  *ParsedUnit // in an enumeration
+
+	// Outside is the first statement that cannot stand inside another
+	// declaration. It is nil if there is none, or if directives decide which
+	// statements count.
+	Outside *SourceLocation
+}
+
+// Place says inside which declaration a directive or the text of an included
+// file stands. The place decides what the text means and where its names can be
+// used.
+type Place string
+
+const (
+	PlaceCode        Place = "CODE"        // in none of the following: in a file or a procedure
+	PlaceStructure   Place = "STRUCTURE"   // in a data structure whose subfields can also be used without its name
+	PlaceQualified   Place = "QUALIFIED"   // in a data structure whose subfields cannot be used without its name, or whose name cannot be read
+	PlaceInterface   Place = "INTERFACE"   // in a procedure interface
+	PlacePrototype   Place = "PROTOTYPE"   // in a prototype, whose parameters are not declared
+	PlaceEnumeration Place = "ENUMERATION" // in an enumeration, whose constants are not analyzed
+)
+
+// At returns what the text of the file means at the given place.
+func (u *ParsedUnit) At(place Place) *ParsedUnit {
+	inside := u
+	switch place {
+	case PlaceStructure, PlaceQualified:
+		inside = u.AsSubfields
+	case PlaceInterface, PlacePrototype:
+		inside = u.AsParameters
+	case PlaceEnumeration:
+		inside = u.AsConstants
+	}
+	if inside == nil {
+		return u
+	}
+	return inside
 }
 
 // DeclarationKind is the kind of a declaration.
@@ -62,7 +106,9 @@ type Reference struct {
 	Scope           []string       // names of the enclosing declarations; empty at file level
 	Owner           int            // number of the enclosing procedure in the declarations, from 1; 0 if there is none or if it is unknown
 	UnknownOwner    bool           // includes only: the enclosing procedure has no readable name
-	Declaration     int            // extname only: number of the data structure that the reference belongs to, from 1; 0 if it has no name
+	Place           Place          // includes only, otherwise empty: the innermost declaration around the directive, other than a procedure
+	Declaration     int            // extname and includes only: number of the data structure that the reference belongs to, from 1; 0 if there is none or if it has no name
+	IsDeclaration   bool           // calls only: the statement has the form of a subfield or parameter, so it does not prove a call
 	Location        SourceLocation // the whole statement; becomes the evidence
 	Name            NameExpression
 	TargetKind      TargetKind

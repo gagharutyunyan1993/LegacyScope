@@ -100,9 +100,30 @@ func checkParse(t *testing.T, tests []parseCase) {
 	}
 }
 
-// checkUnit checks what must be true for the result of any text.
+// checkUnit checks what must be true for the result of any text, also for what
+// it means inside a declaration of another file.
 func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 	t.Helper()
+	includes := func(unit *model.ParsedUnit) (locations []model.SourceLocation) {
+		for _, r := range unit.References {
+			if r.Type == model.DependencyIncludes {
+				locations = append(locations, r.Location)
+			}
+		}
+		return locations
+	}
+	for _, inside := range []*model.ParsedUnit{unit.AsSubfields, unit.AsParameters, unit.AsConstants} {
+		if (inside == nil) != (unit.AsSubfields == nil) {
+			t.Fatalf("%q: the file is not read at all places", text)
+		}
+		if inside == nil {
+			continue
+		}
+		if inside.AsSubfields != nil || !slices.Equal(includes(inside), includes(&unit)) {
+			t.Fatalf("%q: the results for different places contradict each other", text)
+		}
+		checkUnit(t, text, *inside)
+	}
 	lines := strings.Count(text, "\n") + 1
 	checkLocation := func(what string, location model.SourceLocation) {
 		if location.File != unit.Path || location.StartLine < 1 || location.EndLine < location.StartLine || location.EndLine > lines {

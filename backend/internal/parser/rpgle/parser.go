@@ -29,13 +29,29 @@ const (
 // result are not numbered.
 func Parse(file model.SourceFile, text string) model.ParsedUnit {
 	p := parse(file.Path, text)
-	return model.ParsedUnit{
-		Path:         file.Path,
+	unit := p.unit()
+	// Another file can include this one inside a declaration. Only the resolver
+	// knows that. A program contains no statement that means something else there.
+	if p.hasMembers || p.hasStructures && p.outside == nil {
+		unit.AsSubfields = new(p.inside(blockDataStructure).unit())
+		unit.AsParameters = new(p.inside(blockInterface).unit())
+		unit.AsConstants = new(p.inside(blockEnumeration).unit())
+	}
+	return unit
+}
+
+func (p *parser) unit() model.ParsedUnit {
+	unit := model.ParsedUnit{
+		Path:         p.file,
 		Declarations: p.declarations,
 		References:   p.sortedReferences(),
 		Diagnostics:  p.diagnostics,
 		CopybookOnly: p.limited,
 	}
+	if !p.isConditional {
+		unit.Outside = p.outside
+	}
+	return unit
 }
 
 type parser struct {
@@ -43,6 +59,10 @@ type parser struct {
 	text    string
 	source  lexer.Result // with the original spelling; the statements contain logical names
 	limited bool         // column-limited source, in which only some declarations are supported
+
+	statements    []statement
+	found         []model.Diagnostic // by the splitter
+	isConditional bool               // directives decide which statements count
 
 	problems []model.Diagnostic // of the damaged and fixed-format statements that are still to come
 	blocks   []block            // open blocks, the innermost last
@@ -53,6 +73,11 @@ type parser struct {
 	unsupported  int // index after the diagnostic of the last block of unsupported lines; 0 if there is none
 	code         []scopedStatement
 	references   []foundReference
+
+	// These tell whether the file can stand inside a declaration of another one.
+	hasMembers    bool                  // statements outside of all declarations that can be members of one
+	hasStructures bool                  // the same for data structures
+	outside       *model.SourceLocation // first statement that cannot stand inside a declaration
 }
 
 // scopedStatement is an undamaged RPGLE statement that is not a declaration.
@@ -61,26 +86,41 @@ type scopedStatement struct {
 	statement
 	Scope []string // names of the enclosing declarations
 	Owner int      // number of the enclosing declaration
+
+	isDeclaration bool // has the form of a subfield or parameter
 }
 
 func parse(file, text string) *parser {
 	source := lexer.Tokenize(text)
 	statements, diagnostics := split(file, withLogicalNames(source))
-	p := &parser{
-		file: file, text: text, source: source, limited: source.Format == lexer.FormatColumnLimited,
-		declarations: []model.Declaration{}, diagnostics: []model.Diagnostic{},
-	}
-	for _, d := range diagnostics {
+	p := &parser{file: file, text: text, source: source, limited: source.Format == lexer.FormatColumnLimited, statements: statements, found: diagnostics}
+	return p.read()
+}
+
+// inside reads the same statements again as if they stood inside a declaration
+// of the given kind.
+func (p *parser) inside(kind blockKind) *parser {
+	// The declaration begins and ends in another file, so nothing here ends it.
+	around := block{kind: kind, isAround: true, canNest: true, scope: []string{}}
+	again := &parser{file: p.file, text: p.text, source: p.source, limited: p.limited, statements: p.statements, found: p.found, blocks: []block{around}}
+	return again.read()
+}
+
+// read reads all statements.
+func (p *parser) read() *parser {
+	p.declarations, p.diagnostics = []model.Declaration{}, []model.Diagnostic{}
+	for _, d := range p.found {
 		if d.Code == model.DiagnosticConditionalCompilation {
+			p.isConditional = true
 			p.diagnostics = append(p.diagnostics, d)
 		} else {
 			p.problems = append(p.problems, d)
 		}
 	}
-	for _, s := range statements {
+	for _, s := range p.statements {
 		p.add(s)
 	}
-	for len(p.blocks) > 0 {
+	for len(p.blocks) > 0 && !p.blocks[len(p.blocks)-1].isAround {
 		p.closeUnfinished()
 	}
 	for _, s := range p.code {
@@ -130,9 +170,8 @@ func (p *parser) addRPG(s statement, problem []model.Diagnostic) (rest []lexer.T
 	if first.Kind == lexer.TokenKeyword {
 		word = strings.ToLower(first.Lexeme)
 	}
-	p.closeBefore(word, s)
 	inside := blockNone
-	if len(p.blocks) > 0 {
+	if p.closeBefore(word, s) && len(p.blocks) > 0 {
 		inside = p.blocks[len(p.blocks)-1].kind
 	}
 	isMember := word == "" && inside != blockNone && inside != blockProcedure
@@ -183,7 +222,7 @@ var limitedKeywords = map[string]bool{
 // keep stores a statement that can contain calls.
 func (p *parser) keep(s statement) {
 	if scope, owner, known := p.scope(); known {
-		p.code = append(p.code, scopedStatement{statement: s, Scope: scope, Owner: owner})
+		p.code = append(p.code, scopedStatement{statement: s, Scope: scope, Owner: owner, isDeclaration: hasFormOfMember(s)})
 	}
 }
 

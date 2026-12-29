@@ -131,7 +131,7 @@ func FuzzCalls(f *testing.F) {
 
 		for range take(10) {
 			from, to := take(count), take(count)
-			r := model.Reference{Type: model.DependencyIncludes, PathPatterns: []string{files[to].path}, Location: model.SourceLocation{File: files[from].path, StartLine: 1, EndLine: 1}}
+			r := model.Reference{Type: model.DependencyIncludes, Place: model.PlaceCode, PathPatterns: []string{files[to].path}, Location: model.SourceLocation{File: files[from].path, StartLine: 1, EndLine: 1}}
 			owner, name := 0, ""
 			switch take(5) {
 			case 0, 1:

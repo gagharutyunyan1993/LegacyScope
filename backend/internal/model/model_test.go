@@ -285,6 +285,7 @@ func TestEnumValues(t *testing.T) {
 		"DeclarationKind":    {"PROCEDURE", "PROTOTYPE", "VARIABLE"},
 		"Linkage":            {"PROGRAM", "PROCEDURE"},
 		"TargetKind":         {"CALLABLE", "TABLE", "COLUMN", "FILE"},
+		"Place":              {"CODE", "STRUCTURE", "QUALIFIED", "INTERFACE", "PROTOTYPE", "ENUMERATION"},
 		"NameExpressionKind": {"LITERAL", "SYMBOL"},
 	}
 	got := declaredConstants(t)

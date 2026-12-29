@@ -13,22 +13,22 @@ These figures apply only to the audit scenarios. The project's authors wrote the
 | How many ambiguous references are called `EXACT`? | None |
 | When is a dependency lost without a diagnostic? | Never |
 | When does `complete: true` promise too much? | Never |
-| How correct is the impact of a change? | All 380 affected entities are found and none is added; `complete` is right in 255 of 256 results and wrongly `false` in 1 ([ISSUE-066](#issue-066-subfields-in-a-copybook-are-taken-for-calls)) |
+| How correct is the impact of a change? | All 380 affected entities are found and none is added; `complete` is right in all 256 results |
 
-The 100% recall applies to dependencies represented in the scenarios. The same limitation applies to `complete`. For example, the review identified ISSUE-070, a false `true` result that the original scenarios did not exercise.
+A complete match in these scenarios is no guarantee for real projects. The 100% recall applies to dependencies represented in the scenarios, and the same limitation applies to `complete`. For example, the review identified ISSUE-070, a false `true` result that the original scenarios did not exercise.
 
-One of the 182 scenarios exposes [ISSUE-066](#known-defects), scheduled for after the first release. Five other defects have been [fixed](#corrected-defects).
+All six defects that the audit has found are [fixed](#corrected-defects), and no scenario has a known difference.
 
-| | First audit | After ISSUE-062 and ISSUE-063 | After ISSUE-064, ISSUE-065 and ISSUE-070 |
-|---|---:|---:|---:|
-| Scenarios | 181 | 181 | 182 |
-| Scenarios without differences | 173 | 176 | 181 |
-| Dependencies: TP / FP / FN | 946 / 0 / 1 | 947 / 0 / 0 | 947 / 0 / 0 |
-| Recall | 99.89 % | 100.00 % | 100.00 % |
-| Silent misses | 1 | 0 | 0 |
-| Missing diagnostics for code that is not supported | 4 | 4 | 0 |
-| Impact items: TP / FP / FN | 379 / 0 / 1 | 380 / 0 / 0 | 380 / 0 / 0 |
-| `complete`: right / wrong `true` / wrong `false` / no result | 249 / 3 / 2 / 1 | 251 / 3 / 1 / 0 | 255 / 0 / 1 / 0 |
+| | First audit | After ISSUE-062 and ISSUE-063 | After ISSUE-064, ISSUE-065 and ISSUE-070 | After ISSUE-066 |
+|---|---:|---:|---:|---:|
+| Scenarios | 181 | 181 | 182 | 182 |
+| Scenarios without differences | 173 | 176 | 181 | 182 |
+| Dependencies: TP / FP / FN | 946 / 0 / 1 | 947 / 0 / 0 | 947 / 0 / 0 | 947 / 0 / 0 |
+| Recall | 99.89 % | 100.00 % | 100.00 % | 100.00 % |
+| Silent misses | 1 | 0 | 0 | 0 |
+| Missing diagnostics for code that is not supported | 4 | 4 | 0 | 0 |
+| Impact items: TP / FP / FN | 379 / 0 / 1 | 380 / 0 / 0 | 380 / 0 / 0 | 380 / 0 / 0 |
+| `complete`: right / wrong `true` / wrong `false` / no result | 249 / 3 / 2 / 1 | 251 / 3 / 1 / 0 | 255 / 0 / 1 / 0 | 256 / 0 / 0 / 0 |
 
 ## Metrics
 
@@ -39,13 +39,13 @@ The test verifies these tables against the calculated metrics.
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `01-calls` | 27 | 27 | 115 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `02-procedures` | 24 | 24 | 58 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
-| `03-copybooks` | 21 | 20 | 75 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
+| `03-copybooks` | 21 | 21 | 75 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `04-native-files` | 18 | 18 | 45 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `05-sql` | 45 | 45 | 326 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `06-dynamic` | 13 | 13 | 15 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `07-recovery` | 21 | 21 | 45 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 | `08-business` | 13 | 13 | 268 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
-| **All** | **182** | **181** | 947 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
+| **All** | **182** | **182** | 947 | 0 | 0 | 100.00 % | 100.00 % | 100.00 % |
 
 | Type | TP | FP | FN | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -70,15 +70,15 @@ The test verifies these tables against the calculated metrics.
 
 | Other results | Right | Additional | Missing or wrong |
 |---|---:|---:|---:|
-| Diagnostics for supported and damaged code | 85 | 2 | 0 |
+| Diagnostics for supported and damaged code | 85 | 0 | 0 |
 | Diagnostics for code that is not supported | 64 | 0 | 0 |
 | Items of the impact analysis | 380 | 0 | 0 |
 
 | `complete` of the impact analysis | Results |
 |---|---:|
-| Right | 255 |
+| Right | 256 |
 | Wrong `true`: something is missing without a warning | 0 |
-| Wrong `false`: nothing is missing | 1 |
+| Wrong `false`: nothing is missing | 0 |
 | No result for the target | 0 |
 <!-- metrics: end -->
 
@@ -167,7 +167,7 @@ UNSUPPORTED_SQL | APP.sqlrpgle:12
 impact: table:ORDERS | incomplete
 1 | program:APP
 
-known: ISSUE-066 | What is wrong
+known: ISSUE-000 | What is wrong
 extra diagnostic: ...
 ```
 
@@ -177,16 +177,7 @@ extra diagnostic: ...
 
 ## Known defects
 
-### ISSUE-066: Subfields in a copybook are taken for calls
-
-Priority: medium. A copybook may contain only subfields, intended for inclusion between `dcl-ds` and `end-ds`. LegacyScope parses it independently and reports data types with a length as unknown procedures. All dependencies are still correct, but the diagnostic sets every impact result to `complete: false`. A fix must account for different inclusion contexts, since globally excluding names such as `CHAR` could suppress real calls.
-
-```rpgle
-**FREE
-changedBy char(10);
-```
-
-Expected: no diagnostic. Actual: `UNKNOWN_SYMBOL`, because `CHAR` is used like a call. Scenario: `03-copybooks/subfields`.
+None. All limitations that the audit does not measure are listed [below](#limitations).
 
 ## Corrected defects
 
@@ -243,6 +234,17 @@ dcl-f ORDERDSP workstn handler('WEBDSP');
 ```
 
 Expected: `UNSUPPORTED_SYNTAX`, and `complete: false`. Actual before the correction: nothing. Scenarios: `04-native-files/open-access`, `06-dynamic/data-into-parser`.
+
+### ISSUE-066: Subfields in a copybook are taken for calls
+
+Priority: medium. A copybook may contain only subfields, intended for inclusion between `dcl-ds` and `end-ds`. LegacyScope previously read every file as if it stood alone and reported data types with a length as unknown procedures. All dependencies were correct, but the diagnostic set every impact result to `complete: false`.
+
+```rpgle
+**FREE
+changedBy char(10);
+```
+
+Expected: no diagnostic. Actual before the correction: `UNKNOWN_SYMBOL`, because `CHAR` is used like a call. Now the [place of the directive](symbol-resolver.md#places-of-files) decides what the text means. Names such as `CHAR` have no special treatment, so a procedure with this name is still found. Scenario: `03-copybooks/subfields`; the expected result is that of the first audit. More combinations are checked in `internal/pipeline/fragments_test.go`.
 
 ### ISSUE-070: `%GEN` gets no diagnostic
 

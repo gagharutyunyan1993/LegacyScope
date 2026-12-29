@@ -56,7 +56,7 @@ func FuzzScopes(f *testing.F) {
 		if project == 1 {
 			// The second one is in a procedure without a readable name.
 			includes = append(includes, inside[0][0].id, inside[0][0].id)
-			sources[0].Unit.References = append(sources[0].Unit.References, model.Reference{Type: model.DependencyIncludes, UnknownOwner: true, Location: model.SourceLocation{File: paths[0], StartLine: 2, EndLine: 2}, PathPatterns: []string{paths[1]}})
+			sources[0].Unit.References = append(sources[0].Unit.References, model.Reference{Type: model.DependencyIncludes, Place: model.PlaceCode, UnknownOwner: true, Location: model.SourceLocation{File: paths[0], StartLine: 2, EndLine: 2}, PathPatterns: []string{paths[1]}})
 		}
 
 		const maxDepth = 5
@@ -121,7 +121,7 @@ func FuzzScopes(f *testing.F) {
 				inside[file][count+1].id = "procedure:" + key
 				line := count + 10 // apart from the first directive
 				if project == 1 && file == 0 {
-					unit.References = append(unit.References, model.Reference{Type: model.DependencyIncludes, Scope: []string{d.Name}, Owner: count + 1, Location: model.SourceLocation{File: unit.Path, StartLine: line, EndLine: line}, PathPatterns: []string{paths[1]}})
+					unit.References = append(unit.References, model.Reference{Type: model.DependencyIncludes, Place: model.PlaceCode, Scope: []string{d.Name}, Owner: count + 1, Location: model.SourceLocation{File: unit.Path, StartLine: line, EndLine: line}, PathPatterns: []string{paths[1]}})
 					if used {
 						includes = append(includes, "procedure:"+key)
 					} else {
@@ -161,7 +161,7 @@ func FuzzScopes(f *testing.F) {
 			got[3] = append(got[3], fmt.Sprintf("%d:%d", fileOf(d.Location.File), d.Location.StartLine))
 		}
 		for _, s := range e.symbols.exports["x"] {
-			got[4] = append(got[4], fmt.Sprintf("%d:%s", s.scope.file, s.id))
+			got[4] = append(got[4], fmt.Sprintf("%d:%s", s.scope.reading, s.id))
 		}
 		for i, want := range [][]string{programs, procedures, variables, duplicates, exports} {
 			// The simple version mixes the files. A declaration can also have two
@@ -211,8 +211,8 @@ func FuzzSources(f *testing.F) {
 		used, entities := 0, len(e.Procedures)+len(e.Variables)
 		for i, source := range sources {
 			for _, r := range source.Unit.References {
-				if s := e.symbols.scopeOf(i, r); s != nil && s.file != i {
-					t.Fatalf("a reference in file %d has a scope of file %d", i, s.file)
+				if s := e.symbols.scopeOf(i, r); s != nil && s.reading != i {
+					t.Fatalf("a reference in file %d has a scope of file %d", i, s.reading)
 				}
 			}
 			for _, s := range e.symbols.scopes[i] {

@@ -34,10 +34,11 @@ func ResolveIncludes(sources []Source) (*Result, error)
 | `Files` | All files, sorted by path, with their final role. The status takes only the diagnostics of the parser into account; `Resolve` [completes it](#final-status) |
 | `Files[i].Unit` | The `ParsedUnit` if its declarations and references count, otherwise `nil`. The next steps only look at files with a unit |
 | `Files[i].Included` | The files that this one includes directly, in the order of the directives and without repetitions. Files of the same directive are sorted by path. Directives in procedures count as well, so this list does not say [which names are visible](#visible-names) |
-| `Includes` | One link for each directive and each file it matches, with resolution, scope, number of the enclosing procedure and location. `UnknownOwner` says that this procedure has no readable name |
+| `Readings` | What the text of each file means at each [place](#places-of-files) where it is included. In the order of the files, at least one for each |
+| `Includes` | One link for each directive and each file it matches, with resolution, scope, number of the enclosing procedure and location. `UnknownOwner` says that this procedure has no readable name. `Reading` and `Included` are the readings that the link connects, and `Structure` is the number of the data structure around the directive |
 | `Diagnostics` | All diagnostics that count, in the order of the files. They are not numbered yet |
 
-Files refer to one another by their position in `Files`.
+Files refer to one another by their position in `Files`, and readings by their position in `Readings`.
 
 The links receive a source entity after programs and procedures have been created, during `BuildEntities`. See [owners of includes](#owners-of-includes).
 
@@ -53,10 +54,12 @@ flowchart TD
     D --> E[They become copybooks and count, too]
     E --> C
     C -->|no| F[Find groups of files that include each other]
-    F --> G[Set roles and status, collect diagnostics]
+    F --> P[Find the places of all files]
+    P --> G[Set roles and status, collect diagnostics]
     D -.->|no match| U[UNRESOLVED_INCLUDE]
     D -.->|several matches| M[AMBIGUOUS_REFERENCE]
     F -.-> Y[CIRCULAR_INCLUDE]
+    P -.->|text cannot stand there| W[SYNTAX_ERROR]
     G -.->|format only for copybooks, not included| X[UNSUPPORTED_FORMAT]
 ```
 
@@ -110,15 +113,37 @@ Files that include each other, directly or through others, form a group (a stron
 
 Only files that count are looked at.
 
+## Places of files
+
+A copybook can [contain only a part of a declaration](rpgle-parser.md#files-inside-declarations), so the meaning of its text depends on where it is included. The resolver knows all directives. It takes the [place](data-model.md#intermediate-representation) of each one and chooses the result of the parser that belongs to it:
+
+| Place of the text | Meaning | Names outside of procedures |
+|---|---|---|
+| `CODE` | The unit itself | Visible as described under [visible names](#visible-names) |
+| `STRUCTURE` | Subfields | The same |
+| `QUALIFIED` | Subfields | Not visible: `amount` alone is another name |
+| `INTERFACE` | Parameters | Visible as described under [visible names](#visible-names) |
+| `PROTOTYPE` | Parameters | Not declared at all |
+| `ENUMERATION` | Constants, which are [not supported](mvp-scope.md#supported-constructs) | Not declared; the `dcl-enum` has a diagnostic |
+
+- The search starts with the files that no other file includes. Their place is `CODE`.
+- A directive outside of all declarations passes the place of its own file on. A copybook with subfields can therefore include another one. Directives in a declaration or procedure lead to the place that they stand in.
+- A file has one reading for each of its places. If one program includes it in a data structure and another one outside, both meanings count: each program sees the names of its own reading, and the diagnostics of both appear, each only once.
+- Each file is visited at most once for each of the six places, so cycles end, and a shared tree is not copied for every program. If the files of a cycle are included by no other file, all of them start with the place `CODE`.
+- If one of the statements [cannot stand](rpgle-parser.md#files-inside-declarations) at a place, the directive gets `SYNTAX_ERROR`. The included file is not blamed, because it can be right elsewhere.
+
+The entities of a copybook are created once and always belong to the copybook, never to one of the programs. The subfield `amount` in the example is `variable:@copybooks/audit.rpgleinc:AMOUNT`, however many structures contain it. The structure in the program is not its owner, because the declaration stands in another file, and there can be several.
+
 ## Determinism and performance
 
 - The input is sorted by path, by code point. After that, only the order of directives matters. The order of the input has no influence on the result.
 - Following the directives and finding cycles takes time in proportion to the number of files and links. The number of links can be much larger than the number of directives if many directives fit many files.
 - Building the index means sorting its keys, so the time grows slightly faster than their number: O(k log k). A file has one key for its path and one for each dot in its name. Each new pattern needs a binary search in the keys; the result is kept for the same pattern in other files.
+- Finding the [places](#places-of-files) takes time in proportion to the links, at most six times.
 - Only direct includes are stored. A list of everything that a file includes through others would need far too much memory for long chains.
 - No step uses recursion, so chains and cycles can have any length.
 
-This is checked by [`TestPerformanceIncludes`](testing.md#performance) and `BenchmarkResolver`.
+This is checked by [`TestPerformanceIncludes` and `TestPerformanceFragments`](testing.md#performance), `BenchmarkResolver` and `BenchmarkFragments`.
 
 ## Entities
 
@@ -163,6 +188,7 @@ The owner is the innermost declaration around the name that adds a name to the [
 | Variable, constant, data structure or parameter | Procedure, program or copybook |
 | Subfield or nested data structure | Data structure |
 | Subfield of a structure without a name | What contains the structure |
+| Subfield or parameter in a [copybook without the structure or interface](#places-of-files) | Copybook |
 
 Prototypes are symbols, but no entities. Their parameters are not declared at all.
 
@@ -263,6 +289,8 @@ flowchart TD
 
 The target of a call always comes from a declaration. A name that is not declared is never compared with the names of files.
 
+A statement with the [form of a declaration](rpgle-parser.md#files-inside-declarations), such as `total packed(11:2);`, proves no call. If such a statement stands outside of all declarations and `PACKED` happens to be a procedure, there is no dependency, but a `SYNTAX_ERROR`. If the name is not declared, it gets `UNKNOWN_SYMBOL` like any other.
+
 ### Visible names
 
 The place of a directive decides where the names of a copybook can be used:
@@ -273,6 +301,9 @@ The place of a directive decides where the names of a copybook can be used:
 | In a procedure | Only in this procedure |
 | In a procedure that is a [duplicate](#duplicate-declarations) | Nowhere |
 | In a procedure whose name cannot be read | Nowhere |
+| In a data structure that is a duplicate | Nowhere |
+| In a data structure that is qualified, or whose name cannot be read | Subfields nowhere, all other names as if the structure were not there |
+| In a prototype | Parameters nowhere |
 
 Name lookup uses the first declaration found in this search order.
 
@@ -525,7 +556,7 @@ Merging is linear and sorting takes O(n log n). This is checked by [`TestPerform
 - For the same reason, a name that is declared in two branches of a condition is reported as a duplicate, and only the first branch is used.
 - A conflict between a variable and a subfield that can be used without the name of its structure is not reported. The variable is used.
 - A procedure whose name cannot be read has no scope. Its calls are not analyzed, and what it includes is visible nowhere. The `SYNTAX_ERROR` for its name says that dependencies may be missing.
-- A directive inside a data structure adds no subfields to it. The names of the copybook are visible in the procedure or file around the structure.
+- The subfields of a copybook that is included in a data structure belong to the copybook, not to the structure. If two copybooks, or a copybook and the program, declare the same subfield for one structure, this is not reported.
 - A constant for the name of a file in a copybook is not searched in the programs that include it, unlike the [external name](#external-names) of a prototype. The dependency belongs to the copybook, and each program could have another value. The declaration gets `UNKNOWN_SYMBOL`.
 - Two `dcl-f` declarations with the same name in one scope are not recognized as duplicates, because files are no declarations in the intermediate representation. Both create dependencies.
 - Values of variables are never followed, so a call is dynamic even if the program sets the name only once.

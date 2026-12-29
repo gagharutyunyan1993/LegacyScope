@@ -1,0 +1,163 @@
+package rpgle
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"legacyscope/internal/model"
+)
+
+// describePlaces writes each include as "FILE PLACE", with the name of the data
+// structure that it belongs to.
+func describePlaces(unit model.ParsedUnit) string {
+	var lines []string
+	for _, r := range unit.References {
+		if r.Type != model.DependencyIncludes {
+			continue
+		}
+		line := r.Name.Text + " " + string(r.Place)
+		if r.Declaration > 0 {
+			line += " " + unit.Declarations[r.Declaration-1].Name
+		}
+		lines = append(lines, line)
+	}
+	return strings.Join(lines, "\n")
+}
+
+func TestPlacesOfIncludes(t *testing.T) {
+	for _, tt := range []struct{ name, source, want string }{
+		{"file and procedure", "/copy A\ndcl-proc p;\n/copy B\nend-proc;\n/copy C", "A CODE\nB CODE\nC CODE"},
+		{"structures", "dcl-ds a;\n/copy A\nend-ds;\ndcl-ds b qualified;\n/copy B\nend-ds;\ndcl-ds c template;\n/copy C\nend-ds;", "A STRUCTURE A\nB QUALIFIED B\nC STRUCTURE C"},
+		{"with extname", "dcl-ds a extname('A');\n/copy A\nend-ds;\ndcl-ds b ext qualified;\n/copy B\nend-ds;", "A STRUCTURE A\nB QUALIFIED B"},
+		{"structure in a procedure", "dcl-proc p;\ndcl-ds a;\n/copy A\nend-ds;\n/copy B\nend-proc;", "A STRUCTURE A\nB CODE"},
+		{"without a name", "dcl-ds *n;\n/copy A\nend-ds;\ndcl-ds *n qualified;\n/copy B\nend-ds;", "A STRUCTURE\nB QUALIFIED"},
+		{"nested", "dcl-ds a qualified;\ndcl-ds b;\n/copy B\nend-ds;\n/copy A\nend-ds;", "B QUALIFIED B\nA QUALIFIED A"},
+		{"SQL ends a structure", "dcl-ds a;\nexec sql include A;\nend-ds;\nexec sql include B;", "A CODE\nB CODE"},
+		{"parameters and constants", "dcl-pr a;\n/copy A\nend-pr;\ndcl-proc b;\ndcl-pi *n;\n/copy B\nend-pi;\nend-proc;\ndcl-enum c;\n/copy C\nend-enum;", "A PROTOTYPE\nB INTERFACE\nC ENUMERATION"},
+		{"structures without a body", "dcl-ds a likeds(b);\n/copy A\ndcl-ds c end-ds;\n/copy C", "A CODE\nC CODE"},
+		{"unreadable name", "dcl-ds ?;\n/copy A\nend-ds;\n/copy B", "A QUALIFIED\nB CODE"},
+		{"in the statement that starts the structure", "dcl-ds a\n/copy A\nqualified;\n/copy B\nend-ds;", "A QUALIFIED A\nB QUALIFIED A"},
+
+		// Only what is in front of a member is surely in the structure.
+		{"no end-ds", "dcl-ds a;\n/copy A\nid int(10);\n/copy B\n/copy C\ndcl-s x ind;\n/copy D", "A STRUCTURE A\nB CODE\nC CODE\nD CODE"},
+		{"no end-ds at the end of the file", "dcl-ds a;\n/copy A", "A CODE"},
+		{"no end-ds of two structures", "dcl-ds a qualified;\ndcl-ds b;\n/copy B\nid int(10);\n/copy A\ndcl-s x ind;", "B QUALIFIED B\nA CODE"},
+		{"no end-ds around a nested structure", "dcl-ds a qualified;\ndcl-ds b;\n/copy B\nend-ds b;\n/copy A\ndcl-s x ind;", "B QUALIFIED B\nA CODE"},
+		{"no end-proc", "dcl-proc p;\n/copy A\ndcl-proc q;\n/copy B\nend-proc;", "A CODE\nB CODE"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			unit := Parse(sourceFile("a.rpgle"), freeLine+tt.source)
+			checkUnit(t, freeLine+tt.source, unit)
+			if got := describePlaces(unit); got != tt.want {
+				t.Errorf("source\n%s\ngot\n%s\nwant\n%s", tt.source, got, tt.want)
+			}
+		})
+	}
+}
+
+// Copybooks are read in every way in which another file can include them.
+func TestMeanings(t *testing.T) {
+	const fields = "code char(10);\ntotal packed(11:2) dim(3);"
+	for _, tt := range []struct {
+		name, source           string
+		subfields, diagnostics string // at a place in a data structure
+		outside                int    // line
+	}{
+		{"subfields", fields, "CODE SUBFIELD char(10)\nTOTAL SUBFIELD packed(11:2)", "", 0},
+		{"with a structure", "code char(10);\ndcl-ds inner;\n  id int(10);\nend-ds;", "CODE SUBFIELD char(10)\nINNER DATA_STRUCTURE -\nID SUBFIELD int(10)", "", 0},
+		{"only a structure", "dcl-ds inner;\n  id int(10);\nend-ds;", "INNER DATA_STRUCTURE -\nID SUBFIELD int(10)", "", 0},
+		{"only directives", "/copy A\n/copy B", "same", "", 0},
+		{"structure and procedure", "dcl-ds inner;\nend-ds;\ndcl-proc p;\nend-proc;", "same", "", 4},
+		{"declarations", "dcl-s x ind;\ndcl-ds inner;\nend-ds;", "same", "", 2},
+		{"assignment", "x = 1;", "same", "", 2},
+		{"subfields and a call", "code char(10);\nhelper(1);\nname char(5);", "CODE SUBFIELD char(10)\nNAME SUBFIELD char(5)", "", 3},
+		{"with conditions", "/if defined(A)\n" + fields + "\n/else\nhelper(1);\n/endif", "CODE SUBFIELD char(10)\nTOTAL SUBFIELD packed(11:2)", "CONDITIONAL_COMPILATION@2-2", 0},
+		{"damaged subfield", "code char(10;\nname char(5);", "NAME SUBFIELD char(5)", "SYNTAX_ERROR@2-2", 0},
+		{"end of a structure that it does not start", "code char(10);\nend-ds;\nname char(5);", "CODE SUBFIELD char(10)\nNAME SUBFIELD char(5)", "SYNTAX_ERROR@3-3", 0},
+		{"structure without an end", "dcl-ds inner;\n  id int(10);", "INNER DATA_STRUCTURE -\nID SUBFIELD int(10)", "SYNTAX_ERROR@2-2", 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			unit := Parse(sourceFile("a.rpgleinc"), freeLine+tt.source)
+			checkUnit(t, freeLine+tt.source, unit)
+			line := 0
+			if unit.Outside != nil {
+				line = unit.Outside.StartLine
+			}
+			if line != tt.outside {
+				t.Errorf("line %d cannot stand in a declaration, want %d", line, tt.outside)
+			}
+			if tt.subfields == "same" {
+				if unit.AsSubfields != nil || unit.At(model.PlaceStructure).AsSubfields != nil {
+					t.Errorf("got another meaning %+v", unit.AsSubfields)
+				}
+				return
+			}
+			inside := unit.At(model.PlaceStructure)
+			var got, diagnostics []string
+			for _, d := range inside.Declarations {
+				dataType := "-"
+				if d.DataType != nil {
+					dataType = *d.DataType
+				}
+				got = append(got, fmt.Sprintf("%s %s %s", d.Name, *d.VariableKind, dataType))
+			}
+			for _, d := range inside.Diagnostics {
+				diagnostics = append(diagnostics, fmt.Sprintf("%s@%d-%d", d.Code, d.Location.StartLine, d.Location.EndLine))
+			}
+			if strings.Join(got, "\n") != tt.subfields || strings.Join(diagnostics, "\n") != tt.diagnostics {
+				t.Errorf("got\n%s\n%s\nwant\n%s\n%s", strings.Join(got, "\n"), diagnostics, tt.subfields, tt.diagnostics)
+			}
+		})
+	}
+
+	unit := Parse(sourceFile("a.rpgleinc"), freeLine+fields)
+	for _, tt := range []struct {
+		place model.Place
+		unit  *model.ParsedUnit
+		kind  model.VariableKind
+	}{
+		{model.PlaceCode, &unit, ""}, {model.PlaceEnumeration, unit.AsConstants, ""},
+		{model.PlaceStructure, unit.AsSubfields, model.VariableKindSubfield}, {model.PlaceQualified, unit.AsSubfields, model.VariableKindSubfield},
+		{model.PlaceInterface, unit.AsParameters, model.VariableKindParameter}, {model.PlacePrototype, unit.AsParameters, model.VariableKindParameter},
+	} {
+		got := unit.At(tt.place)
+		if got != tt.unit || (len(got.Declarations) == 0) != (tt.kind == "") || tt.kind != "" && *got.Declarations[0].VariableKind != tt.kind {
+			t.Errorf("%s: got %+v", tt.place, got)
+		}
+		if calls := describeReferences(got.References); (calls == "") == (tt.place == model.PlaceCode) {
+			t.Errorf("%s: got the references %q", tt.place, calls)
+		}
+	}
+}
+
+// Only a name with keywords of declarations has the form of a member. An
+// operation code in front of a call does not.
+func TestFormOfMember(t *testing.T) {
+	isDeclaration := func(statement string) bool {
+		t.Helper()
+		unit := Parse(sourceFile("a.rpgle"), freeLine+statement)
+		if len(unit.References) == 0 || unit.References[0].Name.Text != "CHAR" {
+			t.Fatalf("%q: got the references %q", statement, describeReferences(unit.References))
+		}
+		return unit.References[0].IsDeclaration
+	}
+	for _, statement := range []string{"code char(10);", "code char(10) dim(5);"} {
+		if !isDeclaration(statement) {
+			t.Errorf("%q has the form of a declaration", statement)
+		}
+	}
+	for _, statement := range []string{
+		"char(10);", "x = char(10);", "x = char(10) + packed(1);", "code char(10) + 1;", "callp char(10);", "callp(e) char(10);",
+		"if char(1);", "elseif char(1);", "when char(1);", "dow char(1);", "dou char(1);", "return char(1);", "dsply char(1);", "clear char(1);", "reset char(1);", "on-error char(1);", "eval x = char(1);", "for char(1) = 1 to 2;", "sorta char(1);",
+	} {
+		if isDeclaration(statement) {
+			t.Errorf("%q is taken for a declaration", statement)
+		}
+	}
+	for word := range operationCodes {
+		if isDeclaration(word + " char(10);") {
+			t.Errorf("%q is taken for a declaration", word)
+		}
+	}
+}

@@ -72,8 +72,8 @@ notify(name);`),
 		if got := [2]string{describeSymbol(found.entity), describeSymbol(found.prototype)}; got != [2]string{tt.entity, tt.prototype} {
 			t.Errorf("%s: %s is %q", tt.name, tt.symbol, got)
 		}
-		if tt.scope.owner.ID() != tt.owner || tt.scope.parent != tt.parent || tt.scope.file != tt.file {
-			t.Errorf("%s: the scope belongs to %s in file %d", tt.name, tt.scope.owner.ID(), tt.scope.file)
+		if tt.scope.owner.ID() != tt.owner || tt.scope.parent != tt.parent || tt.scope.reading != tt.file {
+			t.Errorf("%s: the scope belongs to %s in file %d", tt.name, tt.scope.owner.ID(), tt.scope.reading)
 		}
 	}
 	if value := order.names["TARGET"].entity.Value; value == nil || value.Text != "BILLING" {

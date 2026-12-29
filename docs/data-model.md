@@ -298,7 +298,7 @@ A declared variable, constant or parameter.
 | `ownerId` | string | yes | Owning `Program`, `Procedure`, copybook `SourceFile` or, for a subfield, `Variable` |
 | `location` | SourceLocation | yes | Declaration |
 
-Relations: owned by the scope that declares it. Parameters of prototypes are not variables. An unnamed data structure (`dcl-ds *n`) is not a variable either; its subfields belong to the enclosing scope. In the MVP variables are an inventory only: their uses in expressions are not tracked.
+Relations: owned by the scope that declares it. Parameters of prototypes are not variables. An unnamed data structure (`dcl-ds *n`) is not a variable either; its subfields belong to the enclosing scope. Subfields and parameters in a [copybook without their structure or interface](symbol-resolver.md#places-of-files) belong to the source file of the copybook. In the MVP variables are an inventory only: their uses in expressions are not tracked.
 
 ```json
 {
@@ -442,7 +442,7 @@ Relations: refers to a source file and, if possible, to a place in it. A problem
 | `UNREADABLE_FILE` | ERROR | yes | The file cannot be opened or read |
 | `INVALID_ENCODING` | ERROR | yes | The file is not valid UTF-8 text or contains a NUL byte |
 | `PARSER_FAILURE` | ERROR | yes | The parser failed unexpectedly |
-| `SYNTAX_ERROR` | ERROR | yes | A statement is malformed and was skipped, or a procedure has no `end-proc` |
+| `SYNTAX_ERROR` | ERROR | yes | A statement is malformed and was skipped, a procedure has no `end-proc`, or a file is included [where its statements cannot stand](symbol-resolver.md#places-of-files) |
 | `UNSUPPORTED_LANGUAGE` | INFO | yes | There is no parser for this language |
 | `UNSUPPORTED_FORMAT` | WARNING | yes | The program source is not fully free-form |
 | `UNSUPPORTED_SYNTAX` | WARNING | yes | A statement is not supported and was skipped, the name of a program, procedure or file in it has a form that is not supported, or it [passes a procedure or program on](rpgle-parser.md#indirect-calls), so that something else can call it. In the last case the rest of the statement is still analyzed |
@@ -739,6 +739,8 @@ Parsers produce these types for the Symbol Resolver. They are internal and can c
 | `references` | Reference[] | Everything that may become a dependency, in the order of the names in the source |
 | `diagnostics` | Diagnostic[] | Problems found while parsing, not yet numbered |
 | `copybookOnly` | boolean | `true` if the source format is supported only for copybooks |
+| `asSubfields`, `asParameters`, `asConstants` | ParsedUnit or null | What the text means if another file includes it inside a data structure, inside a procedure interface or prototype, or inside an enumeration. `null` if it means the same there. All of them contain the same includes in the same order. See [files inside declarations](rpgle-parser.md#files-inside-declarations) |
+| `outside` | SourceLocation or null | First statement that cannot stand inside another declaration. `null` if there is none, or if conditional directives decide which statements count |
 
 **Declaration:**
 
@@ -763,13 +765,26 @@ Parsers produce these types for the Symbol Resolver. They are internal and can c
 | `scope` | string[] | Names of the enclosing declarations |
 | `owner` | integer | Number of the enclosing procedure in `declarations`, counted from 1; 0 at file level or if `unknownOwner` is `true` |
 | `unknownOwner` | boolean | Includes only: `true` if the directive is in a procedure whose name cannot be read. This tells it apart from a directive at file level |
-| `declaration` | integer | `extname` and `ext` only: number of the data structure that the reference belongs to, counted from 1. A structure without a name belongs to the one around it. 0 if there is none. If the structure is a [duplicate](symbol-resolver.md#duplicate-declarations), the reference does not count |
+| `place` | enum | Includes only, otherwise empty: the innermost declaration around the directive, other than a procedure. See below |
+| `declaration` | integer | `extname`, `ext` and includes only: number of the data structure that the reference belongs to, counted from 1. A structure without a name belongs to the one around it. 0 if there is none. If the structure is a [duplicate](symbol-resolver.md#duplicate-declarations), a reference to a table does not count, and the names of an included file cannot be used |
+| `isDeclaration` | boolean | Calls only: `true` if the statement has the form of a subfield or parameter, such as `total packed(11:2);`. It [does not prove a call](symbol-resolver.md#calls) |
 | `location` | SourceLocation | Whole statement; becomes the evidence |
 | `name` | NameExpression | Referenced name |
 | `targetKind` | enum | `CALLABLE`, `TABLE`, `COLUMN`, `FILE` |
 | `candidateTables` | NameExpression[] | Columns only: tables that [can own the column](analysis-pipeline.md#6-resolve-references) |
 | `pathPatterns` | string[] | Includes only: file patterns in order of preference |
 | `allColumns` | boolean | Tables only |
+
+**Place** tells what a directive is inside of. The place decides what the included text means and where its names can be used:
+
+| Value | The directive is |
+|---|---|
+| `CODE` | In none of the following: directly in the file or in a procedure |
+| `STRUCTURE` | In a data structure whose subfields can also be used without its name |
+| `QUALIFIED` | In a data structure whose subfields can only be used together with its name, or whose name cannot be read |
+| `INTERFACE` | In a procedure interface (`dcl-pi`) |
+| `PROTOTYPE` | In a prototype (`dcl-pr`) |
+| `ENUMERATION` | In an enumeration (`dcl-enum`) |
 
 **NameExpression** is either a literal name or the name of a variable or constant that holds it:
 

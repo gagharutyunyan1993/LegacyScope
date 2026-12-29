@@ -24,26 +24,34 @@ type Entities struct {
 	Diagnostics []model.Diagnostic
 
 	symbols *symbolTable
+	known   map[string]bool // identifiers of the entities in the current file; nil if it has only one reading
 }
 
 // BuildEntities creates the entities for the result of ResolveIncludes, which
 // it does not change. An error means that the result of a parser contradicts
 // itself, which is a mistake in the program and not in the analyzed code.
 func BuildEntities(files *Result) (*Entities, error) {
-	for _, file := range files.Files {
-		if file.Unit != nil {
-			if err := checkUnit(file.Unit); err != nil {
+	for i, reading := range files.Readings {
+		isChecked := i > 0 && files.Readings[i-1].Unit == reading.Unit
+		if reading.Unit != nil && !isChecked {
+			if err := checkUnit(reading.Unit); err != nil {
 				return nil, err
 			}
 		}
 	}
 	e := &Entities{symbols: &symbolTable{
-		scopes: make([][]*scope, len(files.Files)), programs: map[string][]int{}, exports: map[string][]*symbol{},
+		scopes: make([][]*scope, len(files.Readings)), programs: map[string][]int{}, exports: map[string][]*symbol{},
 	}}
 	units := e.addPrograms(files.Files)
-	for i, file := range files.Files {
-		if file.Unit != nil {
-			e.addDeclarations(i, file.Unit, units[i])
+	for i, reading := range files.Readings {
+		if i == 0 || files.Readings[i-1].File != reading.File {
+			e.known = nil
+			if i+1 < len(files.Readings) && files.Readings[i+1].File == reading.File {
+				e.known = map[string]bool{}
+			}
+		}
+		if reading.Unit != nil {
+			e.addDeclarations(i, reading, reading.Unit != files.Files[reading.File].Unit, units[reading.File])
 		}
 	}
 	e.addIncludes(files)
@@ -87,13 +95,17 @@ func programName(path string) string {
 	return strings.ToUpper(name)
 }
 
-// addDeclarations creates the procedures and variables of a file and enters all
-// its declarations in the symbol table. A declaration whose name is already
+// addDeclarations creates the procedures and variables of a reading and enters
+// all its declarations in the symbol table. A declaration whose name is already
 // taken is reported and left out with everything it contains.
-func (e *Entities) addDeclarations(file int, parsed *model.ParsedUnit, unit model.Unit) {
+//
+// If the reading hasMembers, its text stands inside a declaration of another
+// file, and the variables outside of all declarations here belong to that one.
+func (e *Entities) addDeclarations(number int, reading Reading, hasMembers bool, unit model.Unit) {
+	parsed := reading.Unit
 	scopes := make([]*scope, len(parsed.Declarations)+1)
-	scopes[0] = &scope{file: file, owner: unit.Owner}
-	e.symbols.scopes[file] = scopes
+	scopes[0] = &scope{reading: number, owner: unit.Owner}
+	e.symbols.scopes[number] = scopes
 	for i := range parsed.Declarations {
 		d := &parsed.Declarations[i]
 		outer := scopes[d.Owner]
@@ -101,6 +113,12 @@ func (e *Entities) addDeclarations(file int, parsed *model.ParsedUnit, unit mode
 			continue // inside a declaration that was left out
 		}
 		s := &symbol{Declaration: d, scope: outer}
+		if hasMembers && d.Owner == 0 && isMember(d) {
+			if reading.Place == model.PlacePrototype {
+				continue // the parameters of a prototype are not declared
+			}
+			s.isHidden = reading.Place == model.PlaceQualified
+		}
 		if first := outer.declare(s); first != nil {
 			// The only possible error is an unknown code.
 			diagnostic, _ := model.NewDiagnostic(model.DiagnosticDuplicateDeclaration, model.FileID(parsed.Path), new(d.Location),
@@ -111,12 +129,18 @@ func (e *Entities) addDeclarations(file int, parsed *model.ParsedUnit, unit mode
 		switch d.Kind {
 		case model.DeclarationProcedure:
 			scopes[i+1] = s.setEntity(unit.Procedure(d.Name))
+			e.symbols.addExport(s)
+			if !e.isNew(s.id) {
+				continue
+			}
 			e.Procedures = append(e.Procedures, model.Procedure{
 				ID: s.id, Name: d.Name, OwnerID: new(outer.owner.ID()), ExternalName: exportedName(d), Location: new(d.Location),
 			})
-			e.symbols.addExport(s)
 		case model.DeclarationVariable:
 			scopes[i+1] = s.setEntity(outer.owner.Variable(d.Name))
+			if !e.isNew(s.id) {
+				continue
+			}
 			v := model.Variable{ID: s.id, Name: d.Name, Kind: *d.VariableKind, OwnerID: outer.owner.ID(), Location: d.Location}
 			if d.DataType != nil {
 				v.DataType = new(*d.DataType)
@@ -126,20 +150,36 @@ func (e *Entities) addDeclarations(file int, parsed *model.ParsedUnit, unit mode
 	}
 }
 
+// isNew reports whether no other reading of the current file has the entity.
+func (e *Entities) isNew(id string) bool {
+	if e.known == nil {
+		return true
+	}
+	isKnown := e.known[id]
+	e.known[id] = true
+	return !isKnown
+}
+
+// isMember reports whether a declaration can belong to a data structure or an
+// interface.
+func isMember(d *model.Declaration) bool {
+	return d.VariableKind != nil && slices.Contains([]model.VariableKind{model.VariableKindSubfield, model.VariableKindParameter, model.VariableKindDataStructure}, *d.VariableKind)
+}
+
 // addIncludes creates the dependencies on included files and makes the names in
 // these files visible where the directive is.
 func (e *Entities) addIncludes(files *Result) {
 	found := &findings{} // one line can include the same file twice
 	for _, include := range files.Includes {
-		scopes := e.symbols.scopes[include.File]
+		scopes := e.symbols.scopes[include.Reading]
 		source := scopes[include.Owner]
 		if source == nil || include.UnknownOwner {
 			// The directive is in a procedure that was left out or has no readable
 			// name. The file still depends on the included one, but nobody can use
 			// the names in it.
 			source = scopes[0]
-		} else {
-			source.included = append(source.included, include.Target)
+		} else if scopes[include.Structure] != nil { // not in a duplicate
+			source.included = append(source.included, include.Included)
 		}
 		found.add(model.Dependency{
 			Source: source.owner.ID(), Target: files.Files[include.Target].ID, Type: model.DependencyIncludes, Resolution: include.Resolution, Evidence: include.Location,
@@ -184,6 +224,7 @@ func checkUnit(unit *model.ParsedUnit) error {
 	for i, r := range unit.References {
 		if !isPlaceIn(unit.Path, r.Location) || r.Owner < 0 || r.Owner > len(unit.Declarations) || !hasScope(unit, r.Owner, r.Scope) ||
 			r.Owner > 0 && unit.Declarations[r.Owner-1].Kind != model.DeclarationProcedure ||
+			slices.Contains(allPlaces, r.Place) != (r.Type == model.DependencyIncludes) || r.IsDeclaration && r.Type != model.DependencyCalls ||
 			r.UnknownOwner && (r.Owner > 0 || r.Type != model.DependencyIncludes) || !belongsToStructure(unit, r) || !tables.areValid(r) {
 			return fmt.Errorf("file %q: reference %d (%s %q) is not valid", unit.Path, i+1, r.Type, r.Name.Text)
 		}
@@ -192,12 +233,12 @@ func checkUnit(unit *model.ParsedUnit) error {
 }
 
 // belongsToStructure reports whether the declaration of a reference is a data
-// structure. Only references to tables have one.
+// structure. Only references to tables and includes have one.
 func belongsToStructure(unit *model.ParsedUnit, r model.Reference) bool {
 	if r.Declaration == 0 {
 		return true
 	}
-	if r.Declaration < 0 || r.Declaration > len(unit.Declarations) || r.TargetKind != model.TargetTable {
+	if r.Declaration < 0 || r.Declaration > len(unit.Declarations) || r.TargetKind != model.TargetTable && (r.TargetKind != model.TargetFile || r.Place != model.PlaceStructure && r.Place != model.PlaceQualified) {
 		return false
 	}
 	kind := unit.Declarations[r.Declaration-1].VariableKind

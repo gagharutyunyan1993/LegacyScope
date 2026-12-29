@@ -15,6 +15,9 @@ func (p *parser) addSQL(s statement) {
 	for _, r := range references {
 		if known || r.Type == model.DependencyIncludes { // as for /copy
 			r.Owner, r.UnknownOwner = owner, !known
+			if r.Type == model.DependencyIncludes {
+				r.Place = model.PlaceCode // an SQL statement ends all other declarations
+			}
 			p.references = append(p.references, foundReference{Reference: r.Reference, offset: s.Tokens[0].Start.Offset + r.Offset})
 		}
 	}

@@ -6,11 +6,11 @@ import (
 
 // symbolTable finds the declarations of a project by their names.
 //
-// Every file has its own scopes. The names in a copybook are not copied to the
-// files that include it.
+// Every reading of a file has its own scopes. The names in a copybook are not
+// copied to the files that include it.
 type symbolTable struct {
 	// scopes contains the scope inside each declaration, by the index of the
-	// file and the number of the declaration. Number 0 is the file itself. The
+	// reading and the number of the declaration. Number 0 is the file itself. The
 	// scope is nil if the declaration contains nothing or is not used.
 	scopes [][]*scope
 
@@ -22,17 +22,17 @@ type symbolTable struct {
 // scope contains the names that are declared directly in a file, a procedure
 // or a data structure.
 type scope struct {
-	file   int         // index of the file
-	parent *scope      // nil for a file
-	owner  model.Owner // the entity that the scope belongs to
-	isOpen bool        // data structures that are not qualified: the names can also be used outside
-	names  map[string]declared
+	reading int         // its index
+	parent  *scope      // nil for a file
+	owner   model.Owner // the entity that the scope belongs to
+	isOpen  bool        // data structures that are not qualified: the names can also be used outside
+	names   map[string]declared
 
 	// fields contains the subfields of the open data structures in this scope.
 	// They belong to their structure, but their names can be used here.
 	fields map[string]*symbol
 
-	// included contains the files whose names can be used here because a
+	// included contains the readings whose names can be used here because a
 	// directive in this file or procedure includes them, in the order of the
 	// directives. What they include themselves is not in the list.
 	included []int
@@ -48,19 +48,25 @@ type declared struct {
 // symbol is a declaration that is used.
 type symbol struct {
 	*model.Declaration
-	id     string // of the entity; empty for prototypes
-	scope  *scope // where it is declared
-	inside *scope // procedures and data structures: what they contain
+	id       string // of the entity; empty for prototypes
+	scope    *scope // where it is declared
+	inside   *scope // procedures and data structures: what they contain
+	isHidden bool   // the name can only be used together with that of a data structure in another file
 }
 
-// scopeOf returns the scope that contains a reference of the given file. It is
+// isVisible reports whether the name can be used by itself.
+func (d declared) isVisible() bool {
+	return d.entity != nil && !d.entity.isHidden || d.prototype != nil
+}
+
+// scopeOf returns the scope that contains a reference of the given reading. It is
 // nil if the reference is in a procedure or belongs to a data structure that
 // is not used.
-func (t *symbolTable) scopeOf(file int, r model.Reference) *scope {
-	if t.scopes[file][r.Declaration] == nil {
+func (t *symbolTable) scopeOf(reading int, r model.Reference) *scope {
+	if t.scopes[reading][r.Declaration] == nil {
 		return nil
 	}
-	return t.scopes[file][r.Owner]
+	return t.scopes[reading][r.Owner]
 }
 
 // addExport makes a procedure visible to other modules if it is exported.
@@ -114,7 +120,7 @@ func (s *scope) declare(added *symbol) (first *symbol) {
 func (s *scope) find(name string) *symbol {
 	names := s.names[name]
 	switch {
-	case names.entity != nil:
+	case names.entity != nil && !names.entity.isHidden:
 		return names.entity
 	case names.prototype != nil:
 		return names.prototype
@@ -134,7 +140,7 @@ func describes(prototype, entity *symbol) bool {
 func (s *symbol) setEntity(entity model.Owner) *scope {
 	s.id = entity.ID()
 	if s.Kind == model.DeclarationProcedure || *s.VariableKind == model.VariableKindDataStructure {
-		s.inside = &scope{file: s.scope.file, parent: s.scope, owner: entity, isOpen: s.Kind == model.DeclarationVariable && !s.Qualified}
+		s.inside = &scope{reading: s.scope.reading, parent: s.scope, owner: entity, isOpen: s.Kind == model.DeclarationVariable && !s.Qualified}
 	}
 	return s.inside
 }

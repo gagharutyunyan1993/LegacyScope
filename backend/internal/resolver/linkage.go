@@ -69,8 +69,12 @@ func (r *callResolver) unknownProgram(name string) string {
 // external name from a scope.
 func (r *callResolver) callProcedure(from *scope, calledAs, name string) outcome {
 	var ids []string
+	isKnown := map[string]bool{} // a file can have several readings
 	for _, s := range r.proceduresFor(from, name) {
-		ids = append(ids, s.id)
+		if !isKnown[s.id] {
+			isKnown[s.id] = true
+			ids = append(ids, s.id)
+		}
 	}
 	if len(ids) > 0 {
 		return candidates(calledAs, "procedures", ids)
@@ -87,13 +91,13 @@ func (r *callResolver) callProcedure(from *scope, calledAs, name string) outcome
 
 // findHolders looks up the symbols that contain the external names of
 // prototypes and exported procedures, each of them where the name is given.
-func (r *callResolver) findHolders(files []File) {
-	for i, file := range files {
-		if file.Unit == nil {
+func (r *callResolver) findHolders(readings []Reading) {
+	for i, reading := range readings {
+		if reading.Unit == nil {
 			continue
 		}
-		for n := range file.Unit.Declarations {
-			d := &file.Unit.Declarations[n]
+		for n := range reading.Unit.Declarations {
+			d := &reading.Unit.Declarations[n]
 			if d.LinkageName == nil || d.LinkageName.Kind != model.NameSymbol || r.scopes[i][d.Owner] == nil {
 				continue
 			}

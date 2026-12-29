@@ -71,7 +71,7 @@ func (p *parser) addDataStructure(s statement) (rest []lexer.Token) {
 		unknown: d.damaged && d.name == "",
 	}
 	_, b.canNest = findKeyword(d.attributes, "qualified")
-	isQualified := b.canNest || likeDS || likeRecord // these two imply it
+	isQualified := b.canNest || likeDS || likeRecord // the last two imply it
 	if len(p.blocks) > 0 {
 		if parent := &p.blocks[len(p.blocks)-1]; parent.skipping {
 			if hasSubfields {
@@ -83,6 +83,7 @@ func (p *parser) addDataStructure(s statement) (rest []lexer.Token) {
 			b.canNest, isQualified = true, true // a nested structure always is
 		}
 	}
+	b.qualified = isQualified
 	declaration := 0
 	if b.depth > maxNesting {
 		b.skipping, b.unknown = true, true

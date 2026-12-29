@@ -37,7 +37,7 @@ func FuzzLookup(f *testing.F) {
 			switch what {
 			case 0, 1, 2:
 				value = take(count)
-				r := model.Reference{Type: model.DependencyIncludes, PathPatterns: []string{sources[value].File.Path}, Location: model.SourceLocation{File: unit.Path, StartLine: 1, EndLine: 1}}
+				r := model.Reference{Type: model.DependencyIncludes, Place: model.PlaceCode, PathPatterns: []string{sources[value].File.Path}, Location: model.SourceLocation{File: unit.Path, StartLine: 1, EndLine: 1}}
 				if what == 2 {
 					r.Owner, r.Scope = 1, []string{"PROC"}
 				}
@@ -45,7 +45,7 @@ func FuzzLookup(f *testing.F) {
 				unit.References = append(unit.References, r)
 			case 7: // in a procedure without a readable name
 				value = take(count)
-				unit.References = append(unit.References, model.Reference{Type: model.DependencyIncludes, UnknownOwner: true, PathPatterns: []string{sources[value].File.Path}, Location: model.SourceLocation{File: unit.Path, StartLine: 1, EndLine: 1}})
+				unit.References = append(unit.References, model.Reference{Type: model.DependencyIncludes, Place: model.PlaceCode, UnknownOwner: true, PathPatterns: []string{sources[value].File.Path}, Location: model.SourceLocation{File: unit.Path, StartLine: 1, EndLine: 1}})
 			default:
 				if declared[file][what-3] == "" {
 					declared[file][what-3] = string(rune('A' + take(4)))
@@ -125,7 +125,7 @@ func FuzzLookup(f *testing.F) {
 						} else if s.scope.parent != nil {
 							kind = 3
 						}
-						got = fmt.Sprintf("%d %d", s.scope.file, kind)
+						got = fmt.Sprintf("%d %d", s.scope.reading, kind)
 					}
 					want := search(file, name, map[int]bool{})
 					if inProcedure {

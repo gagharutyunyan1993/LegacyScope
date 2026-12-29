@@ -32,7 +32,7 @@ func parsed(name string, directives ...string) Source {
 		location := model.SourceLocation{File: name, StartLine: i + 1, EndLine: i + 1}
 		unit.References = append(unit.References,
 			model.Reference{Type: model.DependencyCalls, TargetKind: model.TargetCallable, Scope: []string{}, Location: location, Name: model.NameExpression{Kind: model.NameLiteral, Text: "OTHER"}},
-			model.Reference{Type: model.DependencyIncludes, TargetKind: model.TargetFile, Scope: []string{}, Location: location, Name: model.NameExpression{Kind: model.NameLiteral, Text: directive}, PathPatterns: patterns})
+			model.Reference{Type: model.DependencyIncludes, Place: model.PlaceCode, TargetKind: model.TargetFile, Scope: []string{}, Location: location, Name: model.NameExpression{Kind: model.NameLiteral, Text: directive}, PathPatterns: patterns})
 	}
 	return Source{File: model.SourceFile{ID: model.FileID(name), Path: name, Language: languageOf(name), Status: model.SourceStatusParsed}, Unit: unit}
 }
@@ -254,8 +254,8 @@ func TestScopeAndLocation(t *testing.T) {
 	order.Unit.References[1].Location.EndLine = 5
 	result := resolve(t, []Source{order, parsed("src/a.rpgle")})
 	want := []Include{
-		{File: 0, Target: 1, Resolution: model.ResolutionExact, Scope: []string{"CALC"}, Owner: 1, Location: model.SourceLocation{File: "src/ORDER.sqlrpgle", StartLine: 1, EndLine: 5}},
-		{File: 0, Target: 1, Resolution: model.ResolutionExact, Scope: []string{}, Location: model.SourceLocation{File: "src/ORDER.sqlrpgle", StartLine: 2, EndLine: 2}},
+		{File: 0, Target: 1, Included: 1, Resolution: model.ResolutionExact, Scope: []string{"CALC"}, Owner: 1, Location: model.SourceLocation{File: "src/ORDER.sqlrpgle", StartLine: 1, EndLine: 5}},
+		{File: 0, Target: 1, Included: 1, Resolution: model.ResolutionExact, Scope: []string{}, Location: model.SourceLocation{File: "src/ORDER.sqlrpgle", StartLine: 2, EndLine: 2}},
 	}
 	if !reflect.DeepEqual(result.Includes, want) || !slices.Equal(result.Files[0].Included, []int{1}) {
 		t.Errorf("got %+v and %v", result.Includes, result.Files[0].Included)

@@ -35,6 +35,7 @@ var blockNames = map[blockKind]struct{ name, end string }{
 // block is a declaration whose end was not reached yet.
 type block struct {
 	kind      blockKind
+	isAround  bool                 // the declaration belongs to the file that includes this one
 	start     model.SourceLocation // the statement that starts it
 	scope     []string             // of the declarations inside
 	owner     int                  // of the declarations inside: number of the declaration, 0 for the file
@@ -42,10 +43,12 @@ type block struct {
 	procedure int                  // procedures: index of the declaration; -1 if it has none
 	name      string               // procedures: name as written
 	canNest   bool                 // data structures: another one can be inside
+	qualified bool                 // data structures: the subfields can only be used together with its name
 	depth     int                  // data structures: 1 for the outermost, 2 for one inside it, and so on
 	skipping  bool                 // data structures: nested too deep, so the content is skipped
 	skipped   int                  // open data structures inside one that is skipped; they have no block
 	reported  bool                 // the start is damaged and already has a diagnostic
+	confirmed int                  // number of references before the last member; includes after it can stand behind a missing end keyword
 }
 
 // maxNesting is the number of data structures that can be nested in each
@@ -63,6 +66,7 @@ func (p *parser) open(b block, name string) {
 	}
 	b.scope, b.owner = scope, owner
 	b.unknown = b.unknown || !known
+	b.confirmed = len(p.references)
 	p.blocks = append(p.blocks, b)
 }
 
@@ -96,13 +100,71 @@ func (p *parser) declare(d model.Declaration) int {
 // closeBefore closes the blocks that cannot contain the statement s, which
 // starts with the given keyword, or with another token if word is empty. An
 // end keyword closes its blocks itself.
-func (p *parser) closeBefore(word string, s statement) {
+//
+// The result is false if the statement cannot stand inside the declaration
+// around the whole file. That one stays open: its end is in the other file.
+func (p *parser) closeBefore(word string, s statement) bool {
 	if strings.HasPrefix(word, "end-") {
-		return
+		return true
 	}
-	for len(p.blocks) > 0 && !p.blocks[len(p.blocks)-1].canContain(word, s) {
+	for len(p.blocks) > 0 {
+		b := &p.blocks[len(p.blocks)-1]
+		if b.canContain(word, s) {
+			b.confirmed = len(p.references)
+			return true
+		}
+		if b.isAround {
+			p.noteOutside(word, s)
+			return false
+		}
 		p.closeUnfinished()
 	}
+	switch {
+	case s.Kind == statementInvalid && !p.limited: // left out in any case
+	case word == "" && canBeMember(s), word == "dcl-subf", word == "dcl-parm":
+		p.hasMembers = true
+	case word == "dcl-ds":
+		p.hasStructures = true
+	default:
+		p.noteOutside(word, s)
+	}
+	return true
+}
+
+// noteOutside remembers the first statement that cannot stand inside another
+// declaration. Those that have a diagnostic anyway do not count.
+func (p *parser) noteOutside(word string, s statement) {
+	if p.outside == nil && s.Kind != statementInvalid && word != "dcl-subf" && word != "dcl-parm" {
+		p.outside = new(s.Location)
+	}
+}
+
+// place returns the declaration, other than a procedure, that the current
+// place is in. The number is that of a data structure with a name, otherwise 0.
+func (p *parser) place() (place model.Place, declaration int) {
+	if len(p.blocks) == 0 || p.blocks[len(p.blocks)-1].isAround {
+		return model.PlaceCode, 0
+	}
+	switch b := p.blocks[len(p.blocks)-1]; b.kind {
+	case blockInterface:
+		return model.PlaceInterface, 0
+	case blockPrototype:
+		return model.PlacePrototype, 0
+	case blockEnumeration:
+		return model.PlaceEnumeration, 0
+	case blockDataStructure:
+		if b.unknown {
+			return model.PlaceQualified, 0
+		}
+		if b.owner > 0 && p.declarations[b.owner-1].Kind == model.DeclarationVariable {
+			declaration = b.owner
+		}
+		if b.qualified {
+			return model.PlaceQualified, declaration
+		}
+		return model.PlaceStructure, declaration
+	}
+	return model.PlaceCode, 0
 }
 
 func (b block) canContain(word string, s statement) bool {
@@ -155,6 +217,13 @@ func canBeMember(s statement) bool {
 	return tokens[next].Kind == lexer.TokenDot || tokens[next].Kind != lexer.TokenLParen && !isAssignment(tokens[next])
 }
 
+// hasFormOfMember reports whether a statement is a name with keywords of
+// declarations, such as "total packed(11:2);". That is no calculation.
+func hasFormOfMember(s statement) bool {
+	last := len(s.Tokens) - 1 // the semicolon
+	return last > 1 && s.Tokens[0].Kind != lexer.TokenKeyword && canBeMember(s) && areKeywords(s.Tokens[1:last], declarationKeywords)
+}
+
 // addEnd processes an end-* statement. It ends the innermost block of its kind
 // together with everything that is still open inside.
 func (p *parser) addEnd(s statement, kind blockKind) (rest []lexer.Token) {
@@ -176,7 +245,7 @@ func (p *parser) addEnd(s statement, kind blockKind) (rest []lexer.Token) {
 			p.report(model.DiagnosticSyntaxError, s.Location, problem)
 		}
 	}
-	if !slices.ContainsFunc(p.blocks, func(b block) bool { return b.kind == kind }) {
+	if !slices.ContainsFunc(p.blocks, func(b block) bool { return b.kind == kind && !b.isAround }) {
 		if !damaged {
 			p.report(model.DiagnosticSyntaxError, s.Location, "The "+blockNames[kind].name+" has no start.")
 		}
@@ -191,6 +260,9 @@ func (p *parser) addEnd(s statement, kind blockKind) (rest []lexer.Token) {
 	}
 	p.lastLine = s.Location.EndLine
 	p.closeLast()
+	if len(p.blocks) > 0 { // what ends here is a member of the declaration around it
+		p.blocks[len(p.blocks)-1].confirmed = len(p.references)
+	}
 	return rest
 }
 
@@ -202,6 +274,18 @@ func (p *parser) closeUnfinished() {
 		p.report(model.DiagnosticSyntaxError, b.start, "The "+names.name+" has no "+names.end+".")
 	}
 	p.closeLast()
+	if b.kind == blockProcedure {
+		return
+	}
+	if len(p.blocks) > 0 { // a member of this one belongs to the declaration around it, too
+		p.blocks[len(p.blocks)-1].confirmed = b.confirmed
+	}
+	// Nothing shows that the last includes still belong to the declaration.
+	for i := b.confirmed; i < len(p.references); i++ {
+		if r := &p.references[i]; r.Type == model.DependencyIncludes {
+			r.Place, r.Declaration = p.place()
+		}
+	}
 }
 
 // closeLast closes the innermost block. Procedures end at the last line that

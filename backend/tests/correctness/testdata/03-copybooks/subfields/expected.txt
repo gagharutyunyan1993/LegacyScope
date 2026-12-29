@@ -7,8 +7,3 @@ program:APP | INCLUDES | file:copybooks/audit.rpgleinc | APP.rpgle:3
 
 impact: file:copybooks/audit.rpgleinc | complete
 1 | program:APP
-
-known: ISSUE-066 | Subfields in a copybook without DCL-DS are taken for calls
-extra diagnostic: UNKNOWN_SYMBOL | copybooks/audit.rpgleinc:2
-extra diagnostic: UNKNOWN_SYMBOL | copybooks/audit.rpgleinc:4
-impact of file:copybooks/audit.rpgleinc: incomplete

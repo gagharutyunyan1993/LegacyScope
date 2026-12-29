@@ -46,9 +46,9 @@ type ResolvedExport struct {
 // same project. They are not changed.
 func ResolveCalls(files *Result, entities *Entities, config Config) *Calls {
 	r := newCallResolver(files, entities, config)
-	for i, file := range files.Files {
-		if file.Unit != nil {
-			r.resolveCalls(i, file.Unit.References)
+	for i, reading := range files.Readings {
+		if reading.Unit != nil {
+			r.resolveCalls(i, reading.Unit.References)
 		}
 	}
 	r.result.Dependencies, r.result.Diagnostics = r.found.dependencies, r.found.diagnostics
@@ -83,7 +83,7 @@ type callResolver struct {
 
 type procedures struct {
 	symbols []*symbol
-	files   []int // of each symbol
+	files   []int // of each symbol: index of the reading
 }
 
 // use is a prototype with the place where it is used: the calling procedure if
@@ -117,22 +117,22 @@ func newCallResolver(files *Result, entities *Entities, config Config) *callReso
 	for _, name := range config.CommandPrograms {
 		r.commands[strings.ToUpper(name)] = true
 	}
-	for i, file := range files.Files {
-		if file.Unit == nil {
-			if file.Role == nil {
+	for i, reading := range files.Readings {
+		if reading.Unit == nil {
+			if file := files.Files[reading.File]; file.Role == nil {
 				name := programName(file.Path)
 				r.unanalyzed[name] = append(r.unanalyzed[name], file.Path)
 			}
 			continue
 		}
-		for n, d := range file.Unit.Declarations {
+		for n, d := range reading.Unit.Declarations {
 			// A duplicate has no scope.
 			if d.Kind == model.DeclarationProcedure && d.LinkageName == nil && r.scopes[i][n+1] != nil {
 				r.addProcedure(d.Name, r.scopes[i][0].names[d.Name].entity)
 			}
 		}
 	}
-	r.findHolders(files.Files)
+	r.findHolders(files.Readings)
 	r.resolveExports()
 	for name, exports := range r.exports {
 		for _, s := range exports {
@@ -142,7 +142,7 @@ func newCallResolver(files *Result, entities *Entities, config Config) *callReso
 	for _, p := range r.procedures {
 		slices.SortStableFunc(p.symbols, byFile)
 		for _, s := range p.symbols {
-			p.files = append(p.files, s.scope.file)
+			p.files = append(p.files, s.scope.reading)
 		}
 	}
 	return r
@@ -155,21 +155,26 @@ func (r *callResolver) addProcedure(name string, s *symbol) {
 	r.procedures[name].symbols = append(r.procedures[name].symbols, s)
 }
 
-func byFile(a, b *symbol) int { return cmp.Compare(a.scope.file, b.scope.file) }
+func byFile(a, b *symbol) int { return cmp.Compare(a.scope.reading, b.scope.reading) }
 
 // resolveCalls creates the dependencies and diagnostics for the calls in one
-// file.
-func (r *callResolver) resolveCalls(file int, references []model.Reference) {
+// reading.
+func (r *callResolver) resolveCalls(reading int, references []model.Reference) {
 	r.prototypes = map[use]outcome{}
 	for _, reference := range references {
 		if reference.Type != model.DependencyCalls {
 			continue
 		}
-		from := r.scopes[file][reference.Owner]
+		from := r.scopes[reading][reference.Owner]
 		if from == nil {
 			continue // in a procedure that is not used
 		}
 		found := r.resolveCall(from, reference.Name.Text)
+		if reference.IsDeclaration {
+			if s, _ := r.find(from, reference.Name.Text); s != nil && s.Kind != model.DeclarationVariable {
+				found = failure(model.DiagnosticSyntaxError, "The statement has the form of a subfield or parameter, so \"%s\" is not taken as a call.", reference.Name.Text)
+			}
+		}
 		for _, target := range found.targets {
 			r.found.add(model.Dependency{Source: from.owner.ID(), Target: target, Type: model.DependencyCalls, Resolution: found.resolution, Evidence: reference.Location})
 		}
@@ -191,14 +196,14 @@ func (r *callResolver) resolveCall(from *scope, name string) outcome {
 	case s.Kind == model.DeclarationVariable:
 		return outcome{}
 	}
-	file := r.scopes[from.file][0]
+	file := r.scopes[from.reading][0]
 	used := use{s, from}
 	if len(from.included) == 0 {
 		used.place = file
 	}
 	found, isKnown := r.prototypes[used]
 	if !isKnown {
-		if s.scope.file == from.file {
+		if s.scope.reading == from.reading {
 			at = file // the prototype does not belong to what a procedure includes
 		}
 		found = r.resolvePrototype(used, at)

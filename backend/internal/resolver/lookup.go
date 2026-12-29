@@ -6,6 +6,8 @@ import (
 
 // lookup finds the meaning of names in the files of a project. It works on one
 // file after the other, so all names of a file should be looked up together.
+//
+// A file here is a reading of one, by its index in Result.Readings.
 type lookup struct {
 	scopes [][]*scope
 
@@ -32,7 +34,7 @@ type walk struct {
 
 func newLookup(files *Result, table *symbolTable) *lookup {
 	l := &lookup{scopes: table.scopes, declaring: map[string][]int{}}
-	l.file.position = slices.Repeat([]int{-1}, len(files.Files))
+	l.file.position = slices.Repeat([]int{-1}, len(files.Readings))
 	l.procedure.position = slices.Clone(l.file.position)
 	for i, scopes := range table.scopes {
 		l.numbers = append(l.numbers, i)
@@ -40,11 +42,13 @@ func newLookup(files *Result, table *symbolTable) *lookup {
 			continue
 		}
 		file := scopes[0]
-		for name := range file.names {
-			l.declaring[name] = append(l.declaring[name], i)
+		for name, names := range file.names {
+			if names.isVisible() {
+				l.declaring[name] = append(l.declaring[name], i)
+			}
 		}
 		for name := range file.fields {
-			if _, found := file.names[name]; !found {
+			if !file.names[name].isVisible() {
 				l.declaring[name] = append(l.declaring[name], i)
 			}
 		}
@@ -76,7 +80,7 @@ func (l *lookup) find(from *scope, name string) (*symbol, *scope) {
 // files is among them. The files are in ascending order. If one occurs several
 // times, the index is the first of them.
 func (l *lookup) nearest(at *scope, files []int) int {
-	w, start := &l.file, l.numbers[at.file:at.file+1]
+	w, start := &l.file, l.numbers[at.reading:at.reading+1]
 	if at.parent != nil {
 		w, start = &l.procedure, at.included
 	}

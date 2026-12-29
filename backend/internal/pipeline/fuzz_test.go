@@ -6,13 +6,16 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
+	"legacyscope/internal/graph"
 	"legacyscope/internal/model"
 	"legacyscope/internal/parser/rpgle"
 	"legacyscope/internal/resolver"
@@ -265,4 +268,113 @@ func FuzzAnalyzeOptions(f *testing.F) {
 			t.Errorf("got %+v", got)
 		}
 	})
+}
+
+// A copybook in a data structure must mean the same as its text at the place of
+// the directive, whoever else includes it at other places.
+func FuzzIncludeContexts(f *testing.F) {
+	for _, text := range []string{
+		"code char(10);\namounts packed(11:2) dim(10);", "changedAt timestamp;\nstatus *status;", "dcl-ds inner;\n  id int(10);\nend-ds;\ntax zoned(5:2);", "", "// char(1)", "code char(10;\nname char(5);",
+		"dcl-subf select char(10);", "/copy b.rpgleinc\ncode char(10);", "/copy fields.rpgleinc", "end-ds;\ncode char(1);", "helper(1);\ncode char(1);", "dcl-proc p;\nchar(1);\nend-proc;", "/if defined(X)\ncode char(1);\n/endif",
+		"dcl-pr char extpgm('X') end-pr;\ncode char(1);", "exec sql include b;", "code char(1)", "x = char(1);", "dcl-ds a;", "a like(b);\nb likeds(c) dim(2);\nc overlay(a : 2);", "**CTDATA A\ncode char(1);", "\"code char(1);",
+	} {
+		f.Add(text, "name varchar(20);\n/copy fields.rpgleinc", byte(0))
+		f.Add(text, "dcl-ds more qualified;\n/copy fields.rpgleinc\nend-ds;", byte(7))
+	}
+	places := []string{"/copy fields.rpgleinc\n", "dcl-ds x;\n/copy fields.rpgleinc\nend-ds;\n", "dcl-ds x qualified;\n/copy fields.rpgleinc\nend-ds;\n", "dcl-pi *n;\n/copy fields.rpgleinc\nend-pi;\n", "dcl-pr x;\n/copy fields.rpgleinc\nend-pr;\n", "dcl-proc x;\ndcl-ds y;\n/copy fields.rpgleinc\nend-ds;\nend-proc;\n", "/copy b.rpgleinc\n", ""}
+	const calls = "\nhelper(1);\ndcl-proc helper;\n  char(2);\nend-proc;\ndcl-proc char;\nend-proc;"
+	f.Fuzz(func(t *testing.T, text, more string, other byte) {
+		if len(text)+len(more) > 5000 {
+			return
+		}
+		source := func(path, text string) resolver.Source {
+			file := model.SourceFile{ID: model.FileID(path), Path: path, Language: model.LanguageRPGLE, Status: model.SourceStatusParsed}
+			unit := rpgle.Parse(file, "**FREE\n"+text)
+			return resolver.Source{File: file, Unit: &unit}
+		}
+		resolve := func(sources ...resolver.Source) *resolver.ResolvedProject {
+			result, err := resolver.Resolve(sources, resolver.DefaultConfig())
+			noError(t, err)
+			slices.Reverse(sources)
+			again, err := resolver.Resolve(sources, resolver.DefaultConfig())
+			noError(t, err)
+			if !reflect.DeepEqual(result, again) {
+				t.Fatalf("the order of the files matters: %+v and %+v", result, again)
+			}
+			_, err = graph.Build(graph.Input{Files: result.Files, Programs: result.Programs, Procedures: result.Procedures, Variables: result.Variables, Tables: result.Tables, Columns: result.Columns, Dependencies: result.Dependencies})
+			noError(t, err)
+			return result
+		}
+		dependenciesOf := func(result *resolver.ResolvedProject, file string) string {
+			var lines []string
+			for _, d := range result.Dependencies {
+				if d.Evidence.File == file {
+					lines = append(lines, fmt.Sprintf("%s %s %s %d %s", d.Source, d.Type, d.Target, d.Evidence.StartLine, d.Resolution))
+				}
+			}
+			return strings.Join(lines, "\n")
+		}
+
+		app, fields, b := source("APP.rpgle", "dcl-ds order;\n/copy fields.rpgleinc\nend-ds;"+calls), source("fields.rpgleinc", text), source("b.rpgleinc", more)
+		alone := resolve(app, fields, b)
+		const own = "program:APP INCLUDES file:fields.rpgleinc 3 EXACT\nprogram:APP CALLS procedure:APP.HELPER 5 EXACT\nprocedure:APP.HELPER CALLS procedure:APP.CHAR 7 EXACT"
+		if got := dependenciesOf(alone, "APP.rpgle"); !haveSameLines(got, own) {
+			t.Fatalf("got the dependencies\n%s\nof the program", got)
+		}
+
+		// Nobody else changes what the copybook means here, or what the program calls.
+		shared := resolve(app, fields, b, source("OTHER.rpgle", places[int(other)%len(places)]))
+		if got := dependenciesOf(shared, "APP.rpgle"); !haveSameLines(got, own) {
+			t.Fatalf("another program changes the dependencies to\n%s", got)
+		}
+		inside := fields.Unit.At(model.PlaceStructure)
+		variables := map[string]bool{}
+		for _, v := range shared.Variables {
+			variables[v.OwnerID+" "+v.Name] = true
+		}
+		for _, d := range inside.Declarations {
+			if d.Owner == 0 && d.Kind == model.DeclarationVariable && !variables["file:fields.rpgleinc "+d.Name] {
+				t.Fatalf("the subfield %s is lost", d.Name)
+			}
+		}
+
+		// The same text without a directive. It must be complete by itself.
+		if strings.Contains(text, "**") || strings.Contains(text, "/") || len(inside.Diagnostics) > 0 || inside.Outside != nil {
+			return
+		}
+		inline := source("APP.rpgle", "dcl-ds order qualified;\n"+text+"\nend-ds;")
+		if len(inline.Unit.Diagnostics) > 0 {
+			return // for example a last statement without a semicolon
+		}
+		describe := func(unit *model.ParsedUnit, first int, structure string) string {
+			var lines []string
+			for _, d := range unit.Declarations[first:] {
+				scope := strings.TrimPrefix(strings.TrimPrefix(strings.Join(append(d.Scope, ""), "/"), structure), "/")
+				dataType := ""
+				if d.DataType != nil {
+					dataType = *d.DataType
+				}
+				lines = append(lines, fmt.Sprint(scope, d.Name, *d.VariableKind, dataType, d.Qualified, d.Location.StartLine-first))
+			}
+			for _, r := range unit.References {
+				lines = append(lines, fmt.Sprint(r.Type, r.Name, r.Location.StartLine-first))
+			}
+			return strings.Join(lines, "\n")
+		}
+		if got, want := describe(inside, 0, ""), describe(inline.Unit, 1, "ORDER"); got != want {
+			t.Fatalf("%q: got\n%s\nbut in a data structure\n%s", text, got, want)
+		}
+		for _, d := range alone.Dependencies {
+			if d.Evidence.File == "fields.rpgleinc" && d.Type == model.DependencyCalls {
+				t.Fatalf("%q: subfields call %s", text, d.Target)
+			}
+		}
+	})
+}
+
+func haveSameLines(a, b string) bool {
+	first, second := strings.Split(a, "\n"), strings.Split(b, "\n")
+	slices.Sort(first)
+	slices.Sort(second)
+	return slices.Equal(first, second)
 }

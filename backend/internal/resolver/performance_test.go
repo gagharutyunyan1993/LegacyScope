@@ -71,3 +71,22 @@ func TestPerformanceResolve(t *testing.T) {
 		measure.TimeGrowth(t, name, factor, resolve(project.build(size)), resolve(project.build(size*factor)))
 	}
 }
+
+func TestPerformanceFragments(t *testing.T) {
+	const factor = 8
+	resolve := func(sources []Source) func() {
+		return func() {
+			if _, err := Resolve(sources, DefaultConfig()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, project := range fragmentProjects {
+		size := project.count / 2
+		measure.TimeGrowth(t, project.name, factor, resolve(project.build(size)), resolve(project.build(size*factor)))
+	}
+	parse := func(count int) func() {
+		return func() { manyFields(count) }
+	}
+	measure.TimeGrowth(t, "parser", factor, parse(2500), parse(2500*factor))
+}

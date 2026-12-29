@@ -397,9 +397,94 @@ describe('the build', () => {
     await expect(buildWith([{ ...other, text: `License of other\n\n${RUNTIME}\n\nNothing.` }])).rejects.toThrow(`"${RUNTIME}": 2 sections instead of one`);
   });
 
-  test('fails for code of a tool that nobody has looked at', async () => {
-    const tool: Plugin = { name: 'tool', resolveId: (id) => (id === 'tool/runtime' ? '\0tool/runtime.js' : null), load: (id) => (id === '\0tool/runtime.js' ? 'console.log("runtime");' : null) };
-    await expect(buildWith([other], undefined, undefined, { main: `import 'tool/runtime';`, plugins: [tool] })).rejects.toThrow(/tool\/runtime\.js: a tool has added this code/);
+  /** Creates a file of its own for each of these modules. */
+  const chunks = (ids: string[]): Plugin => ({
+    name: 'chunks',
+    buildStart() {
+      for (const id of ids) this.emitFile({ type: 'chunk', id });
+    },
+  });
+
+  // Only the identifier says where a virtual module comes from, never its content.
+  describe('fails for code of a tool that nobody has looked at:', () => {
+    /** Adds modules with exactly these identifiers. Those of "apart" get a file of their own. */
+    const adding = (modules: Record<string, string>, apart: string[] = []): Extra => {
+      const ids = Object.keys(modules);
+      return {
+        main: ids.map((id, index) => (apart.includes(id) ? '' : `import 'add:${index}';`)).join('\n'),
+        plugins: [chunks(apart.map((id) => `add:${ids.indexOf(id)}`)), { name: 'tool', enforce: 'pre', resolveId: (name) => (name.startsWith('add:') ? ids[Number(name.slice(4))] : null), load: (id) => modules[id] ?? null }],
+      };
+    };
+    const code = 'console.log("runtime");';
+    const snippets = [`console.log('MODULE_NOT_FOUND');`, 'const module = {}; const f = () => 1; module.exports = f(); console.log(module);', `console.log('@babel/helpers');`];
+    const modulesOf = async (extra: Extra = {}) => {
+      const modules: Record<string, string> = {};
+      const collect: Plugin = { name: 'collect', generateBundle: (_, bundle) => Object.values(bundle).forEach((item) => item.type === 'chunk' && Object.entries(item.modules).forEach(([id, { code }]) => (modules[id] = code ?? ''))) };
+      await buildWith([other], undefined, undefined, { ...extra, plugins: [collect] });
+      return modules;
+    };
+    const known = { files: { 'common.cjs': 'exports.a = Math.random();' }, main: `import common from './common.cjs'; console.log(common);` };
+
+    test.each<[scenario: string, id: string, code: string]>([
+      ['an unknown module', '\0tool/runtime.js', code],
+      ['with the text of browser-pack', '\0tool/runtime.js', snippets[0]!],
+      ['with the text of umd', '\0tool/runtime.js', snippets[1]!],
+      ['with the text of Babel', '\0tool/runtime.js', snippets[2]!],
+      ['with the texts of all tools', '\0tool/runtime.js', `{ ${snippets.join(' }\n{ ')} }`],
+      ['a name in other letters', '\0Rolldown/runtime.js', code],
+      ['other letters at the end', '\0vite/modulepreload-polyfill.JS', code],
+      ['a longer name', '\0rolldown/runtime.js.map.js', code],
+      ['a name with a query', '\0rolldown/runtime.js?v=1', code],
+      ['a name with a fragment', '\0vite/modulepreload-polyfill.js#x', code],
+      ['a longer beginning', '\0other/rolldown/runtime.js', code],
+      ['a second mark', '\0\0rolldown/runtime.js', code],
+      ['a known name without the mark', 'rolldown/runtime.js', code],
+      ['a name without the mark', 'virtual:tool', snippets[0]!],
+      ['a mark inside of a path', `${frontend}main.js\0tool`, snippets[2]!],
+    ])('%s', async (_, id, content) => {
+      const problem = `${id.replaceAll('\0', '\\0')}: a tool has added this code, and nobody has checked its license, see "Licenses of the libraries" in the README`;
+      await expect(buildWith([other], undefined, undefined, adding({ [id]: content }))).rejects.toThrow(problem);
+      // It does not matter that the known ones are there, too, or in which file it is.
+      await expect(buildWith([other], undefined, undefined, { ...known, ...adding({ [id]: content }), main: `${known.main}\n${adding({ [id]: content }).main}` })).rejects.toThrow(problem);
+      await expect(buildWith([other], undefined, undefined, adding({ [id]: content }, [id]))).rejects.toThrow(problem);
+    });
+
+    test('a copy of a known module under another name', async () => {
+      const modules = await modulesOf(known);
+      for (const id of ['\0rolldown/runtime.js', '\0vite/modulepreload-polyfill.js']) {
+        expect(modules[id]).toBeTruthy();
+        await expect(buildWith([other], undefined, undefined, adding({ '\0copy.js': `${modules[id]}\nconsole.log("copy");` }))).rejects.toThrow('\\0copy.js: a tool has added this code');
+      }
+    });
+
+    // Vite adds this one as soon as code is loaded with import(...).
+    test('a module of Vite that the explorer does not need until now', async () => {
+      await expect(buildWith([other], undefined, undefined, { files: { 'later.js': 'console.log("later");' }, main: `import('./later.js');` })).rejects.toThrow('\\0vite/preload-helper.js: a tool has added this code');
+    });
+
+    test('several of them, all with their names', async () => {
+      await expect(buildWith([other], undefined, undefined, adding({ '\0a.js': 'console.log(1);', '\0b.js': 'console.log(2);' }, ['\0b.js']))).rejects.toThrow('\\0a.js, \\0b.js: a tool has added this code');
+    });
+
+    // Nothing of these is in the files, so there is nothing whose license matters.
+    test('but not for a module that is empty, or that is left out because nobody uses it', async () => {
+      await expect(buildWith([other], undefined, undefined, adding({ '\0tool/empty.js': '', '\0tool/unused.js': 'export const unused = 1;' }))).resolves.toContain('**Vite**');
+    });
+  });
+
+  test('the content of a known module of a tool says nothing about other tools', async () => {
+    const vite: Plugin = { name: 'vite-with-texts', transform: (code, id) => (id === '\0vite/modulepreload-polyfill.js' ? `${code}\nconsole.log('MODULE_NOT_FOUND', '@babel/helpers');` : null) };
+    const file = await buildWith([other], undefined, undefined, { plugins: [vite] });
+    expect([...file.matchAll(/^- \*\*(.+?)\*\*/gm)].map((match) => match[1])).toEqual(['Vite', 'es-module-shims']);
+  });
+
+  test('names each tool once, however many files contain its code', async () => {
+    const loader = (name: string) => `console.log('${name}', 'MODULE_NOT_FOUND');\nexport default Math.random();`;
+    const file = await buildWith([other], undefined, undefined, {
+      files: { 'a.js': loader('a'), 'b.js': loader('b'), 'a.cjs': 'exports.a = Math.random();', 'b.cjs': 'exports.b = Math.random();' },
+      plugins: [chunks(['./a.js', './b.js', './a.cjs', './b.cjs'])],
+    });
+    expect([...file.matchAll(/^- \*\*(.+?)\*\*/gm)].map((match) => match[1])).toEqual(['browser-pack', 'Rolldown', 'esbuild', 'Vite', 'es-module-shims']);
   });
 
   test('fails for a damaged text that these libraries do not need', async () => {

@@ -33,10 +33,7 @@ env:
   NODE_VERSION: '22.22.1'
   GOTOOLCHAIN: local # Go must not download another version of itself
 
-defaults:
-  run:
-    shell: bash # also on Windows; stops at the first error, also inside of a pipe
-
+# Keep shell and working-directory together. Job defaults replace workflow run defaults.
 # The jobs do not wait for each other, so all results are visible after a failure.
 # "&name" gives a step a name, and "*name" repeats it.
 jobs:
@@ -46,6 +43,7 @@ jobs:
     timeout-minutes: 20
     defaults: &in-backend
       run:
+        shell: bash
         working-directory: backend
     steps: &backend
       - &checkout
@@ -102,6 +100,7 @@ jobs:
     timeout-minutes: 20
     defaults: &in-frontend
       run:
+        shell: bash
         working-directory: frontend
     steps:
       - *checkout

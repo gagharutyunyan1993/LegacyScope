@@ -1,6 +1,6 @@
 # Release Readiness of 0.1.0
 
-**[Verdict](#verdict) — not ready for a stable release.** This audit records the checks performed on 28 December 2026, the gaps in coverage and the remaining steps for version 0.1.0.
+**[Verdict](#verdict) â€” not ready for a stable release.** This audit records the checks performed on 28 December 2026, the gaps in coverage and the remaining steps for version 0.1.0.
 
 The audit used fresh clones of commit `2110514` (`0.1.0-dev`). [Changes after the audit](#changes-after-the-audit) records later fixes and the checks repeated for each one.
 
@@ -314,9 +314,9 @@ The build now follows the worker import and verifies that the generated code ref
 
 Now `licenses.md` names all of them; see [Third-party notices](third-party-notices.md#code-of-build-tools).
 
-### ISSUE-101: A project named "Loading…" stops a test
+### ISSUE-101: A project named "Loadingâ€¦" stops a test
 
-**Corrected, low priority.** The tests used to wait for "Loading…" to disappear from the entire page. A project or file with that name kept the tests waiting even after the report had loaded. Tests now check the loading indicator next to the report controls, including when reloading the demo.
+**Corrected, low priority.** The tests used to wait for "Loadingâ€¦" to disappear from the entire page. A project or file with that name kept the tests waiting even after the report had loaded. Tests now check the loading indicator next to the report controls, including when reloading the demo.
 
 ### ISSUE-103: One damaged package stops all fuzzing
 
@@ -380,7 +380,7 @@ The test now checks file handling in all three jobs and detects 28 kinds of mist
 | **Notices of ELK.js:** a few facts are [not certain](third-party-notices.md#uncertainties) | A notice could name a wrong version or miss a small fragment | [Third-party notices](third-party-notices.md) | Low | No |
 | **ISSUE-102:** the build of the explorer accepts an unknown virtual module as a known tool if its code contains one of the known texts (`frontend/scripts/licenses.ts`) | Code of a new build tool could get into the page without its license. The present build contains no unknown module | Nothing | Low | No, but it must be corrected before the explorer is hosted publicly. Virtual modules must be recognized only by their identifier |
 | Whether two release runs, or two attempts of one run, can mix their files was not tried | A summary could describe files of another attempt. A proof for another archive is refused | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Low | No, but it must be tried with the first rehearsals |
-| The workflows of GitHub have never run | The first run can fail for reasons that no local check shows | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Medium | No, but it should pass before a release |
+| Extended CI and Release CI still need hosted runs | Local checks cannot verify runner setup, artifact transfers or native execution on all platforms | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Medium | No, but it should pass before a release |
 | **ISSUE-066:** a copybook with only subfields | Wrong `UNKNOWN_SYMBOL`, and `complete` is `false` although nothing is missing | README, changelog, [MVP scope](mvp-scope.md#known-limitations), [audit](correctness-audit.md#known-defects) | Medium | No, the error is on the safe side |
 | **ISSUE-034:** thousands of different copybooks that lead to the same large tree | Calls are resolved in quadratic time; the result is correct | [MVP scope](mvp-scope.md#planned-for-v020) | Low | No |
 | **ISSUE-038:** `x char(` and `end-ds;` on the next line | A second `SYNTAX_ERROR` for damaged code | MVP scope | Low | No |

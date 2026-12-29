@@ -27,6 +27,8 @@ The five jobs run independently. A failure in one job leaves the others running.
 
 Each job checks the versions of the tools it uses before running tests.
 
+Keep `shell: bash` and `working-directory` together in job-level `defaults.run`. The [first hosted Windows run](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52473852530/job/162331712269) used PowerShell for a Bash version check because the job set only the directory. Go 1.27.5 was installed correctly, but the check failed.
+
 | Tool | Version | Where it is set |
 |---|---|---|
 | Go | 1.27.5 | `GO_VERSION` in the workflow. `GOTOOLCHAIN=local` keeps Go from loading another version |

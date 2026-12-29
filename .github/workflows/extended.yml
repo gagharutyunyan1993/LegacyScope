@@ -51,6 +51,7 @@ jobs:
     timeout-minutes: 40
     defaults: &in-backend
       run:
+        shell: bash
         working-directory: backend
     steps:
       - &checkout
@@ -102,6 +103,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
+        shell: bash
         working-directory: frontend
     steps:
       - *checkout

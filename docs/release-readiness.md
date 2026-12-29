@@ -146,7 +146,7 @@ A separate copy was changed to `0.1.0` with the [release procedure](release.md#p
 
 ### Changes after the audit
 
-ISSUE-094 to ISSUE-101 and ISSUE-103 to ISSUE-109 were corrected afterwards. The analyzer, the source code of the explorer, the samples, the libraries and the version are the same. The tables above still show the state of `a8d7fdb`.
+ISSUE-094 to ISSUE-101 and ISSUE-103 to ISSUE-111 were corrected afterwards. The analyzer, the source code of the explorer, the samples, the libraries and the version are the same. The tables above still show the state of `a8d7fdb`.
 
 **Release archives.** The commit `354a589` was checked again, as far as the change concerns it:
 
@@ -357,6 +357,18 @@ Now blocks of code, comments and indented code are recognized. This is no comple
 **Corrected.** Priority: medium. `go run ./tools/release compare` accepted the same directory twice, and reported the same bytes in all files. The workflow has always named two directories, but a mistake there would have made the comparison useless.
 
 Now two paths to one directory are an error, however they are written, and the workflow makes sure that GitHub has given two different numbers to the files of the builds.
+
+### ISSUE-110: Examples in list items of the changelog
+
+**Corrected.** Priority: medium. After ISSUE-108, a block of code directly behind the mark of a list item (`- ` and then the three characters) was still not recognized. A section inside of it was accepted, and its last line was taken for the beginning of another block, so a real section after it was refused.
+
+Now such blocks are recognized, with the place where their item ends. The expected results of the test were compared with another parser of Markdown, the one that belongs to the source code of Go.
+
+### ISSUE-111: The test of the release workflow does not see its steps
+
+**Corrected.** Priority: low. The test for ISSUE-109 read how the steps are defined, but not where they are used. It did not notice a job without the check of the numbers, or one that loaded the same files twice. The workflow itself was correct.
+
+Now the test describes the steps of the three jobs that use the files, and finds 28 kinds of mistakes there.
 
 ## Open limitations
 

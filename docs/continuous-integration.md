@@ -229,12 +229,21 @@ A performance check fails if the time grows much faster than the input. [Testing
 | Start by a tag that begins with `v` | No | Yes |
 | Version | `X.Y.Z` or `X.Y.Z-dev` | Only `X.Y.Z` |
 | Tag | Not checked | Must be `v` and the version, if the run belongs to a tag |
-| Section of the version in the changelog | Not checked | Exactly one, with a date and a description: `## [0.1.0] - 2027-01-15`. Headings in examples and comments do not count, and a comment, an empty line or another heading is no description |
+| Section of the version in the changelog | Not checked | Exactly one, with a date and a description: `## [0.1.0] - 2027-01-15`. Headings in [examples and comments](#examples-in-the-changelog) do not count, and a comment, an empty line or another heading is no description |
 | All checks and builds | Yes | Yes |
 | Name of the result | `legacyscope-rehearsal-<version>` | `legacyscope-release-<version>` |
 | May be published | **No** | Yes |
 
 GitHub starts no workflow if more than three tags are pushed at once.
+
+#### Examples in the changelog
+
+The check knows these places, where a heading is no section:
+
+- blocks of code with ` ``` ` or `~~~`, also directly behind the mark of a list item (`-`, `+`, `*`, `1.`, `1)`). Such a block ends with its last line, or where the text is indented less than the block;
+- comments (`<!-- -->`), and code that is indented by four spaces.
+
+It is no complete parser of Markdown. A block of code that begins later in a list item should have an end: without one, the check looks for it behind the item as well.
 
 ### Release jobs
 
@@ -252,7 +261,7 @@ GitHub starts no workflow if more than three tags are pushed at once.
 The last job starts only if all others have passed, so **after any failure there is no result**. No job has a condition of its own.
 
 - **One commit.** The action `checkout` gets the commit of the run in every job, and stops if the tag was moved in the meantime. The jobs of `release.yml` itself also compare what they have checked out with `GITHUB_SHA`. The jobs of `ci.yml` and `extended.yml` have no such step; GitHub takes both files from the commit of the run.
-- **Two builds.** The files of the builds are handed on by the numbers that GitHub gives them, and not by a name. Before they are loaded, `go run ./tools/release builds` makes sure that there are two different numbers, and `compare` refuses two paths to the same directory. So a mistake in the workflow cannot compare one build with itself.
+- **Two builds.** The files of the builds are handed on by the numbers that GitHub gives them, and not by a name. Before they are loaded, `go run ./tools/release builds` makes sure that there are two different numbers, and `compare` refuses two paths to the same directory. So a mistake in the workflow cannot compare one build with itself. `TestFilesOfWorkflow` in the default suite describes every step of Compare, Start and Keep the release that loads, uses or keeps files, and fails if one of them is missing, comes too early, uses other files or has a condition. Whoever changes these steps must change the test as well.
 - **Proofs of the platforms** are loaded by the pattern `proof-*`. Without other settings, `download-artifact` looks only at the current run. A proof names the SHA-256 of its archive, so one for other files is refused.
 - **Separate runs.** No run cancels another one. A new start has a new `run_id`. "Re-run" keeps the `run_id` and has a new `run_attempt`, so files of the attempt before can still be there. How this works together can only be seen [at GitHub](#what-was-checked-and-what-was-not).
 - **Nothing left out.** A job that is skipped does not make a workflow fail. The last job therefore gets the result of every single job of both workflows. The tool knows the names of all eleven: each must be there exactly once with `success`, and no other name is accepted. Whoever adds a job to `ci.yml` or `extended.yml` must add it to `results` at the top of the file and to the list in `backend/tools/release/verify.go`; `TestJobsOfWorkflows` in the default suite fails otherwise.

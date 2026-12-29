@@ -1,10 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.0] - 2026-12-29
 
 The first version includes a command-line RPGLE analyzer and a browser-based report explorer.
 
-Release archives include the CLI and the project and Go licenses. The explorer runs separately [from source](frontend/README.md#quick-start) or as a [static web application](frontend/README.md#publishing-the-files).
+Release archives include the CLI, a short guide and the project and Go licenses. The explorer runs separately [from source](frontend/README.md#quick-start) or as a [static web application](frontend/README.md#publishing-the-files).
 
 ### Added: command line
 
@@ -13,11 +13,11 @@ Release archives include the CLI and the project and Go licenses. The explorer r
 - **Native file declarations.** `dcl-f` for database files, with `extfile` and `extdesc`, and external data structures (`extname`, `ext`) are linked to their tables.
 - **Program and procedure resolution.** Project-wide resolution of program calls (`extpgm`) and local or exported procedure calls. Reports all possible targets as `AMBIGUOUS` when necessary.
 - **Copybook resolution.** `/copy`, `/include` and `EXEC SQL INCLUDE`, also nested and circular, and free-form declarations in column-limited copybooks.
-- **Dependency graph.** Every dependency includes its source file and lines.
+- **Dependency graph.** Seven types of dependencies: `CALLS`, `INCLUDES`, `READS`, `WRITES`, `UPDATES`, `DELETES` and `REFERENCES`. Every dependency includes its source file and lines.
 - **Impact analysis.** Affected programs, procedures and copybooks, with distances and paths from program, procedure, table, column or copybook targets. Detected analysis gaps set `complete` to `false`.
 - **Canonical JSON reports.** Identical inputs and analyzer versions produce byte-identical reports.
 - **Command line.** `analyze` and `impact`, with documented exit codes. Existing files require `--overwrite`, and detected source files are protected from replacement.
-- Programs for Windows, Linux and macOS, each for amd64 and arm64.
+- **Platforms.** Executables for Windows, Linux and macOS, each for amd64 and arm64.
 
 ### Added: explorer
 
@@ -41,7 +41,7 @@ Release archives include the CLI and the project and Go licenses. The explorer r
 - **Data flow through variables, logical files and views.** Variable values are untracked. Logical files and views are treated as separate tables. These gaps produce no diagnostic and may occur in results marked `complete: true`.
 - **Validation.** Test sources and language rules are based on IBM documentation. IBM i compilation and production projects remain unverified.
 - **Only UTF-8 sources** are read.
-- Unsigned binaries. Local execution has been verified on Windows amd64 and Linux amd64.
-- The explorer has been tested with Chromium only.
+- **Unsigned executables.** Windows and macOS may warn you or refuse to start them.
+- **Browsers.** The explorer has been tested with Chromium only.
 
 See [MVP scope](docs/mvp-scope.md#known-limitations) for all known limitations.

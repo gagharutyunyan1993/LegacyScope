@@ -1,6 +1,6 @@
 # Correctness Audit
 
-The audit measures dependency and impact accuracy in LegacyScope 0.1.0-dev, including whether diagnostics identify missing dependencies. It uses 182 small projects in `backend/tests/correctness/testdata/`, with independent expected results derived from IBM's documentation and the contracts in this repository.
+The audit measures dependency and impact accuracy in LegacyScope 0.1.0, including whether diagnostics identify missing dependencies. It uses 182 small projects in `backend/tests/correctness/testdata/`, with independent expected results derived from IBM's documentation and the contracts in this repository.
 
 These figures apply only to the audit scenarios. The project's authors wrote them, and none has been [compiled on IBM i](#limitations).
 

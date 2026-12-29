@@ -1,5 +1,9 @@
 # LegacyScope
 
+[![CI](https://github.com/gagharutyunyan1993/LegacyScope/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagharutyunyan1993/LegacyScope/actions/workflows/ci.yml?query=branch%3Amain)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Go version](https://img.shields.io/github/go-mod/go-version/gagharutyunyan1993/LegacyScope?filename=backend%2Fgo.mod)](backend/go.mod)
+
 **Trace dependencies and the impact of changes in RPGLE applications.**
 
 LegacyScope analyzes fully free RPGLE and embedded SQL. It identifies dependencies between programs, procedures, copybooks, tables and columns, then shows which parts of an application a change could affect. Every dependency has a source file and line numbers.
@@ -8,7 +12,7 @@ The command-line analyzer runs locally without connecting to IBM i. Its companio
 
 ![LegacyScope shows the impact of a change of CUSTOMERS.CREDIT_LIMIT: nine affected entities in four levels. The path to the program EDIIMPORT is highlighted, and a panel lists its four dependencies with files and line numbers.](docs/images/impact-ediimport-path.png)
 
-> Version `0.1.0-dev`. Supports a [documented subset of RPGLE and embedded SQL](#supported-source-code). The analyzer has yet to be validated on a production project, and its sample sources have yet to be compiled on IBM i.
+> Version `0.1.0`. Supports a [documented subset of RPGLE and embedded SQL](#supported-source-code). The analyzer has yet to be validated on a production project, and its sample sources have yet to be compiled on IBM i.
 
 ## Why LegacyScope?
 
@@ -43,7 +47,50 @@ Use the affected entities as candidates for code review and regression testing. 
 
 ## Quick start
 
-Clone the repository to get started.
+| Goal | Start with | You need |
+|---|---|---|
+| Analyze RPGLE sources from the command line | [Download the CLI](#download-the-cli) | Nothing else |
+| Explore dependency and impact graphs | [Clone the repository](#clone-the-repository) | Node.js |
+| Build the CLI from source | [Clone the repository](#clone-the-repository) | Go |
+
+### Download the CLI
+
+Release archives are attached to [GitHub Releases](https://github.com/gagharutyunyan1993/LegacyScope/releases). If the page does not list the version you need, [build it from source](#analyze-your-own-project).
+
+| System | amd64 (x64) | arm64 |
+|---|---|---|
+| Windows | `legacyscope_0.1.0_windows_amd64.zip` | `legacyscope_0.1.0_windows_arm64.zip` |
+| Linux | `legacyscope_0.1.0_linux_amd64.tar.gz` | `legacyscope_0.1.0_linux_arm64.tar.gz` |
+| macOS | `legacyscope_0.1.0_darwin_amd64.tar.gz` | `legacyscope_0.1.0_darwin_arm64.tar.gz` |
+
+Download the archive and `checksums.txt` into one directory. Verify the archive, extract it and start the program. On Linux amd64, run
+
+```bash
+sha256sum --ignore-missing -c checksums.txt
+mkdir legacyscope
+tar -xzf legacyscope_0.1.0_linux_amd64.tar.gz -C legacyscope
+./legacyscope/legacyscope --version
+```
+
+On macOS, run `shasum -a 256` with the name of the archive and compare the result with `checksums.txt`. The other commands are the same.
+
+<details>
+<summary>The same in Windows PowerShell</summary>
+
+```powershell
+(Get-FileHash legacyscope_0.1.0_windows_amd64.zip).Hash.ToLower()
+Select-String windows_amd64 checksums.txt
+Expand-Archive legacyscope_0.1.0_windows_amd64.zip -DestinationPath legacyscope
+.\legacyscope\legacyscope.exe --version
+```
+
+The first two commands must show the same checksum.
+
+</details>
+
+The executables have no publisher signature, so Windows and macOS may warn you or block them. The `README.md` in the archive contains a short example to try.
+
+### Clone the repository
 
 ```bash
 git clone https://github.com/gagharutyunyan1993/LegacyScope.git

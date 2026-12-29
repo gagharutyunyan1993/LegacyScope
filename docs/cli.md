@@ -155,7 +155,7 @@ A LegacyScope defect can stop the program with exit code 1. The message includes
 
 ```text
 legacyscope: internal error: unexpected failure
-LegacyScope version: 0.1.0-dev
+LegacyScope version: 0.1.0
 Location: resolver/project.go:42
 ```
 

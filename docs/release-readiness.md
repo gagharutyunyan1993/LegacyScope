@@ -1,6 +1,6 @@
 # Release Readiness of 0.1.0
 
-**[Verdict](#verdict) — not ready for a stable release.** This audit records the checks performed on 28 December 2026, the gaps in coverage and the remaining steps for version 0.1.0.
+**[Verdict](#verdict) — ready for release candidate verification.** This document records the audit of 28 December 2026, the later corrections, the first [checks on GitHub](#checks-on-github) and the [preparation of 0.1.0](#preparation-of-010).
 
 The audit used fresh clones of commit `2110514` (`0.1.0-dev`). [Changes after the audit](#changes-after-the-audit) records later fixes and the checks repeated for each one.
 
@@ -137,6 +137,8 @@ We followed the [release procedure](release.md#preparing-a-version) in a separat
 
 ### Not checked
 
+This list shows the state on 28 December 2026. [GitHub](#checks-on-github) has since started all six programs and run the browser tests and the fuzz targets on Linux.
+
 - The programs for macOS (amd64, arm64), Linux arm64 and Windows arm64 were **never started**. Their format, architecture, settings and archives were checked.
 - Windows and Linux other than the two systems above, and all tests on macOS.
 - Firefox, Safari and Edge, and the browser tests on Linux. Linux was [checked later](#changes-after-the-audit).
@@ -216,6 +218,48 @@ On `eabeaf4`, all 145 tests passed in two full runs on each system. Deliberately
 
 The first full Windows run exposed another timing issue. After clicking "Load demo", three tests could still interact with the previous project. They now wait for the demo to finish loading.
 
+## Checks on GitHub
+
+The repository was published on 29 December 2026. The first complete runs used commit `73322fe` with version `0.1.0-dev`.
+
+| Event | Result |
+|---|---|
+| Repository | [Public](https://github.com/gagharutyunyan1993/LegacyScope) |
+| Copyright holder | Gagik Harutyunyan |
+| Author address in the Git history | GitHub noreply |
+| [CI](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52474381367) | 5 of 5 jobs passed |
+| [Release CI, rehearsal](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52475505264) | 22 of 22 jobs passed in 50 min |
+| Extended CI, as a part of the rehearsal | Race detector, integration, performance and fuzzing passed |
+| Fuzz targets | 47 of 47 passed, 45,558,341 inputs, no failure |
+| Builds on Linux and Windows | The same bytes in all seven files |
+| Programs started on their own platforms | 6 of 6: Windows, Linux and macOS, each on amd64 and arm64 |
+
+The SHA-256 of `checksums.txt` in the rehearsal was `6b09096ff230704646251668c689801b8fc73833d0d6e1eafb2c9569908f42ac`. We downloaded the final artifact and the six proofs. All checksums matched.
+
+The [first CI run](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52473852530) failed because a step for Windows used the wrong shell. Commit `73322fe` corrected it. [Continuous integration](continuous-integration.md#on-github) lists what GitHub has yet to show.
+
+## Preparation of 0.1.0
+
+On 29 December 2026 we followed the [release procedure](release.md#preparing-a-version). The analyzer, the source code of the explorer, the samples and all dependencies stayed the same.
+
+| Check | Result |
+|---|---|
+| Default suite, Windows amd64 and 386 | 21 packages, 5,576 tests passed, 31 skipped, on each |
+| Default suite, Linux amd64 with Go | 21 packages, 5,568 tests passed, 9 skipped |
+| Integration tests of large projects and of the release tool, Windows | Passed |
+| 27 stored reports of the explorer | One changed line in each: 15 versions and 12 checksums |
+| 171 stored impact results | The same |
+| Explorer, Windows | 683 unit tests passed and 1 skipped, 153 browser tests, 2 large projects and 18 performance checks passed |
+| `npm run test:versions`, now from `0.1.0` to `0.1.0-dev` and back | Passed |
+| 138 reference reports, Windows amd64 and 386, Linux amd64 | The same bytes on all three, and the same hash as before |
+| Correctness audit | Passed, only the known difference of ISSUE-066 |
+| Archives built on Windows and on Linux | The same bytes in all seven files |
+| Programs for Windows amd64 and Linux amd64 | Started from the archives |
+
+The SHA-256 of `checksums.txt` is `0094c53c76885808d27b914c9f638a47d3e1d66e570447a9a8ab34b12076424b`. The release candidate on GitHub must give the same one, as long as Go 1.27.5 builds it and the sources, `LICENSE` and the guide in the archives stay the same.
+
+Fuzzing, the race detector and the programs for macOS and arm64 were not repeated locally. The release candidate covers them.
+
 ## Libraries and licenses
 
 This inventory describes the files reviewed during the audit. It does not provide legal advice.
@@ -260,7 +304,9 @@ Bold entries are direct dependencies. Versions and licenses come from the instal
 
 ### ISSUE-093: Screenshots show the version
 
-**Low priority.** All six screenshots in `docs/images/` show `LegacyScope 0.1.0-dev` in the footer. Tests cannot detect a stale screenshot. The [release checklist](release.md#screenshots) now includes a manual refresh.
+**Corrected.** Priority: low. All six screenshots in `docs/images/` showed `LegacyScope 0.1.0-dev` in the footer. No test detects a stale screenshot, so the [release procedure](release.md#screenshots) includes a manual refresh.
+
+They were taken again with version `0.1.0`. A trial with `0.1.0-dev` first reproduced the old images pixel for pixel. The new ones differ from them only in the version.
 
 ### ISSUE-094: Incomplete license notices in the built explorer
 
@@ -378,15 +424,18 @@ The test now checks file handling in all three jobs and detects 28 kinds of mist
 
 The missing content is back, and the characters are correct. No other tracked text file contained such characters.
 
+### ISSUE-113: Unit tests of the explorer time out on a busy computer
+
+**Open.** Priority: low. Tests in `frontend/tests/unit/reportScript.test.ts` start many Node.js processes and must finish within the five seconds that Vitest allows by default. With two large Go suites running at the same time, one or two of them exceeded this limit, on commit `73322fe` as well. They pass on an otherwise idle computer and on GitHub, where every job has its own computer.
+
 ## Open limitations
 
 | Problem | Effect | What users are told | Priority | Blocks 0.1.0 |
 |---|---|---|---|---|
-| **ISSUE-093:** version in the screenshots | Images show an old version | Nothing | Low | No, a step of the release |
 | **Notices of ELK.js:** a few facts are [not certain](third-party-notices.md#uncertainties) | A notice could name a wrong version or miss a small fragment | [Third-party notices](third-party-notices.md) | Low | No |
 | **ISSUE-102:** the build of the explorer accepts an unknown virtual module as a known tool if its code contains one of the known texts (`frontend/scripts/licenses.ts`) | Code of a new build tool could get into the page without its license. The present build contains no unknown module | Nothing | Low | No, but it must be corrected before the explorer is hosted publicly. Virtual modules must be recognized only by their identifier |
-| Whether two release runs, or two attempts of one run, can mix their files was not tried | A summary could describe files of another attempt. A proof for another archive is refused | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Low | No, but it must be tried with the first rehearsals |
-| Extended CI and Release CI still need hosted runs | Local checks cannot verify runner setup, artifact transfers or native execution on all platforms | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Medium | No, but it should pass before a release |
+| Whether two release runs, or two attempts of one run, can mix their files was not tried. Release CI has run once | A summary could describe files of another attempt. A proof for another archive is refused | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Low | No |
+| **ISSUE-113:** unit tests of the explorer can time out on a busy computer | A red test without a defect. Run `npm test` without other heavy work | This document | Low | No |
 | **ISSUE-066:** a copybook with only subfields | Wrong `UNKNOWN_SYMBOL`, and `complete` is `false` although nothing is missing | README, changelog, [MVP scope](mvp-scope.md#known-limitations), [audit](correctness-audit.md#known-defects) | Medium | No, the error is on the safe side |
 | **ISSUE-034:** thousands of different copybooks that lead to the same large tree | Calls are resolved in quadratic time; the result is correct | [MVP scope](mvp-scope.md#planned-for-v020) | Low | No |
 | **ISSUE-038:** `x char(` and `end-ds;` on the next line | A second `SYNTAX_ERROR` for damaged code | MVP scope | Low | No |
@@ -397,13 +446,12 @@ The missing content is back, and the characters are correct. No other tracked te
 | No check with a compiler of IBM i | Valid code can be reported as damaged, and the other way round | README, changelog, audit | High | No |
 | No check with production projects | The numbers of the audit say nothing about real code | README, changelog, audit | High | No |
 | Programs are not signed | Windows and macOS warn or refuse to start them | Changelog, guide in the archive, [Release](release.md#platforms) | Medium | No |
-| macOS, Linux arm64 and Windows arm64: never started | Errors that only appear on these systems | Changelog, [Release](release.md#platforms) | Medium | No, but the [release checks](continuous-integration.md#release-checks) start them, and must pass before a release |
 | Only Chromium was tested | Errors in Firefox and Safari | Changelog, [Explorer](../frontend/README.md#quick-start) | Medium | No |
 | Git Bash changes a project name such as `/Northstar` | The report has another name; its results are correct | [Visual impact analysis](visual-impact-analysis.md#reports-of-users) | Low | No |
 
 ## Continuous integration
 
-The [workflow definitions](continuous-integration.md) cover three groups of checks. The audit predates their first hosted run.
+The [workflow definitions](continuous-integration.md) cover three groups of checks. All of them have [passed on GitHub](#checks-on-github).
 
 | Group | When | Purpose |
 |---|---|---|
@@ -419,7 +467,7 @@ The [workflow definitions](continuous-integration.md) cover three groups of chec
 
 [Release CI](continuous-integration.md#release-checks) verifies the version, tag, changelog and stored reports. It runs both other workflows, compares archives built on Linux and Windows byte for byte, then runs the binaries on Windows, Linux and macOS on amd64 and arm64. The maintainer reviews the verified bundle before [publishing](release.md#publishing).
 
-The first rehearsal should establish whether the four binaries we could only inspect locally also run on their target platforms.
+The rehearsal started the four programs that we could only inspect locally.
 
 ### Rules
 
@@ -429,8 +477,12 @@ The first rehearsal should establish whether the four binaries we could only ins
 
 ## Verdict
 
-**NOT READY** for publication. The copyright and author identity decisions are complete. The [release procedure](release.md#preparing-a-version) is still pending.
+**READY FOR RELEASE CANDIDATE VERIFICATION**
 
-Local checks passed on Windows and Linux. Only the Windows and Linux amd64 executables ran locally. Verify all six platforms in a hosted Release CI rehearsal before publishing.
+Version `0.1.0` is prepared and has passed all local checks. The hosted rehearsal covered `0.1.0-dev`, so it does not replace the check of the stable version. These steps remain:
 
-After the release checks pass and the candidate and tag builds match, the verdict can change to **READY WITH KNOWN LIMITATIONS**. The release notes must still disclose that the samples have not been compiled on IBM i and that the analyzer has not been validated on a production project.
+1. Run Release CI in `Release candidate` mode for the release commit.
+2. Compare the checksums with those of the [local builds](#preparation-of-010).
+3. Create the tag, check its run and [publish the release](release.md#publishing).
+
+If the candidate passes, the verdict can change to **READY WITH KNOWN LIMITATIONS**. The release notes must still disclose that the samples have not been compiled on IBM i and that the analyzer has not been validated on a production project.

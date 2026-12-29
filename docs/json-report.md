@@ -43,7 +43,7 @@ The canonical format is defined in the [data model](data-model.md#json-format). 
 ```json
 {
   "schemaVersion": "1.0",
-  "analyzerVersion": "0.1.0-dev",
+  "analyzerVersion": "0.1.0",
   "project": {
     "name": null
   },

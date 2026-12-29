@@ -38,11 +38,11 @@ The build copies `LICENSE` from the active Go installation (`go env GOROOT`) wit
 
 | System | amd64 | arm64 | Archive |
 |---|---|---|---|
-| Windows | Started | Checked without starting it | ZIP |
-| Linux | Started | Checked without starting it | TAR.GZ |
-| macOS | Checked without starting it | Checked without starting it | TAR.GZ |
+| Windows | Started | Started | ZIP |
+| Linux | Started | Started | TAR.GZ |
+| macOS | Started | Started | TAR.GZ |
 
-The table records manual checks. For binaries marked "Checked without starting it", we verified the file format, architecture, build settings and archive contents. [Release CI](continuous-integration.md#starting-the-programs) covers execution on all six platforms. The default test suite also runs with `GOARCH=386`. We ship no 32-bit archives.
+The table shows the [Release CI rehearsal](release-readiness.md#checks-on-github) of `0.1.0-dev` on 29 December 2026. It unpacked each archive on its own platform and [ran the program](continuous-integration.md#starting-the-programs). Every release candidate repeats this. The default test suite also runs with `GOARCH=386`. We ship no 32-bit archives.
 
 The executables have no publisher signature. The Go linker adds the ad hoc signature required on Apple silicon, which does not identify a registered developer. Windows and macOS may warn users or block execution, as the bundled README explains.
 
@@ -99,7 +99,7 @@ Investigate any other changes before proceeding.
 
 ### Screenshots
 
-The bottom right of each screenshot in `docs/images/` shows the report version. Check it manually. Build and serve the explorer with `npm run build` and `npm run preview`, then follow the [walkthrough](demo-walkthrough.md) in Chromium. Capture the 1440 × 900 viewport without the browser frame.
+The bottom right of each screenshot in `docs/images/` shows the report version. No test reads it, so check all six images. Build and serve the explorer with `npm run build` and `npm run preview`, then follow the [walkthrough](demo-walkthrough.md) in Chromium. Capture the 1440 × 900 viewport without the browser frame. In the same environment, the new images differ from the previous ones only in the version. Find the reason for any other difference.
 
 | Image | Place in the walkthrough |
 |---|---|
@@ -147,7 +147,7 @@ npm run test:performance
 [Release CI](continuous-integration.md#release-checks) builds the files that are published. To build them by hand, use a fresh clone, so that no local change gets into the archives:
 
 ```bash
-git clone <repository> release
+git clone https://github.com/gagharutyunyan1993/LegacyScope.git release
 cd release/backend
 go run ./tools/release
 ```
@@ -238,7 +238,7 @@ The maintainer creates the tag and publishes the release manually.
 1. Run [Release CI](continuous-integration.md#release-checks) in `Rehearsal` mode early, while the version still ends in `-dev`. **Never publish rehearsal artifacts**, even from a stable version.
 2. [Prepare the version](#preparing-a-version) and push the commit.
 3. Run Release CI manually in `Release candidate` mode for that commit. This catches failures before anyone sees a public tag.
-4. Once the candidate passes, tag the exact commit and push only that tag. This triggers a second Release CI run.
+4. Check that the date in `CHANGELOG.md` is still right. A correction is a new commit, so return to step 3. Once the candidate passes, tag the exact commit and push only that tag. This triggers a second Release CI run.
 
    ```bash
    git tag -a v0.1.0 -m "LegacyScope 0.1.0" <commit>

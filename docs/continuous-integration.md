@@ -35,7 +35,7 @@ Keep `shell: bash` and `working-directory` together in job-level `defaults.run`.
 | Node.js | 22.22.1 | `NODE_VERSION` in the workflow |
 | Playwright, which brings its own Chromium | 1.66.1 | `frontend/package-lock.json` |
 
-At the time of the local checks, the explorer had 684 unit tests and 153 browser tests.
+The explorer has 684 unit tests and 153 browser tests.
 
 The Explorer job also checks two conditions.
 
@@ -265,7 +265,7 @@ Only a successful run of all required jobs produces a final release bundle. Jobs
 - **One commit.** Each job checks out the run's commit. Checkout fails if the tag has moved. Jobs defined in `release.yml` also compare the checkout with `GITHUB_SHA`. GitHub loads `ci.yml` and `extended.yml` from the same commit. Their jobs omit this extra comparison.
 - **Two builds.** GitHub assigns an artifact ID to each build. The `builds` command checks that the two IDs are numeric and distinct before download. `compare` rejects paths to the same directory. `TestFilesOfWorkflow` verifies the order, inputs and conditions of the steps that download, use or save artifacts in Compare, Start and Keep the release. Update the test when changing these steps.
 - **Platform checks.** `download-artifact` collects `proof-*` files from the current run. Each proof must match the SHA-256 of its archive.
-- **Separate runs.** Each new run gets a distinct `run_id`. Runs never cancel one another. A rerun keeps the same `run_id` and increments `run_attempt`, so earlier artifacts can remain available. [Verify this on GitHub](#what-was-checked-and-what-was-not).
+- **Separate runs.** Each new run gets a distinct `run_id`. Runs never cancel one another. A rerun keeps the same `run_id` and increments `run_attempt`, so earlier artifacts can remain available. This has [yet to be tried on GitHub](#what-was-checked-and-what-was-not).
 - **All jobs required.** GitHub can mark a workflow successful even if a job was skipped. The release tool therefore checks the results of both workflows. Each of the eleven expected jobs must appear exactly once with `success`. Unknown jobs fail the check. When adding a job, update `results` in the workflow and the list in `backend/tools/release/verify.go`. `TestJobsOfWorkflows` checks that the lists agree.
 
 ### Starting the programs
@@ -359,7 +359,34 @@ Browser automation covers Chromium only. Other browsers require manual testing. 
 
 ## What was checked, and what was not
 
-These results come from local runs before the first push. Check GitHub Actions for hosted results. A push to `main` triggers `ci.yml`. Extended CI runs on Sundays or on demand. Start Release CI manually in `Rehearsal` mode.
+### On GitHub
+
+GitHub first ran the workflows on 29 December 2026, with version `0.1.0-dev`.
+
+| Run | Commit | Result |
+|---|---|---|
+| [CI](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52473852530) | `9daa38c` | Failed on Windows, because a step [used the wrong shell](#jobs) |
+| [CI](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52474381367) | `73322fe` | All 5 jobs passed in 4 min |
+| [Rehearsal](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52475505264) of Release CI | `73322fe` | All 22 jobs passed in 50 min, including Extended CI |
+
+These runs confirmed what local checks could not:
+
+- The actions work on every runner, and `--with-deps` installs Chromium.
+- All checks pass on Ubuntu 24.04 and Windows Server 2025.
+- All six programs start on their own platforms, including macOS and arm64.
+- Files and proofs reach the jobs that need them, and the results of both reusable workflows reach the last job.
+- Every job stayed far below its limit. Fuzzing took longest, with 49 of 110 minutes.
+
+Still open:
+
+- **The tag trigger.** No tag has been pushed.
+- **Isolation between runs.** Release CI has run once. Compare summaries and file lists for consecutive and concurrent manual runs. Repeat with "Re-run failed jobs" and "Re-run all jobs".
+- **Stable measurements.** The [timing checks](#an-unstable-measurement) passed once. It takes several weekly runs to see whether the runners are even enough.
+- **Windows symlinks.** The default suite passed on Windows. Its output does not show whether the tests with symbolic links, about 20, ran or were skipped.
+
+### Before the first push
+
+The following results come from local runs.
 
 - `actionlint` 1.7.12 with `shellcheck` 0.12.0: no errors.
 - The commands of every job were taken from the workflow and run with `bash -eo pipefail`, as a runner does, in fresh clones: the job for Windows on Windows 11, the others on Ubuntu 22.04 with exactly these versions of Go and Node.js. All passed, after two races in the browser tests [were corrected](release-readiness.md#changes-after-the-audit).
@@ -409,14 +436,3 @@ Local checks for `release.yml` included the following.
   | A job of CI or of Extended CI fails; a program cannot be started (modelled) | No result, because the last job is skipped |
   | A job of Extended CI is skipped (modelled) | Keep the release |
   | The workflow gives the number of one build twice | Compare the builds, before anything is loaded |
-
-Verify the following on GitHub runners.
-
-- Action execution and Chromium installation with `--with-deps`. The local Linux tests used two libraries unpacked manually because installing system packages requires administrator privileges.
-- Behavior on Ubuntu 24.04 and Windows Server 2025.
-- Execution on macOS and arm64. These platforms were unavailable locally.
-- Artifact transfers, results from reusable workflows and the tag trigger.
-- **Isolation between runs.** Compare summaries and file lists for consecutive and concurrent manual runs. Repeat with "Re-run failed jobs" and "Re-run all jobs".
-- **Windows symlinks.** About 20 tests skipped locally may run for the first time if the runner permits symlinks. Investigate any failures before changing the workflow.
-- Actual job durations against the configured timeouts.
-- Whether runner performance is stable enough for the [timing checks](#an-unstable-measurement).

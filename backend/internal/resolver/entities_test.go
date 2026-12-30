@@ -319,7 +319,7 @@ func TestInvalidUnits(t *testing.T) {
 		"unknown declaration":      func(u *model.ParsedUnit) { u.References[1].Declaration = 8 },
 		"reference of a procedure": func(u *model.ParsedUnit) { u.References[1].Declaration = 1 },
 		"reference of a variable":  func(u *model.ParsedUnit) { u.References[1].Declaration = 2 },
-		"file in a structure":      func(u *model.ParsedUnit) { u.Declarations[5] = fileInside(u.Declarations[5]) },
+		"file in a structure":      func(u *model.ParsedUnit) { u.Declarations[5], u.References = fileInside(u.Declarations[5]), nil },
 		"file with a kind":         func(u *model.ParsedUnit) { u.Declarations[6].VariableKind = new(model.VariableKindVariable) },
 		"file with a linkage":      func(u *model.ParsedUnit) { u.Declarations[6].LinkageName = &model.NameExpression{} },
 		"file with a depth":        func(u *model.ParsedUnit) { u.Declarations[6].Depth = 1 },

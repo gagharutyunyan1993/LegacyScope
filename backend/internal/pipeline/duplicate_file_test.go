@@ -1,6 +1,8 @@
 package pipeline
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -92,6 +94,19 @@ func TestDuplicateFiles(t *testing.T) {
 		{name: "copybook and program", files: map[string]string{"APP.rpgle": "/copy F.rpgleinc\n" + t2, "F.rpgleinc": t1},
 			want: inFile + "program:APP INCLUDES file:F.rpgleinc APP.rpgle:2\nprogram:APP REFERENCES table:T2 APP.rpgle:3\nAPP.rpgle:3 " + native + "\nF.rpgleinc:2 " + native},
 	}...))
+}
+
+// Every message names the declaration that is used, not another duplicate.
+func TestMessagesOfDuplicateFiles(t *testing.T) {
+	const code = "**FREE\ndcl-s other char(1);\ndcl-f X workstn;\ndcl-f x workstn;\ndcl-f X workstn;"
+	var got []string
+	for _, d := range resolveFiles(t, map[string]string{"APP.rpgle": code}).Diagnostics {
+		got = append(got, fmt.Sprint(d.Location.StartLine, " ", d.Message))
+	}
+	const message = ` "X" is already declared in line 3. Only the first declaration is used.`
+	if want := []string{"4" + message, "5" + message}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
 }
 
 // A table that only a duplicate names does not exist, so it cannot make the

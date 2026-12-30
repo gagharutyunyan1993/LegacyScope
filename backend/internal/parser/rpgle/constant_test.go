@@ -36,12 +36,12 @@ func TestValuesInParentheses(t *testing.T) {
 			for _, between := range blanks {
 				for value, known := range map[string]string{
 					"(1)": "", "(-1)": "", "((1))": "", "('ABC')": "", "(1 + 2)": "", "(%size(row))": "", "(1) + (2)": "", "(\n1\n)": "", "(a(1))": "", "(*zeros)": "",
-					"1": "", "-1": "", "'ABC'": " = LITERAL(ABC)", "const(1)": "", "const ('ABC')": " = LITERAL(ABC)", "const(('ABC'))": "", "const(-(1))": "",
+					"1": "", "-1": "", "'ABC'": " = LITERAL(ABC)", "const(1)": "", "const ('ABC')": " = LITERAL(ABC)", "const(('ABC'))": "", "const(-(1))": "", "%time()": "", "(a())": "",
 				} {
 					code := start + between + value + ";"
 					parse(t, code, fmt.Sprintf("CONSTANT %s%s @2-%d", declared, known, last(code)), "")
 				}
-				for _, value := range []string{"()", "( )", "(())", "( // a\n)", "const()", "const(())", "1 + ()", "(1 + ())"} {
+				for _, value := range []string{"()", "( )", "(())", "( // a\n)", "const()", "Const()", "const(())", "1 + ()", "(1 + ())"} {
 					code := start + between + value + ";"
 					parse(t, code, "", fmt.Sprintf("SYNTAX_ERROR@2-%d %s", last(code), malformedDeclaration))
 				}

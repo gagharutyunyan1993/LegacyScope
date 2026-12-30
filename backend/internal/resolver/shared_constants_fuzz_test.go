@@ -17,6 +17,7 @@ func FuzzSharedConstants(f *testing.F) {
 	f.Add([]byte{2, 0, 1, 1, 0, 2, 3, 1, 0, 0, 3})
 	f.Add([]byte("copybooks, procedures and constants"))
 	f.Add([]byte("0123456789 9876543210 0246813579 1928374650"))
+	f.Add([]byte("970020707000700000000720C0C10&")) // two constants in a circle
 	f.Fuzz(func(t *testing.T, program []byte) {
 		if len(program) <= 200 {
 			checkSharedConstants(t, program)
@@ -168,7 +169,11 @@ func checkSharedConstants(t *testing.T, program []byte) (found sharedConstants) 
 	}
 	l := newLookup(result, e.symbols)
 	var got, want []string // the reported constants
+	isDuplicate := map[string]bool{}
 	for _, d := range e.Diagnostics {
+		if d.Code == model.DiagnosticDuplicateDeclaration {
+			isDuplicate[fmt.Sprintf("%s:%d", d.Location.File, d.Location.StartLine)] = true
+		}
 		if d.Code == model.DiagnosticSyntaxError {
 			isContextual := strings.Contains(d.Message, "includes this file")
 			got = append(got, fmt.Sprintf("%s:%d %t", d.Location.File, d.Location.StartLine, isContextual))
@@ -293,9 +298,11 @@ func checkSharedConstants(t *testing.T, program []byte) (found sharedConstants) 
 	if len(hasCircle) == 0 && !slices.Equal(got, want) {
 		t.Fatalf("%sgot %v, want %v", project, got, want)
 	}
-	for _, place := range want { // in a circle, more constants are contextual
+	// In a circle, more constants are contextual. They stay, so a second one in
+	// the same scope is a duplicate.
+	for _, place := range want {
 		file, _, _ := strings.Cut(place, " ")
-		if !slices.ContainsFunc(got, func(g string) bool { return strings.HasPrefix(g, file+" ") }) {
+		if !isDuplicate[file] && !slices.ContainsFunc(got, func(g string) bool { return strings.HasPrefix(g, file+" ") }) {
 			t.Fatalf("%sgot %v, want %v", project, got, want)
 		}
 	}

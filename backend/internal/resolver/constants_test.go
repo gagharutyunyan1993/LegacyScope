@@ -12,6 +12,11 @@ import (
 
 const ambiguousConstant = "dcl-c\nhelper (1);\n"
 
+// twoOthers makes a copybook the largest one, with constants that are damaged.
+// One of their names must also be declared in another file, because names that
+// are declared in the same places count as one.
+const twoOthers = "dcl-pr more;\nend-pr;\ndcl-pr less;\nend-pr;\ndcl-c\nmore (1);\ndcl-c\nless (1);"
+
 // ISSUE-121 and 122: the constant is only left out if a procedure or prototype
 // has the name where it stands. Files that include it cannot remove it.
 func TestDamagedConstants(t *testing.T) {
@@ -52,6 +57,12 @@ func TestDamagedConstants(t *testing.T) {
 		{"qualified subfield in a copybook", map[string]string{"A.rpgle": "/copy B.rpgleinc\ndcl-ds row qualified;\n/copy S.rpgleinc\nend-ds;\n/copy C.rpgleinc", "B.rpgleinc": ambiguousConstant, "S.rpgleinc": "helper ind;", "C.rpgleinc": prototype}, elsewhere},
 		{"cycle with a nearer variable", map[string]string{"A.rpgle": "/copy B.rpgleinc", "B.rpgleinc": ambiguousConstant + "/copy C.rpgleinc", "C.rpgleinc": "/copy D.rpgleinc\ndcl-s helper ind;", "D.rpgleinc": "/copy B.rpgleinc\n" + prototype}, elsewhere},
 		{"cycle with a nearer prototype", map[string]string{"A.rpgle": "/copy B.rpgleinc", "B.rpgleinc": ambiguousConstant + "/copy C.rpgleinc", "C.rpgleinc": "/copy D.rpgleinc\n" + prototype, "D.rpgleinc": "/copy B.rpgleinc\ndcl-s helper ind;"}, elsewhere},
+		{"cycle with a prototype beside it", map[string]string{"A.rpgle": "/copy B.rpgleinc", "B.rpgleinc": "/copy C.rpgleinc\n/copy X.rpgleinc", "C.rpgleinc": "/copy B.rpgleinc\n/copy Y.rpgleinc", "X.rpgleinc": ambiguousConstant, "Y.rpgleinc": prototype}, elsewhere},
+		{"behind a variable in a cycle", map[string]string{"A.rpgle": "/copy B.rpgleinc\n" + ambiguousConstant, "B.rpgleinc": "dcl-s helper ind;\n/copy C.rpgleinc", "C.rpgleinc": "/copy B.rpgleinc\n" + prototype}, constant},
+		{"behind the same variable and another copybook", map[string]string{"A.rpgle": "/copy D.rpgleinc\n/copy B.rpgleinc\n" + ambiguousConstant, "B.rpgleinc": "dcl-s helper ind;\n/copy C.rpgleinc", "C.rpgleinc": "/copy B.rpgleinc\n" + prototype, "D.rpgleinc": twoOthers, "E.rpgle": "dcl-pr less;\nend-pr;"}, constant},
+		{"procedure of a cycle with a variable", map[string]string{"A.rpgle": "/copy B.rpgleinc", "B.rpgleinc": "dcl-s helper ind;\n/copy C.rpgleinc\ndcl-proc p;\n" + ambiguousConstant + "end-proc;", "C.rpgleinc": "/copy B.rpgleinc\n" + prototype}, constant},
+		{"first of three copybooks", map[string]string{"A.rpgle": "/copy B.rpgleinc\n/copy C.rpgleinc\n/copy D.rpgleinc\n" + ambiguousConstant, "B.rpgleinc": "dcl-s helper ind;", "C.rpgleinc": prototype, "D.rpgleinc": twoOthers, "E.rpgle": "dcl-pr less;\nend-pr;"}, constant},
+		{"after one in a duplicate", map[string]string{"A.rpgle": "dcl-proc p;\nend-proc;\ndcl-proc p;\n" + ambiguousConstant + "end-proc;\ndcl-proc q;\n" + prototype + ambiguousConstant + "end-proc;"}, damaged},
 		{"in a duplicate", map[string]string{"A.rpgle": prototype + "dcl-proc p;\nend-proc;\ndcl-proc p;\n" + ambiguousConstant + "end-proc;"}, none},
 	} {
 		var sources []Source

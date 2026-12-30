@@ -1,8 +1,8 @@
 package resolver
 
 import (
-	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 
 	"legacyscope/internal/model"
@@ -27,7 +27,7 @@ const (
 )
 
 // doubtful is a name of constants that can be calls, with all places where it
-// is declared.
+// is declared, or several names that stand for the same in all places.
 type doubtful struct {
 	name      string
 	constants []declarationAt
@@ -43,9 +43,8 @@ type declaredAt struct {
 
 // judgeConstants returns the verdicts on the constants that can be calls.
 //
-// It does not search from every file, because most of them would go through
-// the same files again. It goes the other way: from the declarations of a name
-// to the files that include them.
+// It does not search from every file or for every name, because most searches
+// would go through the same files again. See places.
 func judgeConstants(files *Result) map[declarationAt]verdict {
 	names, all := doubtfulNames(files)
 	if len(names) == 0 {
@@ -54,7 +53,8 @@ func judgeConstants(files *Result) map[declarationAt]verdict {
 	// What do the names mean without these constants?
 	scopes := buildEntities(files, all).symbols.scopes
 	p := newPlaces(scopes)
-	for _, d := range names {
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		d := names[name]
 		d.constants = slices.DeleteFunc(d.constants, func(at declarationAt) bool {
 			s := scopes[at.reading][files.Readings[at.reading].Unit.Declarations[at.declaration].Owner]
 			if s != nil {
@@ -74,39 +74,17 @@ func judgeConstants(files *Result) map[declarationAt]verdict {
 			names[name].addOther(i, s)
 		}
 	}
-	// Whether a file is included where the name is callable depends only on the
-	// other declarations, so names with the same ones can share a search.
-	byOthers := map[string][]*doubtful{}
+	byOthers := map[string]*doubtful{}
 	for _, d := range names {
 		key := fmt.Sprint(d.others)
-		byOthers[key] = append(byOthers[key], d)
-	}
-	verdicts := map[declarationAt]verdict{}
-	for _, group := range byOthers {
-		others := group[0].others
-		var from []int
-		for _, d := range group {
-			from = append(from, d.places...)
-		}
-		p.findMeanings(others)
-		p.findConflicts(from)
-		for _, d := range group {
-			for i, at := range d.constants {
-				place := d.places[i]
-				_, isShared := slices.BinarySearchFunc(others, place, func(o declaredAt, place int) int { return cmp.Compare(o.place, place) })
-				switch {
-				case p.meaningAt(place) == callable:
-					verdicts[at] = damaged
-				case isShared:
-					// A variable has the name in the same scope, so the first of the two
-					// declarations counts for everybody.
-				case p.hasConflict[place]:
-					verdicts[at] = contextual
-				}
-			}
+		if first := byOthers[key]; first != nil {
+			first.constants, first.places = append(first.constants, d.constants...), append(first.places, d.places...)
+		} else {
+			byOthers[key] = d
 		}
 	}
-	return verdicts
+	p.enter(slices.Collect(maps.Values(byOthers)))
+	return p.judge()
 }
 
 // doubtfulNames returns the constants that can be calls, by name. Those whose

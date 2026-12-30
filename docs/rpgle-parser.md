@@ -404,7 +404,7 @@ A declaration also gets `SYNTAX_ERROR` if it has no name, contains anything but 
 | `dcl-proc`<br>`dcl-pi *n end-pi;`<br>`end-proc;` | `SYNTAX_ERROR` for line 1; everything inside is left out |
 | `dcl-proc total end-proc;` | `SYNTAX_ERROR` for the missing semicolon; `TOTAL` is kept and ends here |
 
-**A name in an expression is not the name of the declaration.** The name can stand on the next line. If it is followed there by an opening parenthesis, an assignment or a dot, it belongs to a call or an assignment, and the declaration has no name. Blanks, comments, line breaks and unexpected characters in between do not matter.
+**A name in an expression is not the name of the declaration.** The name can stand on the next line. If it is followed there by an opening parenthesis, an assignment or a dot, it belongs to a call or an assignment, and the declaration has no name. Blanks, comments, line breaks and unexpected characters in between do not matter. For constants, [another rule](#constants-with-a-value-in-parentheses) applies to the parenthesis.
 
 | Source | Result |
 |---|---|
@@ -414,7 +414,27 @@ A declaration also gets `SYNTAX_ERROR` if it has no name, contains anything but 
 
 A statement such as `return;` after `dcl-proc` remains ambiguous and is treated as a procedure declaration with the name `RETURN`.
 
-**An open parenthesis does not hide the end of a procedure or data structure.** If `end-proc;` or `end-proc total;` starts a line while a parenthesis is open, the statement ends before it and gets the `SYNTAX_ERROR` for the missing parenthesis. This applies to all statements, for example `dcl-proc total export(`, `dcl-s x char(` and `y = fn(`. If the parenthesis is closed, as in `y = fn(` and `end-proc);`, the code is a valid subtraction. The same is true for `end-ds;` and `end-ds customer;`, for example after `code char(`: the subfield is left out, and the structure ends there. In `dcl-ds customer dim(` and `end-ds;`, the end belongs to the damaged header, so the structure has no subfields and is left out.
+#### Constants with a value in parentheses
+
+Only the value of a constant can begin with a parenthesis. One rule decides whether it does, in whatever lines the words stand:
+
+- If a blank, a comment or a line break separates the parenthesis from the name, it belongs to the value.
+- If it directly follows the name, the code can be a call with a missing name or semicolon before it. There is no constant, and the declaration gets `SYNTAX_ERROR`.
+
+| Source | Result |
+|---|---|
+| `dcl-c K (1);`<br>`dcl-c` and `K (1);` on the next line<br>`dcl-c K` and `(1);` on the next line | Constant `K` |
+| `dcl-c K ('ABC');` | Constant `K`. Its value is not known, because this is an expression |
+| `dcl-c K ();`<br>`dcl-c K const();` | `SYNTAX_ERROR`: empty parentheses are no value |
+| `dcl-c K(1);`<br>`dcl-c` and `helper(1);` on the next line | `SYNTAX_ERROR`, no constant |
+| `dcl-c` and `helper (1).x = 2;` on the next line | `SYNTAX_ERROR`: an assignment |
+| `dcl-c` and `if (isValid(x));` on the next line | `SYNTAX_ERROR`: a constant with the name of an operation code on the next line would silently hide the calls in the operands |
+
+This rule is a decision of LegacyScope and not one of the language. [The documentation of IBM](https://www.ibm.com/docs/en/i/7.5.0?topic=statement-free-form-named-constant-definition) shows values with and without `const(...)`, but neither shows nor excludes one that begins with a parenthesis. We have not tried whether a compiler accepts it. The rule is safe in both cases: what can be a call never becomes a constant.
+
+#### Ends after an open parenthesis
+
+**An open parenthesis does not hide the end of a procedure or data structure.** If `end-proc;` or `end-proc total;` starts a line while a parenthesis is open, the statement ends before it and gets the `SYNTAX_ERROR` for the missing parenthesis. This applies to all statements, for example `dcl-proc total export(`, `dcl-s x char(` and `y = fn(`. If the parenthesis is closed, as in `y = fn(` and `end-proc);`, the code is a valid subtraction. The same is true for `end-ds;` and `end-ds customer;`, for example after `code char(`: the subfield is left out, and the structure ends there. In `dcl-ds customer dim(` and `end-ds;`, the end belongs to the damaged header, so the structure has no subfields and is left out. `end-pr`, `end-pi` and `end-enum` have [no such rule yet](mvp-scope.md#to-be-corrected-before-010).
 
 On one line, a declaration or damaged text ends before `end-proc`, and before a keyword that directly follows its own. Any other keyword on the same line, as in `dcl-pr total end-ds;`, makes the declaration malformed.
 

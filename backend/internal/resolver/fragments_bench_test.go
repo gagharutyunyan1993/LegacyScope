@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"legacyscope/internal/measure"
+	"legacyscope/internal/model"
 )
 
 func inStructure(name, copybook string) string {
@@ -88,6 +89,52 @@ func commonTail(count int) []Source {
 	return sources
 }
 
+// manyDepths has a chain of copybooks that stands in 1 to 30 data structures,
+// each time in another program. That is the largest number of visits to a file.
+func manyDepths(count int) []Source {
+	sources := fieldChain(count, false)
+	for depth := 1; depth <= model.MaxNesting; depth++ {
+		text := strings.Repeat("dcl-ds s qualified;\n", depth) + "/copy fields0.rpgleinc\n" + strings.Repeat("end-ds;\n", depth)
+		sources = append(sources, source(fmt.Sprintf("PGM%d.rpgle", depth), text))
+	}
+	return sources
+}
+
+// growingCycle has copybooks that form a cycle through one data structure, so
+// they get deeper in every round.
+func growingCycle(count int) []Source {
+	sources := fieldChain(count, true)
+	sources[0] = source("fields0.rpgleinc", "id int(10);\n"+inStructure("row", "fields1"))
+	return append(sources, source("APP.rpgle", inStructure("row", "fields0")))
+}
+
+// repeatedTree has copybooks that include the next one in two data structures.
+// The number of paths doubles with every file.
+func repeatedTree(count int) []Source {
+	var sources []Source
+	for i := range count {
+		text := subfields(2)
+		if next := i + 1; next < count {
+			text += inStructure("a", fmt.Sprintf("fields%d", next)) + inStructure("b", fmt.Sprintf("fields%d", next)) + fmt.Sprintf("/copy fields%d.rpgleinc\n", next)
+		}
+		sources = append(sources, source(fmt.Sprintf("fields%d.rpgleinc", i), text))
+	}
+	return append(sources, source("APP.rpgle", inStructure("row", "fields0")))
+}
+
+// manyConstants has a copybook with constants that programs use in enumerations
+// and outside of them.
+func manyConstants(count int) []Source {
+	var constants strings.Builder
+	for i := range count {
+		fmt.Fprintf(&constants, "dcl-c NAME%d const('PGM%d');\n", i, i)
+	}
+	return []Source{
+		source("fields.rpgleinc", constants.String()), source("APP.rpgle", "/copy fields.rpgleinc"),
+		source("OTHER.rpgle", "dcl-enum names qualified;\n/copy fields.rpgleinc\nend-enum;"),
+	}
+}
+
 var fragmentProjects = []struct {
 	name  string
 	count int
@@ -95,6 +142,7 @@ var fragmentProjects = []struct {
 }{
 	{"ManyFields", 10000, manyFields}, {"SharedFields", 1000, sharedFields}, {"ManyStructures", 5000, manyStructures},
 	{"DeepFields", 10000, deepFields}, {"CommonTail", 1000, commonTail}, {"CircularFields", 1000, circularFields},
+	{"ManyDepths", 1000, manyDepths}, {"GrowingCycle", 1000, growingCycle}, {"RepeatedTree", 1000, repeatedTree}, {"ManyConstants", 10000, manyConstants},
 }
 
 func BenchmarkFragments(b *testing.B) {
@@ -147,8 +195,16 @@ func TestProjectsOfFragments(t *testing.T) {
 	for _, tt := range fragmentProjects {
 		p := project(t, tt.build(8)...)
 		for _, d := range p.Diagnostics {
-			// The programs of CommonTail that include the subfields outside of a structure are wrong.
-			if d.Code != "CIRCULAR_INCLUDE" && (tt.name != "CommonTail" || d.Code != "UNKNOWN_SYMBOL") {
+			isExpected := d.Code == "CIRCULAR_INCLUDE"
+			switch tt.name {
+			case "CommonTail": // the programs that include the subfields outside of a structure are wrong
+				isExpected = d.Code == "UNKNOWN_SYMBOL"
+			case "GrowingCycle":
+				isExpected = isExpected || d.Message == model.NestedTooDeep
+			case "ManyConstants":
+				isExpected = d.Code == "UNSUPPORTED_SYNTAX" && d.FileID == "file:OTHER.rpgle"
+			}
+			if !isExpected {
 				t.Errorf("%s: got %+v", tt.name, d)
 			}
 		}

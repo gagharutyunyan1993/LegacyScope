@@ -386,6 +386,38 @@ func TestMemoryOfWorkloads(t *testing.T) {
 	}
 }
 
+// ISSUE-034: the answers must come from the common tables, and the work for them
+// must grow like the project. Only a name that is declared several times in files
+// that include each other may need a walk.
+func TestWorkOfLookups(t *testing.T) {
+	const small, factor = 250, 8
+	work := func(w workload, count int) int {
+		files, entities := builtEntities(t, w.build(count))
+		r := newCallResolver(files, entities, DefaultConfig())
+		for i, reading := range files.Readings {
+			if reading.Unit != nil {
+				r.resolveCalls(i, reading.Unit.References)
+			}
+		}
+		parts := 0
+		for _, n := range []*nearest{r.lookup.nearest, r.modules} {
+			if n.ofFile.at != nil || n.ofProcedure.at != nil {
+				t.Errorf("%s with %d parts: a scope searches the included files itself", w.name, count)
+			}
+			if n.first != nil {
+				parts += len(n.first.joined) + len(n.either.joined)
+			}
+		}
+		return parts
+	}
+	for _, w := range includeTrees {
+		before, after := work(w, small), work(w, small*factor)
+		if after > 2*factor*max(before, small) {
+			t.Errorf("%s: %d joined parts, but %d for %d times the size", w.name, before, after, factor)
+		}
+	}
+}
+
 // The order of the files, other analyses at the same time and earlier ones of the
 // same project must not matter, and nothing may change the sources.
 func TestWorkloadsInAnyOrder(t *testing.T) {

@@ -123,7 +123,7 @@ func (v *variants) include(b *body, write func(*body)) {
 			if v.isPlain && b.kind == inStructure && !b.canNest {
 				return
 			}
-			if b.kind == inStructure && !b.canNest && slices.ContainsFunc(file.inline, func(l line) bool { return strings.HasPrefix(l.text, "dcl-ds") }) {
+			if b.kind == inStructure && !b.canNest && slices.ContainsFunc(file.inline, func(l line) bool { return strings.Contains(l.text, "dcl-ds") }) {
 				v.isBroken = true
 			}
 		}

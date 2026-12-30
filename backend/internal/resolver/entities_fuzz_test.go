@@ -206,31 +206,51 @@ func FuzzScopes(f *testing.F) {
 func FuzzSources(f *testing.F) {
 	f.Add("dcl-ds a qualified;\ndcl-ds b;\nc ind;\nend-ds;\ndcl-ds b;\nc ind;\nend-ds;\nend-ds;", "dcl-pr p end-pr; dcl-proc p export; dcl-s a ind; a(); end-proc;\ndcl-proc p; /copy b.rpgleinc\nend-proc;")
 	f.Add("dcl-proc 5;\ndcl-s a ind;\n/copy a.rpgle\ndcl-proc a export;\ndcl-pi *n extproc(x);\na ind;", "dcl-ds *n;\na ind;\na ind;\nend-ds;\n/copy b.rpgleinc")
+	f.Add("dcl-pr ;\n/copy a.rpgle\nd", "dcl-ds *n;\na ind;\nend-ds;\n/copy b.rpgleinc") // two readings of the first file
 	f.Fuzz(func(t *testing.T, first, second string) {
 		if len(first)+len(second) > 2000 {
 			return
 		}
 		sources := []Source{source("a.rpgle", first), source("b.rpgleinc", second), source("c/a.rpgle", second)}
 		e := build(t, sources...)
-		used, entities := 0, len(e.Procedures)+len(e.Variables)
-		for i, source := range sources {
-			for _, r := range source.Unit.References {
+		files, err := ResolveIncludes(sources)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(files.Readings) != len(e.symbols.scopes) {
+			t.Fatalf("%d readings, but %d of them have scopes", len(files.Readings), len(e.symbols.scopes))
+		}
+		used := map[string]bool{} // a file with several readings has its entities only once
+		for i, reading := range files.Readings {
+			for _, r := range reading.Unit.References {
 				if s := e.symbols.scopeOf(i, r); s != nil && s.reading != i {
-					t.Fatalf("a reference in file %d has a scope of file %d", i, s.reading)
+					t.Fatalf("a reference in reading %d has a scope of reading %d", i, s.reading)
 				}
 			}
 			for _, s := range e.symbols.scopes[i] {
 				if s != nil {
 					for _, names := range s.names {
 						if names.entity != nil {
-							used++
+							used[names.entity.id] = true
 						}
 					}
 				}
 			}
 		}
-		if used != entities {
-			t.Fatalf("%d entities, but %d symbols", entities, used)
+		for _, p := range e.Procedures {
+			if !used[p.ID] {
+				t.Fatalf("no symbol has the procedure %s", p.ID)
+			}
+			delete(used, p.ID)
+		}
+		for _, v := range e.Variables {
+			if !used[v.ID] {
+				t.Fatalf("no symbol has the variable %s", v.ID)
+			}
+			delete(used, v.ID)
+		}
+		if len(used) > 0 {
+			t.Fatalf("these symbols have no entity: %v", used)
 		}
 	})
 }

@@ -74,13 +74,18 @@ See [Command line](cli.md) for arguments, exit codes and messages.
 
 A detected limitation that may hide dependencies produces a diagnostic and sets `ImpactResult.complete` to `false`. Variable uses, logical files, views, alternate table names and unreferenced skipped files go undetected, even when `complete` is `true`.
 
+## To be corrected before 0.1.0
+
+These defects are known and still open. None of them is left for a later version.
+
+- **Repeated declarations of a file (ISSUE-040, medium priority).** If two `dcl-f` in one scope have the same name, [both create dependencies](symbol-resolver.md#limitations). To drop the second one, the intermediate representation must also contain declarations of files.
+- **Values in parentheses after the name of a constant (ISSUE-118, medium priority).** If the name stands on the next line, as in `dcl-c` and `K (1);`, it is [taken for a call](rpgle-parser.md#damaged-declarations); on one line it is a constant. Whether a compiler accepts `dcl-c K (1);` must be checked on IBM i. [Its documentation](https://www.ibm.com/docs/en/i/7.5.0?topic=statement-free-form-named-constant-definition) does not say so.
+- **End of a data structure after an open parenthesis (ISSUE-038, low priority).** In `x char(` and `end-ds;` on the next line, `end-ds` is read as a subtraction. The structure is closed by the next statement that cannot belong to it, and gets a second `SYNTAX_ERROR`.
+- **Faster search in shared include trees (ISSUE-034, low priority).** [Call resolution](symbol-resolver.md#performance-of-calls) takes quadratic time when thousands of programs or procedures use different copybooks that all lead to the same large tree. This affects performance only.
+- **Many queries in one line (ISSUE-044, low priority).** [Table resolution](symbol-resolver.md#performance-of-tables-and-columns) takes quadratic time when hundreds of statements on one line use an unqualified table with other tables, and hundreds of schemas contain a table with that name. This affects performance only.
+
 ## Planned for v0.2.0
 
 - **SQL DDL parser.** Reading `CREATE TABLE` from `.sql` files will make the columns of a table known, which removes ambiguity in joins and gives exact results for `SELECT *`. Until then, tables and columns are derived from their use in the code. The design [already allows for it](architecture.md#adding-a-language).
-- **Faster search in shared include trees (ISSUE-034, low priority).** [Call resolution](symbol-resolver.md#performance-of-calls) takes quadratic time when thousands of programs or procedures use different copybooks that all lead to the same large tree. This affects performance only.
-- **Many queries in one line (ISSUE-044, low priority).** [Table resolution](symbol-resolver.md#performance-of-tables-and-columns) takes quadratic time when hundreds of statements on one line use an unqualified table with other tables, and hundreds of schemas contain a table with that name. This affects performance only.
-- **End of a data structure after an open parenthesis (ISSUE-038, low priority).** In `x char(` and `end-ds;` on the next line, `end-ds` is read as a subtraction. The structure is closed by the next statement that cannot belong to it, and gets a second `SYNTAX_ERROR`.
-- **Repeated declarations of a file (ISSUE-040, low priority).** If two `dcl-f` in one scope have the same name, [both create dependencies](symbol-resolver.md#limitations). To drop the second one, the intermediate representation must also contain declarations of files.
-- **Values in parentheses after the name of a constant.** If the name stands on the next line, as in `dcl-c` and `K (1);`, it is [taken for a call](rpgle-parser.md#damaged-declarations); on one line it is a constant. Whether a compiler accepts `dcl-c K (1);` must be checked on IBM i. [Its documentation](https://www.ibm.com/docs/en/i/7.5.0?topic=statement-free-form-named-constant-definition) does not say so.
 
 Full analysis of record operations and support for fixed-format RPG are left for later versions.

@@ -129,17 +129,34 @@ A copybook can [contain only a part of a declaration](rpgle-parser.md#files-insi
 - The search starts with the files that no other file includes. Their place is `CODE`.
 - A directive outside of all declarations passes the place of its own file on. A copybook with subfields can therefore include another one. Directives in a declaration or procedure lead to the place that they stand in.
 - A file has one reading for each of its places. If one program includes it in a data structure and another one outside, both meanings count: each program sees the names of its own reading, and the diagnostics of both appear, each only once.
-- Each file is visited at most once for each of the six places, so cycles end, and a shared tree is not copied for every program. If the files of a cycle are included by no other file, all of them start with the place `CODE`.
-- If one of the statements [cannot stand](rpgle-parser.md#files-inside-declarations) at a place, the directive gets `SYNTAX_ERROR`. The included file is not blamed, because it can be right elsewhere.
+- Each file is visited once for each of the six places, and again only if it stands in [another number of data structures](#nesting-across-files). There are at most 31 such numbers, so cycles end, and a shared tree is not copied for every program. If the files of a cycle are included by no other file, all of them start with the place `CODE`.
+- If one of the statements [cannot stand](rpgle-parser.md#files-inside-declarations) at a place, the directive gets `SYNTAX_ERROR`. The included file is not blamed, because it can be right elsewhere. At the place `STRUCTURE` this is also true for a `dcl-ds`: only a structure that is qualified or nested itself [can contain another one](rpgle-parser.md#scopes). What the file declares is kept.
 
 The entities of a copybook are created once and always belong to the copybook, never to one of the programs. The subfield `amount` in the example is `variable:@copybooks/audit.rpgleinc:AMOUNT`, however many structures contain it. The structure in the program is not its owner, because the declaration stands in another file, and there can be several.
+
+### Nesting across files
+
+Up to [30 data structures](rpgle-parser.md#scopes) can be nested in each other, and it does not matter in which files they stand. The parser counts the structures of one file. The resolver adds those around the directives:
+
+```rpgle
+// APP.rpgle                      // address.rpgleinc
+dcl-ds customer qualified;        dcl-ds address;          // depth 2
+  /copy address.rpgleinc            /copy city.rpgleinc    // the next one has depth 3
+end-ds;                           end-ds;
+```
+
+- Each file has a set of the numbers of structures around its text, from 1 to 30. The number 31 means that the text stands in a structure that is skipped. A set of 32 bits is enough, however many paths lead to the file. Only the place `QUALIFIED` has such a set, because no other declaration can contain a data structure. In a procedure, counting begins again.
+- The first structure beyond the limit gets one `UNSUPPORTED_SYNTAX`, as in a single file. The diagnostic stands in the file with the structure.
+- `Reading.Depth` is the smallest number of the set. What is too deep even there is skipped with everything inside it: it creates no variables and no references to tables, and its content that is not supported gets no diagnostic of its own, unless something in the same line is not skipped.
+- If a file is included before the limit in one place and behind it in another, both count: the declarations and dependencies are kept, and the structure has the diagnostic. A dependency of a copybook exists only once, so impact analysis reports the programs of both places.
+- A cycle that goes through a data structure gets deeper in every round until it reaches the limit. It then has `CIRCULAR_INCLUDE` and `UNSUPPORTED_SYNTAX`.
 
 ## Determinism and performance
 
 - The input is sorted by path, by code point. After that, only the order of directives matters. The order of the input has no influence on the result.
 - Following the directives and finding cycles takes time in proportion to the number of files and links. The number of links can be much larger than the number of directives if many directives fit many files.
 - Building the index means sorting its keys, so the time grows slightly faster than their number: O(k log k). A file has one key for its path and one for each dot in its name. Each new pattern needs a binary search in the keys; the result is kept for the same pattern in other files.
-- Finding the [places](#places-of-files) takes time in proportion to the links, at most six times.
+- Finding the [places](#places-of-files) takes time in proportion to the links. A file is visited at most 31 times for the place `QUALIFIED` and once for each of the other five.
 - Only direct includes are stored. A list of everything that a file includes through others would need far too much memory for long chains.
 - No step uses recursion, so chains and cycles can have any length.
 
@@ -406,7 +423,7 @@ Name comparisons are case-sensitive. A procedure without `extproc` has an upperc
 - The same applies to the outcome of a prototype. An outcome is never used for a procedure that sees other files.
 - If few files declare a name, their places in the search order are compared. The included files are not looked through one by one. The same applies to procedures with the same external name.
 - The search order is found once for each file, and only as far as necessary. Procedures that include the same files share theirs if they follow one another.
-- A search goes through all visible files if a name is declared in the project, but not in these files. It also goes through all files in front of the declaration. If many programs or procedures each include a different copybook, and all of these lead to the same large tree, the time therefore grows with their number multiplied by the size of the tree, whether the name is missing in the tree or declared at its end. With 8,000 procedures and 8,000 files, this takes about a second. An improvement is [planned](mvp-scope.md#planned-for-v020).
+- A search goes through all visible files if a name is declared in the project, but not in these files. It also goes through all files in front of the declaration. If many programs or procedures each include a different copybook, and all of these lead to the same large tree, the time therefore grows with their number multiplied by the size of the tree, whether the name is missing in the tree or declared at its end. With 8,000 procedures and 8,000 files, this takes about a second. An improvement is [planned](mvp-scope.md#to-be-corrected-before-010).
 - No step uses recursion.
 
 This is checked by [`TestPerformanceCalls`](testing.md#performance) and `BenchmarkCalls`.
@@ -495,7 +512,7 @@ Within one source, two references of the same type to the same target with the s
 
 Time and memory grow in proportion to the number of references and of dependencies. All tables with a name are found with one map lookup. A list of candidates that many columns share is read once. Lists with the same tables, as for the aliases in `FROM T A, T B`, count as one, and the same column with the same candidates is worked out once. The result itself can be large: 100 columns with 100 candidates each are 10,000 dependencies. This is checked by [`TestPerformanceDatabase`](testing.md#performance) and `BenchmarkDatabase`.
 
-There is one exception. If hundreds of statements stand in the same line, each reads another list of tables, all lists contain the same table without a schema, and hundreds of schemas have a table with this name, the time grows with the square of their number, although the result does not: `... from T, U1; ... from T, U2;` and so on. With 1,000 statements and 1,000 schemas, this takes about half a second. An improvement is [planned](mvp-scope.md#planned-for-v020).
+There is one exception. If hundreds of statements stand in the same line, each reads another list of tables, all lists contain the same table without a schema, and hundreds of schemas have a table with this name, the time grows with the square of their number, although the result does not: `... from T, U1; ... from T, U2;` and so on. With 1,000 statements and 1,000 schemas, this takes about half a second. An improvement is [planned](mvp-scope.md#to-be-corrected-before-010).
 
 ## Resolved project
 

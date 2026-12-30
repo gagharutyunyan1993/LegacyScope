@@ -244,7 +244,7 @@ Priority: medium. A copybook may contain only subfields, intended for inclusion 
 changedBy char(10);
 ```
 
-Expected: no diagnostic. Actual before the correction: `UNKNOWN_SYMBOL`, because `CHAR` is used like a call. Now the [place of the directive](symbol-resolver.md#places-of-files) decides what the text means. Names such as `CHAR` have no special treatment, so a procedure with this name is still found. Scenario: `03-copybooks/subfields`; the expected result is that of the first audit. More combinations are checked in `internal/pipeline/fragments_test.go`.
+Expected: no diagnostic. Actual before the correction: `UNKNOWN_SYMBOL`, because `CHAR` is used like a call. Now the [place of the directive](symbol-resolver.md#places-of-files) decides what the text means. Names such as `CHAR` have no special treatment, so a procedure with this name is still found. Scenario: `03-copybooks/subfields`; the expected result is that of the first audit. More combinations are checked in `internal/pipeline/fragments_test.go`. The review of this correction found [three related defects](release-readiness.md#corrections-after-the-review), ISSUE-115 to ISSUE-117, which no scenario of the audit covers. They are corrected, and `TestInlineAndIncluded` compares random copybooks with the same text in one file.
 
 ### ISSUE-070: `%GEN` gets no diagnostic
 

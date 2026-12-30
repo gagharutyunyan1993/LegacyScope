@@ -60,7 +60,7 @@ Keep `-p 1` to run packages sequentially and avoid other CPU-intensive tasks dur
 | `TestPerformanceLongNames` | `parser/rpgle` | Repeated reading of a name with many parts |
 | `TestPerformanceRepetitions` | `parser/sql` | Any part of an SQL statement that is repeated many times |
 | `TestPerformanceIncludes`, `...Entities`, `...Calls`, `...Database`, `...Resolve` | `resolver` | Steps of the resolver that grow faster than the project |
-| `TestPerformanceFragments` | `resolver` | Copybooks with [parts of declarations](symbol-resolver.md#places-of-files): one with many subfields, shared ones, long chains, common tails and cycles |
+| `TestPerformanceFragments` | `resolver` | Copybooks with [parts of declarations](symbol-resolver.md#places-of-files): one with many subfields, shared ones, long chains, common tails, cycles, the same files in 1 to 30 data structures, trees with repeated files, and constants for enumerations |
 | `TestPerformanceBuild` | `graph` | Excessive growth in graph construction |
 | `TestPerformanceOtherMembers` | `graph` | Unnecessary scans of members when the result is empty |
 | `TestPerformanceSearch` | `impact` | A search that grows faster than the project |
@@ -123,7 +123,7 @@ go run ./tools/fuzz -time 5s -out ../build/fuzz   # a short try, about five minu
 
 Packages are given as `./internal/lexer` or `./internal/...`. See [Continuous integration](continuous-integration.md#fuzzing) for what the tool guarantees and what it cannot see.
 
-When Go finds a failing input, it saves it in `testdata/fuzz/`. Fix the error and add a regression test. Many fuzz targets compare the result with a simpler reference implementation. After changing the resolver or graph, run `FuzzResolvedProject` in `internal/graph` to verify that the graph accepts everything returned by the resolver. `FuzzIncludeContexts` in `internal/pipeline` compares a copybook inside a data structure with the same text written directly into the structure.
+When Go finds a failing input, it saves it in `testdata/fuzz/`. Fix the error and add a regression test. Many fuzz targets compare the result with a simpler reference implementation. After changing the resolver or graph, run `FuzzResolvedProject` in `internal/graph` to verify that the graph accepts everything returned by the resolver. `FuzzIncludeContexts` in `internal/pipeline` compares a copybook inside a data structure with the same text written directly into the structure. `FuzzInlineAndIncluded` writes whole programs twice, in one file and with parts of them in copybooks, and compares dependencies, diagnostics, variables and impact. `TestInlineAndIncluded` does this for 2,000 random programs in every run.
 
 ## Race detector
 

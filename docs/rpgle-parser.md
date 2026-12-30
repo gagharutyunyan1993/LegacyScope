@@ -165,7 +165,7 @@ After its members, a declaration returns to the scope that contains it.
 
 - A data structure needs `end-ds` unless it has `likeds` or `likerec`. Prototypes and interfaces always need their end keyword. It can also stand in the first statement: `dcl-pi *n end-pi;`.
 - A data structure can only contain another one if it is `qualified` or nested itself, [as documented](https://www.ibm.com/docs/en/ssw_ibm_i_75/rzasd/freesubfield.htm).
-- Up to 30 data structures can be nested in each other. The file and the procedure do not count. The first structure that is too deep gets one `UNSUPPORTED_SYNTAX` and is skipped with everything inside it, up to its `end-ds`. After that, the structure around it continues. No declaration gets a wrong owner. If the `end-ds` is missing, the [usual rules](#missing-end-keywords) apply.
+- Up to 30 data structures can be nested in each other. The file and the procedure do not count. The first structure that is too deep gets one `UNSUPPORTED_SYNTAX` and is skipped with everything inside it, up to its `end-ds`. After that, the structure around it continues. No declaration gets a wrong owner. The limit counts the structures of [all files together](symbol-resolver.md#nesting-across-files). If the `end-ds` is missing, the [usual rules](#missing-end-keywords) apply.
 - Members with the name of an operation code need `dcl-subf` or `dcl-parm`. This is how a statement such as `return;` shows that an end keyword is missing.
 
 ## References
@@ -295,9 +295,10 @@ The parser therefore reads such a file several times and puts all results into t
 | `asParameters` | Between `dcl-pi` and `end-pi`, or `dcl-pr` and `end-pr` |
 | `asConstants` | Between `dcl-enum` and `end-enum` |
 
-- The additional results exist only if the file contains, outside of all its own declarations, a statement that can be a member, or if it contains only data structures and directives. All other files mean the same everywhere.
+- `asSubfields` and `asParameters` exist only if the file contains, outside of all its own declarations, a statement that can be a member, or if it contains only data structures and directives. `asConstants` also exists if a `dcl-c` stands there: in an enumeration it is one of its constants, everywhere else a constant of the program. All other files mean the same everywhere.
 - All rules for members, damaged statements and missing end keywords apply as in a single file. A damaged subfield still gets its `SYNTAX_ERROR`.
 - The declaration around the text begins and ends in the other file. An `end-ds` in the copybook that belongs to no `dcl-ds` there gets `SYNTAX_ERROR` and ends nothing.
+- `nested` is the first data structure outside of all declarations of the file. It can stand in a data structure, but only [in some of them](#scopes). `structures` lists the readable data structures with their depth in this file. With both, the resolver checks the rules for nested structures [across files](symbol-resolver.md#nesting-across-files).
 - `outside` is the first statement that cannot stand in another declaration, such as an assignment, a `dcl-s` or a `dcl-proc`. It is still analyzed as usual. With conditional directives, `outside` stays empty, because the branch with this statement may not count.
 - A call has the mark `isDeclaration` if its statement is only a name followed by keywords of declarations. `total packed(11:2);` has it, `packed(11);` and `return packed(11);` do not.
 

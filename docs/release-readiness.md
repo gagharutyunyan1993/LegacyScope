@@ -1,6 +1,6 @@
 # Release Readiness of 0.1.0
 
-**[Verdict](#verdict) — ready for release candidate verification.** This document records the audit of 28 December 2026, the later corrections, the first [checks on GitHub](#checks-on-github), the [preparation of 0.1.0](#preparation-of-010) and the [last corrections](#corrections-before-010).
+**[Verdict](#verdict) — not ready for release candidate verification.** Five known defects are open. This document records the audit of 28 December 2026, the later corrections, the first [checks on GitHub](#checks-on-github), the [preparation of 0.1.0](#preparation-of-010) the [corrections before 0.1.0](#corrections-before-010) and those [after their review](#corrections-after-the-review).
 
 The audit used fresh clones of commit `2110514` (`0.1.0-dev`). [Changes after the audit](#changes-after-the-audit) records later fixes and the checks repeated for each one.
 
@@ -286,6 +286,43 @@ The SHA-256 of `checksums.txt` is now `4a6e8fa997375643de2a0e974812c683d01e9b6f7
 
 The first round of fuzzing found a mistake in the correction of ISSUE-066 itself. In a copybook with subfields, an interface outside of procedures could change the external name of a procedure, or stop the parser. Commit `c06e2a4` corrects it, and all checks in the table followed after that, apart from the runs next to other work and those of the explorer on Linux. The commit changes nothing in the explorer.
 
+## Corrections after the review
+
+The review of the corrections above found three more defects in copybooks that contain a part of a declaration. All three are older than the correction of ISSUE-066, and the audit did not find them.
+
+| Issue | Priority | Problem | Correction |
+|---|---|---|---|
+| **ISSUE-115** | High | A copybook that contained only `dcl-c` was read as code in an enumeration, too. Its constant could take the place of a real one with the same name, so a call had a wrong `EXACT` target, and the real one was missing | A file with a `dcl-c` outside of its declarations has a [reading for enumerations](rpgle-parser.md#files-inside-declarations) |
+| **ISSUE-116** | Medium | A `dcl-ds` in a copybook was accepted in a data structure that cannot contain another one, with `complete: true` | The directive gets `SYNTAX_ERROR`, see [Places of files](symbol-resolver.md#places-of-files) |
+| **ISSUE-117** | Medium | The limit of 30 nested data structures began again in every copybook. This gave dependencies that the same text in one file does not have, and `complete: true` | The resolver counts the structures of [all files together](symbol-resolver.md#nesting-across-files) |
+
+While we corrected ISSUE-116, we found a related mistake: a statement that cannot stand in a data structure got no diagnostic if the copybook was included in a qualified structure without a name (`dcl-ds *n qualified`). This is corrected, too.
+
+A new test writes 2,000 random programs in two ways, in one file and with parts of them in copybooks, and compares what they mean. Before the corrections, 982 of them differed. `FuzzInlineAndIncluded` does the same for random input.
+
+We checked a fresh clone of `399b137`. The version, the samples, the format of the reports and all dependencies stayed the same.
+
+| Check | Result |
+|---|---|
+| Default suite, Windows amd64 and 386 | 21 packages, 8,021 tests passed, 31 skipped, on each |
+| Default suite, Linux amd64 | 21 packages, 8,013 tests passed, 9 skipped |
+| The four changed packages, Linux 386 and Linux amd64 with the race detector | Passed, no data race |
+| Integration tests of large projects and of the fuzz tool, Windows | Passed |
+| Performance, Windows amd64 | 16 of 16 passed, with four new kinds of projects and unchanged limits |
+| Fuzzing of the five packages that read, resolve or check includes, at least 60 s for each target, Windows | 34 of 34 targets passed, 20,518,729 inputs |
+| Coverage of `internal/` | 100 % of the statements |
+| 138 reference reports | The same bytes and the same hash as before |
+| Correctness audit | 182 of 182 scenarios without a difference |
+| Explorer, Windows | Type check, 780 unit tests passed and 1 skipped, 27 stored files up to date. The explorer did not change |
+| 41 deliberate defects in the corrected code | All found by the tests |
+
+The first rounds found these mistakes, which are corrected in the checked commit:
+
+- A structure beyond the limit got no diagnostic if an allowed one stood before it in the same line. A deliberate defect that no test noticed led to it.
+- Three checks of fuzz targets were wrong, not the analyzer. Two of them already failed before these corrections.
+
+The archives in [Corrections before 0.1.0](#corrections-before-010) belong to the analyzer before these corrections and must not be published. New ones follow after the [open defects](#open-limitations) are corrected.
+
 ## Libraries and licenses
 
 This inventory describes the files reviewed during the audit. It does not provide legal advice.
@@ -474,11 +511,11 @@ Each example is now one block that stops at the first error and leaves the termi
 |---|---|---|---|---|
 | **Notices of ELK.js:** a few facts are [not certain](third-party-notices.md#uncertainties) | A notice could name a wrong version or miss a small fragment | [Third-party notices](third-party-notices.md) | Low | No |
 | Whether two release runs, or two attempts of one run, can mix their files was not tried. Release CI has run once | A summary could describe files of another attempt. A proof for another archive is refused | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Low | No |
-| **ISSUE-034:** thousands of different copybooks that lead to the same large tree | Calls are resolved in quadratic time; the result is correct | [MVP scope](mvp-scope.md#planned-for-v020) | Low | No |
-| **ISSUE-038:** `x char(` and `end-ds;` on the next line | A second `SYNTAX_ERROR` for damaged code | MVP scope | Low | No |
-| **ISSUE-040:** two `dcl-f` with one name in one scope | Both create dependencies, although the second one is invalid | MVP scope | Low | No |
-| **ISSUE-044:** hundreds of statements in one line with the same table and many schemas | Quadratic time; the result is correct | MVP scope | Low | No |
-| `dcl-c` with the name and `(1)` on the next line | The constant is taken for a call | MVP scope | Low | No |
+| **ISSUE-040:** two `dcl-f` with one name in one scope | Both create dependencies, although the second one is invalid | [MVP scope](mvp-scope.md#to-be-corrected-before-010) | Medium | Yes |
+| **ISSUE-118:** `dcl-c` with the name and `(1)` on the next line | The constant is taken for a call; on one line it is a constant | MVP scope | Medium | Yes |
+| **ISSUE-038:** `x char(` and `end-ds;` on the next line | A second `SYNTAX_ERROR` for damaged code | MVP scope | Low | Yes |
+| **ISSUE-034:** thousands of different copybooks that lead to the same large tree | Calls are resolved in quadratic time; the result is correct | MVP scope | Low | Yes |
+| **ISSUE-044:** hundreds of statements in one line with the same table and many schemas | Quadratic time; the result is correct | MVP scope | Low | Yes |
 | Values that pass through variables, logical files and views, tables with several names | Missing dependencies **without a diagnostic**, also with `complete: true` | README, changelog, MVP scope | High | No, but it must stay visible |
 | No check with a compiler of IBM i | Valid code can be reported as damaged, and the other way round | README, changelog, audit | High | No |
 | No check with production projects | The numbers of the audit say nothing about real code | README, changelog, audit | High | No |
@@ -498,7 +535,7 @@ The [workflow definitions](continuous-integration.md) cover three groups of chec
 
 ### Long
 
-[Extended checks](continuous-integration.md#extended-checks) cover the race detector, large projects on Linux and Windows, the explorer, all 48 fuzz targets and performance regressions. Browser automation currently covers Chromium.
+[Extended checks](continuous-integration.md#extended-checks) cover the race detector, large projects on Linux and Windows, the explorer, all 49 fuzz targets and performance regressions. Browser automation currently covers Chromium.
 
 ### Release
 
@@ -514,12 +551,13 @@ The rehearsal started the four programs that we could only inspect locally.
 
 ## Verdict
 
-**READY FOR RELEASE CANDIDATE VERIFICATION**
+**NOT READY FOR RELEASE CANDIDATE VERIFICATION**
 
-Version `0.1.0` is prepared and has passed all local checks. The hosted rehearsal covered `0.1.0-dev`, so it does not replace the check of the stable version. These steps remain:
+The review of the [last corrections](#corrections-after-the-review) found three defects, which are corrected now. ISSUE-034, 038, 040, 044 and 118 are [still open](#open-limitations) and will be corrected before 0.1.0. After that, all local checks and the archives must be repeated. The hosted rehearsal covered `0.1.0-dev`, so it does not replace the check of the stable version. These steps remain:
 
-1. Run Release CI in `Release candidate` mode for the release commit.
-2. Compare the checksums with those of the [local builds](#corrections-before-010). They must be the same, as long as Go 1.27.5 builds the archives and the sources, `LICENSE` and the guide in the archives stay the same.
-3. Create the tag, check its run and [publish the release](release.md#publishing).
+1. Correct the open defects, repeat the local checks and build new archives.
+2. Run Release CI in `Release candidate` mode for the release commit.
+3. Compare the checksums with those of the new local builds. They must be the same, as long as Go 1.27.5 builds the archives and the sources, `LICENSE` and the guide in the archives stay the same.
+4. Create the tag, check its run and [publish the release](release.md#publishing).
 
 If the candidate passes, the verdict can change to **READY WITH KNOWN LIMITATIONS**. The release notes must still disclose that the samples have not been compiled on IBM i and that the analyzer has not been validated on a production project.

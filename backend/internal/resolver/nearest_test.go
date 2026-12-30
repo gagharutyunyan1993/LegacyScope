@@ -219,6 +219,9 @@ func TestLimitOfPreparation(t *testing.T) {
 			if a.first.nodes != whole.first.nodes || a.either.nodes != whole.either.nodes {
 				t.Errorf("%s: %d and %d new nodes, but %d and %d without interruptions", name, a.first.nodes, a.either.nodes, whole.first.nodes, whole.either.nodes)
 			}
+			if count := len(a.first.open) + len(a.either.open); count > 0 {
+				t.Errorf("%s: %d nodes are still open", name, count)
+			}
 		}
 	}
 	for _, w := range largeFiles {

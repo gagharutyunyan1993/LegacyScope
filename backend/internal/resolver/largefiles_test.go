@@ -3,6 +3,7 @@ package resolver
 import (
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 
@@ -141,6 +142,42 @@ func TestLargeFiles(t *testing.T) {
 			}
 			if d.Target != want {
 				t.Errorf("%s: %s calls %s, want %s", w.name, d.Source, d.Target, want)
+			}
+		}
+	}
+}
+
+// All ways find the same constants for the names of files, with bounded work.
+func TestWaysOfFileNames(t *testing.T) {
+	for _, w := range slices.Concat(largeFileNames, sparseFileNames) {
+		for _, count := range []int{1, 32, 1024} {
+			files, entities := builtEntities(t, w.build(count))
+			var work [3]int
+			var want []*symbol
+			for i, way := range ways {
+				l := newLookup(entities.symbols, namesOfFiles(files))
+				way.choose(l.nearest)
+				var got []*symbol
+				for n, reading := range files.Readings {
+					for _, reference := range reading.Unit.References {
+						if reference.TargetKind == model.TargetTable && reference.Name.Kind == model.NameSymbol {
+							s, _ := l.find(l.scopes[n][reference.Owner], firstPart(reference.Name.Text))
+							got = append(got, s)
+						}
+					}
+				}
+				walks, answers := l.nearest.work()
+				if work[i] = walks + answers; i == 0 {
+					want = got
+				} else if !slices.Equal(got, want) {
+					t.Errorf("%s with %d names: %s alone finds something else", w.name, count, way.name)
+				}
+			}
+			if len(want) == 0 || slices.Contains(want, nil) {
+				t.Errorf("%s with %d names: a constant is missing", w.name, count)
+			}
+			if both, best := work[0], min(work[1], work[2]); both > 9*best/4+500 {
+				t.Errorf("%s with %d names: %d steps, but only %d with walks and %d with prepared answers", w.name, count, both, work[1], work[2])
 			}
 		}
 	}

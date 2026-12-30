@@ -3,6 +3,7 @@ package resolver
 import (
 	"cmp"
 	"maps"
+	"slices"
 	"testing"
 
 	"legacyscope/internal/measure"
@@ -16,6 +17,7 @@ func FuzzSharedTables(f *testing.F) {
 	f.Fuzz(func(t *testing.T, program []byte) {
 		if len(program) > 0 && len(program) <= 400 {
 			checkSharedTables(t, program)
+			checkInterruptedMerges(t, program)
 		}
 	})
 }
@@ -25,6 +27,7 @@ func TestSharedTables(t *testing.T) {
 		randomPrograms(uint64(limit), 20, 1000, func(program []byte) {
 			program[0] = limit
 			checkSharedTables(t, program)
+			checkInterruptedMerges(t, program)
 		})
 	}
 }
@@ -69,6 +72,93 @@ func checkSharedTables(t *testing.T, program []byte) {
 				t.Fatalf("limit %d, table %d: number %d has the value %d, want %d", limit, i, number, got, want[i][number])
 			}
 		}
+	}
+}
+
+// checkInterruptedMerges works on several merges in turns. They must find the
+// same as merges without interruptions and need no node more.
+func checkInterruptedMerges(t *testing.T, program []byte) {
+	take := func(count int) int {
+		if len(program) == 0 {
+			return 0
+		}
+		b := program[0]
+		program = program[1:]
+		return int(b) % count
+	}
+	type open struct {
+		merging[int]
+		first, second int // tables
+	}
+	limit := 1 + take(255)
+	join := func(a, b int) int { return cmp.Or(a, b) }
+	s, whole := newSharedTables(limit, join), newSharedTables(limit, join)
+	tables, want := []*sharedTable[int]{nil}, []*sharedTable[int]{nil}
+	var merges []*open
+	finish := func(i int) {
+		m := merges[i]
+		merges = slices.Delete(merges, i, i+1)
+		tables, want = append(tables, m.result), append(want, whole.merge(want[m.first], want[m.second]))
+	}
+	for len(program) > 0 || len(merges) > 0 {
+		action := 2 // at the end, all merges are finished
+		if len(program) > 0 {
+			action = take(4)
+		}
+		switch {
+		case action == 0:
+			i, number, value := take(len(tables)), take(limit), 1+take(3)
+			tables, want = append(tables, s.with(tables[i], number, value)), append(want, whole.with(want[i], number, value))
+		case action == 1:
+			m := &open{first: take(len(tables)), second: take(len(tables))}
+			merges = append(merges, m)
+			if s.begin(&m.merging, tables[m.first], tables[m.second]) {
+				finish(len(merges) - 1)
+			}
+		case len(merges) > 0:
+			i, before := take(len(merges)), s.nodes
+			isComplete := s.advance(&merges[i].merging)
+			if s.nodes-before > 1 || !isComplete && s.nodes == before {
+				t.Fatalf("%d new nodes in one step", s.nodes-before)
+			}
+			if isComplete {
+				finish(i)
+			}
+		}
+	}
+	for i := range tables {
+		for number := range limit {
+			if got, want := s.get(tables[i], number), whole.get(want[i], number); got != want {
+				t.Fatalf("limit %d, table %d: number %d has the value %d, want %d", limit, i, number, got, want)
+			}
+		}
+	}
+	if s.nodes != whole.nodes || len(s.open) > 0 {
+		t.Fatalf("limit %d: %d nodes, want %d; %d are still open", limit, s.nodes, whole.nodes, len(s.open))
+	}
+}
+
+// Thousands of procedures can need the same merge, and each of them only has the
+// time for a small part of it. Together they must finish it.
+func TestCommonMerge(t *testing.T) {
+	const count = 1000
+	tables := func() (s *sharedTables[int], a, b *sharedTable[int]) {
+		s = newSharedTables(2*count, func(a, b int) int { return cmp.Or(a, b) })
+		for i := range count {
+			a, b = s.with(a, 2*i, 1), s.with(b, 2*i+1, 1)
+		}
+		s.nodes = 0
+		return s, a, b
+	}
+	whole, a, b := tables()
+	whole.merge(a, b)
+	s, a, b := tables()
+	merges := 1
+	for m := (merging[int]{}); !s.begin(&m, a, b) && !s.advance(&m); m = (merging[int]{}) {
+		merges++
+	}
+	if s.nodes != whole.nodes || merges > whole.nodes {
+		t.Errorf("%d merges and %d nodes, want %d", merges, s.nodes, whole.nodes)
 	}
 }
 

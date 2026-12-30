@@ -375,6 +375,8 @@ var growingWorkloads = []struct {
 	{"names", "First", "ResolveCalls", 256, 16, sparseNames},
 	{"pairs", "InCopybooks", "BuildEntities", 256, 16, pairsOfConstants},
 	{"files", "First", "ResolveDatabase", 256, 16, sparseFileNames},
+	{"large", "OwnNames", "ResolveCalls", 125, 8, largeFiles},
+	{"largeNames", "Constants", "ResolveDatabase", 125, 8, largeFileNames},
 }
 
 func (w workload) prepare(t testing.TB, stage string, count int) func() {

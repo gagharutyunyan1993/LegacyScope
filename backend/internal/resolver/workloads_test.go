@@ -358,6 +358,7 @@ var growingWorkloads = []struct {
 }{
 	{"constants", "Joined", "BuildEntities", 250, constantTables},
 	{"trees", "AtEnd", "ResolveCalls", 500, includeTrees},
+	{"statements", "OneLine", "ResolveDatabase", 125, tablesOfStatements},
 }
 
 func (w workload) prepare(t testing.TB, stage string, count int) func() {

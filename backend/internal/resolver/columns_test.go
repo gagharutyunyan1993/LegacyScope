@@ -47,6 +47,35 @@ func TestColumns(t *testing.T) {
 	})
 }
 
+// ISSUE-044: a statement only adds what those before it in the same line do not
+// have. The order must be that of the first occurrence.
+func TestStatementsInOneLine(t *testing.T) {
+	const others = "\nexec sql delete from S.T;"
+	checkDatabase(t, []databaseCase{
+		{"common name", a("exec sql select A into :a from T, U; exec sql select A into :a from T, V;" + others),
+			lines("2 READS column:S.T.A AMBIGUOUS\n2 READS column:T.A AMBIGUOUS\n2 READS column:U.A AMBIGUOUS\n2 READS table:S.T AMBIGUOUS\n2 READS table:T AMBIGUOUS\n2 READS table:U EXACT\n" +
+				"2 READS column:V.A AMBIGUOUS\n2 READS table:V EXACT\n3 DELETES table:S.T EXACT\n2 AMBIGUOUS_REFERENCE\n2 AMBIGUOUS_REFERENCE\n2 AMBIGUOUS_REFERENCE")},
+		{"new table comes first", a("exec sql select A into :a from T, U; exec sql select A into :a from B, T;" + others),
+			lines("2 READS column:S.T.A AMBIGUOUS\n2 READS column:T.A AMBIGUOUS\n2 READS column:U.A AMBIGUOUS\n2 READS table:S.T AMBIGUOUS\n2 READS table:T AMBIGUOUS\n2 READS table:U EXACT\n" +
+				"2 READS column:B.A AMBIGUOUS\n2 READS table:B EXACT\n3 DELETES table:S.T EXACT\n2 AMBIGUOUS_REFERENCE\n2 AMBIGUOUS_REFERENCE\n2 AMBIGUOUS_REFERENCE")},
+		{"exact before", a("exec sql select A into :a from S.T; exec sql select A into :a from T, U;"),
+			lines("2 READS column:S.T.A EXACT\n2 READS table:S.T EXACT\n2 READS column:T.A AMBIGUOUS\n2 READS column:U.A AMBIGUOUS\n2 READS table:T AMBIGUOUS\n2 READS table:U EXACT\n2 AMBIGUOUS_REFERENCE\n2 AMBIGUOUS_REFERENCE")},
+		{"exact after", a("exec sql select A into :a from T, U; exec sql select A into :a from S.T;"),
+			lines("2 READS column:S.T.A EXACT\n2 READS column:T.A AMBIGUOUS\n2 READS column:U.A AMBIGUOUS\n2 READS table:S.T EXACT\n2 READS table:T AMBIGUOUS\n2 READS table:U EXACT\n2 AMBIGUOUS_REFERENCE\n2 AMBIGUOUS_REFERENCE")},
+		{"other column and use", a("exec sql select A into :a from T, U; exec sql select B into :b from T, U where A = 1;"),
+			lines("2 READS column:T.A AMBIGUOUS\n2 READS column:U.A AMBIGUOUS\n2 READS table:T EXACT\n2 READS table:U EXACT\n2 READS column:T.B AMBIGUOUS\n2 READS column:U.B AMBIGUOUS\n" +
+				"2 REFERENCES column:T.A AMBIGUOUS\n2 REFERENCES column:U.A AMBIGUOUS\n2 AMBIGUOUS_REFERENCE\n2 AMBIGUOUS_REFERENCE")},
+		{"all columns", a("exec sql select A into :a from T, U; exec sql select * into :r from T, U;" + others),
+			lines("2 READS column:S.T.A AMBIGUOUS\n2 READS column:T.A AMBIGUOUS\n2 READS column:U.A AMBIGUOUS\n2 READS table:S.T AMBIGUOUS *\n2 READS table:T AMBIGUOUS *\n2 READS table:U EXACT *\n3 DELETES table:S.T EXACT\n2 AMBIGUOUS_REFERENCE\n2 AMBIGUOUS_REFERENCE")},
+		{"procedures", a("dcl-proc p; exec sql select A into :a from T, U; end-proc; dcl-proc q; exec sql select A into :a from T, V; end-proc;" + others),
+			strings.Join([]string{"A.rpgle:2 procedure:A.P READS column:S.T.A AMBIGUOUS", "A.rpgle:2 procedure:A.P READS column:T.A AMBIGUOUS", "A.rpgle:2 procedure:A.P READS column:U.A AMBIGUOUS",
+				"A.rpgle:2 procedure:A.P READS table:S.T AMBIGUOUS", "A.rpgle:2 procedure:A.P READS table:T AMBIGUOUS", "A.rpgle:2 procedure:A.P READS table:U EXACT",
+				"A.rpgle:2 procedure:A.Q READS column:S.T.A AMBIGUOUS", "A.rpgle:2 procedure:A.Q READS column:T.A AMBIGUOUS", "A.rpgle:2 procedure:A.Q READS column:V.A AMBIGUOUS",
+				"A.rpgle:2 procedure:A.Q READS table:S.T AMBIGUOUS", "A.rpgle:2 procedure:A.Q READS table:T AMBIGUOUS", "A.rpgle:2 procedure:A.Q READS table:V EXACT",
+				"A.rpgle:3 program:A DELETES table:S.T EXACT", "A.rpgle:2 AMBIGUOUS_REFERENCE", "A.rpgle:2 AMBIGUOUS_REFERENCE", "A.rpgle:2 AMBIGUOUS_REFERENCE"}, "\n")},
+	})
+}
+
 // Lists with the same tables share one result, but only if nothing else differs.
 func TestAliases(t *testing.T) {
 	checkDatabase(t, []databaseCase{
@@ -102,6 +131,27 @@ func TestMessagesOfColumns(t *testing.T) {
 		}
 		if !slices.Equal(got, []string{want}) {
 			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}
+
+// The first tables come from several names, and one of them counts only once.
+func TestMessageOfManySchemas(t *testing.T) {
+	for tables, want := range map[string]string{
+		"T, U":           `Column "X" can belong to 6 tables: A.T, B.T, C.T and 3 others. All of them are taken as used.`,
+		"T, C.T":         `Column "X" can belong to 5 tables: A.T, B.T, C.T and 2 others. All of them are taken as used.`,
+		"T, A.U":         `Column "X" can belong to 6 tables: A.T, A.U, B.T and 3 others. All of them are taken as used.`,
+		"A.T, D.T, Z.Z":  `Column "X" can belong to 3 tables: A.T, D.T and Z.Z. All of them are taken as used.`,
+		"T, B.T, A.T, C": `Column "X" can belong to 6 tables: A.T, B.T, C and 3 others. All of them are taken as used.`,
+	} {
+		var got []string
+		for _, d := range database(t, a("exec sql select X into :x from "+tables+";\nexec sql delete from D.T;\nexec sql delete from B.T;\nexec sql delete from A.T;\nexec sql delete from C.T;")...).Diagnostics {
+			if strings.HasPrefix(d.Message, "Column") {
+				got = append(got, d.Message)
+			}
+		}
+		if !slices.Equal(got, []string{want}) {
+			t.Errorf("%s: got %q, want %q", tables, got, want)
 		}
 	}
 }

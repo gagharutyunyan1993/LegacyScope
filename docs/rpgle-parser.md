@@ -426,21 +426,35 @@ A statement such as `return;` after `dcl-proc` remains ambiguous and is treated 
 
 #### Constants with a value in parentheses
 
-Only the value of a constant can begin with a parenthesis. One rule decides whether it does, in whatever lines the words stand:
+Only the value of a constant can begin with a parenthesis. It belongs to the value if a blank, a comment or a line break separates it from the name. If it directly follows the name, the code can be a call with a missing name or semicolon before it: there is no constant, and the declaration gets `SYNTAX_ERROR`.
 
-- If a blank, a comment or a line break separates the parenthesis from the name, it belongs to the value.
-- If it directly follows the name, the code can be a call with a missing name or semicolon before it. There is no constant, and the declaration gets `SYNTAX_ERROR`.
+A value contains no list of arguments. A colon can only stand inside the parentheses of a function, as in `(%size(row : *all))`, or in a literal. This is the same for `const(...)`. With any other colon there is no constant, and the declaration gets `SYNTAX_ERROR`.
+
+If the name does not stand on the line of `dcl-c`, the text can still be a damaged `dcl-c` and a call after it: `helper (1);` is both. The parser looks for signs of another statement:
+
+- a parenthesis directly after the name, or colons between several arguments
+- a call inside the parentheses, which would be lost
+- an [operation code](#calls) in place of the name
+- an assignment
+
+With one of them the declaration has no name and gets `SYNTAX_ERROR`. Without them the parser cannot decide, and keeps the constant.
 
 | Source | Result |
 |---|---|
 | `dcl-c K (1);`<br>`dcl-c` and `K (1);` on the next line<br>`dcl-c K` and `(1);` on the next line | Constant `K` |
 | `dcl-c K ('ABC');` | Constant `K`. Its value is not known, because this is an expression |
+| `dcl-c K (%size(row : *all));` | Constant `K` |
+| `dcl-c K (1:2);`<br>`dcl-c K const(1:2);`<br>`dcl-c` and `helper (1:2);` on the next line | `SYNTAX_ERROR`: a list of arguments is no value |
 | `dcl-c K ();`<br>`dcl-c K const();` | `SYNTAX_ERROR`: empty parentheses are no value |
 | `dcl-c K(1);`<br>`dcl-c` and `helper(1);` on the next line | `SYNTAX_ERROR`, no constant |
 | `dcl-c` and `helper (1).x = 2;` on the next line | `SYNTAX_ERROR`: an assignment |
-| `dcl-c` and `if (isValid(x));` on the next line | `SYNTAX_ERROR`: a constant with the name of an operation code on the next line would silently hide the calls in the operands |
+| `dcl-c` and `if (x);` on the next line | `SYNTAX_ERROR`: an operation code |
+| `dcl-c` and `helper (isValid(x));` on the next line | `SYNTAX_ERROR`: a call inside |
+| `dcl-c K (isValid(x));` | Constant `K` with an unknown value: the name stands next to `dcl-c` |
 
-This rule is a decision of LegacyScope and not one of the language. [The documentation of IBM](https://www.ibm.com/docs/en/i/7.5.0?topic=statement-free-form-named-constant-definition) shows values with and without `const(...)`, but neither shows nor excludes one that begins with a parenthesis. We have not tried whether a compiler accepts it. The rule is safe in both cases: what can be a call never becomes a constant.
+This rule is a decision of LegacyScope and not one of the language. [The documentation of IBM](https://www.ibm.com/docs/en/i/7.5.0?topic=statement-free-form-named-constant-definition) shows values with and without `const(...)`, but neither shows nor excludes one that begins with a parenthesis. We have not tried whether a compiler accepts it.
+
+The rule cannot exclude every mistake. After a damaged `dcl-c`, a single call such as `helper (1);` becomes a constant.
 
 #### Ends after an open parenthesis
 

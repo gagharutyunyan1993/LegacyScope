@@ -43,7 +43,7 @@ func (p *parser) define(s statement, first int, rule nameRule) (d definition, re
 	if first < len(tokens) {
 		isExpression := startsExpression(tokens, first)
 		if isExpression && isConstant && !d.damaged {
-			isExpression = !hasValueInParentheses(s.Tokens, first)
+			isExpression = !hasValueInParentheses(tokens, first) || startsAssignment(s.Tokens, first)
 		}
 		switch name := tokens[first]; {
 		case name.Kind == lexer.TokenIdentifier && !isTorn(tokens, first) && !isExpression:
@@ -173,12 +173,48 @@ func startsExpression(tokens []lexer.Token, i int) bool {
 	return i < len(tokens) && (tokens[i].Kind == lexer.TokenLParen || isAssignment(tokens[i]))
 }
 
-// hasValueInParentheses reports whether token i, the first one of its line, is
-// the name of a constant with a value such as (1). Unlike a parameter list, it
-// is separated from the name. An operation code can be followed by such an
-// expression, too, and is not taken as a name here. The statement is undamaged.
+// hasValueInParentheses reports whether token i, the first one of its line, can
+// be the name of a constant with a value such as (1). It can still be a call,
+// but some things show that it is one, or another statement:
+//
+//   - a parenthesis directly after the name
+//   - colons between several arguments
+//   - a call inside, which would be lost
+//   - an operation code instead of the name
 func hasValueInParentheses(tokens []lexer.Token, i int) bool {
-	return tokens[i+1].Kind == lexer.TokenLParen && !isCall(tokens, i) && !startsAssignment(tokens, i) && !operationCodes[strings.ToLower(tokens[i].Lexeme)]
+	value := tokens[i+1:]
+	return value[0].Kind == lexer.TokenLParen && !isCall(tokens, i) && !operationCodes[strings.ToLower(tokens[i].Lexeme)] &&
+		!hasLooseColon(value) && !containsCall(value)
+}
+
+// containsCall reports whether a value contains a name before a parenthesis.
+// Built-in functions are no calls.
+func containsCall(value []lexer.Token) bool {
+	for i := range value {
+		if value[i].Kind == lexer.TokenLParen && i > 1 && value[i-1].Kind == lexer.TokenIdentifier && canBeCalled(value, i-1) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasLooseColon reports whether a value contains a colon that does not separate
+// the arguments of a function in it.
+func hasLooseColon(value []lexer.Token) bool {
+	var inArguments []bool // for each open parenthesis
+	for i, token := range value {
+		switch token.Kind {
+		case lexer.TokenLParen:
+			inArguments = append(inArguments, hasArguments(value, i))
+		case lexer.TokenRParen:
+			inArguments = inArguments[:len(inArguments)-1]
+		case lexer.TokenColon:
+			if n := len(inArguments); n == 0 || !inArguments[n-1] {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // isCall reports whether a parenthesis directly follows token i.
@@ -228,8 +264,12 @@ func areKeywords(tokens []lexer.Token, keywords map[string]bool) bool {
 }
 
 // isValue reports whether the tokens can be the value of a constant. Only
-// operands without an operator between them and empty parentheses are found.
+// operands without an operator between them, empty parentheses and colons
+// outside of arguments are found.
 func isValue(tokens []lexer.Token) bool {
+	if hasLooseColon(tokens) {
+		return false
+	}
 	for i, token := range tokens {
 		switch {
 		case token.Kind == lexer.TokenKeyword:

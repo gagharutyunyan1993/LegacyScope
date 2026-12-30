@@ -6,9 +6,10 @@ import (
 	"testing"
 )
 
-// ISSUE-118: a parenthesis that is separated from the name starts a value, and
-// one directly after the name a call. It does not matter in which lines the
-// name and the value stand.
+// ISSUE-118 and ISSUE-121: a parenthesis that is separated from the name starts
+// a value, and one directly after the name a call. Only if the name starts a
+// line, the parser doubts: arguments and a call inside show that the statement
+// is a call.
 func TestValuesInParentheses(t *testing.T) {
 	blanks := []string{" ", "\t", "\n", "\n\n  ", " // (a);\n", "\n// b = 1;\n\n  // c\n"}
 	names := map[string]string{"K": "K", "k": "K", "lo...\n  ng": "LONG", "lo... // (\n\n Ng": "LONG", "const": "CONST", "end": "END"}
@@ -35,13 +36,34 @@ func TestValuesInParentheses(t *testing.T) {
 			last := func(code string) int { return 2 + strings.Count(code, "\n") }
 			for _, between := range blanks {
 				for value, known := range map[string]string{
-					"(1)": "", "(-1)": "", "((1))": "", "('ABC')": "", "(1 + 2)": "", "(%size(row))": "", "(1) + (2)": "", "(\n1\n)": "", "(a(1))": "", "(*zeros)": "",
-					"1": "", "-1": "", "'ABC'": " = LITERAL(ABC)", "const(1)": "", "const ('ABC')": " = LITERAL(ABC)", "const(('ABC'))": "", "const(-(1))": "", "%time()": "", "(a())": "",
+					"(1)": "", "(-1)": "", "((1))": "", "('ABC')": "", "(1 + 2)": "", "(%size(row))": "", "(1) + (2)": "", "(\n1\n)": "", "(*zeros)": "", "(%size(row : *all))": "", "(1 + %max(1 : (2)))": "", "('1:2')": "", "(a)": "",
+					"1": "", "-1": "", "'ABC'": " = LITERAL(ABC)", "const(1)": "", "const ('ABC')": " = LITERAL(ABC)", "const(('ABC'))": "", "const(-(1))": "", "%time()": "", "%max(1 : 2)": "",
 				} {
 					code := start + between + value + ";"
 					parse(t, code, fmt.Sprintf("CONSTANT %s%s @2-%d", declared, known, last(code)), "")
 				}
 				for _, value := range []string{"()", "( )", "(())", "( // a\n)", "const()", "Const()", "const(())", "1 + ()", "(1 + ())"} {
+					code := start + between + value + ";"
+					parse(t, code, "", fmt.Sprintf("SYNTAX_ERROR@2-%d %s", last(code), malformedDeclaration))
+				}
+				// A call has no known value, but on one line this is still a constant.
+				for _, value := range []string{"(a(1))", "(a())", "(1 + (a ( )))", "(%size(b(1)))", "(a(1 : 2))"} {
+					code := start + between + value + ";"
+					if strings.Contains(before, "\n") {
+						parse(t, code, "", fmt.Sprintf("SYNTAX_ERROR@2-%d %s", last(code), missingName))
+					} else {
+						parse(t, code, fmt.Sprintf("CONSTANT %s @2-%d", declared, last(code)), "")
+					}
+				}
+				// Colons only separate arguments.
+				for _, value := range []string{"(1:2)", "(1 : 2 : 3)", "((1:2))", "(%size(row) : 1)", "(1 + (2 : 3))", "(1) + (2 : 3)", "('a' : 'b')", "(:)"} {
+					code, problem := start+between+value+";", malformedDeclaration
+					if strings.Contains(before, "\n") {
+						problem = missingName
+					}
+					parse(t, code, "", fmt.Sprintf("SYNTAX_ERROR@2-%d %s", last(code), problem))
+				}
+				for _, value := range []string{"const(1:2)", "1 : 2", "const((1:2))"} {
 					code := start + between + value + ";"
 					parse(t, code, "", fmt.Sprintf("SYNTAX_ERROR@2-%d %s", last(code), malformedDeclaration))
 				}
@@ -76,6 +98,7 @@ func TestValuesInParentheses(t *testing.T) {
 		{"constant with the name of an operation", "dcl-c read (1);\ndcl-c\nif 1;\ndcl-c\nwrite const(1);", []string{"CONSTANT READ @2-2", "CONSTANT IF @3-4", "CONSTANT WRITE @5-6"}, nil, nil},
 
 		{"missing semicolon", "dcl-c\nK (1)\nrealCall();\ndcl-c K\n(1)\nx = 1;", nil, []string{"SYNTAX_ERROR@2-3 " + missingSemicolon, "SYNTAX_ERROR@5-6 " + missingSemicolon}, []string{": RPG@4-4 realCall ( ) ;", ": RPG@7-7 x = 1 ;"}},
+		{"a name at the end", "dcl-c\nK (1) + a\ndcl-s x ind;\ndcl-c\nK (1) + a;\ndcl-c\nK (1) + a\nrealCall();", []string{"VARIABLE X ind @4-4", "CONSTANT K @5-6"}, []string{"SYNTAX_ERROR@2-3 " + missingSemicolon, "SYNTAX_ERROR@7-8 " + missingSemicolon}, []string{": RPG@9-9 realCall ( ) ;"}},
 		{"unexpected character", "dcl-c K ? (1);", nil, []string{"SYNTAX_ERROR@2-2 The statement contains characters that are not allowed here."}, nil},
 		{"indirect call", "dcl-c\nK (%paddr(a));", []string{"CONSTANT K @2-3"}, []string{"UNSUPPORTED_SYNTAX@2-3 " + indirectCalls}, nil},
 		// The rule is only for constants.

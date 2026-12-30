@@ -12,7 +12,7 @@ Release archives include the CLI, a short guide and the project and Go licenses.
 - **Embedded SQL.** Table and column dependencies in `SELECT INTO`, `DECLARE CURSOR`, `INSERT`, `UPDATE` and `DELETE`, including joins.
 - **Native file declarations.** `dcl-f` for database files, with `extfile` and `extdesc`, and external data structures (`extname`, `ext`) are linked to their tables.
 - **Program and procedure resolution.** Project-wide resolution of program calls (`extpgm`) and local or exported procedure calls. Reports all possible targets as `AMBIGUOUS` when necessary.
-- **Copybook resolution.** `/copy`, `/include` and `EXEC SQL INCLUDE`, also nested and circular, and free-form declarations in column-limited copybooks.
+- **Copybook resolution.** `/copy`, `/include` and `EXEC SQL INCLUDE`, also nested and circular, copybooks that contain only the subfields or parameters of a declaration, and free-form declarations in column-limited copybooks.
 - **Dependency graph.** Seven types of dependencies: `CALLS`, `INCLUDES`, `READS`, `WRITES`, `UPDATES`, `DELETES` and `REFERENCES`. Every dependency includes its source file and lines.
 - **Impact analysis.** Affected programs, procedures and copybooks, with distances and paths from program, procedure, table, column or copybook targets. Detected analysis gaps set `complete` to `false`.
 - **Canonical JSON reports.** Identical inputs and analyzer versions produce byte-identical reports.
@@ -37,7 +37,6 @@ Release archives include the CLI, a short guide and the project and Go licenses.
 - **Dynamic dependencies.** Runtime program and file names, dynamic SQL and indirect calls through `%paddr`, `%handler`, `%parser`, `%gen` or a file `handler` produce diagnostics and make impact results incomplete for every target.
 - **SQL.** Subqueries, common table expressions, `UNION`, `MERGE`, `CALL` and DDL are unsupported and produce diagnostics.
 - **Record operations** such as `READ`, `CHAIN` and `UPDATE` are unsupported. File declarations count as use of all table columns.
-- **Subfields in a copybook of their own (ISSUE-066).** A copybook that contains only subfields and is included inside a `dcl-ds` can get wrong `UNKNOWN_SYMBOL` diagnostics. No dependency is lost, but `complete` is `false`.
 - **Data flow through variables, logical files and views.** Variable values are untracked. Logical files and views are treated as separate tables. These gaps produce no diagnostic and may occur in results marked `complete: true`.
 - **Validation.** Test sources and language rules are based on IBM documentation. IBM i compilation and production projects remain unverified.
 - **Only UTF-8 sources** are read.

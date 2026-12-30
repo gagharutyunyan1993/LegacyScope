@@ -1,6 +1,6 @@
 # Release Readiness of 0.1.0
 
-**[Verdict](#verdict) — ready for release candidate verification.** This document records the audit of 28 December 2026, the later corrections, the first [checks on GitHub](#checks-on-github) and the [preparation of 0.1.0](#preparation-of-010).
+**[Verdict](#verdict) — ready for release candidate verification.** This document records the audit of 28 December 2026, the later corrections, the first [checks on GitHub](#checks-on-github), the [preparation of 0.1.0](#preparation-of-010) and the [last corrections](#corrections-before-010).
 
 The audit used fresh clones of commit `2110514` (`0.1.0-dev`). [Changes after the audit](#changes-after-the-audit) records later fixes and the checks repeated for each one.
 
@@ -148,7 +148,7 @@ This list shows the state on 28 December 2026. [GitHub](#checks-on-github) has s
 
 ### Changes after the audit
 
-Subsequent changes resolved ISSUE-094 through ISSUE-101 and ISSUE-103 through ISSUE-111. They left the analyzer, explorer application code, samples, dependencies and version unchanged. The tables above retain the original results for `2110514`.
+The changes in this section resolved ISSUE-094 through ISSUE-101 and ISSUE-103 through ISSUE-111. They left the analyzer, explorer application code, samples, dependencies and version unchanged. The tables above retain the original results for `2110514`.
 
 **Copyright and Git history.** On 29 December 2026, Gagik Harutyunyan chose to publish under his name. The [MIT license](../LICENSE) names him as the copyright holder. Before publication, the Git history was rewritten to replace the personal email address and clean up commit messages. Every commit on `main` uses his GitHub noreply address for author and committer. Commit references in this document point to the rewritten history.
 
@@ -256,9 +256,35 @@ On 29 December 2026 we followed the [release procedure](release.md#preparing-a-v
 | Archives built on Windows and on Linux | The same bytes in all seven files |
 | Programs for Windows amd64 and Linux amd64 | Started from the archives |
 
-The SHA-256 of `checksums.txt` is `0094c53c76885808d27b914c9f638a47d3e1d66e570447a9a8ab34b12076424b`. The release candidate on GitHub must give the same one, as long as Go 1.27.5 builds it and the sources, `LICENSE` and the guide in the archives stay the same.
+The SHA-256 of `checksums.txt` was `0094c53c76885808d27b914c9f638a47d3e1d66e570447a9a8ab34b12076424b`. [Later corrections](#corrections-before-010) changed the analyzer and therefore this checksum.
 
 Fuzzing, the race detector and the programs for macOS and arm64 were not repeated locally. The release candidate covers them.
+
+## Corrections before 0.1.0
+
+On 30 December 2026 we corrected the last three defects that were postponed until after the release: [ISSUE-066](correctness-audit.md#issue-066-subfields-in-a-copybook-are-taken-for-calls), [ISSUE-102](#issue-102-an-unknown-module-is-taken-for-a-known-build-tool) and [ISSUE-113](#issue-113-unit-tests-of-the-explorer-time-out-on-a-busy-computer). The version, the samples, the format of the reports and all dependencies stayed the same. We checked a fresh clone of `c06e2a4`.
+
+| Check | Result |
+|---|---|
+| Default suite, Windows amd64 and 386 | 21 packages, 5,804 tests passed, 31 skipped, on each |
+| Default suite, Linux amd64 with Go | 21 packages, 5,796 tests passed, 9 skipped |
+| The four changed packages, Linux 386 and Linux amd64 with the race detector | Passed, no data race |
+| Integration tests of large projects, of the release tool and of the fuzz tool, Windows | Passed |
+| Performance, Windows amd64 | 16 of 16 passed |
+| Fuzzing of the four packages that read or resolve includes, 65 s for each target, Windows | 30 of 30 targets passed, 19,205,173 inputs |
+| 138 reference reports | The same bytes and the same hash as before |
+| Correctness audit | 182 of 182 scenarios without a difference |
+| Explorer, Windows | 780 unit tests passed and 1 skipped, 153 browser tests, 2 large projects and 18 performance checks passed |
+| Explorer, Linux | 781 unit tests passed, and the build has the same bytes as on Windows |
+| Built files of the explorer before and after the corrections | The same bytes in all 23 files |
+| Unit tests of the explorer next to other work, Windows | 8 of 8 runs passed next to one Go suite, 10 of 10 next to two |
+| 60 deliberate defects in the corrected code | All found by the tests |
+| Archives, two clones in different directories with separate caches, and Linux | The same bytes in all seven files. Only the programs differ from the earlier archives |
+| Programs for Windows amd64 and Linux amd64 | Started from the archives |
+
+The SHA-256 of `checksums.txt` is now `4a6e8fa997375643de2a0e974812c683d01e9b6f71c26be168f505de83e48599`. It replaces the one in [Preparation of 0.1.0](#preparation-of-010), which belongs to the analyzer before the correction of ISSUE-066.
+
+The first round of fuzzing found a mistake in the correction of ISSUE-066 itself. In a copybook with subfields, an interface outside of procedures could change the external name of a procedure, or stop the parser. Commit `c06e2a4` corrects it, and all checks in the table followed after that, apart from the runs next to other work and those of the explorer on Linux. The commit changes nothing in the explorer.
 
 ## Libraries and licenses
 
@@ -364,6 +390,12 @@ Now `licenses.md` names all of them; see [Third-party notices](third-party-notic
 
 **Corrected, low priority.** The tests used to wait for "Loading…" to disappear from the entire page. A project or file with that name kept the tests waiting even after the report had loaded. Tests now check the loading indicator next to the report controls, including when reloading the demo.
 
+### ISSUE-102: An unknown module is taken for a known build tool
+
+**Corrected.** Priority: low. The build of the explorer accepted any module that a tool had added if its code contained a text of a known one, such as `MODULE_NOT_FOUND`. Code without a checked license could have got into the page. The page never contained such code.
+
+Now only the [exact identifier](third-party-notices.md#code-of-build-tools) proves where an added module comes from. The texts are used only for ordinary files. The 23 built files, including `licenses.md`, stayed the same.
+
 ### ISSUE-103: One damaged package stops all fuzzing
 
 **Corrected.** Priority: medium. The weekly workflow tests its fuzz tool before it uses it. This test also looked for the targets of the whole repository, so an error in any package ended the job before the first target. The job was red, but the results of all other targets were missing.
@@ -426,7 +458,9 @@ The missing content is back, and the characters are correct. No other tracked te
 
 ### ISSUE-113: Unit tests of the explorer time out on a busy computer
 
-**Open.** Priority: low. Tests in `frontend/tests/unit/reportScript.test.ts` start many Node.js processes and must finish within the five seconds that Vitest allows by default. With two large Go suites running at the same time, one or two of them exceeded this limit, on commit `73322fe` as well. They pass on an otherwise idle computer and on GitHub, where every job has its own computer.
+**Corrected.** Priority: low. 22 tests ran the script that creates reports, and each of them started two to six processes one after the other. Windows needs about 0.1 seconds for the start of Node.js, but several seconds while other programs use all processors. The tests then exceeded the five seconds that Vitest allows. The results of the script were correct.
+
+The commands of the script are functions now, and most checks [need no process](../frontend/README.md#tests-of-the-report-scripts). Twelve tests still start real processes, eleven of them with the script itself. They and two other files that start programs have a limit that follows from the measurements. The script itself now ends a program that hangs.
 
 ### ISSUE-114: Installation continues after a failed checksum
 
@@ -439,10 +473,7 @@ Each example is now one block that stops at the first error and leaves the termi
 | Problem | Effect | What users are told | Priority | Blocks 0.1.0 |
 |---|---|---|---|---|
 | **Notices of ELK.js:** a few facts are [not certain](third-party-notices.md#uncertainties) | A notice could name a wrong version or miss a small fragment | [Third-party notices](third-party-notices.md) | Low | No |
-| **ISSUE-102:** the build of the explorer accepts an unknown virtual module as a known tool if its code contains one of the known texts (`frontend/scripts/licenses.ts`) | Code of a new build tool could get into the page without its license. The present build contains no unknown module | Nothing | Low | No, but it must be corrected before the explorer is hosted publicly. Virtual modules must be recognized only by their identifier |
 | Whether two release runs, or two attempts of one run, can mix their files was not tried. Release CI has run once | A summary could describe files of another attempt. A proof for another archive is refused | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Low | No |
-| **ISSUE-113:** unit tests of the explorer can time out on a busy computer | A red test without a defect. Run `npm test` without other heavy work | This document | Low | No |
-| **ISSUE-066:** a copybook with only subfields | Wrong `UNKNOWN_SYMBOL`, and `complete` is `false` although nothing is missing | README, changelog, [MVP scope](mvp-scope.md#known-limitations), [audit](correctness-audit.md#known-defects) | Medium | No, the error is on the safe side |
 | **ISSUE-034:** thousands of different copybooks that lead to the same large tree | Calls are resolved in quadratic time; the result is correct | [MVP scope](mvp-scope.md#planned-for-v020) | Low | No |
 | **ISSUE-038:** `x char(` and `end-ds;` on the next line | A second `SYNTAX_ERROR` for damaged code | MVP scope | Low | No |
 | **ISSUE-040:** two `dcl-f` with one name in one scope | Both create dependencies, although the second one is invalid | MVP scope | Low | No |
@@ -467,7 +498,7 @@ The [workflow definitions](continuous-integration.md) cover three groups of chec
 
 ### Long
 
-[Extended checks](continuous-integration.md#extended-checks) cover the race detector, large projects on Linux and Windows, the explorer, all 47 fuzz targets and performance regressions. Browser automation currently covers Chromium.
+[Extended checks](continuous-integration.md#extended-checks) cover the race detector, large projects on Linux and Windows, the explorer, all 48 fuzz targets and performance regressions. Browser automation currently covers Chromium.
 
 ### Release
 
@@ -488,7 +519,7 @@ The rehearsal started the four programs that we could only inspect locally.
 Version `0.1.0` is prepared and has passed all local checks. The hosted rehearsal covered `0.1.0-dev`, so it does not replace the check of the stable version. These steps remain:
 
 1. Run Release CI in `Release candidate` mode for the release commit.
-2. Compare the checksums with those of the [local builds](#preparation-of-010).
+2. Compare the checksums with those of the [local builds](#corrections-before-010). They must be the same, as long as Go 1.27.5 builds the archives and the sources, `LICENSE` and the guide in the archives stay the same.
 3. Create the tag, check its run and [publish the release](release.md#publishing).
 
 If the candidate passes, the verdict can change to **READY WITH KNOWN LIMITATIONS**. The release notes must still disclose that the samples have not been compiled on IBM i and that the analyzer has not been validated on a production project.

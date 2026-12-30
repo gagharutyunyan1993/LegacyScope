@@ -230,7 +230,7 @@ The [correctness audit](docs/correctness-audit.md) compares the analyzer with ma
 | Unexpected dependencies | 0 |
 | Expected affected entities found | 380 of 380 |
 
-The scenarios are synthetic and based on IBM documentation. Their sources have yet to be compiled on IBM i, and the analyzer has yet to be tested on a production project. The audit records one known defect, [ISSUE-066](docs/correctness-audit.md#issue-066-subfields-in-a-copybook-are-taken-for-calls). A copybook that contains only subfields can make a result look incomplete although nothing is missing.
+The scenarios are synthetic and based on IBM documentation. Their sources have yet to be compiled on IBM i, and the analyzer has yet to be tested on a production project. All defects that the audit found are [corrected](docs/correctness-audit.md#corrected-defects). Other code can still reveal new ones.
 
 ## Supported source code
 

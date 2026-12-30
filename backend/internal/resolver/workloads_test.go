@@ -3,11 +3,17 @@ package resolver
 import (
 	"fmt"
 	"maps"
+	"math/rand/v2"
+	"reflect"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"weak"
 
 	"legacyscope/internal/measure"
+	"legacyscope/internal/model"
 )
 
 // workload is a project whose result grows in proportion to its size, although
@@ -377,6 +383,127 @@ func TestMemoryOfWorkloads(t *testing.T) {
 		for _, w := range group.workloads {
 			measure.MemoryGrowth(t, group.name+"/"+w.name, factor, w.prepare(t, group.stage, group.small), w.prepare(t, group.stage, group.small*factor))
 		}
+	}
+}
+
+// The order of the files, other analyses at the same time and earlier ones of the
+// same project must not matter, and nothing may change the sources.
+func TestWorkloadsInAnyOrder(t *testing.T) {
+	random := rand.New(rand.NewPCG(9, 9))
+	for _, group := range growingWorkloads {
+		for _, w := range group.workloads {
+			sources := w.build(12)
+			before := toJSON(t, sources)
+			want := project(t, sources...)
+			results := make([]*ResolvedProject, 6)
+			var analyses sync.WaitGroup
+			for i := range results {
+				given := slices.Clone(sources)
+				if i > 1 {
+					random.Shuffle(len(given), func(a, b int) { given[a], given[b] = given[b], given[a] })
+				}
+				analyses.Go(func() { results[i], _ = Resolve(given, DefaultConfig()) })
+			}
+			analyses.Wait()
+			for i, got := range results {
+				if !reflect.DeepEqual(got, want) {
+					t.Errorf("%s/%s: analysis %d has another result", group.name, w.name, i)
+				}
+			}
+			if toJSON(t, sources) != before {
+				t.Errorf("%s/%s: the sources were changed", group.name, w.name)
+			}
+		}
+	}
+}
+
+// Another program with the same copybook changes nothing for the others.
+func TestNewConsumerOfWorkloads(t *testing.T) {
+	const added = "ZZ.rpgle"
+	for _, w := range constantTables {
+		sources := w.build(12)
+		if !slices.ContainsFunc(sources, func(s Source) bool { return s.File.Path == "SH.rpgleinc" }) {
+			continue
+		}
+		describe := func(p *ResolvedProject) (lines []string) {
+			for _, d := range p.Dependencies {
+				if d.Evidence.File != added {
+					lines = append(lines, fmt.Sprint(d.Source, d.Type, d.Target, d.Resolution, d.Evidence))
+				}
+			}
+			for _, d := range p.Diagnostics {
+				// The constant of the new prototype can get a message.
+				if d.Location.File != added && !(d.Code == model.DiagnosticSyntaxError && d.Location.File == "SH.rpgleinc") {
+					lines = append(lines, fmt.Sprint(d.Code, d.Message, *d.Location))
+				}
+			}
+			for _, v := range p.Variables {
+				lines = append(lines, v.ID)
+			}
+			return lines
+		}
+		before := describe(project(t, sources...))
+		after := describe(project(t, append(sources, source(added, useOfShared+"dcl-pr K3 extpgm('REAL') end-pr;\nK3();"))...))
+		if !slices.Equal(before, after) {
+			t.Errorf("%s: got\n%s\nwant\n%s", w.name, strings.Join(after, "\n"), strings.Join(before, "\n"))
+		}
+	}
+}
+
+// Names get their places in the tables in the order of the declarations. This
+// must not decide about anything.
+func TestOrderOfDeclarationsInWorkloads(t *testing.T) {
+	const n = 30
+	describe := func(p *ResolvedProject) string {
+		var lines []string
+		for _, d := range p.Dependencies {
+			if d.Type == model.DependencyCalls {
+				lines = append(lines, fmt.Sprint(d.Source, d.Target, d.Evidence))
+			}
+		}
+		for _, d := range p.Diagnostics {
+			lines = append(lines, fmt.Sprint(d.Code, d.Message))
+		}
+		for _, v := range p.Variables {
+			lines = append(lines, v.ID)
+		}
+		slices.Sort(lines)
+		return strings.Join(lines, "\n")
+	}
+	build := func(format string, order []int) string {
+		return listOf(n, "\n", func(i int) string { return fmt.Sprintf(format, order[i]) })
+	}
+	want := ""
+	for i := range 5 {
+		order := rand.New(rand.NewPCG(4, uint64(i))).Perm(n)
+		c := sharedTree(n, map[int]string{0: build("dcl-pr h%d extpgm('PGM%[1]d') end-pr;", order), 1: build(doubtfulConstants, order), 2: build("dcl-pr K%d extpgm('REAL') end-pr;", order)})
+		got := describe(project(t, c.add("APP.rpgle", inProcedures(n, "/copy C%[1]d.rpgleinc\nh%[1]d();\nK%[1]d();")).sources()...))
+		if want == "" {
+			want = got
+		}
+		if got != want || strings.Count(got, "program:PGM") != n || strings.Count(got, "program:REAL") != n {
+			t.Errorf("order %d: got\n%s\nwant\n%s", order, got, want)
+		}
+	}
+}
+
+// All tables belong to one analysis. The result does not lead to them or to the
+// sources.
+func TestWorkloadsAreNotKept(t *testing.T) {
+	for _, group := range growingWorkloads {
+		result, unit := func() (*ResolvedProject, weak.Pointer[model.ParsedUnit]) {
+			sources := group.workloads[0].build(12)
+			p, err := Resolve(sources, DefaultConfig())
+			if err != nil {
+				t.Fatal(err)
+			}
+			return p, weak.Make(sources[0].Unit)
+		}()
+		runtime.GC()
+		if unit.Value() != nil {
+			t.Errorf("%s: the sources are still in memory", group.name)
+		}
+		runtime.KeepAlive(result)
 	}
 }
 

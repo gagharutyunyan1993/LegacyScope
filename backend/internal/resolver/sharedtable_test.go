@@ -3,42 +3,70 @@ package resolver
 import (
 	"cmp"
 	"maps"
-	"math/rand/v2"
 	"testing"
 
 	"legacyscope/internal/measure"
 )
 
-// Many tables are made from each other in a random way and compared with maps.
-// No step may change a table that already exists.
+// FuzzSharedTables makes tables from each other in any way and compares them with
+// maps. No step may change a table that already exists.
+func FuzzSharedTables(f *testing.F) {
+	f.Add([]byte{3, 1, 0, 0, 0, 1, 1, 0, 1, 2, 0, 1, 2})
+	f.Add([]byte("tables that are made from other tables"))
+	f.Fuzz(func(t *testing.T, program []byte) {
+		if len(program) > 0 && len(program) <= 400 {
+			checkSharedTables(t, program)
+		}
+	})
+}
+
 func TestSharedTables(t *testing.T) {
-	random := rand.New(rand.NewPCG(5, 6))
-	for _, limit := range []int{0, 1, 2, 3, 7, 8, 9, 100} {
-		s := newSharedTables(limit, func(a, b int) int { return cmp.Or(a, b) })
-		tables, want := []*sharedTable[int]{nil}, []map[int]int{{}}
-		for range 300 {
-			i, k := random.IntN(len(tables)), random.IntN(len(tables))
-			var added *sharedTable[int]
-			expected := maps.Clone(want[i])
-			if limit > 0 && random.IntN(2) == 0 {
-				number, value := random.IntN(limit), 1+random.IntN(3)
-				added = s.with(tables[i], number, value)
-				expected[number] = value
-			} else {
-				added = s.merge(tables[i], tables[k])
-				for number, value := range want[k] {
-					if expected[number] == 0 {
-						expected[number] = value
-					}
+	for _, limit := range []byte{0, 1, 2, 3, 7, 8, 9, 100} {
+		randomPrograms(uint64(limit), 20, 1000, func(program []byte) {
+			program[0] = limit
+			checkSharedTables(t, program)
+		})
+	}
+}
+
+func checkSharedTables(t *testing.T, program []byte) {
+	take := func(count int) int {
+		if len(program) == 0 {
+			return 0
+		}
+		b := program[0]
+		program = program[1:]
+		return int(b) % count
+	}
+	limit := take(256)
+	s := newSharedTables(limit, func(a, b int) int { return cmp.Or(a, b) })
+	tables, want := []*sharedTable[int]{nil}, []map[int]int{{}}
+	for len(program) > 0 {
+		i := take(len(tables))
+		var added *sharedTable[int]
+		expected := maps.Clone(want[i])
+		if limit > 0 && take(2) == 0 {
+			number, value := take(limit), 1+take(3)
+			added = s.with(tables[i], number, value)
+			expected[number] = value
+		} else {
+			k := take(len(tables))
+			added = s.merge(tables[i], tables[k])
+			for number, value := range want[k] {
+				if expected[number] == 0 {
+					expected[number] = value
 				}
 			}
-			tables, want = append(tables, added), append(want, expected)
+			if maps.Equal(expected, want[i]) && added != tables[i] {
+				t.Fatalf("limit %d: table %d is copied, although table %d adds nothing", limit, i, k)
+			}
 		}
-		for i, table := range tables {
-			for number := range limit {
-				if got := s.get(table, number); got != want[i][number] {
-					t.Fatalf("limit %d, table %d: number %d has the value %d, want %d", limit, i, number, got, want[i][number])
-				}
+		tables, want = append(tables, added), append(want, expected)
+	}
+	for i, table := range tables {
+		for number := range limit {
+			if got := s.get(table, number); got != want[i][number] {
+				t.Fatalf("limit %d, table %d: number %d has the value %d, want %d", limit, i, number, got, want[i][number])
 			}
 		}
 	}

@@ -2,7 +2,6 @@ package resolver
 
 import (
 	"fmt"
-	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
@@ -26,19 +25,14 @@ func FuzzSharedConstants(f *testing.F) {
 }
 
 func TestSharedConstantsOfRandomProjects(t *testing.T) {
-	random := rand.New(rand.NewPCG(1, 2))
 	total := sharedConstants{}
-	for range 8000 {
-		program := make([]byte, 20+random.IntN(60))
-		for i := range program {
-			program[i] = byte(random.IntN(256))
-		}
+	randomPrograms(2, 10_000, 90, func(program []byte) {
 		found := checkSharedConstants(t, program)
 		total.damaged += found.damaged
 		total.contextual += found.contextual
 		total.replaced += found.replaced
 		total.circles += found.circles
-	}
+	})
 	if min(total.damaged, total.contextual, total.replaced) < 250 || total.circles < 40 {
 		t.Errorf("the projects are too simple: %+v", total)
 	}

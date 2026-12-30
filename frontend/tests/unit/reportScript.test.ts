@@ -2,37 +2,24 @@
 // that it needs. Node takes the place of Go and of the command line: "node test"
 // runs the file "test". Everything that does not depend on real processes is
 // tested in reportCommands.test.ts.
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { copyFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { runCommand } from '../../scripts/reportCommands.mjs';
+import { run as start, TEST_LIMIT } from './processes';
 import { LARGE, REPORT, RESULTS, useProject } from './reportFiles';
-
-// The start of a process takes 0.1 seconds, but several seconds if other programs
-// use all processors, and a script starts up to six of them one after the other.
-// A process that hangs is ended after CHILD, so the test reports it and not Vitest.
-const CHILD = 90_000;
-const TEST = CHILD + 30_000;
 
 const { inside, write, read, list } = useProject();
 beforeEach(() => ['reports.mjs', 'reportCommands.mjs'].forEach((name) => copyFileSync(fileURLToPath(new URL(`../../scripts/${name}`, import.meta.url)), inside('frontend/scripts', name))));
 
-interface Result { status: number | null; signal: string | null; stdout: string; stderr: string }
-const run = (command: string, env: Record<string, string> = {}) =>
-  new Promise<Result>((resolve, reject) => {
-    const temporary = inside('temporary');
-    const child = spawn(process.execPath, [inside('frontend/scripts/reports.mjs'), command], {
-      cwd: inside('bin'),
-      env: { ...process.env, GO: process.execPath, LEGACYSCOPE_BINARY: process.execPath, TEMP: temporary, TMP: temporary, TMPDIR: temporary, ...env },
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: CHILD,
-    });
-    const result: Result = { status: null, signal: null, stdout: '', stderr: '' };
-    child.stdout.setEncoding('utf8').on('data', (text) => (result.stdout += text));
-    child.stderr.setEncoding('utf8').on('data', (text) => (result.stderr += text));
-    child.on('error', reject).on('close', (status, signal) => resolve({ ...result, status, signal }));
+const run = (command: string, env: Record<string, string> = {}) => {
+  const temporary = inside('temporary');
+  return start(process.execPath, [inside('frontend/scripts/reports.mjs'), command], {
+    cwd: inside('bin'),
+    env: { ...process.env, GO: process.execPath, LEGACYSCOPE_BINARY: process.execPath, TEMP: temporary, TMP: temporary, TMPDIR: temporary, ...env },
   });
+};
 
 // LEGACYSCOPE_TEST_DELAY makes every stand-in slower, to try the tests under
 // worse conditions.
@@ -56,7 +43,7 @@ const isRunning = (pid: number) => {
   }
 };
 
-describe('the script', { timeout: TEST }, () => {
+describe('the script', { timeout: TEST_LIMIT }, () => {
   test('creates the large report', async () => {
     generator('write(complete);');
     const { stdout, ...rest } = await run('large');
@@ -119,7 +106,7 @@ describe('the script', { timeout: TEST }, () => {
 });
 
 // The same functions as in the script, with a shorter limit.
-test('a program that hangs is ended after the limit, and the old report stays', { timeout: TEST }, () => {
+test('a program that hangs is ended after the limit, and the old report stays', { timeout: TEST_LIMIT }, () => {
   write(LARGE, 'old');
   generator('write(complete);\nsetInterval(() => {}, 1000);');
   let pid = 0;

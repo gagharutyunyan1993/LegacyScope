@@ -146,6 +146,17 @@ The generated worker lacks a component inventory in the package. Review every ne
 | `tests/fixtures/` | Reports of the [reference samples](../samples/rpgle/README.md) |
 | `tests/impacts/` | Impact results for all targets of these samples |
 
+## Tests of the report scripts
+
+`scripts/reports.mjs` only passes the system on to `runCommand` in `scripts/reportCommands.mjs`. A test can therefore pass a function in place of Go and the command line.
+
+- `tests/unit/reportCommands.test.ts` checks what the commands do with good, damaged and missing reports. It starts no process.
+- `tests/unit/reportScript.test.ts` runs the real script with Node.js in place of Go. It checks exit codes, output, slow and hanging programs, and commands that run at the same time.
+
+Windows can need seconds to start a process while other programs use all processors. Tests that start one therefore use `tests/unit/processes.ts`: the process is ended after 90 seconds, and the test after 120. All other tests keep the limit of Vitest. Set `LEGACYSCOPE_TEST_DELAY` to a number of milliseconds to make every stand-in slower.
+
+`scripts/reports.mjs` ends a program that takes longer than 15 minutes, and keeps the old reports. `go test` ends itself after 10 minutes.
+
 ## Privacy
 
 The built page has a content security policy: it can load only its own files and cannot connect to other servers. There are no trackers, cookies or stored data. Names, messages and paths of a report are always shown as text. The browser tests check all of this, and every browser test fails if the page sends anything but `GET` requests to its own server.

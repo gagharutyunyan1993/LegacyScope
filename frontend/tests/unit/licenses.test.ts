@@ -1,13 +1,12 @@
-import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import { build, type Plugin } from 'vite';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { APPROVED, checkNotices, checkRuntimeNotice, licenseNotices, readPackage, storedTexts, type Package } from '../../scripts/licenses';
+import { run, TEST_LIMIT } from './processes';
 
 const frontend = fileURLToPath(new URL('../..', import.meta.url));
 const LICENSES = join(frontend, 'scripts/licenses');
@@ -84,13 +83,14 @@ let bytes: Buffer;
 let sections: Map<string, string>;
 beforeAll(async () => {
   const { NODE_ENV: _, ...env } = process.env; // Vitest sets it, and Vite would build for tests
-  await promisify(execFile)(process.execPath, [join(frontend, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', output, '--emptyOutDir'], { cwd: frontend, env });
+  const { status, stderr } = await run(process.execPath, [join(frontend, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', output, '--emptyOutDir'], { cwd: frontend, env });
+  expect(status, stderr).toBe(0);
   bytes = readFileSync(join(output, 'licenses.md'));
   const headings = LIBRARIES.map(([name, version, license]) => `\n## ${name} - ${version} (${license})\n`);
   const text = bytes.toString();
   const starts = headings.map((heading) => text.indexOf(heading));
   sections = new Map(LIBRARIES.map(([name], index) => [name, starts[index]! < 0 ? '' : text.slice(starts[index]! + headings[index]!.length, starts[index + 1])]));
-}, 60_000);
+}, TEST_LIMIT);
 afterAll(() => rmSync(output, { recursive: true, force: true }));
 
 const section = (name: string) => sections.get(name)!;
@@ -292,6 +292,10 @@ describe('the build', () => {
   const elk = { name: 'elkjs', version: '0.12.2', text: 'License of ELK.js', code: `console.log(new URL('./lib/elk-worker.min.js', import.meta.url).href);` };
   const worker = () => readFileSync(join(frontend, 'node_modules/elkjs/lib/elk-worker.min.js'));
 
+  // The first build also loads most parts of Vite. That is no part of a test, and
+  // it takes as long as the start of a program.
+  beforeAll(() => buildWith([other]), TEST_LIMIT);
+
   test('keeps the texts of all other libraries', async () => {
     expect(await buildWith([other, { name: '@scope/first', text: 'License of first' }])).toMatch(/\n## @scope\/first - 1\.0\.0 \(MIT\)\n\nLicense of first\n\n## other - 1\.0\.0 \(MIT\)\n\nLicense of other\n$/);
   });
@@ -417,15 +421,14 @@ describe('the build', () => {
     };
     const code = 'console.log("runtime");';
     const snippets = [`console.log('MODULE_NOT_FOUND');`, 'const module = {}; const f = () => 1; module.exports = f(); console.log(module);', `console.log('@babel/helpers');`];
-    const modulesOf = async (extra: Extra = {}) => {
-      const modules: Record<string, string> = {};
+    const modules: Record<string, string> = {};
+    beforeAll(async () => {
       const collect: Plugin = { name: 'collect', generateBundle: (_, bundle) => Object.values(bundle).forEach((item) => item.type === 'chunk' && Object.entries(item.modules).forEach(([id, { code }]) => (modules[id] = code ?? ''))) };
-      await buildWith([other], undefined, undefined, { ...extra, plugins: [collect] });
-      return modules;
-    };
+      await buildWith([other], undefined, undefined, { ...known, plugins: [collect] });
+    }, TEST_LIMIT);
     const known = { files: { 'common.cjs': 'exports.a = Math.random();' }, main: `import common from './common.cjs'; console.log(common);` };
 
-    test.each<[scenario: string, id: string, code: string]>([
+    const refused: [scenario: string, id: string, code: string][] = [
       ['an unknown module', '\0tool/runtime.js', code],
       ['with the text of browser-pack', '\0tool/runtime.js', snippets[0]!],
       ['with the text of umd', '\0tool/runtime.js', snippets[1]!],
@@ -441,20 +444,21 @@ describe('the build', () => {
       ['a known name without the mark', 'rolldown/runtime.js', code],
       ['a name without the mark', 'virtual:tool', snippets[0]!],
       ['a mark inside of a path', `${frontend}main.js\0tool`, snippets[2]!],
-    ])('%s', async (_, id, content) => {
+    ];
+    // It does not matter that the known ones are there, too, or in which file it is.
+    const ways: [way: string, extra: (id: string, code: string) => Extra][] = [
+      ['alone', (id, code) => adding({ [id]: code })],
+      ['next to the known ones', (id, code) => ({ ...known, ...adding({ [id]: code }), main: `${known.main}\n${adding({ [id]: code }).main}` })],
+      ['in a file of its own', (id, code) => adding({ [id]: code }, [id])],
+    ];
+    test.each(refused.flatMap(([scenario, id, code]) => ways.map(([way, extra]) => [scenario, way, id, extra(id, code)] as const)))('%s, %s', async (_, __, id, extra) => {
       const problem = `${id.replaceAll('\0', '\\0')}: a tool has added this code, and nobody has checked its license, see "Licenses of the libraries" in the README`;
-      await expect(buildWith([other], undefined, undefined, adding({ [id]: content }))).rejects.toThrow(problem);
-      // It does not matter that the known ones are there, too, or in which file it is.
-      await expect(buildWith([other], undefined, undefined, { ...known, ...adding({ [id]: content }), main: `${known.main}\n${adding({ [id]: content }).main}` })).rejects.toThrow(problem);
-      await expect(buildWith([other], undefined, undefined, adding({ [id]: content }, [id]))).rejects.toThrow(problem);
+      await expect(buildWith([other], undefined, undefined, extra)).rejects.toThrow(problem);
     });
 
-    test('a copy of a known module under another name', async () => {
-      const modules = await modulesOf(known);
-      for (const id of ['\0rolldown/runtime.js', '\0vite/modulepreload-polyfill.js']) {
-        expect(modules[id]).toBeTruthy();
-        await expect(buildWith([other], undefined, undefined, adding({ '\0copy.js': `${modules[id]}\nconsole.log("copy");` }))).rejects.toThrow('\\0copy.js: a tool has added this code');
-      }
+    test.each(['\0rolldown/runtime.js', '\0vite/modulepreload-polyfill.js'])('a copy of the known module %j under another name', async (id) => {
+      expect(modules[id]).toBeTruthy();
+      await expect(buildWith([other], undefined, undefined, adding({ '\0copy.js': `${modules[id]}\nconsole.log("copy");` }))).rejects.toThrow('\\0copy.js: a tool has added this code');
     });
 
     // Vite adds this one as soon as code is loaded with import(...).

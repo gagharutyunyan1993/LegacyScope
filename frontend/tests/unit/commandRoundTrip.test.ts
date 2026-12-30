@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { impactCommand } from '../../src/model/command';
+import { PROCESS_LIMIT, run as start, TEST_LIMIT } from './processes';
 
 const isWindows = process.platform === 'win32';
 const succeeds = (program: string, ...args: string[]) => spawnSync(program, args, { stdio: 'ignore' }).status === 0;
@@ -30,7 +31,7 @@ const bash = findBash();
 const go = process.env.LEGACYSCOPE_BINARY ? null : findGo();
 const isPossible = bash !== null && (go !== null || process.env.LEGACYSCOPE_BINARY !== undefined);
 
-describe.skipIf(!isPossible)('the command for Bash', () => {
+describe.skipIf(!isPossible)('the command for Bash', { timeout: TEST_LIMIT }, () => {
   let root = '';
   let home = '';
   let work = '';
@@ -45,26 +46,26 @@ describe.skipIf(!isPossible)('the command for Bash', () => {
     const program = join(work, isWindows ? 'legacyscope.exe' : 'legacyscope');
     if (go) {
       const backend = join(dirname(fileURLToPath(import.meta.url)), '../../../backend');
-      execFileSync(go, ['build', '-o', program, './cmd/legacyscope'], { cwd: backend, stdio: 'inherit' });
+      execFileSync(go, ['build', '-o', program, './cmd/legacyscope'], { cwd: backend, stdio: 'inherit', timeout: PROCESS_LIMIT });
     } else {
       copyFileSync(process.env.LEGACYSCOPE_BINARY!, program);
     }
-  }, 120_000);
+  }, TEST_LIMIT);
   afterAll(() => root && rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
 
   /** Runs exactly the text that the page shows, and returns the name and the programs of the report. */
-  function run(directory: string, projectName: string, program: string) {
+  async function run(directory: string, projectName: string, program: string) {
     const output = join(work, 'impact.json');
     rmSync(output, { force: true });
     const command = impactCommand('bash', { directory, projectName, target: `program:${program}` });
-    const { status, stderr } = spawnSync(bash!, ['-c', `PATH="$PWD:$PATH"\n${command}`], { cwd: work, env: { ...process.env, HOME: home }, encoding: 'utf8' });
+    const { status, stderr } = await start(bash!, ['-c', `PATH="$PWD:$PATH"\n${command}`], { cwd: work, env: { ...process.env, HOME: home } });
     expect(status, stderr).toBe(0);
     const { project, programs, impact } = JSON.parse(readFileSync(output, 'utf8'));
     return { name: project.name, programs: programs.map(({ name }: { name: string }) => name), target: impact.target };
   }
 
-  test.each(['~', '~/', '~/Northstar', '~/Northstar Parts', '~user', 'Northstar Parts', "It's Northstar", '--Northstar', '$HOME', '$(touch made) `touch made`; touch made', '"a" \\ * ! & | <b> %PATH%'])('keeps the name %s', (name) => {
-    expect(run('./project', name, 'PROJECT')).toEqual({ name, programs: ['PROJECT'], target: 'program:PROJECT' });
+  test.each(['~', '~/', '~/Northstar', '~/Northstar Parts', '~user', 'Northstar Parts', "It's Northstar", '--Northstar', '$HOME', '$(touch made) `touch made`; touch made', '"a" \\ * ! & | <b> %PATH%'])('keeps the name %s', async (name) => {
+    expect(await run('./project', name, 'PROJECT')).toEqual({ name, programs: ['PROJECT'], target: 'program:PROJECT' });
     expect(readdirSync(work)).not.toContain('made');
   });
 
@@ -73,8 +74,8 @@ describe.skipIf(!isPossible)('the command for Bash', () => {
     ['~/', 'HOME'],
     ['~/my code', 'CODE'],
     ['~user', 'USER'],
-  ])('finds the directory %s', (directory, program) => {
-    const { programs } = run(directory, '~', program);
+  ])('finds the directory %s', async (directory, program) => {
+    const { programs } = await run(directory, '~', program);
     expect(programs).toContain(program);
     expect(programs).not.toContain('PROJECT');
   });

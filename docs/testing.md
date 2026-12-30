@@ -56,7 +56,7 @@ Keep `-p 1` to run packages sequentially and avoid other CPU-intensive tasks dur
 | `TestPerformanceDamagedCode` | `lexer` | Repeated search in damaged code, for example for the end of a comment |
 | `TestPerformanceLongNames` | `lexer` | Repeated reading of a name with many parts |
 | `TestPerformanceDamagedCode` | `parser/rpgle` | Repeated search for the end of a damaged statement |
-| `TestPerformanceDamagedBlocks` | `parser/rpgle` | Repeated search for the end of a damaged procedure |
+| `TestPerformanceDamagedBlocks` | `parser/rpgle` | Repeated search for the end of a damaged procedure or data structure |
 | `TestPerformanceLongNames` | `parser/rpgle` | Repeated reading of a name with many parts |
 | `TestPerformanceRepetitions` | `parser/sql` | Any part of an SQL statement that is repeated many times |
 | `TestPerformanceIncludes`, `...Entities`, `...Calls`, `...Database`, `...Resolve` | `resolver` | Steps of the resolver that grow faster than the project |
@@ -80,7 +80,7 @@ The runtime limit is three times the input growth factor. An eightfold input inc
 The tests catch excessive growth in runtime. Their limits leave these cases undetected:
 
 - constant-factor slowdowns, which benchmarks can identify
-- quadratic growth at input size ratios of two or four, which are too close to the threshold. `TestPerformanceDamagedBlocks` also measures 2,000 and 4,000 blocks. Only 8,000 blocks give a reliable result
+- quadratic growth at input size ratios of two or four, which are too close to the threshold. `TestPerformanceDamagedBlocks` also measures 2,000 and 4,000 blocks. Only 8,000 and 16,000 blocks give a reliable result
 - quadratic growth that is still faster than 100 ms for the sizes that are measured.
 
 ### After a failure
@@ -124,6 +124,8 @@ go run ./tools/fuzz -time 5s -out ../build/fuzz   # a short try, about five minu
 Packages are given as `./internal/lexer` or `./internal/...`. See [Continuous integration](continuous-integration.md#fuzzing) for what the tool guarantees and what it cannot see.
 
 When Go finds a failing input, it saves it in `testdata/fuzz/`. Fix the error and add a regression test. Many fuzz targets compare the result with a simpler reference implementation. After changing the resolver or graph, run `FuzzResolvedProject` in `internal/graph` to verify that the graph accepts everything returned by the resolver. `FuzzIncludeContexts` in `internal/pipeline` compares a copybook inside a data structure with the same text written directly into the structure. `FuzzInlineAndIncluded` writes whole programs twice, in one file and with parts of them in copybooks, and compares dependencies, diagnostics, variables and impact. `TestInlineAndIncluded` does this for 2,000 random programs in every run.
+
+Three more targets write a program and know, without the analyzer, what must be found in it: `FuzzDamagedStructures` (nested data structures with open parentheses) and `FuzzConstants` (names and values of `dcl-c` in the same or in different lines) in `internal/parser/rpgle`, and `FuzzNativeFiles` (repeated and damaged `dcl-f` of all devices, in procedures and copybooks, next to SQL) in `internal/resolver`.
 
 ## Race detector
 

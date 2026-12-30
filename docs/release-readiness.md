@@ -535,7 +535,7 @@ The [workflow definitions](continuous-integration.md) cover three groups of chec
 
 ### Long
 
-[Extended checks](continuous-integration.md#extended-checks) cover the race detector, large projects on Linux and Windows, the explorer, all 49 fuzz targets and performance regressions. Browser automation currently covers Chromium.
+[Extended checks](continuous-integration.md#extended-checks) cover the race detector, large projects on Linux and Windows, the explorer, all 52 fuzz targets and performance regressions. Browser automation currently covers Chromium.
 
 ### Release
 

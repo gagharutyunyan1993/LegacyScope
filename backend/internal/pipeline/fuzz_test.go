@@ -276,7 +276,7 @@ func FuzzIncludeContexts(f *testing.F) {
 	for _, text := range []string{
 		"code char(10);\namounts packed(11:2) dim(10);", "changedAt timestamp;\nstatus *status;", "dcl-ds inner;\n  id int(10);\nend-ds;\ntax zoned(5:2);", "", "// char(1)", "code char(10;\nname char(5);",
 		"dcl-subf select char(10);", "/copy b.rpgleinc\ncode char(10);", "/copy fields.rpgleinc", "end-ds;\ncode char(1);", "helper(1);\ncode char(1);", "dcl-proc p;\nchar(1);\nend-proc;", "/if defined(X)\ncode char(1);\n/endif",
-		"dcl-pr char extpgm('X') end-pr;\ncode char(1);", "exec sql include b;", "code char(1)", "x = char(1);", "dcl-ds a;", "a like(b);\nb likeds(c) dim(2);\nc overlay(a : 2);", "**CTDATA A\ncode char(1);", "\"code char(1);",
+		"dcl-pr char extpgm('X') end-pr;\ncode char(1);", "exec sql include b;", "code char(1)", "x = char(1);", "dcl-ds a;", "dcl-pi *n extproc('x') end-pi;\ncode char(1);", "dcl-proc a export;\nend-proc;\ncode char(1);\ndcl-pi *n extproc('x') end-pi;", "a like(b);\nb likeds(c) dim(2);\nc overlay(a : 2);", "**CTDATA A\ncode char(1);", "\"code char(1);",
 	} {
 		f.Add(text, "name varchar(20);\n/copy fields.rpgleinc", byte(0))
 		f.Add(text, "dcl-ds more qualified;\n/copy fields.rpgleinc\nend-ds;", byte(7))

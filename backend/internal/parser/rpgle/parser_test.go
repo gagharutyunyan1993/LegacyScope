@@ -112,6 +112,19 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 		}
 		return locations
 	}
+	// A procedure never belongs to the declaration around the file.
+	procedures := func(unit *model.ParsedUnit) (found []string) {
+		for _, d := range unit.Declarations {
+			if d.Kind == model.DeclarationProcedure {
+				external := "local"
+				if d.LinkageName != nil {
+					external = fmt.Sprint(*d.Linkage, *d.LinkageName)
+				}
+				found = append(found, fmt.Sprint(d.Name, d.Location, external))
+			}
+		}
+		return found
+	}
 	for _, inside := range []*model.ParsedUnit{unit.AsSubfields, unit.AsParameters, unit.AsConstants} {
 		if (inside == nil) != (unit.AsSubfields == nil) {
 			t.Fatalf("%q: the file is not read at all places", text)
@@ -119,7 +132,7 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 		if inside == nil {
 			continue
 		}
-		if inside.AsSubfields != nil || !slices.Equal(includes(inside), includes(&unit)) {
+		if inside.AsSubfields != nil || !slices.Equal(includes(inside), includes(&unit)) || !slices.Equal(procedures(inside), procedures(&unit)) {
 			t.Fatalf("%q: the results for different places contradict each other", text)
 		}
 		checkUnit(t, text, *inside)

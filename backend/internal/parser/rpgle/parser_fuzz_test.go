@@ -23,6 +23,7 @@ func FuzzDeclarationParser(f *testing.F) {
 		"dcl-pi *n\nvalue int(10);", "dcl-subf a ind;", "dcl-pr a extproc(*java:'b':'c') end-pr;", "dcl-ds a;\n5 ind;\n*n ind;", "dcl-s", "end-proc)", "dcl-s a ind\n*b", "dcl-c a\n*b\n*c d", "dcl-s a? ind;", "dcl-proc\na();\nend-proc;\ndcl-proc a;", "dcl-ds\na ?= 1;", "dcl-c\na.b = 1;",
 		"dcl-ds a psds;\nb *status;\n*n *proc;\nc\n*file;\nend-ds;", "dcl-ds a;\nb ind\nvalue *mode\nc *inp;\nd *unknown;", "dcl-pi *n;\na *parms;", "dcl-s a *size;", "dcl-ds a ext;\nb *out char(1);",
 		"dcl-s a pointer(*proc) inz(%paddr(b))\ndcl-c c %paddr('d');", "dcl-ds a;\nb pointer inz(%PADDR(c));\n*n pointer inz(%paddr(c));\nend-ds;", "dcl-f a workstn handler(%paddr(b) : c);\ndcl-f d handler('e');",
+		"dcl-pi *n extproc('a') end-pi;\nb ind;", "dcl-proc a export;\nend-proc;\ndcl-pi *n extproc('b');\nc ind;\nend-pi;\nd ind;",
 	} {
 		f.Add(freeLine + code)
 		f.Add("       " + strings.ReplaceAll(code, "\n", "\n       "))

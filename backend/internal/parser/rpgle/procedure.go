@@ -28,8 +28,9 @@ func (p *parser) addProcedure(s statement) (rest []lexer.Token) {
 func (p *parser) addInterface(s statement) (rest []lexer.Token) {
 	d, rest := p.define(s, 1, nameOptional)
 	if parameters, _ := findKeyword(d.attributes, "extproc"); parameters != nil && len(p.blocks) > 0 {
-		// Only a procedure can contain an interface.
-		if procedure := p.blocks[len(p.blocks)-1]; procedure.procedure >= 0 && p.declarations[procedure.procedure].Linkage != nil {
+		// Apart from the declaration around the file, only a procedure can contain
+		// an interface.
+		if procedure := p.blocks[len(p.blocks)-1]; procedure.kind == blockProcedure && procedure.procedure >= 0 && p.declarations[procedure.procedure].Linkage != nil {
 			declaration := &p.declarations[procedure.procedure]
 			declaration.LinkageName = p.procedureName(parameters, procedure.name)
 			if declaration.LinkageName == nil {

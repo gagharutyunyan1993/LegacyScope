@@ -2,6 +2,7 @@ package rpgle
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -159,5 +160,37 @@ func TestFormOfMember(t *testing.T) {
 		if isDeclaration(word + " char(10);") {
 			t.Errorf("%q is taken for a declaration", word)
 		}
+	}
+}
+
+// An interface outside of procedures belongs to the program. If the file is
+// read as a part of another declaration, that one is no procedure either.
+func TestInterfaceOutsideOfProcedures(t *testing.T) {
+	tests := []struct {
+		name, text string
+		procedures []string // name and external name
+	}{
+		{"without declarations", "**FREE\namount packed(11:2);\ndcl-pi *n extproc('OTHER');\nend-pi;", nil},
+		{"after a procedure", "**FREE\ndcl-proc first export;\nend-proc;\ndcl-pi *n extproc('OTHER');\nend-pi;\namount packed(11:2);", []string{"FIRST FIRST"}},
+		{"in one", "**FREE\namount packed(11:2);\ndcl-proc first export;\n  dcl-pi *n extproc('OTHER');\n  end-pi;\nend-proc;", []string{"FIRST OTHER"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			unit := Parse(sourceFile("a.rpgleinc"), test.text)
+			if unit.AsSubfields == nil || unit.AsParameters == nil || unit.AsConstants == nil {
+				t.Fatal("the text means the same everywhere")
+			}
+			for i, reading := range []*model.ParsedUnit{&unit, unit.AsSubfields, unit.AsParameters, unit.AsConstants} {
+				var procedures []string
+				for _, d := range reading.Declarations {
+					if d.Kind == model.DeclarationProcedure {
+						procedures = append(procedures, d.Name+" "+d.LinkageName.Text)
+					}
+				}
+				if !slices.Equal(procedures, test.procedures) {
+					t.Errorf("reading %d has the procedures %q instead of %q", i, procedures, test.procedures)
+				}
+			}
+		})
 	}
 }

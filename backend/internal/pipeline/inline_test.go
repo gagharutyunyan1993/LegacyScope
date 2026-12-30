@@ -74,7 +74,20 @@ func (v *variants) line(b *body, format string, arguments ...any) {
 	v.lines++
 	v.budget--
 	added := line{v.lines, fmt.Sprintf(format, arguments...)}
-	b.inline, b.split = append(b.inline, added), append(b.split, added)
+	v.add(b, []line{added}, []line{added})
+}
+
+// add appends lines to a body. Sometimes the first one is joined with the line
+// before. Directives and the texts in place of them stay alone.
+func (v *variants) add(b *body, inline, split []line) {
+	i, j := len(b.inline)-1, len(b.split)-1
+	if min(i, j) >= 0 && len(inline) > 0 && len(split) > 0 && b.inline[i] == b.split[j] && inline[0] == split[0] && v.take(6) == 0 {
+		b.inline[i].text += " " + inline[0].text
+		b.split[j].text = b.inline[i].text
+		inline, split = inline[1:], split[1:]
+		v.features["joined"]++
+	}
+	b.inline, b.split = append(b.inline, inline...), append(b.split, split...)
 }
 
 func (v *variants) name(prefix string) string {
@@ -89,7 +102,7 @@ func (v *variants) inside(b *body, part body, write func(*body)) {
 	}
 	part.files = b.files
 	write(&part)
-	b.inline, b.split = append(b.inline, part.inline...), append(b.split, part.split...)
+	v.add(b, part.inline, part.split)
 }
 
 // include writes a part of the body into a new file, or uses a finished one.
@@ -408,7 +421,7 @@ func TestInlineAndIncluded(t *testing.T) {
 	}
 	t.Log(features)
 	// Otherwise the comparison would not mean much.
-	for _, feature := range []string{"file", "file used again", "enumeration", "too deep", "too deep in a copybook", "without a name", "not allowed", "complete", "table", "call"} {
+	for _, feature := range []string{"file", "file used again", "enumeration", "too deep", "too deep in a copybook", "without a name", "not allowed", "complete", "table", "call", "joined"} {
 		if features[feature] < count/50 {
 			t.Errorf("only %d programs with %q", features[feature], feature)
 		}

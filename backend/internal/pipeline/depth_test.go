@@ -86,6 +86,15 @@ program:APP INCLUDES file:F.rpgleinc APP.rpgle:118
 F.rpgleinc:3 UNSUPPORTED_SYNTAX`},
 		{name: "a cycle in one structure", files: map[string]string{"APP.rpgle": structures("a", 2, "/copy F.rpgleinc"), "F.rpgleinc": "x char(1);\n/copy H.rpgleinc", "H.rpgleinc": last("TAB") + "\n/copy F.rpgleinc"},
 			want: "file:F.rpgleinc INCLUDES file:H.rpgleinc F.rpgleinc:3\nfile:H.rpgleinc INCLUDES file:F.rpgleinc H.rpgleinc:5\nfile:H.rpgleinc REFERENCES table:TAB H.rpgleinc:2\n" + fmt.Sprintf(inclusion, 4) + "\nF.rpgleinc:3 CIRCULAR_INCLUDE"},
+		// Several structures in one line have the same place.
+		{name: "the second one in a line", files: map[string]string{"APP.rpgle": structures("a", 29, "/copy F.rpgleinc"), "F.rpgleinc": "dcl-ds s qualified; dcl-ds last extname('TAB'); end-ds; end-ds;"},
+			want: fmt.Sprintf(inclusion, 31) + "\nF.rpgleinc:2 UNSUPPORTED_SYNTAX"},
+		{name: "two in a line", files: map[string]string{"APP.rpgle": structures("a", 30, "/copy F.rpgleinc"), "F.rpgleinc": "dcl-ds s end-ds; dcl-ds last extname('TAB') end-ds;"},
+			want: fmt.Sprintf(inclusion, 32) + "\nF.rpgleinc:2 UNSUPPORTED_SYNTAX"},
+		{name: "other content that is not supported in the line", files: map[string]string{"APP.rpgle": structures("a", 29, "/copy F.rpgleinc"), "F.rpgleinc": "dcl-ds s qualified extname(%x(1)); dcl-ds last; end-ds; end-ds;"},
+			want: fmt.Sprintf(inclusion, 31) + "\nF.rpgleinc:2 UNSUPPORTED_SYNTAX\nF.rpgleinc:2 UNSUPPORTED_SYNTAX"},
+		{name: "a subfield that is not supported in the line", files: map[string]string{"APP.rpgle": structures("a", 29, "/copy F.rpgleinc"), "F.rpgleinc": "dcl-ds s qualified;\n  p pointer inz(%paddr(q)); dcl-ds last; end-ds;\nend-ds;"},
+			want: fmt.Sprintf(inclusion, 31) + "\nF.rpgleinc:3 UNSUPPORTED_SYNTAX\nF.rpgleinc:3 UNSUPPORTED_SYNTAX"},
 		// Without an end, the structures of a cycle become too deep.
 		{name: "a cycle that goes deeper", files: map[string]string{"APP.rpgle": "\n/copy F.rpgleinc", "F.rpgleinc": "dcl-ds s qualified extname('TAB');\n/copy F.rpgleinc\nend-ds;"},
 			want: "file:F.rpgleinc INCLUDES file:F.rpgleinc F.rpgleinc:3\nfile:F.rpgleinc REFERENCES table:TAB F.rpgleinc:2\n" + fmt.Sprintf(inclusion, 3) + "\nF.rpgleinc:2 UNSUPPORTED_SYNTAX\nF.rpgleinc:3 CIRCULAR_INCLUDE"},

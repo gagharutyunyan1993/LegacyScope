@@ -501,8 +501,8 @@ func (r *includeResolver) result() *Result {
 // the limit, for each number of structures around the text.
 func tooDeep(unit *model.ParsedUnit, depths depthSet) []model.Diagnostic {
 	var found []model.Diagnostic
-	for i, s := range unit.Structures {
-		if !depths.contains(skippedDepth-s.Depth) || i > 0 && unit.Structures[i-1].Location == s.Location {
+	for _, s := range unit.Structures {
+		if !depths.contains(skippedDepth - s.Depth) {
 			continue
 		}
 		// The only possible error is an unknown code.

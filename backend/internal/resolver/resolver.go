@@ -73,21 +73,33 @@ func (r Reading) skipped() []bool {
 }
 
 // diagnostics returns the problems that the parser found, without those of
-// constructs that are not supported in something that is skipped anyway.
+// constructs that are not supported in something that is skipped anyway. If a
+// line also contains something that is not skipped, its problems are kept.
 func (r Reading) diagnostics() []model.Diagnostic {
 	isSkipped := map[model.SourceLocation]bool{}
-	for i, skipped := range r.skipped() {
-		if skipped {
-			isSkipped[r.Unit.Declarations[i].Location] = true
-		}
-	}
 	for _, s := range r.Unit.Structures {
 		if r.isTooDeep(s.Depth) {
 			isSkipped[s.Location] = true
 		}
 	}
+	skipped := r.skipped()
+	for i, isSkippedToo := range skipped {
+		if isSkippedToo {
+			isSkipped[r.Unit.Declarations[i].Location] = true
+		}
+	}
 	if len(isSkipped) == 0 {
 		return r.Unit.Diagnostics
+	}
+	for _, s := range r.Unit.Structures {
+		if !r.isTooDeep(s.Depth) {
+			delete(isSkipped, s.Location)
+		}
+	}
+	for i, d := range r.Unit.Declarations {
+		if skipped == nil || !skipped[i] {
+			delete(isSkipped, d.Location)
+		}
 	}
 	return slices.DeleteFunc(slices.Clone(r.Unit.Diagnostics), func(d model.Diagnostic) bool {
 		return d.Code == model.DiagnosticUnsupportedSyntax && d.Location != nil && isSkipped[*d.Location]

@@ -1,0 +1,180 @@
+package resolver
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"legacyscope/internal/measure"
+	"legacyscope/internal/model"
+)
+
+// constantChain is a program that includes a chain of copybooks: each of them
+// includes the next one, and the last one contains constants that can also be
+// calls. Another program declares prototypes.
+type constantChain struct {
+	name       string
+	constants  int
+	everywhere bool // every copybook has a constant, not only the last one
+	hasOwnName bool // and each of them another one
+
+	// prototype says where the prototypes are: in the first program, in OTHER,
+	// or in a copybook of the chain. If it is empty, nothing has the name of a
+	// constant.
+	prototype string
+}
+
+var constantChains = []constantChain{
+	{"Unrelated", 1, false, false, ""},
+	{"OtherProgram", 1, false, false, "OTHER"},
+	{"Start", 1, false, false, "first"},
+	{"Middle", 1, false, false, "middle"},
+	{"End", 1, false, false, "last"},
+	{"SeveralNames", 20, false, false, "OTHER"},
+	{"SeveralNamesInMiddle", 20, false, false, "middle"},
+	{"EveryCopybook", 1, true, false, "OTHER"},
+	{"EveryCopybookAtEnd", 1, true, false, "last"},
+	{"OwnNames", 1, true, true, "OTHER"},
+	{"OwnNamesAtStart", 1, true, true, "program"},
+}
+
+func (c constantChain) build(count int) []Source {
+	names := c.constants
+	if c.hasOwnName {
+		names = count
+	}
+	write := func(format string, from, to int) string {
+		var text strings.Builder
+		for i := from; i < to; i++ {
+			fmt.Fprintf(&text, format, fmt.Sprintf("K%d", i))
+		}
+		return text.String()
+	}
+	const constant = "dcl-c\n  %s (1);\n"
+	prototypes := write("dcl-pr %s extpgm('REAL') end-pr;\n", 0, names)
+	place := map[string]int{"first": 0, "middle": count / 2, "last": count - 1}
+	app, other := "/copy C0.rpgleinc\n"+write("%s(1:2);\n", 0, names), ""
+	switch c.prototype {
+	case "":
+		other = "dcl-pr Z extpgm('REAL') end-pr;\n"
+	case "OTHER":
+		other = prototypes
+	case "program":
+		app += prototypes
+	}
+	sources := []Source{source("APP.rpgle", app), source("OTHER.rpgle", other), source("REAL.rpgle", "")}
+	for i := range count {
+		text := ""
+		if at, isInChain := place[c.prototype]; isInChain && i == at {
+			text = prototypes
+		}
+		switch {
+		case c.hasOwnName:
+			text += write(constant, i, i+1)
+		case c.everywhere || i == count-1:
+			text += write(constant, 0, names)
+		}
+		if i < count-1 {
+			text += fmt.Sprintf("/copy C%d.rpgleinc\n", i+1)
+		}
+		sources = append(sources, source(fmt.Sprintf("C%d.rpgleinc", i), text))
+	}
+	return sources
+}
+
+// The chains must contain what their names say. Otherwise the checks of the
+// time would prove nothing.
+func TestConstantChains(t *testing.T) {
+	const count = 40
+	want := map[string][3]int{ // calls, constants and reported constants
+		"Unrelated":            {0, 1, 0},
+		"OtherProgram":         {0, 1, 0},
+		"Start":                {1, 1, 1},
+		"Middle":               {1, 1, 1},
+		"End":                  {1, 0, 1}, // the prototype stands in the same file
+		"SeveralNames":         {0, 20, 0},
+		"SeveralNamesInMiddle": {20, 20, 20},
+		"EveryCopybook":        {0, count, 0},
+		"EveryCopybookAtEnd":   {1, 0, count}, // or in one that all of them include
+		"OwnNames":             {0, count, 0},
+		"OwnNamesAtStart":      {count, count, count},
+	}
+	for _, chain := range constantChains {
+		p := project(t, chain.build(count)...)
+		var got [3]int
+		for _, d := range p.Dependencies {
+			if d.Type == model.DependencyCalls {
+				got[0]++
+			}
+		}
+		got[1] = len(p.Variables)
+		for _, d := range p.Diagnostics {
+			if d.Code == model.DiagnosticSyntaxError {
+				got[2]++
+			}
+		}
+		if expected, isKnown := want[chain.name]; !isKnown || got != expected {
+			t.Errorf("%s: got %d calls, constants and reports, want %d", chain.name, got, expected)
+		}
+	}
+}
+
+func TestMemoryOfConstantChains(t *testing.T) {
+	const factor = 8
+	for _, chain := range constantChains {
+		resolve := func(count int) func() {
+			sources := chain.build(count)
+			return func() {
+				if _, err := Resolve(sources, DefaultConfig()); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		measure.MemoryGrowth(t, chain.name, factor, resolve(250), resolve(250*factor))
+	}
+}
+
+// constantChainStages are the parts of the resolver that are measured. Each
+// function prepares one of them.
+var constantChainStages = []struct {
+	name    string
+	prepare func(t testing.TB, sources []Source) func()
+}{
+	{"ResolveIncludes", func(t testing.TB, sources []Source) func() { return func() { resolvedFiles(t, sources) } }},
+	{"BuildEntities", func(t testing.TB, sources []Source) func() {
+		files := resolvedFiles(t, sources)
+		return func() {
+			if _, err := BuildEntities(files); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}},
+	{"ResolveCalls", func(t testing.TB, sources []Source) func() {
+		files, entities := builtEntities(t, sources)
+		return func() { ResolveCalls(files, entities, DefaultConfig()) }
+	}},
+	{"Resolve", func(t testing.TB, sources []Source) func() {
+		return func() {
+			if _, err := Resolve(sources, DefaultConfig()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}},
+}
+
+func BenchmarkConstantChains(b *testing.B) {
+	for _, chain := range constantChains {
+		for _, count := range []int{500, 1000, 2000, 4000, 8000, 16000} {
+			sources := chain.build(count)
+			for _, stage := range constantChainStages {
+				b.Run(fmt.Sprintf("%s/%s/%d", chain.name, stage.name, count), func(b *testing.B) {
+					run := stage.prepare(b, sources)
+					b.ReportAllocs()
+					for b.Loop() {
+						run()
+					}
+				})
+			}
+		}
+	}
+}

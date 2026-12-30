@@ -1,6 +1,6 @@
 # Release Readiness of 0.1.0
 
-**[Verdict](#verdict) — not ready for release candidate verification.** Five known defects are open. This document records the audit of 28 December 2026, the later corrections, the first [checks on GitHub](#checks-on-github), the [preparation of 0.1.0](#preparation-of-010) the [corrections before 0.1.0](#corrections-before-010) and those [after their review](#corrections-after-the-review).
+**[Verdict](#verdict) — not ready for release candidate verification.** Two known defects are open. This document records the audit of 28 December 2026, the later corrections, the first [checks on GitHub](#checks-on-github), the [preparation of 0.1.0](#preparation-of-010), the [corrections before 0.1.0](#corrections-before-010), those [after their review](#corrections-after-the-review), and the [corrections of declarations](#corrections-of-declarations) with [their review](#boundaries-of-declarations).
 
 The audit used fresh clones of commit `2110514` (`0.1.0-dev`). [Changes after the audit](#changes-after-the-audit) records later fixes and the checks repeated for each one.
 
@@ -335,7 +335,7 @@ Three more open defects are corrected. All of them concern invalid or unusual de
 
 Two decisions rest on the documentation of IBM alone, and a compiler could show that they are wrong: files share no names with variables, procedures and prototypes, and the value of a constant can begin with a parenthesis.
 
-The check of the other end keywords found [ISSUE-119](#open-limitations), which is still open. This correction did not include them.
+The check of the other end keywords found ISSUE-119. The review of these corrections found that two of them went too far. All three are [corrected](#boundaries-of-declarations) now.
 
 The samples contain twelve `dcl-f`, so the parser now returns 145 internal declarations for them instead of 133. Reports do not show them.
 
@@ -354,6 +354,42 @@ We checked a fresh clone of `a5bbeb8`. The version, the samples, the format of t
 | Correctness audit | 182 of 182 scenarios without a difference |
 | Explorer, Windows | Type check, 780 unit tests passed and 1 skipped, 27 stored files up to date. The explorer did not change |
 | 36 deliberate defects in the corrected code | All found by the tests. The first round missed six of them, so tests were added |
+
+The archives in [Corrections before 0.1.0](#corrections-before-010) still belong to an older analyzer and must not be published.
+
+## Boundaries of declarations
+
+| Issue | Priority | Problem | Correction |
+|---|---|---|---|
+| **ISSUE-119** | High | In `x const(` and `end-enum;` on the next line, `end-enum` was read as a subtraction. The next `dcl-c` was lost, so a call could get a wrong target. `end-pr` and `end-pi` caused a second `SYNTAX_ERROR` | All five end keywords follow [one rule](rpgle-parser.md#ends-after-an-open-parenthesis) |
+| **ISSUE-120** | High | The correction of ISSUE-040 took a `dcl-f` after `/else` for a duplicate of the one after `/if`. The table of the second one was missing, although this is valid code | A file is only a duplicate in the same branch or in one [inside it](symbol-resolver.md#files-in-conditional-branches) |
+| **ISSUE-121** | High | The correction of ISSUE-118 took `helper (1:2);` in the line after a damaged `dcl-c` for a constant. It hid the prototype `HELPER`, and the calls after it were lost with `complete: true` | Arguments are [no value](rpgle-parser.md#constants-with-a-value-in-parentheses). If only the names can decide, [the resolver does](symbol-resolver.md#constants-that-can-be-calls) |
+
+ISSUE-121 had three more effects that the review did not name. All of them lost a call without a diagnostic, and all are corrected:
+
+- The constant and the prototype stood in two copybooks of one program.
+- A call stood inside the parentheses, as in `helper (isValid(x));`.
+- No declaration of the name was visible at all, so `UNKNOWN_SYMBOL` was missing.
+
+One case stays [undecided](#open-limitations): a single `helper (1);` after a damaged `dcl-c`.
+
+We checked a fresh clone of `b07f6a7`. The version, the samples, the format of the reports and all dependencies stayed the same.
+
+| Check | Result |
+|---|---|
+| Default suite, Windows amd64 and 386 | 21 packages, 8,479 tests passed, 31 skipped, on each |
+| Default suite, Linux amd64 | 21 packages, 8,471 tests passed, 9 skipped |
+| The five changed packages, Linux 386 and Linux amd64 with the race detector | Passed, no data race |
+| Integration tests of large projects, of the release tool and of the fuzz tool, Windows | Passed |
+| Performance, Windows amd64 | 17 of 17 passed, with up to 16,000 conditional blocks and unchanged limits |
+| Fuzzing of the five changed packages and the graph, at least 60 s for each target, Windows | 41 of 41 targets passed, 27,568,630 inputs |
+| Coverage of `internal/model`, `lexer`, `parser/rpgle`, `resolver` and `pipeline` | 100 % of the statements |
+| 138 reference reports | The same bytes and the same hash as before |
+| Correctness audit | 182 of 182 scenarios without a difference |
+| Explorer, Windows | Type check, 780 unit tests passed and 1 skipped, 27 stored files up to date. The explorer did not change |
+| 50 deliberate defects in the corrected code | All found by the tests. The first round missed three of them, so tests were added |
+
+The first rounds also found a panic of the parser in the new code, for a value that ends with a name and has no semicolon. It is corrected in the checked commit, with a test.
 
 The archives in [Corrections before 0.1.0](#corrections-before-010) still belong to an older analyzer and must not be published.
 
@@ -545,9 +581,9 @@ Each example is now one block that stops at the first error and leaves the termi
 |---|---|---|---|---|
 | **Notices of ELK.js:** a few facts are [not certain](third-party-notices.md#uncertainties) | A notice could name a wrong version or miss a small fragment | [Third-party notices](third-party-notices.md) | Low | No |
 | Whether two release runs, or two attempts of one run, can mix their files was not tried. Release CI has run once | A summary could describe files of another attempt. A proof for another archive is refused | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Low | No |
-| **ISSUE-119:** `x const(` and `end-enum;` on the next line | The next `dcl-c` is missing, so a call can get a wrong target. There is a `SYNTAX_ERROR`, and `complete` is `false`. For `end-pr` and `end-pi` only a second `SYNTAX_ERROR` | [MVP scope](mvp-scope.md#to-be-corrected-before-010) | Medium | Yes |
 | **ISSUE-034:** thousands of different copybooks that lead to the same large tree | Calls are resolved in quadratic time; the result is correct | MVP scope | Low | Yes |
 | **ISSUE-044:** hundreds of statements in one line with the same table and many schemas | Quadratic time; the result is correct | MVP scope | Low | Yes |
+| `helper (1);` in the line after a damaged `dcl-c`, without a visible procedure or prototype `HELPER` | The line is [taken for a constant](rpgle-parser.md#constants-with-a-value-in-parentheses). This one call gets no `UNKNOWN_SYMBOL`; later calls do | [RPGLE parser](rpgle-parser.md#constants-with-a-value-in-parentheses) | Low | No |
 | Values that pass through variables, logical files and views, tables with several names | Missing dependencies **without a diagnostic**, also with `complete: true` | README, changelog, MVP scope | High | No, but it must stay visible |
 | No check with a compiler of IBM i | Valid code can be reported as damaged, and the other way round | README, changelog, audit | High | No |
 | No check with production projects | The numbers of the audit say nothing about real code | README, changelog, audit | High | No |
@@ -585,7 +621,7 @@ The rehearsal started the four programs that we could only inspect locally.
 
 **NOT READY FOR RELEASE CANDIDATE VERIFICATION**
 
-The defects that the review of the [corrections](#corrections-after-the-review) found, and three of the older ones, are [corrected](#corrections-of-declarations) now. ISSUE-034, 044 and 119 are [still open](#open-limitations) and will be corrected before 0.1.0. After that, all local checks and the archives must be repeated. The hosted rehearsal covered `0.1.0-dev`, so it does not replace the check of the stable version. These steps remain:
+The defects that the review of the [corrections](#corrections-after-the-review) found, three of the older ones, and those of [their review](#boundaries-of-declarations) are corrected now. ISSUE-034 and 044 are [still open](#open-limitations) and will be corrected before 0.1.0. After that, all local checks and the archives must be repeated. The hosted rehearsal covered `0.1.0-dev`, so it does not replace the check of the stable version. These steps remain:
 
 1. Correct the open defects, repeat the local checks and build new archives.
 2. Run Release CI in `Release candidate` mode for the release commit.

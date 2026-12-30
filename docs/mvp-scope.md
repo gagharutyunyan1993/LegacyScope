@@ -40,7 +40,7 @@ Also in scope:
 | External data structures | `extname`, and `ext` with the name of the structure | `ext` without `extname` and without a name |
 | Native files | `dcl-f` for `DISK` files, with `extfile` and `extdesc` | Record operations (`READ`, `CHAIN`, `WRITE`, `UPDATE` and others), run-time file names, `SEQ`, `SPECIAL`, `likefile`, `template` |
 | Calls | `callp` and calls by name, to programs (`extpgm`) and procedures (`extproc`, local or exported) | Calls through a variable or procedure pointer; [indirect calls](rpgle-parser.md#indirect-calls) with `%paddr`, `%handler`, `%parser`, `%gen` or the `handler` of a file |
-| Includes | `/copy`, `/include`, `EXEC SQL INCLUDE` | Evaluation of `/if`, `/define` and similar directives |
+| Includes | `/copy`, `/include`, `EXEC SQL INCLUDE` | Evaluation of `/if`, `/define` and similar directives. All branches count, and files with one name in branches that exclude each other are [all used](symbol-resolver.md#files-in-conditional-branches) |
 | SQL statements | `SELECT INTO`, `DECLARE CURSOR` for a `SELECT`, `INSERT`, `UPDATE`, `DELETE` | Dynamic SQL, `MERGE`, `CALL`, DDL |
 | SQL structure | One table, or joins with `ON` | Subqueries, common table expressions, `UNION` |
 
@@ -78,7 +78,6 @@ A detected limitation that may hide dependencies produces a diagnostic and sets 
 
 These defects are known and still open. None of them is left for a later version.
 
-- **Ends of other blocks after an open parenthesis (ISSUE-119, medium priority).** In `x const(` and `end-enum;` on the next line, `end-enum` is read as a subtraction, as `end-ds` was before its [correction](release-readiness.md#corrections-of-declarations). The enumeration stays open, so a `dcl-c` directly after it counts as one of its constants and is missing. A call can then use a constant with the same name from another scope and get a wrong target. `end-pr` and `end-pi` have the same mistake, but only cause a second `SYNTAX_ERROR`. The report always contains the `SYNTAX_ERROR`, so `complete` is `false`.
 - **Faster search in shared include trees (ISSUE-034, low priority).** [Call resolution](symbol-resolver.md#performance-of-calls) takes quadratic time when thousands of programs or procedures use different copybooks that all lead to the same large tree. This affects performance only.
 - **Many queries in one line (ISSUE-044, low priority).** [Table resolution](symbol-resolver.md#performance-of-tables-and-columns) takes quadratic time when hundreds of statements on one line use an unqualified table with other tables, and hundreds of schemas contain a table with that name. This affects performance only.
 

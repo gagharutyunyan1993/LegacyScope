@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"legacyscope/internal/measure"
 )
 
 // workload is a project whose result grows in proportion to its size, although
@@ -345,6 +347,35 @@ var tablesOfStatements = []workload{
 }
 
 func TestTablesOfStatements(t *testing.T) { checkWorkloads(t, tablesOfStatements) }
+
+// growingWorkloads says what each group of projects is made for.
+var growingWorkloads = []struct {
+	control   string // the project of the review
+	stage     string // where the work could be repeated
+	small     int    // size for the check of the memory
+	workloads []workload
+}{
+	{"Joined", "BuildEntities", 250, constantTables},
+}
+
+func (w workload) prepare(t testing.TB, stage string, count int) func() {
+	for _, s := range stages {
+		if s.name == stage {
+			return s.prepare(t, w.build(count))
+		}
+	}
+	t.Fatalf("there is no stage %s", stage)
+	return nil
+}
+
+func TestMemoryOfWorkloads(t *testing.T) {
+	const factor = 8
+	for _, group := range growingWorkloads {
+		for _, w := range group.workloads {
+			measure.MemoryGrowth(t, w.name, factor, w.prepare(t, group.stage, group.small), w.prepare(t, group.stage, group.small*factor))
+		}
+	}
+}
 
 // BenchmarkWorkloads measures every step of the resolver.
 func BenchmarkWorkloads(b *testing.B) {

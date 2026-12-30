@@ -98,6 +98,24 @@ func TestPerformanceConstantChains(t *testing.T) {
 	}
 }
 
+// ISSUE-034, 044 and 125: files, procedures and statements that share names or
+// tables must not repeat the work for all of them.
+func TestPerformanceWorkloads(t *testing.T) {
+	const factor = 8
+	for _, group := range growingWorkloads {
+		for _, w := range group.workloads {
+			measured := []string{group.stage}
+			if w.name == group.control {
+				measured = append(measured, "Resolve")
+			}
+			for _, stage := range measured {
+				size := 4 * group.small
+				measure.TimeGrowth(t, w.name+"/"+stage, factor, w.prepare(t, stage, size), w.prepare(t, stage, size*factor))
+			}
+		}
+	}
+}
+
 func TestPerformanceFragments(t *testing.T) {
 	const factor = 8
 	resolve := func(sources []Source) func() {

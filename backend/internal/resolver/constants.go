@@ -1,8 +1,7 @@
 package resolver
 
 import (
-	"fmt"
-	"maps"
+	"cmp"
 	"slices"
 
 	"legacyscope/internal/model"
@@ -26,19 +25,13 @@ const (
 	damaged
 )
 
-// doubtful is a name of constants that can be calls, with all places where it
-// is declared, or several names that stand for the same in all places.
+// doubtful is a name of constants that can be calls, with all places where they
+// are declared.
 type doubtful struct {
 	name      string
-	constants []declarationAt
-	places    []int // of the constants
-	others    []declaredAt
-}
-
-// declaredAt is a place where something else than such a constant has the name.
-type declaredAt struct {
-	place   int
-	meaning meaning
+	number    int
+	constants []declarationAt // in ascending order
+	places    []int           // of the constants
 }
 
 // judgeConstants returns the verdicts on the constants that can be calls.
@@ -53,8 +46,8 @@ func judgeConstants(files *Result) map[declarationAt]verdict {
 	// What do the names mean without these constants?
 	scopes := buildEntities(files, all).symbols.scopes
 	p := newPlaces(scopes)
-	for _, name := range slices.Sorted(maps.Keys(names)) {
-		d := names[name]
+	var used []*doubtful
+	for _, d := range names {
 		d.constants = slices.DeleteFunc(d.constants, func(at declarationAt) bool {
 			s := scopes[at.reading][files.Readings[at.reading].Unit.Declarations[at.declaration].Owner]
 			if s != nil {
@@ -62,28 +55,16 @@ func judgeConstants(files *Result) map[declarationAt]verdict {
 			}
 			return s == nil // in a duplicate
 		})
-	}
-	for i, s := range p.scopes {
-		if s == nil {
-			continue
-		}
-		for name := range s.names {
-			names[name].addOther(i, s)
-		}
-		for name := range s.fields {
-			names[name].addOther(i, s)
+		if len(d.constants) > 0 {
+			used = append(used, d)
 		}
 	}
-	byOthers := map[string]*doubtful{}
-	for _, d := range names {
-		key := fmt.Sprint(d.others)
-		if first := byOthers[key]; first != nil {
-			first.constants, first.places = append(first.constants, d.constants...), append(first.places, d.places...)
-		} else {
-			byOthers[key] = d
-		}
-	}
-	p.enter(slices.Collect(maps.Values(byOthers)))
+	// Names from the same file get numbers next to each other, so that they are
+	// in the same parts of the tables.
+	slices.SortFunc(used, func(a, b *doubtful) int {
+		return cmp.Or(cmp.Compare(a.constants[0].reading, b.constants[0].reading), cmp.Compare(a.constants[0].declaration, b.constants[0].declaration))
+	})
+	p.enter(used)
 	return p.judge()
 }
 
@@ -119,18 +100,4 @@ func doubtfulNames(files *Result) (map[string]*doubtful, map[declarationAt]verdi
 		all[at] = damaged
 	}
 	return names, all
-}
-
-// addOther enters what the name stands for in the scope with the given number.
-func (d *doubtful) addOther(place int, s *scope) {
-	if d == nil || len(d.others) > 0 && d.others[len(d.others)-1].place == place {
-		return
-	}
-	if found := s.find(d.name); found != nil {
-		m := callable
-		if found.Kind == model.DeclarationVariable {
-			m = variable
-		}
-		d.others = append(d.others, declaredAt{place, m})
-	}
 }

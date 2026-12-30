@@ -152,17 +152,35 @@ func TestKeywordsAfterDeclarationKeywords(t *testing.T) {
 	})
 }
 
-// ISSUE-037: an open parenthesis before "end-proc;" can never be closed, so
-// this is the end of a procedure and not a subtraction.
-func TestEndOfProcedureAfterOpenParenthesis(t *testing.T) {
-	for _, before := range []string{"y = f(", "y = 1 + (", "y = f(a :", "y = (a +", "y = f((a) +", "y = ) + (", "dcl-s x char(", "dcl-proc p export(", "f(a.", "f(-", "y = f( // a", "y = f(\n/copy A", "y = f( ? +"} {
+// ISSUE-037 and ISSUE-038: an open parenthesis before "end-proc;" or "end-ds;"
+// can never be closed, so this is the end of a procedure or data structure and
+// not a subtraction.
+func TestEndOfBlockAfterOpenParenthesis(t *testing.T) {
+	for _, word := range []string{"proc", "ds"} {
+		checkEndAfterOpenParenthesis(t, word)
+	}
+	// All other words with a hyphen are still operands there.
+	for _, word := range []string{"end-pr", "end-pi", "end-enum", "on-exit", "dcl-ds"} {
+		source := freeLine + "y = f(\n" + word + ";"
+		if got := describe(t, Tokenize(source).Tokens); strings.Contains(got, "KEYWORD") {
+			t.Errorf("%q: got %s", source, got)
+		}
+	}
+}
+
+func checkEndAfterOpenParenthesis(t *testing.T, word string) {
+	replace := func(code string) string { // both words and their upper-case letters
+		code = strings.ReplaceAll(code, "end-proc", "end-"+word)
+		return strings.ReplaceAll(code, "End-Proc", "End-"+strings.ToUpper(word[:1])+word[1:])
+	}
+	for _, before := range []string{"y = f(", "y = 1 + (", "y = f(a :", "y = (a +", "y = f((a) +", "y = ) + (", "dcl-s x char(", "dcl-ds s dim(", "x packed(11:", "x char(%len(", "dcl-proc p export(", "f(a.", "f(-", "y = f( // a", "y = f(\n/copy A", "y = f( ? +"} {
 		for _, end := range []string{"end-proc;", "End-Proc ;", "end-proc p;", "end-proc // a;\n\n  ;", "end-proc\n  p // a\n;", "end-proc p...\n  q...\n  r;"} {
 			for _, between := range []string{"\n", "\n\n  // b\n  "} {
-				text := before + between + end + " a;"
+				text := before + between + replace(end) + " a;"
 				for _, source := range []string{freeLine + text, "       " + strings.ReplaceAll(text, "\n", "\n       ")} {
 					result := Tokenize(source)
 					checkInvariants(t, source, result)
-					if got := describe(t, result.Tokens); !strings.Contains(got, " KEYWORD="+end[:len("end-proc")]+" ") {
+					if got := describe(t, result.Tokens); !strings.Contains(got, " KEYWORD="+replace(end[:len("end-proc")])+" ") {
 						t.Errorf("%q: got %s", source, got)
 					}
 				}
@@ -172,8 +190,10 @@ func TestEndOfProcedureAfterOpenParenthesis(t *testing.T) {
 	for _, code := range []string{
 		"x = end-proc;", "y = 1 +\nend-proc;", "y = f(\nend-proc);", "y = (\nend-proc);", "y = f(\n  end-proc : a);", "y = (\nend-proc + 1;", "y = (\nend-proc p);", "y = (\nend-proc and a;", "y = (\nend-proc.a;",
 		"y = f(a) +\nend-proc;", "y = (1) +\nend-proc;", "y = f(end-proc;", "y = f( end-proc p;", "y = f(\nend-proc", "y = f(\nend-proc p", "y = f(\nend-proc // ;", "y = f(\nend-proc\n/copy A\n;", "y = f(\nend-proc a...\n;",
-		"y = f(\nend-procs;", "y = f(\nend-ds;", "y = f(\nend - proc;", "y = f(;\nx = 1 +\nend-proc;", "y = f(\ndcl-c a 1 +\nend-proc;",
+		"y = f(\nend-procs;", "y = f(\nend-proc_;", "y = f(\nend - proc;", "y = f(\nend -proc;", "y = f(\nbend-proc;", "y = f(;\nx = 1 +\nend-proc;", "y = f(\ndcl-c a 1 +\nend-proc;",
+		"y = f(\n  end-proc + 1);", "y = f(\n'end-proc;');", "y = f(\n// end-proc;\n1);", "y = f('a+\n  end-proc;');",
 	} {
+		code = replace(code)
 		result := Tokenize(freeLine + code)
 		checkInvariants(t, freeLine+code, result)
 		if got := describe(t, result.Tokens); strings.Contains(strings.ToLower(got), "keyword=end") {

@@ -301,16 +301,17 @@ func (l *lexer) startsNamedDeclaration() bool {
 	return true
 }
 
-// startsProcedureEnd reports whether "end-proc;" or "end-proc name;" starts
-// here. After an open parenthesis this cannot be a subtraction, because the
-// parenthesis would never be closed.
-func (l *lexer) startsProcedureEnd() bool {
-	if !strings.EqualFold(l.rest()[:keywordLength(l.rest())], "end-proc") {
+// startsBlockEnd reports whether "end-proc;", "end-ds;" or one of them with a
+// name starts here. After an open parenthesis this cannot be a subtraction,
+// because the parenthesis would never be closed.
+func (l *lexer) startsBlockEnd() bool {
+	word := l.rest()[:keywordLength(l.rest())]
+	if !strings.EqualFold(word, "end-proc") && !strings.EqualFold(word, "end-ds") {
 		return false
 	}
 	saved := l.cursor
 	defer func() { l.cursor = saved }()
-	l.advance(len("end-proc"))
+	l.advance(len(word))
 	l.skipToCode()
 	l.advance(identifierLength(l.rest()))
 	for l.continueName() {
@@ -342,7 +343,7 @@ func (l *lexer) expectsKeyword(text string) bool {
 	if l.damagedBefore() || previous.End.Line < l.pos.Line && l.startsNamedDeclaration() {
 		return true
 	}
-	if previous.End.Line < l.pos.Line && l.depth > 0 && l.startsProcedureEnd() {
+	if previous.End.Line < l.pos.Line && l.depth > 0 && l.startsBlockEnd() {
 		return true
 	}
 	if !endsOperand(previous) {

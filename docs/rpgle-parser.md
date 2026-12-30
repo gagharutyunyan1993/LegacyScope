@@ -414,7 +414,7 @@ A declaration also gets `SYNTAX_ERROR` if it has no name, contains anything but 
 
 A statement such as `return;` after `dcl-proc` remains ambiguous and is treated as a procedure declaration with the name `RETURN`.
 
-**An open parenthesis does not hide the end of a procedure.** If `end-proc;` or `end-proc total;` starts a line while a parenthesis is open, the statement ends before it and gets the `SYNTAX_ERROR` for the missing parenthesis. This applies to all statements, for example `dcl-proc total export(`, `dcl-s x char(` and `y = fn(`. If the parenthesis is closed, as in `y = fn(` and `end-proc);`, the code is a valid subtraction.
+**An open parenthesis does not hide the end of a procedure or data structure.** If `end-proc;` or `end-proc total;` starts a line while a parenthesis is open, the statement ends before it and gets the `SYNTAX_ERROR` for the missing parenthesis. This applies to all statements, for example `dcl-proc total export(`, `dcl-s x char(` and `y = fn(`. If the parenthesis is closed, as in `y = fn(` and `end-proc);`, the code is a valid subtraction. The same is true for `end-ds;` and `end-ds customer;`, for example after `code char(`: the subfield is left out, and the structure ends there. In `dcl-ds customer dim(` and `end-ds;`, the end belongs to the damaged header, so the structure has no subfields and is left out.
 
 On one line, a declaration or damaged text ends before `end-proc`, and before a keyword that directly follows its own. Any other keyword on the same line, as in `dcl-pr total end-ds;`, makes the declaration malformed.
 

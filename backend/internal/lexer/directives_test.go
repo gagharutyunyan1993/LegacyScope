@@ -172,6 +172,7 @@ func TestDamagedSQLAtEndAfterDamagedComments(t *testing.T) {
 var damagedCodes = []string{
 	"exec sql /* ; ", "exec sql /*;\n", "/*", "/* /* */ ", "'/*' */* ", "/* */* ", "*/*", "//*\n", "/*/", "exec sql '/*' */* ;\n",
 	"a...\n", "a...\n\n\n\n;\n", "a...\n// b\n", "'a+\n", "'a+\n\n\n", "'a-\n// b'\n", "'a+\nb'c\n", "?%", "?*a", "x =\ndcl-s\n\n\n\n", "x =\ndcl-s // a\n// b\n// c\n", "x =\ndcl-s\n\n// a\ny ",
+	"(\nend-ds\n", "(\nend-ds +\n", "(\nend-ds // a\n\n b\n// c\n", "(\nend-ds a...\n", "f(\nend-ds;\n",
 }
 
 // repeatedCode returns a source of about the given size.

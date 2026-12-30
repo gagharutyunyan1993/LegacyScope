@@ -131,11 +131,13 @@ var damagedBlocks = []struct {
 	{"MissingNames", missingNames, 1, 0},
 	{"OpenParentheses", openParentheses, 1, 1},
 	{"OneOpenParenthesis", oneOpenParenthesis, 0, 0}, // a valid expression
+	{"OpenSubfields", openSubfields, 1, 1},
+	{"OneOpenParenthesisOfStructures", oneOpenParenthesisOfStructures, 0, 0}, // the same
 }
 
 // damagedBlockCounts are the numbers of blocks for which the time and the memory
 // are compared with those for the first number.
-var damagedBlockCounts = []int{1000, 2000, 4000, 8000}
+var damagedBlockCounts = []int{1000, 2000, 4000, 8000, 16000}
 
 // Every damaged block is reported once, and none becomes a declaration that is
 // not in the source.
@@ -284,6 +286,87 @@ func TestEndOfProcedureAfterOpenParenthesis(t *testing.T) {
 		valid = append(valid, parseCase{code, "dcl-proc p;\n" + code + "\ndoWork();\nend-proc;", []string{fmt.Sprintf("PROCEDURE P @2-%d", 5+lines)}, nil, nil})
 	}
 	checkParseFree(t, valid)
+}
+
+// ISSUE-038: the same for end-ds.
+func TestEndOfStructureAfterOpenParenthesis(t *testing.T) {
+	const after = "\ndcl-s keep int(10);\ndoWork();\nexec sql select T.CODE into :x from T;\n/copy api.rpgleinc"
+	for _, tt := range []struct {
+		code, declarations string
+		start              int // line of the damaged statement
+		isHeader           bool
+	}{
+		{"dcl-ds s qualified;\n  x char(", "DATA_STRUCTURE S @2-2", 3, false},
+		{"dcl-ds s qualified;\n  x packed(11:", "DATA_STRUCTURE S @2-2", 3, false},
+		{"dcl-ds s qualified;\n  x char(%len(", "DATA_STRUCTURE S @2-2", 3, false},
+		{"dcl-ds s qualified;\n  x int(10) dim(", "DATA_STRUCTURE S @2-2", 3, false},
+		{"dcl-ds s qualified;\n  x char(10) inz(", "DATA_STRUCTURE S @2-2", 3, false},
+		{"dcl-ds s qualified;\n  dcl-subf x char(", "DATA_STRUCTURE S @2-2", 3, false},
+		{"dcl-ds s;\n  a ind;\n  x char(", "DATA_STRUCTURE S @2-2\nSUBFIELD S/A ind @3-3", 4, false},
+		{"dcl-ds s;\n  x char(\n    // comment(\n", "DATA_STRUCTURE S @2-2", 3, false},
+		{"dcl-ds *n;\n  a ind;\n  x char(", "SUBFIELD A ind @3-3", 4, false},
+		// The header contains its end like that of "dcl-ds s likeds(t) end-ds;".
+		{"dcl-ds s qualified dim(", "", 2, true},
+		{"dcl-ds *n extname(", "", 2, true},
+		{"dcl-ds (", "", 2, true},
+	} {
+		for _, end := range []string{"end-ds;", "  END-DS s;", "End-ds", "end-Ds // a\n\n  s // b\n"} {
+			if !strings.HasSuffix(strings.TrimRight(end, " "), ";") {
+				end += "\n;"
+			}
+			text := freeLine + tt.code + "\n" + end + after
+			unit := Parse(sourceFile("a.rpgle"), text)
+			checkUnit(t, text, unit)
+			line := strings.Count(text, "\n") + 1
+			if got, want := describeDeclarations(unit.Declarations), strings.TrimPrefix(tt.declarations+fmt.Sprintf("\nVARIABLE KEEP int(10) @%d-%[1]d", line-3), "\n"); got != want {
+				t.Errorf("%q: got\n%s\nwant\n%s", text, got, want)
+			}
+			want := fmt.Sprintf("CALLS DOWORK @%[1]d-%[1]d\nREADS T.CODE @%[2]d-%[2]d\nREADS T @%[2]d-%[2]d\nINCLUDES api.rpgleinc @%[3]d-%[3]d", line-2, line-1, line)
+			if got := describeReferences(unit.References); got != want {
+				t.Errorf("%q: got\n%s\nwant\n%s", text, got, want)
+			}
+			last := tt.start
+			if tt.isHeader {
+				last = line - 4 // the semicolon of end-ds
+			}
+			if got, want := describeDiagnostics(unit.Diagnostics), fmt.Sprintf("SYNTAX_ERROR@%d-%d %s", tt.start, last, missingParenthesis); got != want {
+				t.Errorf("%q: got\n%s\nwant\n%s", text, got, want)
+			}
+		}
+	}
+
+	open := func(lines string) []string { return []string{"SYNTAX_ERROR@" + lines + " " + missingParenthesis} }
+	checkParseFree(t, []parseCase{
+		{"nested structure", "dcl-ds a qualified;\n  dcl-ds b;\n    x char(\n  end-ds;\n  y int(10);\nend-ds;\ndcl-s z ind;",
+			[]string{"DATA_STRUCTURE A @2-2", "DATA_STRUCTURE A/B @3-3", "SUBFIELD A/Y int(10) @6-6", "VARIABLE Z ind @8-8"}, open("4-4"), nil},
+		{"both ends", "dcl-ds a qualified;\n  dcl-ds b;\n    x char(\n  end-ds b;\n  y char(\nend-ds a;\ndcl-s z ind;",
+			[]string{"DATA_STRUCTURE A @2-2", "DATA_STRUCTURE A/B @3-3", "VARIABLE Z ind @8-8"}, append(open("4-4"), open("6-6")...), nil},
+		{"in a procedure", "dcl-proc p;\n  dcl-ds s;\n    x char(\n  end-ds;\n  dcl-s y ind;\n  a();\nend-proc;\nb();",
+			[]string{"PROCEDURE P @2-8", "DATA_STRUCTURE P/S @3-3", "VARIABLE P/Y ind @6-6"}, open("4-4"), []string{"P: RPG@7-7 a ( ) ;", ": RPG@9-9 b ( ) ;"}},
+		{"in an unfinished procedure", "dcl-proc p;\n  dcl-ds s;\n    x char(\nend-proc;\nb();",
+			[]string{"PROCEDURE P @2-5", "DATA_STRUCTURE P/S @3-3"}, []string{"SYNTAX_ERROR@3-3 The data structure has no end-ds.", "SYNTAX_ERROR@4-4 " + missingParenthesis}, []string{": RPG@6-6 b ( ) ;"}},
+
+		// All of this is still a subtraction.
+		{"one line", "x = end-ds;", nil, nil, []string{": RPG@2-2 x = end - ds ;"}},
+		{"after an operator", "x = 1 +\n    end-ds;", nil, nil, []string{": RPG@2-3 x = 1 + end - ds ;"}},
+		{"only parameter", "x = calculate(\n    end-ds);", nil, nil, []string{": RPG@2-3 x = calculate ( end - ds ) ;"}},
+		{"parameter", "x = calculate(\n    end-ds + 1);", nil, nil, []string{": RPG@2-3 x = calculate ( end - ds + 1 ) ;"}},
+		{"literal", "x = calculate(\n    'end-ds;');", nil, nil, []string{": RPG@2-3 x = calculate ( 'end-ds;' ) ;"}},
+		{"comment", "x = calculate(\n    // end-ds;\n    1);", nil, nil, []string{": RPG@2-4 x = calculate ( 1 ) ;"}},
+		{"longer name", "x = calculate(\n    end-ds2);", nil, nil, []string{": RPG@2-3 x = calculate ( end - ds2 ) ;"}},
+		{"size", "dcl-ds s;\n  x char(\n    end-ds);\nend-ds;", []string{"DATA_STRUCTURE S @2-2", "SUBFIELD S/X char(end-ds) @3-4"}, nil, nil},
+	})
+	checkParse(t, []parseCase{{"column-limited source", "       dcl-ds s;\n         x char(\n       end-ds;\n       dcl-s y ind;", []string{"DATA_STRUCTURE S @1-1", "VARIABLE Y ind @4-4"}, open("2-2"), nil}})
+}
+
+func openSubfields(count int) string {
+	return freeLine + strings.Repeat("dcl-ds s;\n  x char(\nend-ds;\n", count)
+}
+
+// oneOpenParenthesisOfStructures has many places where the rest of the text
+// decides whether end-ds ends a data structure.
+func oneOpenParenthesisOfStructures(count int) string {
+	return freeLine + "y = (\n" + strings.Repeat("end-ds // a\n// b\n +\n", count) + "1);"
 }
 
 func openParentheses(count int) string {

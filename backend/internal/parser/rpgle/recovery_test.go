@@ -180,6 +180,7 @@ func TestDamagedSQL(t *testing.T) {
 // damagedCodes must not be searched again and again if they are repeated.
 var damagedCodes = []string{
 	"f('a\n", "f('a\nb ", "f('a\n: b\n", "x = 'a\nand b\n", "(", ")", "? ", "'a\n", "f('a\n/copy B\n", "f('a\n?\n", "dcl-s a\n", "x = a\n/copy B\n", "x =\ndcl-s\n", "x =\ndcl-s\n\n\n\n// a\n", "x =\ndcl-s\n\n// a\ny ind;\n", "/copy B\n", "a ", ";",
+	"(\nend-ds\n", "(\nend-ds +\n", "(\nend-ds;\n", "dcl-ds a;\nb char(\nend-ds;\n",
 }
 
 // repeatedCode returns a source of about the given size.

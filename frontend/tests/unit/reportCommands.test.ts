@@ -119,11 +119,11 @@ describe('generate:large', () => {
   });
 
   // On Windows, a file link needs special rights, but a junction does not.
-  test.each([
+  test.for([
     ['a file', 'file', 'other.json'],
     ['a directory', 'junction', 'other'],
     ['nothing', 'junction', 'missing'],
-  ] as const)('keeps a link to %s and what is behind it', (_, type, name) => {
+  ] as const)('keeps a link to %s and what is behind it', ([, type, name], { skip }) => {
     write('other.json', 'other');
     write('other/note.txt', 'other');
     const other = inside(name);
@@ -131,8 +131,8 @@ describe('generate:large', () => {
     try {
       symlinkSync(other, inside(LARGE), type);
     } catch (error) {
-      if (type === 'junction' || (error as NodeJS.ErrnoException).code !== 'EPERM') throw error;
-      return expect(process.platform).toBe('win32');
+      if (type === 'junction' || process.platform !== 'win32' || (error as NodeJS.ErrnoException).code !== 'EPERM') throw error;
+      skip('Links to files need special rights on Windows.');
     }
     expect(run('large', failure('nothing is started'))).toEqual({ status: 1, lines: [], errors: ['tests/generated/mass-dependency.json is no regular file, so it is not replaced.'] });
     expect(lstatSync(inside(LARGE)).isSymbolicLink()).toBe(true);

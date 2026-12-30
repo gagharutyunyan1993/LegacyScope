@@ -29,7 +29,7 @@ const (
 // doubtful is a name of constants that can be calls, or several names that stand
 // for the same in all places apart from these constants. They are judged together.
 type doubtful struct {
-	names     []string
+	name      string // one of them
 	number    int
 	constants []placedConstant // in ascending order
 }
@@ -86,10 +86,10 @@ func (p *places) joinNames(names map[string][]placedConstant) []*doubtful {
 	for name, constants := range names {
 		d := groups[numberOf[name]]
 		if d == nil {
-			d = &doubtful{}
+			d = &doubtful{name: name}
 			groups[numberOf[name]] = d
 		}
-		d.names, d.constants = append(d.names, name), append(d.constants, constants...)
+		d.constants = append(d.constants, constants...)
 	}
 	// What is in the same file gets numbers next to each other, so that it is in
 	// the same parts of the tables.

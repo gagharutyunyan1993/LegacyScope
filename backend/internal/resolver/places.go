@@ -104,10 +104,7 @@ func (p *places) enter(names []*doubtful) {
 	p.declared, p.constants = make([]map[*doubtful]meaning, len(p.scopes)), make([][]doubtfulConstant, len(p.scopes))
 	byName, most := make(map[string]*doubtful, len(names)), 0
 	for i, d := range names {
-		d.number = i
-		for _, name := range d.names {
-			byName[name] = d
-		}
+		d.number, byName[d.name] = i, d
 		most = max(most, len(d.constants))
 		for number, c := range d.constants {
 			p.constants[c.place] = append(p.constants[c.place], doubtfulConstant{d, number})

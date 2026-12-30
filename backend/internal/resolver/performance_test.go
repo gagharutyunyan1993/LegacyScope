@@ -92,7 +92,7 @@ func TestPerformanceConstantChains(t *testing.T) {
 	const factor = 8
 	for _, chain := range constantChains {
 		small, large := chain.build(1000), chain.build(1000*factor)
-		for _, stage := range constantChainStages {
+		for _, stage := range stages {
 			measure.TimeGrowth(t, chain.name+"/"+stage.name, factor, stage.prepare(t, small), stage.prepare(t, large))
 		}
 	}

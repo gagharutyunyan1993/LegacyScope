@@ -194,9 +194,9 @@ func TestMemoryOfConstantChains(t *testing.T) {
 	}
 }
 
-// constantChainStages are the parts of the resolver that are measured. Each
+// stages are the parts of the resolver that are measured. Each
 // function prepares one of them.
-var constantChainStages = []struct {
+var stages = []struct {
 	name    string
 	prepare func(t testing.TB, sources []Source) func()
 }{
@@ -213,6 +213,10 @@ var constantChainStages = []struct {
 		files, entities := builtEntities(t, sources)
 		return func() { ResolveCalls(files, entities, DefaultConfig()) }
 	}},
+	{"ResolveDatabase", func(t testing.TB, sources []Source) func() {
+		files, entities := builtEntities(t, sources)
+		return func() { ResolveDatabase(files, entities) }
+	}},
 	{"Resolve", func(t testing.TB, sources []Source) func() {
 		return func() {
 			if _, err := Resolve(sources, DefaultConfig()); err != nil {
@@ -226,7 +230,7 @@ func BenchmarkConstantChains(b *testing.B) {
 	for _, chain := range constantChains {
 		for _, count := range []int{500, 1000, 2000, 4000, 8000, 16000} {
 			sources := chain.build(count)
-			for _, stage := range constantChainStages {
+			for _, stage := range stages {
 				b.Run(fmt.Sprintf("%s/%s/%d", chain.name, stage.name, count), func(b *testing.B) {
 					run := stage.prepare(b, sources)
 					b.ReportAllocs()

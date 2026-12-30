@@ -66,7 +66,7 @@ func FuzzScopes(f *testing.F) {
 			unit := sources[file].Unit
 			count := len(unit.Declarations)
 			d := model.Declaration{Name: []string{"A", "B", "A.B", "%"}[take(4)], Location: model.SourceLocation{File: unit.Path, StartLine: count + 1, EndLine: count + 1}}
-			kind := take(8)
+			kind := take(9)
 			if kind != 0 && kind != 1 {
 				d.Owner = take(count + 1)
 			}
@@ -95,6 +95,15 @@ func FuzzScopes(f *testing.F) {
 					d.Depth += unit.Declarations[d.Owner-1].Depth
 				}
 				d.Qualified = kind == 4 || d.Owner > 0 && unit.Declarations[d.Owner-1].Kind == model.DeclarationVariable
+			case 8:
+				d.Kind = model.DeclarationFile
+				for d.Owner > 0 && unit.Declarations[d.Owner-1].Kind != model.DeclarationProcedure { // not in a structure
+					d.Owner = unit.Declarations[d.Owner-1].Owner
+				}
+				d.Scope = nil
+				if d.Owner > 0 {
+					d.Scope = []string{unit.Declarations[d.Owner-1].Name}
+				}
 			default:
 				d.Kind, d.VariableKind = model.DeclarationVariable, new(model.VariableKindVariable)
 			}
@@ -102,7 +111,7 @@ func FuzzScopes(f *testing.F) {
 			outer := inside[file][d.Owner]
 			used := isUsed[file][d.Owner]
 			for i, other := range unit.Declarations {
-				if !used || !isUsed[file][i+1] || other.Owner != d.Owner || other.Name != d.Name {
+				if !used || !isUsed[file][i+1] || other.Owner != d.Owner || other.Name != d.Name || (other.Kind == model.DeclarationFile) != (d.Kind == model.DeclarationFile) {
 					continue
 				}
 				kinds := []model.DeclarationKind{other.Kind, d.Kind}
@@ -192,6 +201,12 @@ func FuzzScopes(f *testing.F) {
 				found := s.names[d.Name].entity
 				if d.Kind == model.DeclarationPrototype {
 					found = s.names[d.Name].prototype
+				}
+				if d.Kind == model.DeclarationFile {
+					found = s.files[d.Name]
+					if inside := e.symbols.scopeOf(file, model.Reference{Owner: d.Owner, Declaration: i + 1}); (inside != nil) != isUsed[file][i+1] {
+						t.Fatalf("file %d in file %d: the scope of its references is %v", i+1, file, inside)
+					}
 				}
 				if (found != nil && found.Declaration == &source.Unit.Declarations[i]) != isUsed[file][i+1] {
 					t.Fatalf("declaration %d in file %d: found %v", i+1, file, found)

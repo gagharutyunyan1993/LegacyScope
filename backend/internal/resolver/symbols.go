@@ -28,6 +28,7 @@ type scope struct {
 	owner   model.Owner // the entity that the scope belongs to
 	isOpen  bool        // data structures that are not qualified: the names can also be used outside
 	names   map[string]declared
+	files   map[string]*symbol // native files; they only conflict with each other
 
 	// fields contains the subfields of the open data structures in this scope.
 	// They belong to their structure, but their names can be used here.
@@ -49,7 +50,7 @@ type declared struct {
 // symbol is a declaration that is used.
 type symbol struct {
 	*model.Declaration
-	id       string // of the entity; empty for prototypes
+	id       string // of the entity; empty for prototypes and native files
 	scope    *scope // where it is declared
 	inside   *scope // procedures and data structures: what they contain
 	isHidden bool   // the name can only be used together with that of a data structure in another file
@@ -84,6 +85,16 @@ func (t *symbolTable) addExport(s *symbol) {
 // declare enters a symbol in the scope. If its name is already taken, nothing
 // changes, and the symbol that has the name is returned.
 func (s *scope) declare(added *symbol) (first *symbol) {
+	if added.Kind == model.DeclarationFile {
+		if first = s.files[added.Name]; first != nil {
+			return first
+		}
+		if s.files == nil {
+			s.files = map[string]*symbol{}
+		}
+		s.files[added.Name] = added
+		return nil
+	}
 	names := s.names[added.Name]
 	if added.Kind == model.DeclarationPrototype {
 		if names.prototype != nil {

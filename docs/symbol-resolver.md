@@ -248,10 +248,18 @@ A name can be declared once in a scope. Later declarations are reported and not 
 | Variable and procedure, or variable and prototype | Duplicate |
 | Procedure and prototype | Allowed: the prototype describes the procedure |
 | Procedure and prototype with `extpgm` | Duplicate: the prototype describes a program |
+| Two native files (`dcl-f`), also of different devices or with different `extfile` or `extdesc` | Duplicate |
+| Native file and anything else | Allowed, see below |
 
 Different scopes can reuse names, including local and global names or names in separate structures and files.
 
 Nothing inside a duplicate is used, and it gets no diagnostics of its own. If a procedure is declared twice, the variables of the second one do not become those of the first one, and its references have no scope. The same applies to a data structure: a duplicate with `extname` creates no dependency on its table. The number of the enclosing declaration in the [intermediate representation](data-model.md#intermediate-representation) tells both apart. The diagnostic says that dependencies may be missing.
+
+**Native files have names of their own.** IBM documents one general rule: a symbolic name [must be unique within the procedure in which it is defined](https://www.ibm.com/docs/en/ssw_ibm_i_72/rzasd/symbol9.htm). The pages do not say whether a file can share its name with a variable, a procedure or a prototype, and no compiler was asked. LegacyScope therefore reports only what is certain: two files with one name. A wrong conflict would drop a real dependency.
+
+- The first readable `dcl-f` of a scope is used, whatever its device. After a `dcl-f` for `WORKSTN`, one for `DISK` with the same name is a duplicate and has no table. The same applies after a file that is [not supported](rpgle-parser.md#tables), for example with `template`.
+- A `dcl-f` that cannot be read takes no name.
+- The tables of a duplicate are left out before any name is looked up. They are no targets, do not make [names without a schema](#tables-with-the-same-name) ambiguous, and an unknown or variable name in `extfile` gets no diagnostic. The diagnostics of the parser stay, such as `UNSUPPORTED_NATIVE_IO`, because they describe the text.
 
 The status of the file does not change.
 
@@ -459,7 +467,7 @@ flowchart TD
     C -->|no| M[AMBIGUOUS for each table, and AMBIGUOUS_REFERENCE]
 ```
 
-References in procedures and structures that are [duplicates](#duplicate-declarations) are left out before the first pass, so they do not make other names ambiguous.
+References in procedures that are [duplicates](#duplicate-declarations), and those of duplicate structures and files, are left out before the first pass, so they do not make other names ambiguous.
 
 ### Tables with the same name
 
@@ -575,7 +583,7 @@ Merging is linear and sorting takes O(n log n). This is checked by [`TestPerform
 - A procedure whose name cannot be read has no scope. Its calls are not analyzed, and what it includes is visible nowhere. The `SYNTAX_ERROR` for its name says that dependencies may be missing.
 - The subfields of a copybook that is included in a data structure belong to the copybook, not to the structure. If two copybooks, or a copybook and the program, declare the same subfield for one structure, this is not reported.
 - A constant for the name of a file in a copybook is not searched in the programs that include it, unlike the [external name](#external-names) of a prototype. The dependency belongs to the copybook, and each program could have another value. The declaration gets `UNKNOWN_SYMBOL`.
-- Two `dcl-f` declarations with the same name in one scope are not recognized as duplicates, because files are no declarations in the intermediate representation. Both create dependencies.
+- Two `dcl-f` with the same name are only recognized as duplicates in one file. If one of them is in a copybook, both create dependencies. The same applies to all other declarations.
 - Values of variables are never followed, so a call is dynamic even if the program sets the name only once.
 - A program that includes itself, or that another file includes, becomes a copybook and defines no program.
 - Paths are compared character by character. `é` as one character and as `e` with an accent are different. Letters without a simple counterpart are different, too, such as `ß` and `SS`.

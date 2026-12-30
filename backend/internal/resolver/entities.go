@@ -116,10 +116,6 @@ func (e *Entities) addDeclarations(number int, reading Reading, hasMembers bool,
 		if skipped != nil && skipped[i] {
 			continue // nested too deep, which is reported already
 		}
-		if d.Kind == model.DeclarationFile {
-			scopes[i+1] = &scope{reading: number, parent: outer, owner: outer.owner} // its references count
-			continue
-		}
 		s := &symbol{Declaration: d, scope: outer}
 		if hasMembers && d.Owner == 0 && isMember(d) {
 			if reading.Place == model.PlacePrototype {
@@ -135,6 +131,8 @@ func (e *Entities) addDeclarations(number int, reading Reading, hasMembers bool,
 			continue
 		}
 		switch d.Kind {
+		case model.DeclarationFile:
+			scopes[i+1] = &scope{reading: number, parent: outer, owner: outer.owner} // its references count
 		case model.DeclarationProcedure:
 			scopes[i+1] = s.setEntity(unit.Procedure(d.Name))
 			e.symbols.addExport(s)

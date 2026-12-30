@@ -1,0 +1,214 @@
+package resolver
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"legacyscope/internal/model"
+)
+
+// FuzzNativeFiles writes programs with files of all devices, in many layouts
+// and with damaged and repeated declarations, and compares the tables with
+// those of a simple version. It knows only which declaration of a name comes
+// first in a scope, and looks through all uses of tables for each of them.
+func FuzzNativeFiles(f *testing.F) {
+	f.Add([]byte{0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 0})
+	f.Add([]byte{1, 0, 0, 0, 1, 0, 2, 1, 1, 0, 0, 3, 0, 3, 2, 0, 0, 0, 4, 0, 1, 5, 1, 2, 0, 0, 2, 2, 1, 1})
+	f.Add([]byte("some files, procedures, statements and copybooks"))
+	f.Add([]byte("0123456789 9876543210 0246813579 1928374650 0101020305081321"))
+	f.Fuzz(func(t *testing.T, program []byte) {
+		if len(program) > 300 {
+			return
+		}
+		take := func(count int) int {
+			if len(program) == 0 {
+				return 0
+			}
+			b := program[0]
+			program = program[1:]
+			return int(b) % count
+		}
+		type use struct {
+			source, place string
+			evidence      string // type and last line
+			table         string // "T" or "L.T"
+		}
+		var uses []use
+		var want []string
+		report := func(place string, codes ...model.DiagnosticCode) {
+			for _, code := range codes {
+				want = append(want, place+" "+string(code))
+			}
+		}
+		constants := map[string]string{"one": "T", "two": "L.T", "none": ""} // of the copybook; "gone" is not declared
+		texts := [2]string{"/copy b.rpgleinc\n", "dcl-c one 'T';\ndcl-c two 'L/T';\ndcl-c none '';\ndcl-s field char(9);"}
+		for i, name := range []string{"a.rpgle", "b.rpgleinc"} {
+			text := &texts[i]
+			file := []string{"program:A", "file:b.rpgleinc"}[i]
+			owner, isUsed := file, true
+			procedures, taken, names := map[string]bool{}, map[string]bool{}, map[string]bool{}
+			for range 1 + take(12) {
+				if take(5) != 0 { // otherwise in the same line
+					*text += "\n"
+				}
+				place := func() string { return fmt.Sprintf("%s:%d", name, strings.Count(*text, "\n")+2) }
+				switch kind := take(9); kind {
+				case 0: // a procedure, which can be a duplicate
+					if owner != file {
+						*text += "end-proc; "
+					}
+					procedure := []string{"P", "Q"}[take(2)]
+					if owner, isUsed = "procedure:A."+procedure, !procedures[procedure]; i == 1 {
+						owner = "procedure:@b.rpgleinc:" + procedure
+					}
+					if !isUsed {
+						report(place(), model.DiagnosticDuplicateDeclaration)
+					}
+					procedures[procedure] = true
+					taken, names = map[string]bool{}, map[string]bool{}
+					*text += "dcl-proc " + procedure + ";"
+				case 1: // SQL
+					table := []string{"T", "L.T", "A"}[take(3)]
+					if isUsed && i == 0 { // a copybook with other statements would be code, too, but this keeps it simple
+						uses = append(uses, use{owner, place(), "DELETES", table})
+						*text += "exec sql delete from " + table + ";"
+					}
+				case 2: // something else with the name of a file
+					if name := []string{"A", "B"}[take(2)]; !names[name] {
+						names[name] = true
+						*text += "dcl-ds " + name + " qualified; x ind; end-ds;"
+					}
+				default:
+					at := place()
+					between := []string{" ", "\n", " // dcl-f A;\n\n  "}[take(3)]
+					declared := []string{"A", "b", "a", "B"}[take(4)]
+					*text += "dcl-f" + between + declared
+					declared = strings.ToUpper(declared)
+					isProgramDescribed, hasTable := false, true
+					var codes []model.DiagnosticCode
+					switch take(9) {
+					case 0:
+						*text += between + "workstn"
+						hasTable = false
+					case 1:
+						*text += between + "printer(132)"
+						hasTable = false
+					case 2:
+						*text += between + "disk template"
+						hasTable = false
+						codes = append(codes, model.DiagnosticUnsupportedSyntax)
+					case 3:
+						// Nothing else in several lines, because a wrong word can start another statement.
+						*text += " extfile('T') wrong;"
+						report(at, model.DiagnosticSyntaxError)
+						continue
+					case 4, 5:
+						*text += between + "disk(80)"
+						isProgramDescribed = true
+					case 6:
+						*text += " usage(*input)"
+					}
+					tables := [2]string{declared, declared} // when it is compiled and run
+					symbols := [2]string{}
+					for n, keyword := range []string{"extdesc", "extfile"} {
+						switch chosen := take(8); chosen {
+						case 0, 1:
+							tables[n] = []string{"T", "L.T"}[chosen]
+							*text += between + keyword + "('" + strings.ReplaceAll(tables[n], ".", "/") + "')"
+						case 2, 3, 4, 5, 6:
+							symbols[n] = []string{"one", "two", "none", "field", "gone"}[chosen-2]
+							*text += " " + keyword + "(" + symbols[n] + ")"
+						}
+					}
+					*text += ";"
+					if hasTable {
+						codes = append(codes, model.DiagnosticUnsupportedNativeIO)
+					}
+					report(at, codes...)
+					if isUsed && taken[declared] {
+						report(at, model.DiagnosticDuplicateDeclaration)
+					}
+					counts := isUsed && !taken[declared] && hasTable
+					taken[declared] = true
+					for n := range tables {
+						if !counts || n == 0 && isProgramDescribed {
+							continue
+						}
+						if symbols[n] != "" {
+							value, isConstant := constants[symbols[n]]
+							tables[n] = value
+							switch {
+							case symbols[n] == "field":
+								report(at, model.DiagnosticDynamicFile)
+							case !isConstant:
+								report(at, model.DiagnosticUnknownSymbol)
+							case value == "":
+								report(at, model.DiagnosticUnsupportedSyntax)
+							}
+						}
+						if tables[n] != "" {
+							uses = append(uses, use{owner, at, "REFERENCES to " + place(), tables[n]})
+						}
+					}
+				}
+			}
+			if owner != file {
+				*text += "\nend-proc;"
+			}
+		}
+
+		resolutions := map[string]model.Resolution{} // an exact use in the same line comes first
+		for _, u := range uses {
+			targets := map[string]bool{}
+			for _, other := range uses {
+				if other.table == u.table || other.table == "L."+u.table {
+					targets[other.table] = true
+				}
+			}
+			resolution := model.ResolutionExact
+			if len(targets) > 1 {
+				resolution = model.ResolutionAmbiguous
+				report(u.place, model.DiagnosticAmbiguousReference)
+			}
+			for table := range targets {
+				want = append(want, "table:"+table)
+				if key := fmt.Sprintf("%s %s %s table:%s", u.place, u.source, u.evidence, table); resolutions[key] != model.ResolutionExact {
+					resolutions[key] = resolution
+				}
+			}
+		}
+		for key, resolution := range resolutions {
+			want = append(want, key+" "+string(resolution))
+		}
+		var got []string
+		result, err := Resolve([]Source{source("a.rpgle", texts[0]), source("b.rpgleinc", texts[1])}, DefaultConfig())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range result.Dependencies {
+			evidence := string(d.Type)
+			switch d.Type {
+			case model.DependencyIncludes:
+				continue
+			case model.DependencyReferences:
+				evidence += fmt.Sprintf(" to %s:%d", d.Evidence.File, d.Evidence.EndLine)
+			}
+			got = append(got, fmt.Sprintf("%s:%d %s %s %s %s", d.Evidence.File, d.Evidence.StartLine, d.Source, evidence, d.Target, d.Resolution))
+		}
+		for _, d := range result.Diagnostics {
+			got = append(got, fmt.Sprintf("%s:%d %s", d.Location.File, d.Location.StartLine, d.Code))
+		}
+		for _, table := range result.Tables {
+			got = append(got, table.ID)
+		}
+		for _, list := range []*[]string{&got, &want} {
+			slices.Sort(*list)
+			*list = slices.Compact(*list)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("a.rpgle\n%s\nb.rpgleinc\n%s\ngot\n%s\nwant\n%s", texts[0], texts[1], strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+	})
+}

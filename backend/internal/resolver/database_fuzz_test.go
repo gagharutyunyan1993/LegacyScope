@@ -97,7 +97,7 @@ func FuzzDatabase(f *testing.F) {
 				}
 				use := simpleUse{source: source, use: reference.Type}
 				counts := isUsed
-				switch take(6) {
+				switch take(7) {
 				case 0: // a new procedure, which can be a duplicate
 					name := []string{"A", "B"}[take(2)]
 					owner = file.add(0, model.Declaration{Kind: model.DeclarationProcedure, Name: name})
@@ -142,6 +142,14 @@ func FuzzDatabase(f *testing.F) {
 					use.symbol = []string{"X", "Y", "Z"}[take(3)]
 					reference.Name = model.NameExpression{Kind: model.NameSymbol, Text: use.symbol}
 					use.constants = []map[string]string{constants, global}
+				case 6: // a native file, which can be a duplicate, but not of a structure or a symbol
+					name, table := []string{"R", "X"}[take(2)], takeTable()
+					key := fmt.Sprintf("%d file %s", owner, name)
+					counts = isUsed && !taken[key]
+					taken[key] = true
+					reference.Declaration = file.add(owner, model.Declaration{Kind: model.DeclarationFile, Name: name})
+					reference.Name, reference.AllColumns = table.expression(), true
+					use.tables = []simpleTable{table}
 				}
 				line := 1 + take(4)
 				use.place, use.all = fmt.Sprintf("P%d:%d", i, line), reference.AllColumns

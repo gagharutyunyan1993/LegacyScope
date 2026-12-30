@@ -165,7 +165,7 @@ var databaseProjects = []struct {
 }{
 	{"Small", 1, smallDatabase}, {"ManyTables", 10000, manyTables}, {"RepeatedReferences", 100000, repeatedReferences}, {"ManySchemas", 10000, manySchemas},
 	{"NativeFiles", 10000, nativeFiles}, {"ManyColumns", 100000, manyColumns}, {"AmbiguousColumns", 100, ambiguousColumns}, {"SharedCandidates", 100000, sharedCandidates},
-	{"RepeatedColumn", 10000, repeatedColumn}, {"ManyAliases", 1000, manyAliases},
+	{"RepeatedColumn", 10000, repeatedColumn}, {"ManyAliases", 1000, manyAliases}, {"RepeatedFiles", 8000, repeatedFiles}, {"OneRepeatedFile", 8000, oneRepeatedFile}, {"RepeatedFilesInProcedures", 8000, repeatedFilesInProcedures},
 }
 
 func BenchmarkDatabase(b *testing.B) {

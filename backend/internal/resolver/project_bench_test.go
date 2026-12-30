@@ -87,6 +87,7 @@ var resolvedProjects = map[string]struct {
 }{
 	"Small": {1, smallResolved}, "LargeProject": {1000, usualPrograms}, "ManyDependencies": {100000, manyDependencies}, "ManyDiagnostics": {100000, manyDiagnostics},
 	"SharedCopybooks": {1000, sharedCopybooks}, "Empty": {1, emptyProject},
+	"RepeatedFiles": {8000, repeatedFiles}, "OneRepeatedFile": {8000, oneRepeatedFile}, "RepeatedFilesInProcedures": {8000, repeatedFilesInProcedures},
 }
 
 func benchmarkResolve(b *testing.B, name string) {

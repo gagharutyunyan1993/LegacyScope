@@ -46,6 +46,15 @@ func (f declaring) prototype(name string) int {
 	return f.add(0, model.Declaration{Kind: model.DeclarationPrototype, Name: name, Linkage: new(model.LinkageProcedure), LinkageName: &model.NameExpression{Kind: model.NameLiteral, Text: name}})
 }
 
+// nativeFile adds a dcl-f with a reference to its table.
+func (f declaring) nativeFile(owner int, name, table string) {
+	number := f.add(owner, model.Declaration{Kind: model.DeclarationFile, Name: name})
+	d := f.Unit.Declarations[number-1]
+	f.Unit.References = append(f.Unit.References, model.Reference{
+		Type: model.DependencyReferences, TargetKind: model.TargetTable, Scope: d.Scope, Owner: owner, Declaration: number, Location: d.Location, Name: literal("", table), AllColumns: true,
+	})
+}
+
 // The builders of projects have the given number of files or declarations.
 
 func smallEntities(int) []Source {
@@ -103,6 +112,56 @@ func duplicateNames(count int) []Source {
 	return []Source{f.Source}
 }
 
+// repeatedFiles has as many native files as repetitions of them. All of the
+// repetitions name the same table.
+func repeatedFiles(count int) []Source {
+	f := newFile("ORDER.rpgle")
+	for i := range count {
+		f.nativeFile(0, fmt.Sprintf("FILE%d", i), fmt.Sprintf("TABLE%d", i))
+	}
+	for i := range count {
+		f.nativeFile(0, fmt.Sprintf("FILE%d", i), "OTHER")
+	}
+	return []Source{f.Source}
+}
+
+// oneRepeatedFile declares a name again and again.
+func oneRepeatedFile(count int) []Source {
+	f := newFile("ORDER.rpgle")
+	for i := range count {
+		f.nativeFile(0, "FILE", fmt.Sprintf("TABLE%d", i))
+	}
+	return []Source{f.Source}
+}
+
+// repeatedFilesInProcedures declares the same name twice in each procedure.
+func repeatedFilesInProcedures(count int) []Source {
+	f := newFile("ORDER.rpgle")
+	for i := range count {
+		p := f.procedure(fmt.Sprintf("PROC%d", i))
+		f.nativeFile(p, "FILE", fmt.Sprintf("TABLE%d", i))
+		f.nativeFile(p, "FILE", "OTHER")
+	}
+	return []Source{f.Source}
+}
+
+// Of all these files, only the first ones count.
+func TestRepeatedFiles(t *testing.T) {
+	for _, tt := range []struct {
+		name               string
+		build              func(count int) []Source
+		tables, duplicates int // for 1000 files
+	}{{"RepeatedFiles", repeatedFiles, 1000, 1000}, {"OneRepeatedFile", oneRepeatedFile, 1, 999}, {"InProcedures", repeatedFilesInProcedures, 1000, 1000}} {
+		p, err := Resolve(tt.build(1000), DefaultConfig())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(p.Tables) != tt.tables || len(p.Dependencies) != tt.tables || len(p.Diagnostics) != tt.duplicates {
+			t.Errorf("%s: got %d tables, %d dependencies and %d diagnostics", tt.name, len(p.Tables), len(p.Dependencies), len(p.Diagnostics))
+		}
+	}
+}
+
 func sharedCopybook(count int) []Source {
 	copybook := newFile("copy/COMMON.rpgleinc")
 	for i := range 1000 {
@@ -135,7 +194,7 @@ var entityProjects = []struct {
 }{
 	{"Small", 1, smallEntities}, {"ManyPrograms", 10000, manyPrograms}, {"ManyVariables", 100000, manyVariables}, {"ManyProcedures", 10000, manyProcedures},
 	{"DuplicateNames", 10000, duplicateNames}, {"SharedCopybook", 1000, sharedCopybook}, {"NestedStructures", 10000, nestedStructures},
-	{"RepeatedColumn", 10000, repeatedColumn},
+	{"RepeatedColumn", 10000, repeatedColumn}, {"RepeatedFiles", 4000, repeatedFiles}, {"OneRepeatedFile", 8000, oneRepeatedFile}, {"RepeatedFilesInProcedures", 4000, repeatedFilesInProcedures},
 }
 
 func resolvedFiles(t testing.TB, sources []Source) *Result {
@@ -183,7 +242,7 @@ func buildAndLookUp(t testing.TB, files *Result) {
 	}
 	for i, file := range files.Files {
 		for _, d := range file.Unit.Declarations {
-			if s := e.symbols.scopeOf(i, model.Reference{Owner: d.Owner}); s != nil && s.names[d.Name] == (declared{}) {
+			if s := e.symbols.scopeOf(i, model.Reference{Owner: d.Owner}); s != nil && s.names[d.Name] == (declared{}) && s.files[d.Name] == nil {
 				t.Fatalf("%s was not found", strings.Join(append(d.Scope, d.Name), "."))
 			}
 		}

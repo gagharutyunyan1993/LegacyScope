@@ -373,6 +373,7 @@ var growingWorkloads = []struct {
 	{"statements", "OneLine", "ResolveDatabase", 125, 8, tablesOfStatements},
 	{"procedures", "NoCalls", "ResolveCalls", 256, 16, unusedProcedures},
 	{"names", "First", "ResolveCalls", 256, 16, sparseNames},
+	{"pairs", "InCopybooks", "BuildEntities", 256, 16, pairsOfConstants},
 	{"files", "First", "ResolveDatabase", 256, 16, sparseFileNames},
 }
 

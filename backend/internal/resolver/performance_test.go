@@ -98,7 +98,7 @@ func TestPerformanceConstantChains(t *testing.T) {
 	}
 }
 
-// ISSUE-034, 044, 125, 126 and 127: files, procedures and statements that share
+// ISSUE-034, 044, 125, 126, 127 and 128: files, procedures and statements that share
 // names or tables must not repeat the work for all of them.
 func TestPerformanceWorkloads(t *testing.T) {
 	for _, group := range growingWorkloads {

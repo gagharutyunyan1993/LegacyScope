@@ -2,6 +2,7 @@ package resolver
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 
 	"legacyscope/internal/model"
@@ -25,13 +26,17 @@ const (
 	damaged
 )
 
-// doubtful is a name of constants that can be calls, with all places where they
-// are declared.
+// doubtful is a name of constants that can be calls, or several names that stand
+// for the same in all places apart from these constants. They are judged together.
 type doubtful struct {
-	name      string
+	names     []string
 	number    int
-	constants []declarationAt // in ascending order
-	places    []int           // of the constants
+	constants []placedConstant // in ascending order
+}
+
+type placedConstant struct {
+	declarationAt
+	place int
 }
 
 // judgeConstants returns the verdicts on the constants that can be calls.
@@ -46,32 +51,61 @@ func judgeConstants(files *Result) map[declarationAt]verdict {
 	// What do the names mean without these constants?
 	scopes := buildEntities(files, all).symbols.scopes
 	p := newPlaces(scopes)
-	var used []*doubtful
-	for _, d := range names {
-		d.constants = slices.DeleteFunc(d.constants, func(at declarationAt) bool {
-			s := scopes[at.reading][files.Readings[at.reading].Unit.Declarations[at.declaration].Owner]
-			if s != nil {
-				d.places = append(d.places, p.add(s))
+	placed := map[string][]placedConstant{}
+	for name, constants := range names {
+		for _, at := range constants {
+			// A duplicate has no scope.
+			if s := scopes[at.reading][files.Readings[at.reading].Unit.Declarations[at.declaration].Owner]; s != nil {
+				placed[name] = append(placed[name], placedConstant{at, p.add(s)})
 			}
-			return s == nil // in a duplicate
-		})
-		if len(d.constants) > 0 {
-			used = append(used, d)
 		}
 	}
-	// Names from the same file get numbers next to each other, so that they are
-	// in the same parts of the tables.
-	slices.SortFunc(used, func(a, b *doubtful) int {
-		return cmp.Or(cmp.Compare(a.constants[0].reading, b.constants[0].reading), cmp.Compare(a.constants[0].declaration, b.constants[0].declaration))
-	})
-	p.enter(used)
+	p.enter(p.joinNames(placed))
 	return p.judge()
+}
+
+// joinNames puts names together that stand for the same in all places.
+func (p *places) joinNames(names map[string][]placedConstant) []*doubtful {
+	// The places of a name are compared one after the other. Names with the same
+	// number have been the same so far.
+	type oneMore struct {
+		before, place int
+		meaning       meaning
+	}
+	numbers, numberOf := map[oneMore]int{}, map[string]int{}
+	p.eachDeclaration(func(place int, name string, m meaning) {
+		if names[name] != nil {
+			key := oneMore{numberOf[name], place, m}
+			if numbers[key] == 0 {
+				numbers[key] = len(numbers) + 1
+			}
+			numberOf[name] = numbers[key]
+		}
+	})
+	groups := map[int]*doubtful{}
+	for name, constants := range names {
+		d := groups[numberOf[name]]
+		if d == nil {
+			d = &doubtful{}
+			groups[numberOf[name]] = d
+		}
+		d.names, d.constants = append(d.names, name), append(d.constants, constants...)
+	}
+	// What is in the same file gets numbers next to each other, so that it is in
+	// the same parts of the tables.
+	compare := func(a, b placedConstant) int {
+		return cmp.Or(cmp.Compare(a.reading, b.reading), cmp.Compare(a.declaration, b.declaration))
+	}
+	for _, d := range groups {
+		slices.SortFunc(d.constants, compare)
+	}
+	return slices.SortedFunc(maps.Values(groups), func(a, b *doubtful) int { return compare(a.constants[0], b.constants[0]) })
 }
 
 // doubtfulNames returns the constants that can be calls, by name. Those whose
 // name no procedure or prototype has are left out. The second result contains
 // the same constants as damaged ones.
-func doubtfulNames(files *Result) (map[string]*doubtful, map[declarationAt]verdict) {
+func doubtfulNames(files *Result) (map[string][]declarationAt, map[declarationAt]verdict) {
 	isCalled := map[string]bool{}
 	var candidates []declarationAt
 	for i, reading := range files.Readings {
@@ -87,16 +121,13 @@ func doubtfulNames(files *Result) (map[string]*doubtful, map[declarationAt]verdi
 			}
 		}
 	}
-	names, all := map[string]*doubtful{}, map[declarationAt]verdict{}
+	names, all := map[string][]declarationAt{}, map[declarationAt]verdict{}
 	for _, at := range candidates {
 		name := files.Readings[at.reading].Unit.Declarations[at.declaration].Name
 		if !isCalled[name] {
 			continue
 		}
-		if names[name] == nil {
-			names[name] = &doubtful{name: name}
-		}
-		names[name].constants = append(names[name].constants, at)
+		names[name] = append(names[name], at)
 		all[at] = damaged
 	}
 	return names, all

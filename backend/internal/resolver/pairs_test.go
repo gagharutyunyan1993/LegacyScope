@@ -163,7 +163,7 @@ var sparseNames = []workload{
 	}},
 	sparse("OtherOrder", toOther, toReal, "/copy B{j}.rpgleinc\n/copy A{i}.rpgleinc\nh{j}();", numbers{"CALLS": 1}),
 	sparse("ArrayFirst", "dcl-s h{j} char(1) dim(2);\n", toOther, filesOfPair+"h{j}(1);", numbers{"VARIABLES": 1}),
-	sparse("ConstantFirst", "dcl-c\n  h{j} (1);\n", toReal, filesOfPair+"h{j}(1);", numbers{"CALLS": 1, "VARIABLES": 1, "SYNTAX_ERROR": 1}),
+	sparse("ConstantFirst", doubtfulHere, toReal, filesOfPair+"h{j}(1);", numbers{"CALLS": 1, "VARIABLES": 1, "SYNTAX_ERROR": 1}),
 	sparse("Repeated", toReal, toOther, filesOfPair+strings.Repeat("h{j}();\n", 20), numbers{"CALLS": 20}),
 	sparse("SixFiles", leadsOut, toReal, "/copy A0.rpgleinc\n/copy A1.rpgleinc\n/copy B{i}.rpgleinc\n/copy A2.rpgleinc\n"+filesOfPair+"h{j}();", numbers{"INCLUDES": 4, "CALLS": 1}),
 	{"ThroughCopybook", func(n int) []Source {
@@ -253,6 +253,41 @@ func fileNames(name, inA, inB string) workload {
 	}}
 }
 
+// pairsOfConstants are projects in which the copybooks A contain constants that
+// can be calls. The prototypes are in the copybooks B (ISSUE-128).
+var pairsOfConstants = []workload{
+	{"InCopybooks", func(n int) []Source {
+		k := side(n)
+		return pairs(k, doubtfulHere, toReal, "").withCopybooks(k).sources()
+	}, func(n int) numbers {
+		count := side(n) * side(n)
+		return numbers{"INCLUDES": 3 * count, "VARIABLES": count, "SYNTAX_ERROR": count}
+	}},
+	sparse("InProcedures", doubtfulHere, toReal, filesOfPair, numbers{"VARIABLES": 1, "SYNTAX_ERROR": 1}),
+	// An array comes first, so nobody can call the names.
+	{"BehindArrays", func(n int) []Source {
+		k := side(n)
+		c := pairs(k, doubtfulHere, toReal, "").withCopybooks(k).add("D.rpgleinc", names(k, "dcl-s h{j} char(1) dim(2);\n"))
+		for p := range k * k {
+			path := ofPair(copybookPair, p/k, p%k)
+			c[path] = "/copy D.rpgleinc\n" + c[path]
+		}
+		return c.sources()
+	}, func(n int) numbers {
+		return numbers{"INCLUDES": 4 * side(n) * side(n), "VARIABLES": side(n)*side(n) + side(n)}
+	}},
+	{"OnePrototype", func(n int) []Source {
+		k := side(n)
+		return pairs(k, doubtfulHere, doubtfulHere, "dcl-pr h1 extpgm('REAL') end-pr;").withCopybooks(k).sources()
+	}, func(n int) numbers {
+		return numbers{"INCLUDES": 3 * side(n) * side(n), "VARIABLES": 2 * side(n) * side(n), "SYNTAX_ERROR": 2 * side(n)}
+	}},
+}
+
+const doubtfulHere = "dcl-c\n  h{j} (1);\n"
+
+func TestPairsOfConstants(t *testing.T) { checkWorkloads(t, pairsOfConstants) }
+
 func TestUnusedProcedures(t *testing.T) { checkWorkloads(t, unusedProcedures) }
 
 // ISSUE-126: only a call of a procedure behind a prototype needs to know which
@@ -300,7 +335,7 @@ func TestSparseNames(t *testing.T) {
 }
 
 func BenchmarkPairs(b *testing.B) {
-	for _, control := range []workload{unusedProcedures[0], sparseNames[0]} {
+	for _, control := range []workload{unusedProcedures[0], sparseNames[0], pairsOfConstants[0]} {
 		for _, k := range []int{16, 32, 64, 96, 128} {
 			sources := control.build(k * k)
 			for _, stage := range stages {

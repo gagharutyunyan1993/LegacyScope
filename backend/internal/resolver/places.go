@@ -104,23 +104,23 @@ func (p *places) enter(names []*doubtful) {
 	p.declared, p.constants = make([]map[*doubtful]meaning, len(p.scopes)), make([][]doubtfulConstant, len(p.scopes))
 	byName, most := make(map[string]*doubtful, len(names)), 0
 	for i, d := range names {
-		d.number, byName[d.name] = i, d
+		d.number = i
+		for _, name := range d.names {
+			byName[name] = d
+		}
 		most = max(most, len(d.constants))
-		for number, place := range d.places {
-			p.constants[place] = append(p.constants[place], doubtfulConstant{d, number})
+		for number, c := range d.constants {
+			p.constants[c.place] = append(p.constants[c.place], doubtfulConstant{d, number})
 		}
 	}
-	for place, s := range p.scopes {
-		if s == nil {
-			continue
+	p.eachDeclaration(func(place int, name string, m meaning) {
+		if d := byName[name]; d != nil {
+			if p.declared[place] == nil {
+				p.declared[place] = map[*doubtful]meaning{}
+			}
+			p.declared[place][d] = m
 		}
-		for name := range s.names {
-			p.declare(place, byName[name])
-		}
-		for name := range s.fields {
-			p.declare(place, byName[name])
-		}
-	}
+	})
 	p.first = newSharedTables(len(names), func(a, b entry) entry {
 		return p.judged(entry{cmp.Or(a.meaning, b.meaning), p.waiting.merge(a.waiting, b.waiting)})
 	})
@@ -130,21 +130,30 @@ func (p *places) enter(names []*doubtful) {
 	p.waiting = newSharedTables(most, func(a, _ *declarationAt) *declarationAt { return a })
 }
 
-// declare enters what a name stands for in the place itself.
-func (p *places) declare(place int, d *doubtful) {
-	if d == nil {
-		return
-	}
-	found := p.scopes[place].find(d.name)
-	if found == nil {
-		return
-	}
-	if p.declared[place] == nil {
-		p.declared[place] = map[*doubtful]meaning{}
-	}
-	p.declared[place][d] = callable
-	if found.Kind == model.DeclarationVariable {
-		p.declared[place][d] = variable
+// eachDeclaration goes through what the names stand for in the places
+// themselves, one place after the other.
+func (p *places) eachDeclaration(visit func(place int, name string, m meaning)) {
+	for place, s := range p.scopes {
+		if s == nil {
+			continue
+		}
+		declare := func(name string) {
+			if found := s.find(name); found != nil {
+				m := callable
+				if found.Kind == model.DeclarationVariable {
+					m = variable
+				}
+				visit(place, name, m)
+			}
+		}
+		for name := range s.names {
+			declare(name)
+		}
+		for name := range s.fields {
+			if _, isKnown := s.names[name]; !isKnown {
+				declare(name)
+			}
+		}
 	}
 }
 
@@ -169,7 +178,7 @@ func (p *places) judgeFiles(files []int) {
 	for _, file := range files {
 		for _, c := range p.constants[file] {
 			if e := p.first.get(all, c.doubtful.number); p.judgeConstant(file, c, e.meaning) {
-				e.waiting = p.waiting.with(e.waiting, c.number, &c.constants[c.number])
+				e.waiting = p.waiting.with(e.waiting, c.number, &c.constants[c.number].declarationAt)
 				all = p.first.with(all, c.doubtful.number, e)
 			}
 		}
@@ -209,7 +218,7 @@ func (p *places) ask(inProcedure, inFile *nameTable) {
 // judgeConstant enters the verdict on a constant, if the place where it stands
 // is enough for one. It returns true if files that include it have to decide.
 func (p *places) judgeConstant(place int, c doubtfulConstant, m meaning) bool {
-	own, at := p.declared[place][c.doubtful], c.constants[c.number]
+	own, at := p.declared[place][c.doubtful], c.constants[c.number].declarationAt
 	switch {
 	case cmp.Or(own, m) == callable:
 		p.verdicts[at] = damaged

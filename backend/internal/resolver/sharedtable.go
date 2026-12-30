@@ -121,11 +121,12 @@ func (s *sharedTables[V]) complete(a, b, merged *sharedTable[V]) *sharedTable[V]
 	return merged
 }
 
-// begin starts a merge that can be interrupted. It returns true if the result is
-// complete, otherwise advance has to be called until it returns true.
+// begin starts a merge that can be interrupted, after the one before is complete.
+// It returns true if the result is known, otherwise advance has to be called
+// until it returns true.
 func (s *sharedTables[V]) begin(m *merging[V], a, b *sharedTable[V]) bool {
 	merged, isKnown := s.known(a, b)
-	m.result, m.path = merged, nil
+	m.result = merged
 	if !isKnown {
 		s.enter(m, [2]*sharedTable[V]{a, b})
 	}
@@ -137,7 +138,7 @@ func (s *sharedTables[V]) begin(m *merging[V], a, b *sharedTable[V]) bool {
 func (s *sharedTables[V]) advance(m *merging[V]) bool {
 	for len(m.path) > 0 {
 		node := m.path[len(m.path)-1]
-		if node.joined == nil && node.count < len(node.parts) {
+		if node.count < len(node.parts) {
 			from := [2]*sharedTable[V]{node.from[0].parts[node.count], node.from[1].parts[node.count]}
 			if part, isKnown := s.known(from[0], from[1]); isKnown {
 				node.parts[node.count] = part

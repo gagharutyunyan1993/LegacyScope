@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -45,4 +46,25 @@ APP.rpgle:3 SYNTAX_ERROR`, variables: variables + "\nOTHER.OUTER DATA_STRUCTURE 
 		{name: "a variable in a structure without a name", files: map[string]string{"APP.rpgle": "dcl-ds *n qualified;\n  /copy F.rpgleinc\nend-ds;", "F.rpgleinc": "dcl-s y ind;"}, want: included + "\nAPP.rpgle:3 SYNTAX_ERROR"},
 		{name: "a structure in one without a name", files: map[string]string{"APP.rpgle": "dcl-ds *n;\n  /copy F.rpgleinc\nend-ds;", "F.rpgleinc": nested}, want: included + "\nAPP.rpgle:3 SYNTAX_ERROR"},
 	})
+}
+
+// The message names the first statement that cannot stand there, whatever it is.
+func TestLineOfMisplacedStatement(t *testing.T) {
+	const nested, variable = "dcl-ds nested likeds(t);", "dcl-s y ind;"
+	for _, tt := range []struct {
+		name, outer, copybook string
+		line                  int
+	}{
+		{"structure first", "dcl-ds outer;", "x char(1);\n" + nested + "\n" + variable, 3},
+		{"variable first", "dcl-ds outer;", "x char(1);\n" + variable + "\n" + nested, 3},
+		{"the structure is allowed", "dcl-ds outer qualified;", nested + "\n" + variable, 3},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			result := resolveFiles(t, map[string]string{"APP.rpgle": "**FREE\n" + tt.outer + "\n/copy F.rpgleinc\nend-ds;", "F.rpgleinc": "**FREE\n" + tt.copybook})
+			want := fmt.Sprintf("\"F.rpgleinc\" is included inside another declaration, but the statement in its line %d cannot stand there.", tt.line)
+			if len(result.Diagnostics) != 1 || result.Diagnostics[0].Message != want {
+				t.Errorf("got %+v, want %s", result.Diagnostics, want)
+			}
+		})
+	}
 }

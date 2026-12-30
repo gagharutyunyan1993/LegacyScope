@@ -62,6 +62,8 @@ func TestDuplicateFiles(t *testing.T) {
 		{"template before a table", "dcl-f X disk template;\n" + t1, expect("", "2 "+unknown, "3 "+duplicate, "3 "+native)},
 		{"likefile before a table", "dcl-f X likefile(Y);\n" + t1, expect("", "2 "+unknown, "3 "+duplicate, "3 "+native)},
 		{"unreadable name of a duplicate", t1 + "dcl-f X disk(80) extfile('A/B/C');", expect(first, "2 "+native, "3 "+duplicate, "3 "+native, "3 "+unknown)},
+		// Conditions are not evaluated, so this is valid code with a wrong duplicate.
+		{"two branches", "/if defined(OLD)\n" + t1 + "/else\n" + t2 + "/endif", expect("program:APP REFERENCES table:T1 APP.rpgle:3", "2 CONDITIONAL_COMPILATION", "3 "+native, "5 "+duplicate, "5 "+native)},
 		// Scopes.
 		{"two procedures", "dcl-proc p;\n" + t1 + "end-proc;\ndcl-proc q;\n" + t2 + "end-proc;", expect("procedure:APP.P REFERENCES table:T1 APP.rpgle:3\nprocedure:APP.Q REFERENCES table:T2 APP.rpgle:6", "3 "+native, "6 "+native)},
 		{"global and local", t1 + "dcl-proc p;\n" + t2 + "end-proc;", expect("procedure:APP.P REFERENCES table:T2 APP.rpgle:4\n"+first, "2 "+native, "4 "+native)},

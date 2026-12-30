@@ -353,7 +353,7 @@ We checked a fresh clone of `a5bbeb8`. The version, the samples, the format of t
 | 138 reference reports | The same bytes and the same hash as before |
 | Correctness audit | 182 of 182 scenarios without a difference |
 | Explorer, Windows | Type check, 780 unit tests passed and 1 skipped, 27 stored files up to date. The explorer did not change |
-| 36 deliberate defects in the corrected code | All found by the tests. The first round missed five of them, so tests were added |
+| 36 deliberate defects in the corrected code | All found by the tests. The first round missed six of them, so tests were added |
 
 The archives in [Corrections before 0.1.0](#corrections-before-010) still belong to an older analyzer and must not be published.
 

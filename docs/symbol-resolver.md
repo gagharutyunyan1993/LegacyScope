@@ -578,7 +578,7 @@ Merging is linear and sorting takes O(n log n). This is checked by [`TestPerform
 
 - Conditional directives are [not evaluated](analysis-pipeline.md#4-parse), so a cycle that a compiler never sees is reported, too.
 - `**/` can match directories that are no libraries. The resolver does not know the library list of a job, so several matches stay ambiguous.
-- For the same reason, a name that is declared in two branches of a condition is reported as a duplicate, and only the first branch is used.
+- For the same reason, a name that is declared in two branches of a condition is reported as a duplicate, and only the first branch is used. Such code is valid. For two `dcl-f`, the table of the second branch is therefore missing. `CONDITIONAL_COMPILATION` and `DUPLICATE_DECLARATION` point to it, and `complete` is `false`.
 - A conflict between a variable and a subfield that can be used without the name of its structure is not reported. The variable is used.
 - A procedure whose name cannot be read has no scope. Its calls are not analyzed, and what it includes is visible nowhere. The `SYNTAX_ERROR` for its name says that dependencies may be missing.
 - The subfields of a copybook that is included in a data structure belong to the copybook, not to the structure. If two copybooks, or a copybook and the program, declare the same subfield for one structure, this is not reported.

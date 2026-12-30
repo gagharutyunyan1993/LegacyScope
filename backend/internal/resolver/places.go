@@ -32,8 +32,7 @@ type places struct {
 	declared   []map[*doubtful]meaning // in the place itself, without the constants
 	constants  [][]doubtfulConstant
 
-	group  []int   // of each file; the same for files that include each other
-	groups [][]int // the files in each group, from the included to the including ones
+	groups [][]int // the files that include each other, from the included to the including ones
 
 	files    []*nameTable         // what the names mean in a file and in all that it includes
 	first    *sharedTables[entry] // the first table comes before the second one
@@ -73,7 +72,7 @@ func newPlaces(scopes [][]*scope) *places {
 		}
 		p.scopes = append(p.scopes, file)
 	}
-	p.group, p.groups = groupsOf(scopes)
+	p.files, p.groups = make([]*nameTable, len(scopes)), groupsOf(scopes)
 	for _, inFile := range scopes {
 		for _, s := range inFile {
 			if s != nil && len(s.included) > 0 {
@@ -151,7 +150,6 @@ func (p *places) declare(place int, d *doubtful) {
 
 // judge returns the verdicts on all constants.
 func (p *places) judge() map[declarationAt]verdict {
-	p.files = make([]*nameTable, len(p.group))
 	for _, files := range p.groups {
 		p.judgeFiles(files)
 	}
@@ -228,7 +226,7 @@ func (p *places) judgeConstant(place int, c doubtfulConstant, m meaning) bool {
 
 // read returns what the names mean in a place. Its own declarations count
 // first, then those of the files that it includes, in their order. Files that
-// include this one again are left out.
+// include this one again have no table yet.
 func (p *places) read(place int) *nameTable {
 	s := p.scopes[place]
 	if s == nil {
@@ -236,9 +234,7 @@ func (p *places) read(place int) *nameTable {
 	}
 	t := p.declareAll(nil, place)
 	for _, file := range s.included {
-		if s.parent != nil || p.group[file] != p.group[place] {
-			t = p.first.merge(t, p.files[file])
-		}
+		t = p.first.merge(t, p.files[file])
 	}
 	return t
 }

@@ -220,6 +220,31 @@ func TestNamesInCircle(t *testing.T) {
 	}
 }
 
+// The search knows its names in advance. Others would only make the tables
+// larger.
+func TestNamesOfLookup(t *testing.T) {
+	_, e := builtEntities(t, []Source{source("a.rpgle", "/copy b.rpgleinc"), source("b.rpgleinc", "dcl-s x ind; dcl-s y ind; dcl-ds z; w ind; end-ds;")})
+	l := newLookup(e.symbols, map[string]bool{"X": true, "W": true, "NONE": true})
+	if got := slices.Sorted(maps.Keys(l.names)); !slices.Equal(got, []string{"W", "X"}) || len(l.nearest.lists) != 2 {
+		t.Errorf("got %q with %d lists of files", got, len(l.nearest.lists))
+	}
+}
+
+// A search in a circle can take long, so its answer is kept for the scope.
+func TestWalkKeepsAnswers(t *testing.T) {
+	_, e := builtEntities(t, []Source{source("a.rpgleinc", "/copy b.rpgleinc"), source("b.rpgleinc", "/copy a.rpgleinc")})
+	table := e.symbols
+	at := table.scopes[0][0]
+	var w walk
+	if got := w.nearest(table.scopes, at, 5, []int{1}); got != 1 {
+		t.Fatalf("got file %d, want 1", got)
+	}
+	// Without the answer, the walk would not find a file in an empty list.
+	if got := w.nearest(table.scopes, at, 5, nil); got != 1 {
+		t.Errorf("got file %d at the second time, want 1", got)
+	}
+}
+
 // Some files declare the name, but cannot be reached. It does not matter
 // whether there are more of them than of the included files.
 func TestNamesInManyFiles(t *testing.T) {

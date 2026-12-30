@@ -19,7 +19,6 @@ type nearest struct {
 	scopes [][]*scope
 	lists  [][]int // the questions: which of these files is the nearest one?
 
-	group  []int                 // of each file; the same for files that include each other
 	files  []*fileTable          // the answers for each file
 	inside map[*scope]*fileTable // for procedures that include several files
 	first  *sharedTables[int]    // the first table comes before the second one
@@ -66,14 +65,13 @@ func newNearest(scopes [][]*scope, isIncluded []bool, lists [][]int) *nearest {
 	}
 	n.first = newSharedTables(len(lists), func(a, b int) int { return cmp.Or(a, b) })
 	n.either = newSharedTables(len(lists), func(a, b int) int {
-		if a != b && a != 0 && b != 0 {
+		if a != b {
 			return uncertain
 		}
-		return cmp.Or(a, b)
+		return a
 	})
-	group, groups := groupsOf(scopes)
-	n.group, n.files = group, make([]*fileTable, len(scopes))
-	for _, files := range groups {
+	n.files = make([]*fileTable, len(scopes))
+	for _, files := range groupsOf(scopes) {
 		var all *fileTable
 		for _, file := range files {
 			all = n.either.merge(all, n.read(file, declared[file]))
@@ -85,17 +83,15 @@ func newNearest(scopes [][]*scope, isIncluded []bool, lists [][]int) *nearest {
 	return n
 }
 
-// read returns the answers for a file without those that include it again. The
-// file itself comes first.
+// read returns the answers for a file. The file itself comes first. Included
+// files that include it again have no answers yet.
 func (n *nearest) read(file int, declared []int) (t *fileTable) {
 	for _, number := range declared {
 		t = n.first.with(t, number, file+1)
 	}
 	if n.scopes[file] != nil {
 		for _, included := range n.scopes[file][0].included {
-			if n.group[included] != n.group[file] {
-				t = n.first.merge(t, n.files[included])
-			}
+			t = n.first.merge(t, n.files[included])
 		}
 	}
 	return t

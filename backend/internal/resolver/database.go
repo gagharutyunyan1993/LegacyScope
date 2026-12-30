@@ -101,7 +101,6 @@ type repetition struct {
 type repeatedTable struct {
 	useAt
 	columnIn
-	resolution model.Resolution
 }
 
 // readTable finds the name of the table that a reference contains.
@@ -151,7 +150,7 @@ func (r *databaseResolver) resolveColumn(at useAt, o *owners, name string) {
 	var added []*table // as the code names them
 	for _, t := range o.named {
 		if len(t.matches) > 1 {
-			key := repeatedTable{at, columnIn{t, name}, outcome.resolution}
+			key := repeatedTable{at, columnIn{t, name}}
 			if r.repeatedTables[key] {
 				continue
 			}

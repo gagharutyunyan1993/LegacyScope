@@ -66,22 +66,21 @@ func components(edges [][]int) []int {
 	return component
 }
 
-// groupsOf returns a number for each file, and the files with each number. It is
-// the same for files that include each other. All others have a larger one than
-// what they include. Directives in procedures do not count.
-func groupsOf(scopes [][]*scope) (group []int, files [][]int) {
+// groupsOf returns the files in groups. Files that include each other are in one
+// group, every other file has its own. A group comes after those that its files
+// include. Directives in procedures do not count.
+func groupsOf(scopes [][]*scope) (groups [][]int) {
 	edges := make([][]int, len(scopes))
 	for i, inFile := range scopes {
 		if inFile != nil {
 			edges[i] = inFile[0].included
 		}
 	}
-	group = components(edges)
-	for file, number := range group {
-		for len(files) <= number {
-			files = append(files, nil)
+	for file, number := range components(edges) {
+		for len(groups) <= number {
+			groups = append(groups, nil)
 		}
-		files[number] = append(files[number], file)
+		groups[number] = append(groups[number], file)
 	}
-	return group, files
+	return groups
 }

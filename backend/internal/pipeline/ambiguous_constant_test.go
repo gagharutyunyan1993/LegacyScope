@@ -12,7 +12,6 @@ import (
 const (
 	helperPrototype = "dcl-pr helper extpgm('REAL');\n  a int(10) const;\n  b int(10) const;\nend-pr;\n"
 	callsHelper     = "program:APP CALLS program:REAL APP.rpgle:"
-	noName          = "APP.rpgle:%d SYNTAX_ERROR"
 )
 
 // ISSUE-121: a damaged dcl-c before a call must not hide the calls after it.
@@ -29,39 +28,38 @@ func TestAmbiguousConstants(t *testing.T) {
 		{"in a copybook", "/copy F.rpgleinc\n", map[string]string{"F.rpgleinc": helperPrototype}, included},
 		{"in a nested copybook", "/copy F.rpgleinc\n", map[string]string{"F.rpgleinc": "/copy G.rpgleinc", "G.rpgleinc": helperPrototype}, "file:F.rpgleinc INCLUDES file:G.rpgleinc F.rpgleinc:2\n" + included},
 	}
+	check := func(p project, before, name, between, value, last string) {
+		t.Helper()
+		code := p.before + "dcl-c" + before + name + between + value + ";\n" + last
+		for _, text := range []string{code, strings.ReplaceAll(code, "\n", "\r\n")} {
+			files := map[string]string{"APP.rpgle": "**FREE\n" + text, "REAL.rpgle": "**FREE\n*inlr = *on;"}
+			for path, text := range p.files {
+				files[path] = "**FREE\n" + text
+			}
+			result := resolveFiles(t, files)
+			lines := strings.Split(p.want+callsHelper+fmt.Sprint(strings.Count(code, "\n")+2), "\n")
+			slices.Sort(lines)
+			want := strings.Join(lines, "\n") + fmt.Sprintf("\nAPP.rpgle:%d SYNTAX_ERROR", strings.Count(p.before, "\n")+2)
+			if got := describeResult(result); got != want {
+				t.Errorf("%s: %q: got\n%s\nwant\n%s", p.name, code, got, want)
+			}
+			if len(result.Variables) != 0 {
+				t.Errorf("%s: %q: got the variables\n%s", p.name, code, describeVariables(result))
+			}
+		}
+	}
+	values := []string{"(1:2)", "(1:2:3)", "(1)", "('ABC')", "(isValid(x))", "(a())", "((1 + 2) * 3)", "(%size(row : *all))", "('1:2')", "(-1)", "(\n  1\n)", "()"}
 	for _, p := range projects {
-		for _, tt := range []struct{ value string }{
-			{"(1:2)"}, {"(1:2:3)"}, {"(1)"}, {"('ABC')"}, {"(isValid(x))"}, {"(a())"}, {"((1 + 2) * 3)"}, {"(%size(row : *all))"}, {"('1:2')"}, {"(-1)"}, {"(\n  1\n)"}, {"()"},
-		} {
-			for _, before := range []string{"\n", "\n\n  ", " // helper (\n"} {
-				for _, name := range []string{"helper", "HELPER", "hel...\n  per"} {
-					for _, between := range []string{" ", "\n", " // a (b)\n"} {
-						code := p.before + "dcl-c" + before + name + between + tt.value + ";\nhelper(3:4);"
-						if tt.value == "(1)" && between == " " { // the last statement does not matter
-							code = strings.Replace(code, "\nhelper(3:4);", "\nx = 1; helper(3:4);", 1)
-						}
-						for _, text := range []string{code, strings.ReplaceAll(code, "\n", "\r\n")} {
-							files := map[string]string{"APP.rpgle": "**FREE\n" + text, "REAL.rpgle": "**FREE\n*inlr = *on;"}
-							for path, text := range p.files {
-								files[path] = "**FREE\n" + text
-							}
-							result := resolveFiles(t, files)
-							line := strings.Count(p.before, "\n") + 2
-							want := strings.Join([]string{callsHelper + fmt.Sprint(strings.Count(code, "\n")+2), p.want + fmt.Sprintf(noName, line)}, "\n")
-							if p.want != "" && strings.HasPrefix(p.want, "file:") {
-								lines := strings.Split(want, "\n")
-								slices.Sort(lines[:3])
-								want = strings.Join(lines, "\n")
-							}
-							if got := describeResult(result); got != want {
-								t.Errorf("%s: %q: got\n%s\nwant\n%s", p.name, code, got, want)
-							}
-							if len(result.Variables) != 0 {
-								t.Errorf("%s: %q: got the variables\n%s", p.name, code, describeVariables(result))
-							}
-						}
-					}
-				}
+		for _, value := range values {
+			check(p, "\n", "helper", " ", value, "helper(3:4);")
+		}
+		check(p, "\n", "helper", " ", "(1)", "x = 1; helper(3:4);")
+	}
+	// The tests of the parser combine all of these with each other.
+	for _, before := range []string{"\n", "\n\n  ", " // helper (\n"} {
+		for _, name := range []string{"HELPER", "hel...\n  per"} {
+			for _, between := range []string{" ", "\n", " // a (b)\n"} {
+				check(projects[1], before, name, between, "(1)", "helper(3:4);")
 			}
 		}
 	}

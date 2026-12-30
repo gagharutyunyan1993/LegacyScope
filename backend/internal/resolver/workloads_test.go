@@ -309,12 +309,12 @@ var includeTrees = []workload{
 	}, func(n int) numbers {
 		return numbers{"INCLUDES": 3 * n, "CALLS": n, "SYNTAX_ERROR": 2, "INVALID_ENCODING": 1}
 	}},
-	// The procedures behind the prototypes are in the tree.
 	// The answers for all files of a procedure are joined only once.
 	{"OneProcedure", func(n int) []Source {
 		c := code{"REAL.rpgle": ""}.each(n, "C{i}.rpgleinc", "dcl-pr h{i} extpgm('REAL') end-pr;")
 		return c.add("APP.rpgle", "dcl-proc main;\n"+parts(n, "/copy C%d.rpgleinc")+"\n"+parts(n, "h%d();")+"\nend-proc;").sources()
 	}, func(n int) numbers { return numbers{"INCLUDES": n, "CALLS": n} }},
+	// The procedures behind the prototypes are in the tree.
 	{"ExternalNames", func(n int) []Source {
 		c := sharedTree(n, map[int]string{0: "dcl-pr helper extproc('WORK') end-pr;", n - 1: "dcl-proc work;\nend-proc;"})
 		return c.sources()

@@ -323,6 +323,40 @@ The first rounds found these mistakes, which are corrected in the checked commit
 
 The archives in [Corrections before 0.1.0](#corrections-before-010) belong to the analyzer before these corrections and must not be published. New ones follow after the [open defects](#open-limitations) are corrected.
 
+## Corrections of declarations
+
+Three more open defects are corrected. All of them concern invalid or unusual declarations.
+
+| Issue | Priority | Problem | Correction |
+|---|---|---|---|
+| **ISSUE-040** | Medium | Two `dcl-f` with one name in one scope both created dependencies. The table of the second one could also make other references ambiguous | Files are declarations of the intermediate representation. The [first one of a scope](symbol-resolver.md#duplicate-declarations) is used, all others get `DUPLICATE_DECLARATION` |
+| **ISSUE-118** | Medium | `dcl-c` with `K (1);` on the next line was taken for a call, but on one line it was a constant | [One rule for all layouts](rpgle-parser.md#constants-with-a-value-in-parentheses): a parenthesis that is separated from the name starts a value |
+| **ISSUE-038** | Low | In `x char(` and `end-ds;` on the next line, `end-ds` was read as a subtraction, and the structure stayed open | `end-ds` [ends the structure](rpgle-parser.md#ends-after-an-open-parenthesis), like `end-proc` before |
+
+Two decisions rest on the documentation of IBM alone, and a compiler could show that they are wrong: files share no names with variables, procedures and prototypes, and the value of a constant can begin with a parenthesis.
+
+The check of the other end keywords found [ISSUE-119](#open-limitations), which is still open. This correction did not include them.
+
+The samples contain twelve `dcl-f`, so the parser now returns 145 internal declarations for them instead of 133. Reports do not show them.
+
+We checked a fresh clone of `a5bbeb8`. The version, the samples, the format of the reports and all dependencies stayed the same.
+
+| Check | Result |
+|---|---|
+| Default suite, Windows amd64 and 386 | 21 packages, 8,240 tests passed, 31 skipped, on each |
+| Default suite, Linux amd64 | 21 packages, 8,232 tests passed, 9 skipped |
+| The five changed packages, Linux 386 and Linux amd64 with the race detector | Passed, no data race |
+| Integration tests of large projects, of the release tool and of the fuzz tool, Windows | Passed |
+| Performance, Windows amd64 | 16 of 16 passed, with new kinds of projects and unchanged limits |
+| Fuzzing of the five changed packages and the graph, at least 60 s for each target, Windows | 40 of 40 targets passed, 28,795,588 inputs |
+| Coverage of `internal/` | 100 % of the statements |
+| 138 reference reports | The same bytes and the same hash as before |
+| Correctness audit | 182 of 182 scenarios without a difference |
+| Explorer, Windows | Type check, 780 unit tests passed and 1 skipped, 27 stored files up to date. The explorer did not change |
+| 36 deliberate defects in the corrected code | All found by the tests. The first round missed five of them, so tests were added |
+
+The archives in [Corrections before 0.1.0](#corrections-before-010) still belong to an older analyzer and must not be published.
+
 ## Libraries and licenses
 
 This inventory describes the files reviewed during the audit. It does not provide legal advice.
@@ -511,9 +545,7 @@ Each example is now one block that stops at the first error and leaves the termi
 |---|---|---|---|---|
 | **Notices of ELK.js:** a few facts are [not certain](third-party-notices.md#uncertainties) | A notice could name a wrong version or miss a small fragment | [Third-party notices](third-party-notices.md) | Low | No |
 | Whether two release runs, or two attempts of one run, can mix their files was not tried. Release CI has run once | A summary could describe files of another attempt. A proof for another archive is refused | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Low | No |
-| **ISSUE-040:** two `dcl-f` with one name in one scope | Both create dependencies, although the second one is invalid | [MVP scope](mvp-scope.md#to-be-corrected-before-010) | Medium | Yes |
-| **ISSUE-118:** `dcl-c` with the name and `(1)` on the next line | The constant is taken for a call; on one line it is a constant | MVP scope | Medium | Yes |
-| **ISSUE-038:** `x char(` and `end-ds;` on the next line | A second `SYNTAX_ERROR` for damaged code | MVP scope | Low | Yes |
+| **ISSUE-119:** `x const(` and `end-enum;` on the next line | The next `dcl-c` is missing, so a call can get a wrong target. There is a `SYNTAX_ERROR`, and `complete` is `false`. For `end-pr` and `end-pi` only a second `SYNTAX_ERROR` | [MVP scope](mvp-scope.md#to-be-corrected-before-010) | Medium | Yes |
 | **ISSUE-034:** thousands of different copybooks that lead to the same large tree | Calls are resolved in quadratic time; the result is correct | MVP scope | Low | Yes |
 | **ISSUE-044:** hundreds of statements in one line with the same table and many schemas | Quadratic time; the result is correct | MVP scope | Low | Yes |
 | Values that pass through variables, logical files and views, tables with several names | Missing dependencies **without a diagnostic**, also with `complete: true` | README, changelog, MVP scope | High | No, but it must stay visible |
@@ -553,7 +585,7 @@ The rehearsal started the four programs that we could only inspect locally.
 
 **NOT READY FOR RELEASE CANDIDATE VERIFICATION**
 
-The review of the [last corrections](#corrections-after-the-review) found three defects, which are corrected now. ISSUE-034, 038, 040, 044 and 118 are [still open](#open-limitations) and will be corrected before 0.1.0. After that, all local checks and the archives must be repeated. The hosted rehearsal covered `0.1.0-dev`, so it does not replace the check of the stable version. These steps remain:
+The defects that the review of the [corrections](#corrections-after-the-review) found, and three of the older ones, are [corrected](#corrections-of-declarations) now. ISSUE-034, 044 and 119 are [still open](#open-limitations) and will be corrected before 0.1.0. After that, all local checks and the archives must be repeated. The hosted rehearsal covered `0.1.0-dev`, so it does not replace the check of the stable version. These steps remain:
 
 1. Correct the open defects, repeat the local checks and build new archives.
 2. Run Release CI in `Release candidate` mode for the release commit.

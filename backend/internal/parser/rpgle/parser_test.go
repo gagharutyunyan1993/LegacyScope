@@ -125,10 +125,10 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 		}
 		return found
 	}
+	if (unit.AsSubfields == nil) != (unit.AsParameters == nil) || unit.AsSubfields != nil && unit.AsConstants == nil {
+		t.Fatalf("%q: the file is not read at all places", text)
+	}
 	for _, inside := range []*model.ParsedUnit{unit.AsSubfields, unit.AsParameters, unit.AsConstants} {
-		if (inside == nil) != (unit.AsSubfields == nil) {
-			t.Fatalf("%q: the file is not read at all places", text)
-		}
 		if inside == nil {
 			continue
 		}

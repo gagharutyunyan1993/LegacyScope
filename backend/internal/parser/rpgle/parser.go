@@ -32,9 +32,12 @@ func Parse(file model.SourceFile, text string) model.ParsedUnit {
 	unit := p.unit()
 	// Another file can include this one inside a declaration. Only the resolver
 	// knows that. A program contains no statement that means something else there.
-	if p.hasMembers || p.hasStructures && p.outside == nil {
+	hasParts := p.hasMembers || p.hasStructures && p.outside == nil
+	if hasParts {
 		unit.AsSubfields = new(p.inside(blockDataStructure).unit())
 		unit.AsParameters = new(p.inside(blockInterface).unit())
+	}
+	if hasParts || p.hasConstants {
 		unit.AsConstants = new(p.inside(blockEnumeration).unit())
 	}
 	return unit
@@ -77,6 +80,7 @@ type parser struct {
 	// These tell whether the file can stand inside a declaration of another one.
 	hasMembers    bool                  // statements outside of all declarations that can be members of one
 	hasStructures bool                  // the same for data structures
+	hasConstants  bool                  // the same for dcl-c, which can also be a constant of an enumeration
 	outside       *model.SourceLocation // first statement that cannot stand inside a declaration
 }
 

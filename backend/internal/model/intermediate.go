@@ -14,9 +14,9 @@ type ParsedUnit struct {
 	CopybookOnly bool         // the source format is supported only for copybooks
 
 	// What the text means if another file includes it inside a declaration, where
-	// "total packed(11:2);" is a subfield and not a calculation. All three are nil
-	// if the text means the same there. They contain the same includes, in the
-	// same order. At chooses between them.
+	// "total packed(11:2);" is a subfield and not a calculation. They are nil if
+	// the text means the same there. All of them contain the same includes, in
+	// the same order. At chooses between them.
 	AsSubfields  *ParsedUnit // in a data structure
 	AsParameters *ParsedUnit // in a procedure interface or a prototype
 	AsConstants  *ParsedUnit // in an enumeration

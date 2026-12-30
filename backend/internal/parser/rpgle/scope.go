@@ -125,6 +125,9 @@ func (p *parser) closeBefore(word string, s statement) bool {
 		p.hasMembers = true
 	case word == "dcl-ds":
 		p.hasStructures = true
+	case word == "dcl-c":
+		p.hasConstants = true
+		p.noteOutside(word, s) // of a data structure, an interface and a prototype
 	default:
 		p.noteOutside(word, s)
 	}

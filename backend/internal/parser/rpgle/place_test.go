@@ -132,6 +132,39 @@ func TestMeanings(t *testing.T) {
 	}
 }
 
+// Only an enumeration can contain dcl-c. Everywhere else it is a constant.
+func TestMeaningsOfConstants(t *testing.T) {
+	for _, tt := range []struct {
+		name, source string
+		constants    string // that remain in an enumeration
+		isSame       bool   // there is only one meaning
+	}{
+		{"alone", "dcl-c K const('A');", "", false},
+		{"without const", "dcl-c K 'A';", "", false},
+		{"before other code", "dcl-c K 1;\ndcl-s x ind;", "", false},
+		{"after other code", "dcl-s x ind;\ndcl-c K 1;", "", false},
+		{"in a procedure", "dcl-proc p;\ndcl-c K 1;\nend-proc;", "K", true},
+		{"after a procedure", "dcl-proc p;\ndcl-c J 1;\nend-proc;\ndcl-c K 1;", "J", false},
+		{"after an enumeration", "dcl-enum e;\ndcl-c J 1;\nend-enum;\ndcl-c K 1;", "", false},
+		{"only in an enumeration", "dcl-enum e;\ndcl-c J 1;\nend-enum;", "", true},
+		{"damaged", "dcl-c K const('A';", "", true},
+	} {
+		text := freeLine + tt.source
+		unit := Parse(sourceFile("a.rpgleinc"), text)
+		checkUnit(t, text, unit)
+		inside := unit.At(model.PlaceEnumeration)
+		var got []string
+		for _, d := range inside.Declarations {
+			if d.VariableKind != nil && *d.VariableKind == model.VariableKindConstant {
+				got = append(got, d.Name)
+			}
+		}
+		if strings.Join(got, " ") != tt.constants || (inside == &unit) != tt.isSame || unit.AsSubfields != nil {
+			t.Errorf("%s: got the constants %q, one meaning: %t", tt.name, got, inside == &unit)
+		}
+	}
+}
+
 // Only a name with keywords of declarations has the form of a member. An
 // operation code in front of a call does not.
 func TestFormOfMember(t *testing.T) {

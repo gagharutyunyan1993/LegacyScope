@@ -134,10 +134,11 @@ func (s *scope) find(name string) *symbol {
 	return s.fields[name]
 }
 
-// findOther is find without a contextual constant.
+// findOther is find without a contextual constant. Nothing else in its scope has
+// the name.
 func (s *scope) findOther(name string) *symbol {
 	if entity := s.names[name].entity; entity != nil && entity.isContextual {
-		return s.fields[name] // nothing else in the scope has the name
+		return nil
 	}
 	return s.find(name)
 }

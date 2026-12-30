@@ -49,6 +49,9 @@ func TestDamagedConstants(t *testing.T) {
 		{"subfield in the same scope", map[string]string{"A.rpgle": "/copy C.rpgleinc\n" + ambiguousConstant + "dcl-ds row;\n  helper ind;\nend-ds;", "C.rpgleinc": prototype}, constant},
 		{"subfield is nearer", map[string]string{"A.rpgle": "/copy B.rpgleinc\n/copy C.rpgleinc\ndcl-ds row;\n  helper ind;\nend-ds;", "B.rpgleinc": ambiguousConstant, "C.rpgleinc": prototype}, constant},
 		{"qualified subfield", map[string]string{"A.rpgle": "/copy B.rpgleinc\n/copy C.rpgleinc\ndcl-ds row qualified;\n  helper ind;\nend-ds;", "B.rpgleinc": ambiguousConstant, "C.rpgleinc": prototype}, elsewhere},
+		{"qualified subfield in a copybook", map[string]string{"A.rpgle": "/copy B.rpgleinc\ndcl-ds row qualified;\n/copy S.rpgleinc\nend-ds;\n/copy C.rpgleinc", "B.rpgleinc": ambiguousConstant, "S.rpgleinc": "helper ind;", "C.rpgleinc": prototype}, elsewhere},
+		{"cycle with a nearer variable", map[string]string{"A.rpgle": "/copy B.rpgleinc", "B.rpgleinc": ambiguousConstant + "/copy C.rpgleinc", "C.rpgleinc": "/copy D.rpgleinc\ndcl-s helper ind;", "D.rpgleinc": "/copy B.rpgleinc\n" + prototype}, elsewhere},
+		{"cycle with a nearer prototype", map[string]string{"A.rpgle": "/copy B.rpgleinc", "B.rpgleinc": ambiguousConstant + "/copy C.rpgleinc", "C.rpgleinc": "/copy D.rpgleinc\n" + prototype, "D.rpgleinc": "/copy B.rpgleinc\ndcl-s helper ind;"}, elsewhere},
 		{"in a duplicate", map[string]string{"A.rpgle": prototype + "dcl-proc p;\nend-proc;\ndcl-proc p;\n" + ambiguousConstant + "end-proc;"}, none},
 	} {
 		var sources []Source

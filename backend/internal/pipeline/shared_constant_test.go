@@ -103,6 +103,11 @@ func TestSharedAmbiguousConstants(t *testing.T) {
 			variables: inLines(keptConstant, ownConstant)},
 		{name: "23 enumeration", files: withPrograms(map[string]string{"APP.rpgle": usesConstant, "B.rpgle": hasPrototype, "C.rpgle": "dcl-enum e;\n/copy F.rpgleinc\nend-enum;", "F.rpgleinc": doubtfulCopybook}),
 			want: inLines(ofUser, ofPrototype, "program:C INCLUDES file:F.rpgleinc C.rpgle:3", "APP.rpgle:6 DYNAMIC_CALL", "C.rpgle:2 UNSUPPORTED_SYNTAX", isCall), variables: inLines(keptConstant, ownConstant)},
+		// The name in the prototype belongs to the place where the copybook with
+		// the prototype is included, not to that of the constant.
+		{name: "symbolic name of the prototype", files: withPrograms(map[string]string{"APP.rpgle": "/copy C.rpgleinc\ndcl-c NAME 'REAL';\ndcl-proc P;\n/copy F.rpgleinc\ndcl-c NAME 'TARGET';\nK();\nend-proc;",
+			"C.rpgleinc": "dcl-pr K extpgm(NAME) end-pr;", "F.rpgleinc": doubtfulCopybook}),
+			want: inLines("procedure:APP.P CALLS program:REAL APP.rpgle:7", "procedure:APP.P INCLUDES file:F.rpgleinc APP.rpgle:5", "program:APP INCLUDES file:C.rpgleinc APP.rpgle:2", isCall)},
 		// Without the program with the prototype, the rest is the same: see 1.
 		{name: "24 without a conflict", files: withPrograms(map[string]string{"APP.rpgle": usesConstant, "F.rpgleinc": doubtfulCopybook}),
 			want: inLines(ofUser, "APP.rpgle:6 DYNAMIC_CALL"), variables: inLines(keptConstant, ownConstant)},

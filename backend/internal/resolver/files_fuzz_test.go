@@ -95,10 +95,9 @@ func TestNativeFilesOfRandomPrograms(t *testing.T) {
 	}
 }
 
-// checkNativeFiles makes a program of the given files and kinds of statements. It
-// returns
-// the number of files that are duplicates only because all branches of a block
-// declare them.
+// checkNativeFiles makes a program of the given files and kinds of statements.
+// It returns the number of files that are duplicates only because all branches
+// of a block declare them.
 func checkNativeFiles(t *testing.T, program []byte, files []string, kinds []int) (inEveryBranch int) {
 	take := func(count int) int {
 		if len(program) == 0 {

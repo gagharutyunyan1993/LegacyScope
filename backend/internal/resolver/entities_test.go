@@ -333,15 +333,17 @@ func TestInvalidUnits(t *testing.T) {
 			d.VariableKind, d.Qualified, d.Depth, d.MayBeCall = new(model.VariableKindConstant), false, 0, true
 			u.Declarations, u.References = u.Declarations[:6], nil
 		},
-		"branch that ends early":       func(u *model.ParsedUnit) { u.Branches[1].Last = 1 },
-		"branch that ends late":        func(u *model.ParsedUnit) { u.Branches[1].Last = 3 },
-		"branch in a negative one":     func(u *model.ParsedUnit) { u.Branches[0].Around, u.Branches[1].Around = -1, -1 },
-		"branch in itself":             func(u *model.ParsedUnit) { u.Branches[0].Around, u.Branches[1].Around = 1, 1 },
-		"branch without a block":       func(u *model.ParsedUnit) { u.Branches[0].Block = 0 },
-		"branch in a later block":      func(u *model.ParsedUnit) { u.Branches[0].Block = 2 },
-		"block that starts in another": func(u *model.ParsedUnit) { u.Branches = append(u.Branches, model.Branch{Last: 3, Block: 2}) },
+		"branch that ends early":   func(u *model.ParsedUnit) { u.Branches[1].Last = 1 },
+		"branch that ends late":    func(u *model.ParsedUnit) { u.Branches[1].Last = 3 },
+		"branch in a negative one": func(u *model.ParsedUnit) { u.Branches[0].Around, u.Branches[1].Around = -1, -1 },
+		"branch in itself":         func(u *model.ParsedUnit) { u.Branches[0].Around, u.Branches[1].Around = 2, 2 },
+		"branch without a block":   func(u *model.ParsedUnit) { u.Branches[0].Block = 0 },
+		"branch in a later block":  func(u *model.ParsedUnit) { u.Branches[0].Block, u.Branches[1].Block = 2, 2 },
+		"block that starts in another": func(u *model.ParsedUnit) {
+			u.Branches = []model.Branch{{Last: 1, Block: 1}, {Last: 2, Block: 1}, {Last: 3, Block: 2}}
+		},
 		"block in two places": func(u *model.ParsedUnit) {
-			u.Branches = append(u.Branches, model.Branch{Last: 3, Around: 2, Block: 1, Alternatives: 2})
+			u.Branches = []model.Branch{{Last: 1, Block: 1}, {Last: 3, Block: 1}, {Last: 3, Around: 2, Block: 1}}
 		},
 		"branch that ends after the outer one": func(u *model.ParsedUnit) { u.Branches = append(u.Branches, model.Branch{Last: 3, Around: 1, Block: 3}) },
 		"different numbers of alternatives":    func(u *model.ParsedUnit) { u.Branches[1].Alternatives = 0 },

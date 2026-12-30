@@ -3,7 +3,6 @@ package resolver
 import (
 	"fmt"
 	"math"
-	"math/bits"
 	"math/rand/v2"
 	"reflect"
 	"slices"
@@ -106,7 +105,7 @@ func TestShorterWay(t *testing.T) {
 			}
 		}
 		both, best := work[0], min(work[1], work[2])
-		// A last step can be as large as all names of one file.
+		// The last step of a walk can read all directives of one file.
 		if both > 9*best/4+500 {
 			t.Errorf("%s: %d steps, but only %d with walks and %d with prepared answers", name, both, work[1], work[2])
 		}
@@ -167,6 +166,64 @@ func TestWalkOfFileGoesOn(t *testing.T) {
 	}
 }
 
+// mostOfOneStep returns the largest amount of work that one step of the
+// preparation can take: the step and all nodes of one new way through a table.
+// It repeats the rule of docs/symbol-resolver.md without the code of the tables.
+func mostOfOneStep(lists int) int {
+	b := 0
+	for 1<<b < lists {
+		b++
+	}
+	return 1 + stepsOfNode*(b+1)
+}
+
+// ISSUE-130: the preparation begins exactly when its first cost is allowed, and
+// a new way through a table has exactly the size that the documents promise.
+func TestStartOfPreparation(t *testing.T) {
+	for _, size := range []struct{ count, step int }{
+		{0, 9}, {1, 9}, {2, 17}, {3, 25}, {7, 33}, {8, 33}, {9, 41}, {127, 65}, {128, 65}, {129, 73}, {4095, 105}, {4096, 105}, {4097, 113},
+	} {
+		count, step := size.count, size.step
+		if got := mostOfOneStep(count); got != step {
+			t.Errorf("%d lists: one step can take %d, want %d", count, got, step)
+		}
+		// File 0 includes file 1, which declares all names.
+		scopes := [][]*scope{{{reading: 0, included: []int{1}}}, {{reading: 1}}}
+		lists := make([][]int, count)
+		for i := range lists {
+			lists[i] = []int{1}
+		}
+		a := newAnswers(scopes, lists)
+		if start := stepsOfNode * (2 + 1 + count); a.start != start {
+			t.Fatalf("%d lists: starts after %d steps, want %d", count, a.start, start)
+		}
+		prepare := func(limit, wantWork int) {
+			t.Helper()
+			if isComplete := a.prepare(scopes[1][0], limit); isComplete || a.parts == nil || a.work() != wantWork {
+				t.Fatalf("%d lists: complete %t after %d steps with a limit of %d, want %d", count, isComplete, a.work(), limit, wantWork)
+			}
+		}
+		for _, limit := range []int{0, a.start - 1} {
+			if a.prepare(scopes[1][0], limit) || a.parts != nil || a.steps != 0 {
+				t.Fatalf("%d lists: preparation started with a limit of %d instead of %d", count, limit, a.start)
+			}
+		}
+		prepare(a.start, a.start) // everything is read, but no step is left
+		if count > 0 {
+			prepare(a.start+1, a.start+step) // one name is entered
+			prepare(a.start+step, a.start+step)
+		}
+		if !a.prepare(scopes[0][0], math.MaxInt) {
+			t.Fatalf("%d lists: not complete without a limit", count)
+		}
+		for list := range lists {
+			if file, isKnown := a.find(scopes[0][0], list); file != 1 || !isKnown {
+				t.Fatalf("%d lists: got file %d for list %d, want 1", count, file, list)
+			}
+		}
+	}
+}
+
 // ISSUE-129: the preparation stops at its limit. Only its last step can go
 // beyond it, by one way through a table and not by the size of a file.
 func TestLimitOfPreparation(t *testing.T) {
@@ -184,16 +241,18 @@ func TestLimitOfPreparation(t *testing.T) {
 		}
 		for _, n := range []*nearest{r.nearest, r.modules} {
 			a, whole := newAnswers(n.scopes, n.lists), newAnswers(n.scopes, n.lists)
-			mostOfOneStep := 1 + stepsOfNode*(bits.Len(uint(len(n.lists)))+1)
-			if len(scopes) == 0 || a.prepare(scopes[0], a.start-1) || a.parts != nil {
-				continue // without credit, nothing may be done
+			if len(scopes) == 0 {
+				continue
+			}
+			if a.prepare(scopes[0], a.start-1) || a.parts != nil {
+				t.Fatalf("%s: preparation started before its limit", name)
 			}
 			// The scopes take turns, so most of them are interrupted.
 			limit := a.start
 			for open := slices.Clone(scopes); len(open) > 0; {
 				i := random.IntN(len(open))
 				isComplete := a.prepare(open[i], limit)
-				if work := a.steps + stepsOfNode*(a.first.nodes+a.either.nodes); work > limit+mostOfOneStep {
+				if work := a.steps + stepsOfNode*(a.first.nodes+a.either.nodes); work >= limit+mostOfOneStep(len(n.lists)) {
 					t.Fatalf("%s: %d steps with a limit of %d", name, work, limit)
 				} else if !isComplete && work < limit {
 					t.Fatalf("%s: stops after %d steps with a limit of %d", name, work, limit)

@@ -33,8 +33,12 @@ type answersPart struct {
 	isDone bool
 
 	next     int        // the scope that is read at the moment
+	declared int        // number of the lists with this file that are in reading
 	included int        // number of its files whose answers are in reading
 	reading  *fileTable // answers for this scope alone
+
+	isMerging bool // of reading with an included file, or of table with reading
+	merging   merging[int]
 }
 
 // fileTable contains the answer for each list: the number of the file and one
@@ -85,6 +89,9 @@ func (a *answers) find(at *scope, list int) (file int, isKnown bool) {
 // prepare works on the answers for a scope, until they are complete or until the
 // number of all steps so far has reached the limit. It returns true if they are
 // complete.
+//
+// Only the last step can go beyond the limit. This is at most one new way through
+// a table, so a file with thousands of names does not matter.
 func (a *answers) prepare(at *scope, limit int) bool {
 	if limit < a.start {
 		return false
@@ -149,31 +156,46 @@ func (a *answers) partOf(at *scope) *answersPart {
 	return p
 }
 
-// advance adds the answers of one included file, or notices that they have to be
-// prepared before.
+// advance takes one step: it enters one declaration, continues a merge by one
+// node, or notices that an included file has to be prepared before.
 func (a *answers) advance(p *answersPart) {
 	if p.next == len(p.scopes) {
-		p.isDone, p.reading = true, nil
+		p.isDone = true
 		return
 	}
 	s := p.scopes[p.next]
-	if p.included == 0 && p.reading == nil && s.parent == nil {
-		for _, number := range a.declared[s.reading] {
-			p.reading = a.first.with(p.reading, number, s.reading+1) // the file itself comes first
+	if s.parent == nil && p.declared < len(a.declared[s.reading]) {
+		p.reading = a.first.with(p.reading, a.declared[s.reading][p.declared], s.reading+1) // the file itself comes first
+		p.declared++
+		return
+	}
+	isRead := p.included == len(s.included)
+	switch {
+	case p.isMerging && isRead:
+		p.isMerging = !a.either.advance(&p.merging)
+	case p.isMerging:
+		p.isMerging = !a.first.advance(&p.merging)
+	case isRead:
+		p.isMerging = !a.either.begin(&p.merging, p.table, p.reading)
+	default:
+		included := a.parts[s.included[p.included]]
+		if included == p { // the file is read with the others of this part
+			p.included++
+			return
 		}
+		if !included.isDone {
+			a.open = append(a.open, included)
+			return
+		}
+		p.isMerging = !a.first.begin(&p.merging, p.reading, included.table)
 	}
-	if p.included == len(s.included) {
-		p.table = a.either.merge(p.table, p.reading)
-		p.next, p.included, p.reading = p.next+1, 0, nil
-		return
+	switch {
+	case p.isMerging:
+	case isRead:
+		p.table = p.merging.result
+		p.next, p.declared, p.included, p.reading = p.next+1, 0, 0, nil
+	default:
+		p.reading = p.merging.result
+		p.included++
 	}
-	included := a.parts[s.included[p.included]]
-	if included != p && !included.isDone {
-		a.open = append(a.open, included)
-		return
-	}
-	if included != p { // otherwise the file is read with the others of this part
-		p.reading = a.first.merge(p.reading, included.table)
-	}
-	p.included++
 }

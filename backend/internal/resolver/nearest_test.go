@@ -3,7 +3,10 @@ package resolver
 import (
 	"fmt"
 	"math"
+	"math/bits"
 	"math/rand/v2"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -31,9 +34,17 @@ func (n *nearest) work() (walks, answers int) {
 // workOfCalls returns the number of steps for all calls of a project.
 func workOfCalls(t testing.TB, sources []Source, choose func(n *nearest)) (walks, answers int) {
 	files, entities := builtEntities(t, sources)
+	_, walks, answers = resolveIn(files, entities, choose)
+	return walks, answers
+}
+
+// resolveIn resolves all calls in the given way and counts the steps.
+func resolveIn(files *Result, entities *Entities, choose func(n *nearest)) (found *findings, walks, answers int) {
 	r := newCallResolver(files, entities, DefaultConfig())
+	r.nearest = newNearest(r.scopes, r.nearest.lists)
 	choose(r.nearest)
 	choose(r.modules)
+	r.findHolders(files.Readings) // again, because it also searches
 	for i, reading := range files.Readings {
 		if reading.Unit != nil {
 			r.resolveCalls(i, reading.Unit.References)
@@ -43,7 +54,7 @@ func workOfCalls(t testing.TB, sources []Source, choose func(n *nearest)) (walks
 		w, a := n.work()
 		walks, answers = walks+w, answers+a
 	}
-	return walks, answers
+	return r.found, walks, answers
 }
 
 // randomGraph returns copybooks that include random other ones and use names of
@@ -75,14 +86,21 @@ func randomGraph(random *rand.Rand, count int) []Source {
 	return c.sources()
 }
 
-// ISSUE-034, 126 and 127: whatever a project looks like, a search with both ways
-// needs at most about twice as long as the better one of them.
+// ISSUE-034, 126, 127 and 129: whatever a project looks like, a search with both
+// ways needs at most about twice as many steps as the better one of them. All
+// of them find the same.
 func TestShorterWay(t *testing.T) {
 	check := func(name string, sources []Source) {
+		files, entities := builtEntities(t, sources)
 		var work [3]int
+		var want *findings
 		for i, way := range ways {
-			walks, answers := workOfCalls(t, sources, way.choose)
-			work[i] = walks + answers
+			found, walks, answers := resolveIn(files, entities, way.choose)
+			if work[i] = walks + answers; i == 0 {
+				want = found
+			} else if !reflect.DeepEqual(found, want) {
+				t.Errorf("%s: %s alone finds something else than both ways", name, way.name)
+			}
 			if way.name == "walks" && answers > 0 {
 				t.Fatalf("%s: the walks need no answers", name)
 			}
@@ -100,7 +118,18 @@ func TestShorterWay(t *testing.T) {
 			}
 		}
 	}
+	for _, w := range largeFiles {
+		for _, count := range []int{1, 32, 128, 1024} {
+			check(fmt.Sprintf("%s with %d names", w.name, count), w.build(count))
+		}
+	}
+	for _, w := range largeFiles[:2] {
+		check(w.name+" with 4096 names", w.build(4096))
+	}
 	random := rand.New(rand.NewPCG(1, 27))
+	for i := range 300 {
+		check(fmt.Sprintf("random large files %d", i), randomLargeFiles(random))
+	}
 	for i := range 300 {
 		check(fmt.Sprintf("random graph %d", i), randomGraph(random, 2+random.IntN(300)))
 	}
@@ -135,5 +164,68 @@ func TestWalkOfFileGoesOn(t *testing.T) {
 	}
 	if before, after := steps(small), steps(small*factor); after > 2*factor*before {
 		t.Errorf("%d steps, but %d for %d times the size", before, after, factor)
+	}
+}
+
+// ISSUE-129: the preparation stops at its limit. Only its last step can go
+// beyond it, by one way through a table and not by the size of a file.
+func TestLimitOfPreparation(t *testing.T) {
+	random := rand.New(rand.NewPCG(1, 29))
+	check := func(name string, sources []Source) {
+		files, entities := builtEntities(t, sources)
+		r := newCallResolver(files, entities, DefaultConfig())
+		var scopes []*scope
+		for _, inFile := range r.scopes {
+			for _, s := range inFile {
+				if s != nil && len(s.included) > 0 {
+					scopes = append(scopes, s)
+				}
+			}
+		}
+		for _, n := range []*nearest{r.nearest, r.modules} {
+			a, whole := newAnswers(n.scopes, n.lists), newAnswers(n.scopes, n.lists)
+			mostOfOneStep := 1 + stepsOfNode*(bits.Len(uint(len(n.lists)))+1)
+			if len(scopes) == 0 || a.prepare(scopes[0], a.start-1) || a.parts != nil {
+				continue // without credit, nothing may be done
+			}
+			// The scopes take turns, so most of them are interrupted.
+			limit := a.start
+			for open := slices.Clone(scopes); len(open) > 0; {
+				i := random.IntN(len(open))
+				isComplete := a.prepare(open[i], limit)
+				if work := a.steps + stepsOfNode*(a.first.nodes+a.either.nodes); work > limit+mostOfOneStep {
+					t.Fatalf("%s: %d steps with a limit of %d", name, work, limit)
+				} else if !isComplete && work < limit {
+					t.Fatalf("%s: stops after %d steps with a limit of %d", name, work, limit)
+				}
+				if isComplete != a.areComplete(open[i]) {
+					t.Fatalf("%s: got complete %t", name, isComplete)
+				}
+				if isComplete {
+					open = slices.Delete(open, i, i+1)
+				}
+				limit += random.IntN(3 * stepsOfNode)
+			}
+			// Interruptions change no answer and repeat no work.
+			for _, s := range scopes {
+				whole.prepare(s, math.MaxInt)
+				for list := range n.lists {
+					file, isKnown := a.find(s, list)
+					if want, isWanted := whole.find(s, list); file != want || isKnown != isWanted {
+						t.Fatalf("%s: got file %d for list %d, want %d", name, file, list, want)
+					}
+				}
+			}
+			if a.first.nodes != whole.first.nodes || a.either.nodes != whole.either.nodes {
+				t.Errorf("%s: %d and %d new nodes, but %d and %d without interruptions", name, a.first.nodes, a.either.nodes, whole.first.nodes, whole.either.nodes)
+			}
+		}
+	}
+	for _, w := range largeFiles {
+		check(w.name, w.build(64))
+	}
+	for i := range 100 {
+		check(fmt.Sprintf("random large files %d", i), randomLargeFiles(random))
+		check(fmt.Sprintf("random graph %d", i), randomGraph(random, 2+random.IntN(100)))
 	}
 }

@@ -1,6 +1,6 @@
 # Release Readiness of 0.1.0
 
-**[Verdict](#verdict) — not ready for release candidate verification.** No defect of the analyzer is known to be open, but the final check and the archives must be repeated. This document records the audit of 28 December 2026, the later corrections, the first [checks on GitHub](#checks-on-github), the [preparation of 0.1.0](#preparation-of-010), the [corrections before 0.1.0](#corrections-before-010), those [after their review](#corrections-after-the-review), the [corrections of declarations](#corrections-of-declarations) with [their](#boundaries-of-declarations) [reviews](#names-in-shared-copybooks), and the corrections of [performance](#performance-of-large-projects) with those [after their review](#names-that-few-calls-need).
+**[Verdict](#verdict) — not ready for release candidate verification.** No defect of the analyzer is known to be open, but the final check and the archives must be repeated. This document records the audit of 28 December 2026, the later corrections, the first [checks on GitHub](#checks-on-github), the [preparation of 0.1.0](#preparation-of-010), the [corrections before 0.1.0](#corrections-before-010), those [after their review](#corrections-after-the-review), the [corrections of declarations](#corrections-of-declarations) with [their](#boundaries-of-declarations) [reviews](#names-in-shared-copybooks), and the corrections of [performance](#performance-of-large-projects) with those [after](#names-that-few-calls-need) their [reviews](#limit-of-the-common-answers).
 
 The audit used fresh clones of commit `2110514` (`0.1.0-dev`). [Changes after the audit](#changes-after-the-audit) records later fixes and the checks repeated for each one.
 
@@ -619,7 +619,7 @@ The earlier corrections still hold:
 
 ### Limits after the correction
 
-The [promise](symbol-resolver.md#two-ways-of-a-search) for calls is that the search takes at most about twice as long as the better one of two ways. It is not that every project takes linear time. We know no algorithm that does this for every graph of includes. For the constants there is only one way, the shared tables, and no such promise.
+The [promise](symbol-resolver.md#what-this-promises-and-what-not) for calls is that the search takes at most about twice as many counted steps as the better one of two ways. It is not about time, and not that every project takes linear time. At `6670988`, large copybooks [broke this promise](#limit-of-the-common-answers). We know no algorithm that does this for every graph of includes. For the constants there is only one way, the shared tables, and no such promise.
 
 | Project, times in milliseconds | `fa75ba3` | `06962b1` | Now |
 |---|---:|---:|---:|
@@ -655,6 +655,86 @@ We checked a fresh clone of `6670988`. The version, the samples, the format of t
 | The new resolver and the one of `06962b1` on the same input | No difference in any entity, dependency, diagnostic or order: more than 60,000 random projects, 572 projects of the benchmarks, and 12 fuzz targets with more than a million runs |
 | The new time and memory checks with the code of `06962b1` | They find all three defects |
 | 35 deliberate defects in the new code | 31 found by the tests. The other four change no result: one is another way to write the same, one changes only an internal order, and two count some steps of a walk once instead of twice. The first round missed three more, so tests were added or the code was simplified |
+| Explorer, Windows | Type check, 780 unit tests passed and 1 skipped, 27 stored files up to date. The explorer did not change |
+
+The archives in [Corrections before 0.1.0](#corrections-before-010) still belong to an older analyzer and must not be published.
+
+## Limit of the common answers
+
+| Issue | Priority | Problem | Correction |
+|---|---|---|---|
+| **ISSUE-129** | Medium | The [preparation](symbol-resolver.md#two-ways-of-a-search) of common answers may only do as much as the walks. It checked this before each step, but one step entered all names of a file, or merged two whole tables. In projects with thousands of names in one copybook, it did up to 13 times as much as needed. The results were always correct | Each step enters one name or creates one node of a merge, and [goes on later](symbol-resolver.md#limit-of-the-preparation) where it stopped |
+
+The first version of the correction repeated work: if several procedures were interrupted in the same merge, each of them made its own copy. A new test found this before the commit. Now they share the nodes that are not complete yet.
+
+### Steps and time
+
+The two projects come from the review. In A, *N* prototypes are in one copybook, and 3 × *N* procedures include it and call one of them. In B, the copybook has *N* procedures and includes *N* empty files, and 26 procedures call the first one through `extproc`. The limit is that of `TestShorterWay`: 9/4 of the better way and 500 more.
+
+| Project | *N* | Steps, walk alone | Prepared answers alone | Both at `e08f0b5` | Both now | Limit |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 32 | 287 | 2,252 | 287 | 287 | 1,145 |
+| A | 128 | 1,151 | 10,924 | 10,409 | 2,347 | 3,089 |
+| A | 1,024 | 9,215 | 111,660 | 107,562 | 18,438 | 21,233 |
+| A | 4,096 | 36,863 | 512,044 | 495,658 | 73,825 | 83,441 |
+| B | 32 | 909 | 2,620 | 3,231 | 1,793 | 2,545 |
+| B | 128 | 3,405 | 12,156 | 14,687 | 6,690 | 8,161 |
+| B | 1,024 | 26,701 | 120,956 | 141,407 | 52,452 | 60,577 |
+| B | 4,096 | 106,573 | 548,988 | 630,879 | 209,095 | 240,289 |
+
+The program of the review has no `OTHER.rpgle` and no second copybook in A, so its numbers differ slightly. With *N* = 32, this is enough to begin the preparation there, which exceeded the limit, too.
+
+Time and allocated memory for all calls, with the start of the resolver, as means of 20 calls in one run on Windows amd64:
+
+| Project | *N* | Walk alone | Both at `e08f0b5` | Both now | New nodes at `e08f0b5` | Now |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 32 | 0.2 ms, 0.2 MB | 0.3 ms, 0.2 MB | 0.3 ms, 0.2 MB | 0 | 0 |
+| A | 128 | 1.0 ms, 0.6 MB | 1.1 ms, 0.6 MB | 1.1 ms, 0.6 MB | 1,024 | 16 |
+| A | 1,024 | 8.4 ms, 5.2 MB | 9.0 ms, 5.5 MB | 9.1 ms, 5.2 MB | 11,264 | 121 |
+| A | 4,096 | 38 ms, 21.5 MB | 41 ms, 23.1 MB | 39 ms, 21.9 MB | 53,248 | 507 |
+| A | 16,384 | 184 ms, 89.7 MB | 193 ms, 96.8 MB | 186 ms, 91.2 MB | 245,760 | 1,995 |
+| B | 32 | 0.1 ms, 0.0 MB | 0.1 ms, 0.1 MB | 0.1 ms, 0.1 MB | 192 | 12 |
+| B | 128 | 0.1 ms, 0.1 MB | 0.2 ms, 0.1 MB | 0.2 ms, 0.1 MB | 1,024 | 24 |
+| B | 1,024 | 1.1 ms, 0.4 MB | 1.8 ms, 0.9 MB | 1.5 ms, 0.7 MB | 11,264 | 143 |
+| B | 4,096 | 4.7 ms, 1.7 MB | 7.3 ms, 4.1 MB | 6.2 ms, 3.1 MB | 53,248 | 520 |
+| B | 16,384 | 22 ms, 6.8 MB | 33 ms, 17.6 MB | 24 ms, 12.6 MB | 245,760 | 2,040 |
+
+What is left between the walk and both ways is mostly the reading of all files and declarations before the first action.
+
+The earlier corrections, as means of 5 to 10 calls:
+
+| Project | `e08f0b5` | Now |
+|---|---:|---:|
+| ISSUE-034, `ResolveCalls` with 16,000 procedures and copybooks | 51 ms, 45 MB | 51 ms, 47 MB |
+| ISSUE-044, `ResolveDatabase` with 4,000 statements | 53 ms, 39 MB | 47 ms, 39 MB |
+| ISSUE-124, `Resolve` for a chain of 16,000 copybooks with own prototypes | 649 ms, 417 MB | 605 ms, 417 MB |
+| ISSUE-125, `BuildEntities` with 4,000 constants and copybooks | 61 ms, 59 MB | 70 ms, 59 MB |
+| ISSUE-126, `ResolveCalls` with *k* = 96 and 128 | 6.1 and 9.9 ms, 1.3 and 1.9 MB | 4.7 and 10 ms, 1.3 and 1.9 MB |
+| ISSUE-127, `ResolveCalls` with *k* = 96 and 128 | 30 and 52 ms, 17 and 34 MB | 24 and 48 ms, 17 and 34 MB |
+| ISSUE-128, `BuildEntities` with *k* = 96 and 128 | 93 and 171 ms, 108 and 190 MB | 87 and 149 ms, 108 and 190 MB |
+
+Such differences between two runs are normal on this computer. For ISSUE-125, we alternated the programs four times with 8,000 constants: the medians were 154 and 154 ms.
+
+### Checks of the limit
+
+We checked a fresh clone of `af26c1f`. The version, the samples, the format of the reports and all results stayed the same.
+
+| Check | Result |
+|---|---|
+| Default suite, Windows amd64 and 386 | 21 packages, 8,696 tests passed, 31 skipped, on each |
+| Default suite, Linux amd64 | 21 packages, 8,688 tests passed, 9 skipped |
+| `model`, `lexer`, `parser/rpgle`, `resolver` and `pipeline`, Linux 386 and Linux amd64 with the race detector | Passed, no data race |
+| Integration tests of large projects, Windows | Passed |
+| Performance, Windows amd64 | 19 of 19 passed, with unchanged limits |
+| Fuzzing of `resolver`, `pipeline` and `graph`, at least 60 s for each target, Windows | 30 of 30 targets passed, 12,496,431 inputs |
+| Coverage of `internal/resolver` | 100 % of the statements |
+| 138 reference reports | The same bytes and the same hash as before |
+| Demo project, compared with the program built from `6670988` | The same output for all 54 identifiers |
+| Correctness audit | 182 of 182 scenarios without a difference |
+| Walks alone, prepared answers alone and both ways | The same calls, diagnostics and order for all shapes and 600 random projects, half of them with up to 400 names in a file |
+| The new resolver and the one of `e08f0b5` on the same input | No difference in any entity, dependency, diagnostic or order: more than 30,000 random projects, many of them with hundreds of names in a file, 572 projects of the benchmarks, and 12 fuzz targets with 950,000 runs |
+| The test of the review and the new checks of the limit | They fail with the code of `e08f0b5` and pass now |
+| 32 deliberate defects in the limit, the interruptions and the merges | All found by the tests. The first round missed four: two showed conditions that were not needed, and for the others a check was added |
 | Explorer, Windows | Type check, 780 unit tests passed and 1 skipped, 27 stored files up to date. The explorer did not change |
 
 The archives in [Corrections before 0.1.0](#corrections-before-010) still belong to an older analyzer and must not be published.
@@ -886,7 +966,7 @@ The rehearsal started the four programs that we could only inspect locally.
 
 **NOT READY FOR RELEASE CANDIDATE VERIFICATION**
 
-The defects that the review of the [corrections](#corrections-after-the-review) found, three of the older ones, and those of the [two](#boundaries-of-declarations) [reviews](#names-in-shared-copybooks) after it are corrected now, and so are the last three open ones, [ISSUE-034, 044 and 125](#performance-of-large-projects), and the [three defects](#names-that-few-calls-need) that their correction caused. The archives still contain an older analyzer. All local checks must be repeated for the final commit, together with new archives. The hosted rehearsal covered `0.1.0-dev`, so it does not replace the check of the stable version. These steps remain:
+The defects that the review of the [corrections](#corrections-after-the-review) found, three of the older ones, and those of the [two](#boundaries-of-declarations) [reviews](#names-in-shared-copybooks) after it are corrected now, and so are the last three open ones, [ISSUE-034, 044 and 125](#performance-of-large-projects), the [three defects](#names-that-few-calls-need) that their correction caused, and [ISSUE-129](#limit-of-the-common-answers). The archives still contain an older analyzer. All local checks must be repeated for the final commit, together with new archives. The hosted rehearsal covered `0.1.0-dev`, so it does not replace the check of the stable version. These steps remain:
 
 1. Repeat the local checks for the final commit and build new archives.
 2. Run Release CI in `Release candidate` mode for the release commit.

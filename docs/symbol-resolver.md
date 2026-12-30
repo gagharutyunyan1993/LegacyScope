@@ -342,7 +342,7 @@ Each file gets a [shared table](#shared-tables) of what the names mean there. It
 Thousands of copybooks can include one with thousands of names and each add only a few of their own. Copies of the table would need time and memory for each pair of a copybook and a name. `sharedTable` is therefore a binary tree that never changes. With *n* names:
 
 - Finding or adding a name takes O(log *n*) steps. A new table has O(log *n*) nodes of its own and shares all others with the table that it was made from.
-- Joining two tables skips every part that both share, and every part that only one of them has. The result for two parts is remembered, so other files with the same parts do not join them again. If one table adds nothing, the result is the other one and not a copy.
+- Joining two tables creates one node for each part that is different in both. It skips every part that both share, and every part that only one of them has. The result for two parts is remembered, so other files with the same parts do not join them again. The preparation of a [search](#limit-of-the-preparation) can interrupt this after each node. If one table adds nothing, the result is the other one and not a copy.
 - All tables belong to one analysis. Nothing is global, and nothing is left after the analysis.
 
 If all files add names to the same shared part, the whole work is O(*m* log *n*) for *m* declarations and directives. This does not hold for every imaginable project. If thousands of copybooks include random selections of each other, nearly every file sees another set of names, and there is little to share. Such projects take more time than their size suggests, see [the measurements](release-readiness.md#limits-after-the-correction).
@@ -509,20 +509,54 @@ This is checked by [`TestPerformanceCalls` and `TestPerformanceWorkloads`](testi
 - **A walk** goes through the included files in their order until one of them has the name. This is best for a few names. If thousands of procedures lead to the same tree of thousands of files, each of them walks through it again.
 - **Prepared answers** say for all names of a file which included file is the nearest one. A file takes over the answers of the files that it includes. They are in [shared tables](#shared-tables), so files and procedures that include the same tree share them, also the answer that there is no such file. This is best for many searches in the same files. If a procedure joins two copybooks with hundreds of names each and calls only one of them, nearly all of this work is wasted.
 
-The better way depends on the whole project and is not known in advance. The resolver therefore takes both in turns, one step after the other, and ends with the first answer. Everything that was prepared is kept for the next search.
+The better way depends on the whole project and is not known in advance. The resolver therefore takes both in turns and ends with the first answer. Everything that was prepared is kept for the next search.
 
-| What | Costs |
+##### Counted steps
+
+Both ways count their work in steps:
+
+| Work | Steps |
 |---|---|
-| Preparing the answers | Nothing until the walks have taken eight steps for each file, each directive outside of procedures and each declaration of a searched name. After that, never more than the walks so far. Only the files that a search needs are prepared |
-| First search in a file or procedure | The walk up to the declaration, or what is still missing in the prepared answers. With complete answers, O(log *n*) steps for *n* names. All searches of an analysis together take at most about twice the time of the better way |
-| The same search again | One lookup in a map or O(log *n*) steps. A file and its procedures keep their walks apart |
+| Going to an included file | 1 |
+| Reading the directives of a file or procedure | 1 for each directive |
+| A new search in files that the walk has already reached | 1 for each file that is compared |
+| Starting a walk for another file or procedure | 1 for each file of the walk before |
+| Any action of the preparation | 1 |
+| Each new node of a shared table | 8 in addition |
+
+Reading all files and declarations for the preparation is counted as eight steps for each file, each directive outside of procedures and each entry in the lists of files that declare a searched name. The preparation begins only when the walks have taken this number of steps.
+
+##### Limit of the preparation
+
+An action of the preparation starts only if the preparation has taken fewer steps than all walks so far. One action does one of these:
+
+- It enters one name of a file into the table of the file. This is one new way through the table, with at most *b* + 1 nodes, where *b* is the number of bits of the number of names.
+- It continues a merge of two tables until this needs one new node. This also applies to files that include each other.
+- It goes on to the next included file or to the next file of a circle.
+
+So the preparation is at most 1 + 8 (*b* + 1) steps ahead of the walks. For 4,096 names, these are 105 steps, and for a million names 169. One way through a table cannot be interrupted, because the table would not be complete. The size of a file does not matter.
+
+An interrupted preparation goes on where it stopped, also after searches in other procedures. If several procedures need the same merge, they work on the same nodes, so interruptions cause no additional node.
+
+##### What this promises, and what not
+
+The walks and the preparation take turns, so together they need at most about twice as many steps as the better one of them would alone, and the last action of each. The last action of a walk can be as large as the number of directives in one file. This is a promise about counted steps, not about time.
+
+- **It is checked, not proved.** `TestShorterWay` compares both ways together with each of them alone. It accepts 9/4 of the steps of the better one, and 500 more, for all shapes of the performance tests with calls and 600 random projects. All three must find the same calls and diagnostics in the same order. `TestLimitOfPreparation` interrupts the preparation at random places and checks the limit after each part.
+- **Steps are not time.** A step of a walk, a lookup in a map and a new node take different times, and these depend on the computer, on the memory and on the garbage collector. We [measured](release-readiness.md#steps-and-time) that both ways together take 1.0 to 1.4 times as long as the walk in projects where the preparation is not needed.
+- **Both ways can be slow.** If thousands of files include random selections of each other, neither is short, and we know no algorithm that takes linear time for every graph of includes. If the project has *k* × *k* procedures that each include two of *k* copybooks with *k* names, reading them already takes *k* × *k* steps, and the resolver grows like that.
+
+##### Single searches
+
+| Search | Costs |
+|---|---|
+| The first one in a file or procedure | The walk up to the declaration, or what is still missing in the prepared answers. With complete answers, O(log *n*) for *n* names |
+| The same one again | One lookup in a map, or O(log *n*). A file and its procedures keep their walks apart |
 | Another name in the same file or procedure | The walk goes on where it stopped |
 
 Files that include each other can give different answers, because the order depends on the file where the search starts. If several of them declare a name, there is no common answer, and only the walk finds it.
 
-`TestShorterWay` checks this without a clock: for all shapes of the performance tests and 300 random projects, both ways together take at most 2¼ times the steps of the better one, and 500 steps. `TestWorkOfLookups` checks that the steps for a common tree grow like the project.
-
-This is a promise about the two ways, not about every project. If thousands of files include random selections of each other, both ways are slow, and we know no algorithm that takes linear time for every graph of includes. If the project has *k* × *k* procedures that each include two of *k* copybooks with *k* names, reading them already takes *k* × *k* steps, and the resolver grows like that.
+`TestWorkOfLookups` checks that the steps for a common tree grow like the project.
 
 ## Tables and columns
 

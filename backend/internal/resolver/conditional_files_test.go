@@ -80,7 +80,13 @@ func TestConditionalFiles(t *testing.T) {
 
 func TestMemoryOfConditionalFiles(t *testing.T) {
 	const factor = 8
-	resolve := func(sources []Source) func() { return func() { project(t, sources...) } }
+	resolve := func(sources []Source) func() {
+		return func() {
+			if _, err := Resolve(sources, DefaultConfig()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	for _, text := range conditionalFiles {
 		measure.MemoryGrowth(t, text.name, factor, resolve(conditionalFile(text.build(1000))), resolve(conditionalFile(text.build(1000*factor))))
 	}

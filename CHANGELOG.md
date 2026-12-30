@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.0] - 2026-12-29
+## [0.1.0] - 2026-12-31
 
 The first version includes a command-line RPGLE analyzer and a browser-based report explorer.
 

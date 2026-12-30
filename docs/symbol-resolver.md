@@ -530,19 +530,31 @@ Reading all files and declarations for the preparation is counted as eight steps
 
 An action of the preparation starts only if the preparation has taken fewer steps than all walks so far. One action does one of these:
 
-- It enters one name of a file into the table of the file. This is one new way through the table, with at most *b* + 1 nodes, where *b* is the number of bits of the number of names.
+- It enters one name of a file into the table of the file. This is one new way through the table, with *b* + 1 nodes.
 - It continues a merge of two tables until this needs one new node. This also applies to files that include each other.
 - It goes on to the next included file or to the next file of a circle.
 
-So the preparation is at most 1 + 8 (*b* + 1) steps ahead of the walks. For 4,096 names, these are 105 steps, and for a million names 169. One way through a table cannot be interrupted, because the table would not be complete. The size of a file does not matter.
+*b* is the depth of the tables. It depends on *L*, the number of lists: *b* = ⌈log₂ *L*⌉, and *b* = 0 for *L* ≤ 1. A list contains the included files that declare one searched name. A name has a second list if some of these files, but not all, declare it only as a [constant that is skipped](#constants-that-can-be-calls) in some places, so *L* can be larger than the number of names. For the search by external names, *L* is the number of these names.
+
+So one action takes at most *B* = 1 + 8 (*b* + 1) steps, and the preparation is always less than *B* steps ahead of the walks:
+
+| *L* | *b* | *B* |
+|---:|---:|---:|
+| 0 or 1 | 0 | 9 |
+| 128 | 7 | 65 |
+| 129 | 8 | 73 |
+| 4,096 | 12 | 105 |
+| 1,000,000 | 20 | 169 |
+
+One way through a table cannot be interrupted, because the table would not be complete. The size of a file does not matter.
 
 An interrupted preparation goes on where it stopped, also after searches in other procedures. If several procedures need the same merge, they work on the same nodes, so interruptions cause no additional node.
 
 ##### What this promises, and what not
 
-The walks and the preparation take turns, so together they need at most about twice as many steps as the better one of them would alone, and the last action of each. The last action of a walk can be as large as the number of directives in one file. This is a promise about counted steps, not about time.
+The preparation never starts an action after it has done as much as the walks. So both together need at most about twice as many steps as the better one of them would alone, and the last action of each. The last action of a walk can be as large as the number of directives in one file. This is a promise about counted steps, not about time.
 
-- **It is checked, not proved.** `TestShorterWay` compares both ways together with each of them alone. It accepts 9/4 of the steps of the better one, and 500 more, for all shapes of the performance tests with calls and 600 random projects. All three must find the same calls and diagnostics in the same order. `TestLimitOfPreparation` interrupts the preparation at random places and checks the limit after each part.
+- **It is checked, not proved.** `TestShorterWay` compares both ways together with each of them alone. It accepts 9/4 of the steps of the better one, and 500 more, for all shapes of the performance tests with calls and 600 random projects. All three must find the same calls and diagnostics in the same order. `TestLimitOfPreparation` interrupts the preparation at random places and checks the limit after each part. `TestStartOfPreparation` checks for 13 values of *L* from 0 to 4,097 that nothing is prepared too early, and that entering a name takes exactly *B* steps.
 - **Steps are not time.** A step of a walk, a lookup in a map and a new node take different times, and these depend on the computer, on the memory and on the garbage collector. We [measured](release-readiness.md#steps-and-time) that both ways together take 1.0 to 1.4 times as long as the walk in projects where the preparation is not needed.
 - **Both ways can be slow.** If thousands of files include random selections of each other, neither is short, and we know no algorithm that takes linear time for every graph of includes. If the project has *k* × *k* procedures that each include two of *k* copybooks with *k* names, reading them already takes *k* × *k* steps, and the resolver grows like that.
 

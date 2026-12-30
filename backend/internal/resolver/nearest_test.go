@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"strings"
 	"testing"
 )
 
@@ -17,10 +18,12 @@ var ways = []struct {
 	{"answers", func(n *nearest) { n.ofFile.steps = math.MaxInt / 2 }},
 }
 
+// work counts what was done. It does not use the numbers that the search itself
+// compares, because these could be wrong.
 func (n *nearest) work() (walks, answers int) {
 	walks = (n.ofFile.steps + n.ofProcedure.steps) % (math.MaxInt / 2)
-	if n.answers.parts != nil {
-		answers = n.answers.work()
+	if a := n.answers; a.parts != nil {
+		answers = a.steps + stepsOfNode*(a.first.nodes+a.either.nodes)
 	}
 	return walks, answers
 }
@@ -100,5 +103,37 @@ func TestShorterWay(t *testing.T) {
 	random := rand.New(rand.NewPCG(1, 27))
 	for i := range 300 {
 		check(fmt.Sprintf("random graph %d", i), randomGraph(random, 2+random.IntN(300)))
+	}
+}
+
+// ISSUE-127: an answer is found once for each scope, however often it is needed.
+func TestRepeatedSearch(t *testing.T) {
+	const k = 8
+	steps := func(repetitions int) int {
+		program := procedureOfPair(k, filesOfPair+strings.Repeat("h{j}();\n", repetitions))
+		walks, answers := workOfCalls(t, pairs(k, leadsOut, toReal, program).sources(), ways[0].choose)
+		return walks + answers
+	}
+	if once, often := steps(1), steps(300); once == 0 || often != once {
+		t.Errorf("%d steps for one call in each procedure, but %d for 300", once, often)
+	}
+}
+
+// Procedures and their file take turns in searches. The walk through the files
+// of the file must not begin again for each procedure.
+func TestWalkOfFileGoesOn(t *testing.T) {
+	const small, factor = 50, 8
+	steps := func(count int) int {
+		c := code{"REAL.rpgle": "", "OWN.rpgleinc": "dcl-pr own extpgm('REAL') end-pr;\n"}
+		for i := range count {
+			c.add(fmt.Sprintf("C%d.rpgleinc", i), fmt.Sprintf("/copy C%d.rpgleinc\n", i+1))
+		}
+		c.add(fmt.Sprintf("C%d.rpgleinc", count), names(count, toReal))
+		c.add("APP.rpgle", "/copy C0.rpgleinc\n"+parts(count, "dcl-proc P%[1]d;\n/copy OWN.rpgleinc\nh%[1]d();\nend-proc;"))
+		walks, _ := workOfCalls(t, c.sources(), ways[1].choose)
+		return walks
+	}
+	if before, after := steps(small), steps(small*factor); after > 2*factor*before {
+		t.Errorf("%d steps, but %d for %d times the size", before, after, factor)
 	}
 }

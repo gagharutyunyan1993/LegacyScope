@@ -439,6 +439,32 @@ func TestWorkloadsInAnyOrder(t *testing.T) {
 	}
 }
 
+// Different projects at the same time must not share anything.
+func TestDifferentWorkloadsTogether(t *testing.T) {
+	type analysis struct {
+		name      string
+		sources   []Source
+		want, got *ResolvedProject
+	}
+	var all []*analysis
+	for _, group := range growingWorkloads {
+		for _, w := range group.workloads {
+			sources := w.build(30)
+			all = append(all, &analysis{group.name + "/" + w.name, sources, project(t, sources...), nil})
+		}
+	}
+	var analyses sync.WaitGroup
+	for _, a := range all {
+		analyses.Go(func() { a.got, _ = Resolve(a.sources, DefaultConfig()) })
+	}
+	analyses.Wait()
+	for _, a := range all {
+		if !reflect.DeepEqual(a.got, a.want) {
+			t.Errorf("%s: another result than alone", a.name)
+		}
+	}
+}
+
 // Another program with the same copybook changes nothing for the others.
 func TestNewConsumerOfWorkloads(t *testing.T) {
 	const added = "ZZ.rpgle"

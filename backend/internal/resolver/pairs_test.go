@@ -165,7 +165,13 @@ var sparseNames = []workload{
 	sparse("ArrayFirst", "dcl-s h{j} char(1) dim(2);\n", toOther, filesOfPair+"h{j}(1);", numbers{"VARIABLES": 1}),
 	sparse("ConstantFirst", doubtfulHere, toReal, filesOfPair+"h{j}(1);", numbers{"CALLS": 1, "VARIABLES": 1, "SYNTAX_ERROR": 1}),
 	sparse("Repeated", toReal, toOther, filesOfPair+strings.Repeat("h{j}();\n", 20), numbers{"CALLS": 20}),
-	sparse("SixFiles", leadsOut, toReal, "/copy A0.rpgleinc\n/copy A1.rpgleinc\n/copy B{i}.rpgleinc\n/copy A2.rpgleinc\n"+filesOfPair+"h{j}();", numbers{"INCLUDES": 4, "CALLS": 1}),
+	moreFiles("ThreeFiles", 1),
+	moreFiles("TenFiles", 8),
+	// Each procedure calls all names, so its answers are worth preparing.
+	{"AllNames", func(n int) []Source {
+		k := side(n)
+		return pairs(k, leadsOut, toReal, parts(k, "dcl-proc P%[1]d;\n/copy A%[1]d.rpgleinc\n/copy B%[1]d.rpgleinc\n"+names(k, "h{j}();\n")+"end-proc;")).sources()
+	}, func(n int) numbers { return numbers{"INCLUDES": 2 * side(n), "CALLS": side(n) * side(n)} }},
 	{"ThroughCopybook", func(n int) []Source {
 		k := side(n)
 		c := pairs(k, leadsOut, toReal, "").withCopybooks(k)
@@ -215,6 +221,16 @@ func sparse(name, inA, inB, procedure string, each numbers) workload {
 			want[name] *= side(n) * side(n)
 		}
 		return want
+	}}
+}
+
+// moreFiles returns a project in which other copybooks come first.
+func moreFiles(name string, count int) workload {
+	return workload{name, func(n int) []Source {
+		k := side(n)
+		return pairs(k, leadsOut, toReal, procedureOfPair(k, parts(count, "/copy X%d.rpgleinc")+filesOfPair+"h{j}();")).each(count, "X{i}.rpgleinc", names(k, leadsOut)).sources()
+	}, func(n int) numbers {
+		return numbers{"INCLUDES": (count + 2) * side(n) * side(n), "CALLS": side(n) * side(n)}
 	}}
 }
 

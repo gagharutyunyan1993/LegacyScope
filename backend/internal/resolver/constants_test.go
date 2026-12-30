@@ -33,6 +33,7 @@ func TestDamagedConstants(t *testing.T) {
 		{"next to a copybook of a procedure", map[string]string{"A.rpgle": ambiguousConstant + "dcl-proc p;\n/copy C.rpgleinc\nend-proc;", "C.rpgleinc": prototype}, false},
 		{"both in copybooks of a procedure", map[string]string{"A.rpgle": "dcl-proc p;\n/copy B.rpgleinc\n/copy C.rpgleinc\nend-proc;", "B.rpgleinc": ambiguousConstant, "C.rpgleinc": prototype}, true},
 		{"in copybooks of two procedures", map[string]string{"A.rpgle": "dcl-proc p;\n/copy B.rpgleinc\nend-proc;\ndcl-proc q;\n/copy C.rpgleinc\nend-proc;", "B.rpgleinc": ambiguousConstant, "C.rpgleinc": prototype}, false},
+		{"in a procedure of a copybook", map[string]string{"A.rpgle": "/copy C.rpgleinc\n" + prototype, "C.rpgleinc": "dcl-proc p;\n" + ambiguousConstant + "end-proc;"}, false},
 		{"other program", map[string]string{"A.rpgle": ambiguousConstant, "B.rpgle": prototype}, false},
 		{"only one program has it", map[string]string{"A.rpgle": "/copy C.rpgleinc\n", "B.rpgle": "/copy C.rpgleinc\n" + prototype, "C.rpgleinc": ambiguousConstant}, true},
 		{"cycle", map[string]string{"A.rpgle": "/copy B.rpgleinc\n", "B.rpgleinc": "/copy C.rpgleinc\n" + ambiguousConstant, "C.rpgleinc": "/copy B.rpgleinc\n" + prototype}, true},

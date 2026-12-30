@@ -36,7 +36,7 @@ func TestValuesInParentheses(t *testing.T) {
 			last := func(code string) int { return 2 + strings.Count(code, "\n") }
 			for _, between := range blanks {
 				for value, known := range map[string]string{
-					"(1)": "", "(-1)": "", "((1))": "", "('ABC')": "", "(1 + 2)": "", "(%size(row))": "", "(1) + (2)": "", "(\n1\n)": "", "(*zeros)": "", "(%size(row : *all))": "", "(1 + %max(1 : (2)))": "", "('1:2')": "", "(a)": "",
+					"(1)": "", "(-1)": "", "((1))": "", "('ABC')": "", "(1 + 2)": "", "(%size(row))": "", "(1) + (2)": "", "(\n1\n)": "", "(*zeros)": "", "(%size(row : *all))": "", "(1 + %max(1 : (2)))": "", "('1:2')": "", "(a)": "", "(a.b(1))": "",
 					"1": "", "-1": "", "'ABC'": " = LITERAL(ABC)", "const(1)": "", "const ('ABC')": " = LITERAL(ABC)", "const(('ABC'))": "", "const(-(1))": "", "%time()": "", "%max(1 : 2)": "",
 				} {
 					code := start + between + value + ";"
@@ -60,7 +60,7 @@ func TestValuesInParentheses(t *testing.T) {
 					}
 				}
 				// Colons only separate arguments.
-				for _, value := range []string{"(1:2)", "(1 : 2 : 3)", "((1:2))", "(%size(row) : 1)", "(1 + (2 : 3))", "(1) + (2 : 3)", "('a' : 'b')", "(:)"} {
+				for _, value := range []string{"(1:2)", "(1 : 2 : 3)", "((1:2))", "(%size(row) : 1)", "(1 + (2 : 3))", "(1) + (2 : 3)", "(%max((1 : 2)))", "('a' : 'b')", "(:)"} {
 					code, problem := start+between+value+";", malformedDeclaration
 					if strings.Contains(before, "\n") {
 						problem = missingName

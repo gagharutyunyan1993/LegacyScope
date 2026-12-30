@@ -43,4 +43,5 @@ type statement struct {
 	Kind     statementKind
 	Tokens   []lexer.Token // never empty; a part of the tokens that were split, unless a directive had to be left out
 	Location model.SourceLocation
+	Branch   int // number of the conditional branch in which it starts, from 1; 0 outside of all branches
 }

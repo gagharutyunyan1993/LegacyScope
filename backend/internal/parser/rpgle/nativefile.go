@@ -15,7 +15,7 @@ func (p *parser) addFile(s statement) (rest []lexer.Token) {
 	if d.damaged {
 		return rest
 	}
-	declaration := 1 + p.declare(model.Declaration{Kind: model.DeclarationFile, Name: normalize(d.name), Location: d.location})
+	declaration := 1 + p.declare(model.Declaration{Kind: model.DeclarationFile, Name: normalize(d.name), Location: d.location, Branch: s.Branch})
 	hasOneOf := func(keywords ...string) bool {
 		return slices.ContainsFunc(keywords, func(keyword string) bool {
 			_, found := findKeyword(d.attributes, keyword)

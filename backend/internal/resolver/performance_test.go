@@ -72,6 +72,21 @@ func TestPerformanceResolve(t *testing.T) {
 	}
 }
 
+// This also contains the time of the parser, which finds the branches.
+func TestPerformanceConditionalFiles(t *testing.T) {
+	const factor = 8
+	resolve := func(code string) func() {
+		return func() {
+			if _, err := Resolve(conditionalFile(code), DefaultConfig()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, text := range conditionalFiles {
+		measure.TimeGrowth(t, text.name, factor, resolve(text.build(2000)), resolve(text.build(2000*factor)))
+	}
+}
+
 func TestPerformanceFragments(t *testing.T) {
 	const factor = 8
 	resolve := func(sources []Source) func() {

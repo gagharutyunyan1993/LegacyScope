@@ -50,6 +50,7 @@ func (p *parser) unit() model.ParsedUnit {
 		Diagnostics:  p.diagnostics,
 		CopybookOnly: p.limited,
 		Structures:   p.structures,
+		Branches:     p.branches,
 	}
 	if !p.isConditional {
 		unit.Outside, unit.Nested = p.outside, p.nested
@@ -64,6 +65,7 @@ type parser struct {
 	limited bool         // column-limited source, in which only some declarations are supported
 
 	statements    []statement
+	branches      []int              // ParsedUnit.Branches
 	found         []model.Diagnostic // by the splitter
 	isConditional bool               // directives decide which statements count
 
@@ -99,7 +101,7 @@ type scopedStatement struct {
 func parse(file, text string) *parser {
 	source := lexer.Tokenize(text)
 	statements, diagnostics := split(file, withLogicalNames(source))
-	p := &parser{file: file, text: text, source: source, limited: source.Format == lexer.FormatColumnLimited, statements: statements, found: diagnostics}
+	p := &parser{file: file, text: text, source: source, limited: source.Format == lexer.FormatColumnLimited, statements: statements, branches: setBranches(statements), found: diagnostics}
 	return p.read()
 }
 
@@ -108,7 +110,7 @@ func parse(file, text string) *parser {
 func (p *parser) inside(kind blockKind) *parser {
 	// The declaration begins and ends in another file, so nothing here ends it.
 	around := block{kind: kind, isAround: true, canNest: true, scope: []string{}}
-	again := &parser{file: p.file, text: p.text, source: p.source, limited: p.limited, statements: p.statements, found: p.found, blocks: []block{around}}
+	again := &parser{file: p.file, text: p.text, source: p.source, limited: p.limited, statements: p.statements, branches: p.branches, found: p.found, blocks: []block{around}}
 	return again.read()
 }
 

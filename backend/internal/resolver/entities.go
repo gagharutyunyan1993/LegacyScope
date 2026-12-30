@@ -123,7 +123,13 @@ func (e *Entities) addDeclarations(number int, reading Reading, hasMembers bool,
 			}
 			s.isHidden = reading.Place == model.PlaceQualified
 		}
-		if first := outer.declare(s); first != nil {
+		var first *symbol
+		if d.Kind == model.DeclarationFile {
+			first = outer.declareFile(parsed, s)
+		} else {
+			first = outer.declare(s)
+		}
+		if first != nil {
 			// The only possible error is an unknown code.
 			diagnostic, _ := model.NewDiagnostic(model.DiagnosticDuplicateDeclaration, model.FileID(parsed.Path), new(d.Location),
 				fmt.Sprintf("\"%s\" is already declared in line %d. Only the first declaration is used.", d.Name, first.Location.StartLine))
@@ -216,10 +222,18 @@ func checkUnit(unit *model.ParsedUnit) error {
 	isInProcedure := func(owner int) bool {
 		return owner > 0 && unit.Declarations[owner-1].Kind == model.DeclarationProcedure
 	}
+	for i, last := range unit.Branches {
+		if last <= i || last > len(unit.Branches) {
+			return fmt.Errorf("file %q: branch %d with the last branch %d is not valid", unit.Path, i+1, last)
+		}
+	}
 	for i, d := range unit.Declarations {
 		isValid := isPlaceIn(unit.Path, d.Location) && d.Owner >= 0 && d.Owner <= i && hasScope(unit, d.Owner, d.Scope)
 		isStructure := d.VariableKind != nil && *d.VariableKind == model.VariableKindDataStructure
 		if isNested := isValid && d.Owner > 0 && unit.Declarations[d.Owner-1].Kind == model.DeclarationVariable; d.Qualified && !isStructure || isNested && isStructure && !d.Qualified {
+			isValid = false
+		}
+		if d.Branch != 0 && d.Kind != model.DeclarationFile {
 			isValid = false
 		}
 		if isValid && !hasValidDepth(unit, &d) {
@@ -233,7 +247,7 @@ func checkUnit(unit *model.ParsedUnit) error {
 		case model.DeclarationVariable:
 			isValid = isValid && d.VariableKind != nil
 		case model.DeclarationFile:
-			isValid = isValid && (d.Owner == 0 || isInProcedure(d.Owner)) && d.VariableKind == nil && d.LinkageName == nil
+			isValid = isValid && (d.Owner == 0 || isInProcedure(d.Owner)) && d.VariableKind == nil && d.LinkageName == nil && d.Branch >= 0 && d.Branch <= len(unit.Branches)
 		default:
 			isValid = false
 		}

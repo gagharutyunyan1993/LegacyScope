@@ -150,6 +150,12 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 		t.Fatalf("%q: CopybookOnly is %t", text, unit.CopybookOnly)
 	}
 
+	for i, last := range unit.Branches {
+		if last <= i || last > len(unit.Branches) || slices.ContainsFunc(unit.Branches[i:last], func(inner int) bool { return inner > last }) {
+			t.Fatalf("%q: got the branches %v", text, unit.Branches)
+		}
+	}
+
 	// Names of everything that can own a declaration.
 	owners := map[string]bool{"": true}
 	line := 0
@@ -158,6 +164,9 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 		checkLocation(what, d.Location)
 		if d.Owner < 0 || d.Owner > i || !slices.Equal(d.Scope, scopeInside(unit, d.Owner)) {
 			t.Fatalf("%q: %s has the owner %d", text, what, d.Owner)
+		}
+		if d.Branch < 0 || d.Branch > len(unit.Branches) || d.Branch > 0 && d.Kind != model.DeclarationFile {
+			t.Fatalf("%q: %s has the branch %d", text, what, d.Branch)
 		}
 		if d.Location.StartLine < line {
 			t.Fatalf("%q: %s is not in the order of the source", text, what)

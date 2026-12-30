@@ -248,7 +248,7 @@ A name can be declared once in a scope. Later declarations are reported and not 
 | Variable and procedure, or variable and prototype | Duplicate |
 | Procedure and prototype | Allowed: the prototype describes the procedure |
 | Procedure and prototype with `extpgm` | Duplicate: the prototype describes a program |
-| Two native files (`dcl-f`), also of different devices or with different `extfile` or `extdesc` | Duplicate |
+| Two native files (`dcl-f`), also of different devices or with different `extfile` or `extdesc` | Duplicate, but not in [branches that exclude each other](#files-in-conditional-branches) |
 | Native file and anything else | Allowed, see below |
 
 Different scopes can reuse names, including local and global names or names in separate structures and files.
@@ -262,6 +262,24 @@ Nothing inside a duplicate is used, and it gets no diagnostics of its own. If a 
 - The tables of a duplicate are left out before any name is looked up. They are no targets, do not make [names without a schema](#tables-with-the-same-name) ambiguous, and an unknown or variable name in `extfile` gets no diagnostic. The diagnostics of the parser stay, such as `UNSUPPORTED_NATIVE_IO`, because they describe the text.
 
 The status of the file does not change.
+
+#### Files in conditional branches
+
+Conditions are [not evaluated](rpgle-parser.md#conditional-branches), but `/if` and `/else` often choose between two versions of one file. A `dcl-f` is therefore only a duplicate if an earlier one with its name is used whenever it is used itself. That is true if both stand in the same branch, or if the earlier one stands in a branch around the later one or outside of all branches.
+
+| Earlier `dcl-f X` | Later `dcl-f X` | Result |
+|---|---|---|
+| In the branch of `/if` | In the branch of `/elseif` or `/else` | Both are used |
+| In a branch | Later in the same branch, or in a block inside it | Duplicate |
+| In a block inside a branch | Later in the branch around it | Both are used |
+| Outside of all branches | In any branch | Duplicate |
+| In a branch | After `/endif` | Both are used, because the condition can be false |
+| In a branch | In a branch of another block | Both are used, because the conditions are not compared |
+
+- If a file is declared in all branches of a block that has an `/else`, one after `/endif` is always a duplicate. LegacyScope does not check this and uses it, too: an additional table is better than a missing one.
+- If the directives do not fit together, two files are only compared if no conditional directive stands between them.
+- `CONDITIONAL_COMPILATION` says that branches were not chosen. For all files with a table, `UNSUPPORTED_NATIVE_IO` also sets `complete` to `false`.
+- This rule is only for `dcl-f`. [All other declarations](#limitations) are compared without the branches.
 
 ### Owners of includes
 
@@ -578,7 +596,7 @@ Merging is linear and sorting takes O(n log n). This is checked by [`TestPerform
 
 - Conditional directives are [not evaluated](analysis-pipeline.md#4-parse), so a cycle that a compiler never sees is reported, too.
 - `**/` can match directories that are no libraries. The resolver does not know the library list of a job, so several matches stay ambiguous.
-- For the same reason, a name that is declared in two branches of a condition is reported as a duplicate, and only the first branch is used. Such code is valid. For two `dcl-f`, the table of the second branch is therefore missing. `CONDITIONAL_COMPILATION` and `DUPLICATE_DECLARATION` point to it, and `complete` is `false`.
+- For the same reason, a name that is declared in two branches of a condition is reported as a duplicate, and only the first branch is used. Such code is valid. `DUPLICATE_DECLARATION` points to it, and `complete` is `false`. If two branches both contain a whole procedure with the same name, everything in the second one is missing, also its files. A `dcl-f` alone has [a better rule](#files-in-conditional-branches).
 - A conflict between a variable and a subfield that can be used without the name of its structure is not reported. The variable is used.
 - A procedure whose name cannot be read has no scope. Its calls are not analyzed, and what it includes is visible nowhere. The `SYNTAX_ERROR` for its name says that dependencies may be missing.
 - The subfields of a copybook that is included in a data structure belong to the copybook, not to the structure. If two copybooks, or a copybook and the program, declare the same subfield for one structure, this is not reported.

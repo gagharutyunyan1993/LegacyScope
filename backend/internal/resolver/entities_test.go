@@ -314,16 +314,21 @@ func TestInvalidUnits(t *testing.T) {
 		"table of a column in a symbol": func(u *model.ParsedUnit) {
 			u.References[1].Declaration, u.References[1].TargetKind, u.References[1].CandidateTables = 0, model.TargetColumn, []model.NameExpression{{Kind: model.NameLiteral, Text: "T"}, {Kind: model.NameSymbol, Text: "T"}}
 		},
-		"call of a structure":      func(u *model.ParsedUnit) { u.References[0].Declaration = 5 },
-		"negative declaration":     func(u *model.ParsedUnit) { u.References[1].Declaration = -1 },
-		"unknown declaration":      func(u *model.ParsedUnit) { u.References[1].Declaration = 8 },
-		"reference of a procedure": func(u *model.ParsedUnit) { u.References[1].Declaration = 1 },
-		"reference of a variable":  func(u *model.ParsedUnit) { u.References[1].Declaration = 2 },
-		"file in a structure":      func(u *model.ParsedUnit) { u.Declarations[5], u.References = fileInside(u.Declarations[5]), nil },
-		"file with a kind":         func(u *model.ParsedUnit) { u.Declarations[6].VariableKind = new(model.VariableKindVariable) },
-		"file with a linkage":      func(u *model.ParsedUnit) { u.Declarations[6].LinkageName = &model.NameExpression{} },
-		"file with a depth":        func(u *model.ParsedUnit) { u.Declarations[6].Depth = 1 },
-		"file of another scope":    func(u *model.ParsedUnit) { u.References[2].Owner = 1; u.References[2].Scope = []string{"P"} },
+		"call of a structure":       func(u *model.ParsedUnit) { u.References[0].Declaration = 5 },
+		"negative declaration":      func(u *model.ParsedUnit) { u.References[1].Declaration = -1 },
+		"unknown declaration":       func(u *model.ParsedUnit) { u.References[1].Declaration = 8 },
+		"reference of a procedure":  func(u *model.ParsedUnit) { u.References[1].Declaration = 1 },
+		"reference of a variable":   func(u *model.ParsedUnit) { u.References[1].Declaration = 2 },
+		"file in a structure":       func(u *model.ParsedUnit) { u.Declarations[5], u.References = fileInside(u.Declarations[5]), nil },
+		"file with a kind":          func(u *model.ParsedUnit) { u.Declarations[6].VariableKind = new(model.VariableKindVariable) },
+		"file with a linkage":       func(u *model.ParsedUnit) { u.Declarations[6].LinkageName = &model.NameExpression{} },
+		"file with a depth":         func(u *model.ParsedUnit) { u.Declarations[6].Depth = 1 },
+		"file in an unknown branch": func(u *model.ParsedUnit) { u.Declarations[6].Branch = 3 },
+		"file in a negative branch": func(u *model.ParsedUnit) { u.Declarations[6].Branch = -1 },
+		"variable in a branch":      func(u *model.ParsedUnit) { u.Declarations[1].Branch = 1 },
+		"branch that ends early":    func(u *model.ParsedUnit) { u.Branches[1] = 1 },
+		"branch that ends late":     func(u *model.ParsedUnit) { u.Branches[1] = 3 },
+		"file of another scope":     func(u *model.ParsedUnit) { u.References[2].Owner = 1; u.References[2].Scope = []string{"P"} },
 		"column of a file": func(u *model.ParsedUnit) {
 			u.References[2].TargetKind, u.References[2].CandidateTables = model.TargetColumn, []model.NameExpression{{Kind: model.NameLiteral, Text: "T"}}
 		},
@@ -334,7 +339,7 @@ func TestInvalidUnits(t *testing.T) {
 			u.References[0].Type, u.References[0].UnknownOwner = model.DependencyIncludes, true
 		},
 	} {
-		order := source("ORDER.rpgle", "dcl-proc p; dcl-s x ind; dcl-s y ind; a(); end-proc; dcl-pr q end-pr; dcl-ds s qualified; dcl-ds n extname('T'); end-ds; end-ds; dcl-f f;")
+		order := source("ORDER.rpgle", "dcl-proc p; dcl-s x ind; dcl-s y ind; a(); end-proc; dcl-pr q end-pr; dcl-ds s qualified; dcl-ds n extname('T'); end-ds; end-ds;\n/if defined(A)\ndcl-f f;\n/else\n/endif")
 		change(order.Unit)
 		files, err := ResolveIncludes([]Source{order})
 		if err != nil {

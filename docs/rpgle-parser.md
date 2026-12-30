@@ -62,6 +62,16 @@ A directive is always a statement of its own, even if it lies inside another sta
 
 Conditional directives are [not evaluated](analysis-pipeline.md#4-parse), so a statement contains the tokens of all its branches. The file gets one `CONDITIONAL_COMPILATION`, located at the first such directive.
 
+### Conditional branches
+
+The directives `/if`, `/elseif`, `/else` and `/endif` divide a file into branches. The parser does not know which of them a compiler would use, but it knows which ones exclude each other. It enters the branch of every `dcl-f`, and the resolver uses it to find [duplicates](symbol-resolver.md#files-in-conditional-branches). A declaration belongs to the branch in which it starts.
+
+The branches of one block exclude each other, and a block can stand inside a branch of another one. `/define`, `/undefine` and `/eof` start no branch.
+
+The directives do not fit together if a block has no `/if` or no `/endif`, or if another branch follows its `/else`. Nobody knows then which of them is missing. Every part of the file between two of these four directives counts as a branch of its own, and nothing is known about two of them. This gets no diagnostic of its own; `CONDITIONAL_COMPILATION` points to the first directive.
+
+### Fixed-format lines
+
 Each block of consecutive fixed-format lines gets one `UNSUPPORTED_SYNTAX` diagnostic. Blank lines, comments, directives and free-form code break up these blocks.
 
 ## Names and literals

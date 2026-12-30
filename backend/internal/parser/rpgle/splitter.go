@@ -3,7 +3,6 @@ package rpgle
 import (
 	"cmp"
 	"slices"
-	"strings"
 
 	"legacyscope/internal/lexer"
 	"legacyscope/internal/model"
@@ -87,7 +86,7 @@ func (s *splitter) add(kind statementKind, tokens []lexer.Token) model.SourceLoc
 
 func (s *splitter) addDirective(i int) {
 	location := s.add(statementDirective, s.tokens[i:i+1:i+1])
-	if !s.conditional && conditionalDirectives[strings.ToLower(strings.Fields(s.tokens[i].Lexeme)[0])] {
+	if !s.conditional && conditionalDirectives[directiveWord(s.tokens[i])] {
 		s.conditional = true
 		s.report(model.DiagnosticConditionalCompilation, location,
 			"Conditional compilation directives are not evaluated. All branches are analyzed.")
@@ -113,8 +112,4 @@ func locate(file string, tokens []lexer.Token) model.SourceLocation {
 
 func isDirective(token lexer.Token) bool {
 	return token.Kind == lexer.TokenDirective
-}
-
-var conditionalDirectives = map[string]bool{
-	"/if": true, "/elseif": true, "/else": true, "/endif": true, "/define": true, "/undefine": true, "/eof": true,
 }

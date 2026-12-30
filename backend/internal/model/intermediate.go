@@ -35,6 +35,19 @@ type ParsedUnit struct {
 	// first ones that are nested too deep. The declarations around the text count
 	// for MaxNesting, too, and the parser does not know them.
 	Structures []Structure
+
+	// Branches are the parts of the file between conditional directives, such as
+	// what follows an /if, an /elseif or an /else. They are numbered from 1 in
+	// the order in which they start, and each element is the number of the last
+	// branch inside, or of the branch itself. If the directives do not fit
+	// together, every part between two of them is a branch of its own.
+	Branches []int
+}
+
+// IsInBranch reports whether whatever stands in the inner branch only counts if
+// the outer one does, too. Number 0 is the file outside of all branches.
+func (u *ParsedUnit) IsInBranch(inner, outer int) bool {
+	return outer == 0 || outer <= inner && inner <= u.Branches[outer-1]
 }
 
 // Structure is the place of a data structure.
@@ -108,6 +121,7 @@ type Declaration struct {
 	Owner        int      // number of the innermost enclosing declaration, from 1; 0 at file level
 	Depth        int      // data structures and subfields only: number of data structures around it in this file, including itself
 	Location     SourceLocation
+	Branch       int             // files only: number of the conditional branch around it, from 1; 0 if there is none
 	VariableKind *VariableKind   // variables only
 	DataType     *string         // variables only
 	Qualified    bool            // data structures only: subfields can only be used together with its name

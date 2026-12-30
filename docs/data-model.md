@@ -743,6 +743,7 @@ Parsers produce these types for the Symbol Resolver. They are internal and can c
 | `outside` | SourceLocation or null | First statement that cannot stand inside another declaration. `null` if there is none, or if conditional directives decide which statements count |
 | `nested` | SourceLocation or null | First data structure outside of all declarations. If another file includes this one in a data structure, that one [must be able to contain others](rpgle-parser.md#scopes). `null` if there is none, or in the same case as `outside` |
 | `structures` | Structure[] | The readable data structures outside of procedures, in the order of the source. With them, the resolver finds those that are [nested too deep](symbol-resolver.md#nesting-across-files) together with the declarations around the text |
+| `branches` | integer[] | The parts of the file between conditional directives, such as what follows an `/if` or `/else`, numbered from 1 in the order in which they start. Each element is the number of the last branch inside, or of the branch itself, so branch `n` contains the branches `n` to `branches[n]`. If the directives do not fit together, every part between two of them is a branch of its own. See [conditional branches](rpgle-parser.md#conditional-branches) |
 
 **Structure** is the place of a data structure:
 
@@ -755,12 +756,13 @@ Parsers produce these types for the Symbol Resolver. They are internal and can c
 
 | Field | Type | Description |
 |---|---|---|
-| `kind` | enum | `PROCEDURE`, `PROTOTYPE`, `VARIABLE`, `FILE`. A `FILE` is a `dcl-f` of any device. It has only a name, a scope, an owner and a location, and it never becomes an entity: the resolver needs it to find [duplicates](symbol-resolver.md#duplicate-declarations) |
+| `kind` | enum | `PROCEDURE`, `PROTOTYPE`, `VARIABLE`, `FILE`. A `FILE` is a `dcl-f` of any device. It has only a name, a scope, an owner, a location and a branch, and it never becomes an entity: the resolver needs it to find [duplicates](symbol-resolver.md#duplicate-declarations) |
 | `name` | string | Normalized name |
 | `scope` | string[] | Names of the enclosing declarations; empty at file level |
 | `owner` | integer | Number of the innermost enclosing declaration in `declarations`, counted from 1; 0 at file level. It tells declarations with the same name apart |
 | `depth` | integer | Data structures and subfields only, otherwise 0: number of data structures around it in this file. A data structure counts itself |
 | `location` | SourceLocation | Declaration |
+| `branch` | integer | Files only: number of the conditional branch in which the declaration starts, counted from 1. 0 outside of all branches and for all other kinds |
 | `variableKind`, `dataType` | enum, string | Variables only |
 | `qualified` | boolean | Data structures only: `true` if the subfields can only be used together with its name. Always `true` for a structure inside another one |
 | `value` | NameExpression or null | Constants only: the text of a character literal, which can be empty. `null` for any other value |

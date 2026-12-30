@@ -160,7 +160,7 @@ func newCallResolver(files *Result, entities *Entities, config Config) *callReso
 		p.list = i
 		lists = append(lists, p.files)
 	}
-	r.modules = newNearest(r.scopes, r.isIncluded, lists)
+	r.modules = newNearest(r.scopes, lists)
 	return r
 }
 

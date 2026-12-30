@@ -236,12 +236,11 @@ func TestWalkKeepsAnswers(t *testing.T) {
 	table := e.symbols
 	at := table.scopes[0][0]
 	var w walk
-	if got := w.nearest(table.scopes, at, 5, []int{1}); got != 1 {
-		t.Fatalf("got file %d, want 1", got)
+	for !w.search(table.scopes, at, 5, []int{1}) {
 	}
 	// Without the answer, the walk would not find a file in an empty list.
-	if got := w.nearest(table.scopes, at, 5, nil); got != 1 {
-		t.Errorf("got file %d at the second time, want 1", got)
+	if !w.search(table.scopes, at, 5, nil) || w.known[5] != 1 {
+		t.Errorf("got the answers %v, want file 1 for list 5", w.known)
 	}
 }
 

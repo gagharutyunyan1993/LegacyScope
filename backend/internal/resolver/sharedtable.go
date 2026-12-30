@@ -26,10 +26,12 @@ type sharedTables[V comparable] struct {
 	// return the same value for two that are equal.
 	join   func(a, b V) V
 	joined map[[2]*sharedTable[V]]*sharedTable[V]
+
+	nodes int // number of nodes that were created, a measure of the work
 }
 
 func newSharedTables[V comparable](limit int, join func(a, b V) V) *sharedTables[V] {
-	return &sharedTables[V]{bits.Len(uint(max(limit-1, 0))), join, map[[2]*sharedTable[V]]*sharedTable[V]{}}
+	return &sharedTables[V]{depth: bits.Len(uint(max(limit-1, 0))), join: join, joined: map[[2]*sharedTable[V]]*sharedTable[V]{}}
 }
 
 // get returns the value of a number, or the zero value if it has none.
@@ -45,6 +47,7 @@ func (s *sharedTables[V]) get(t *sharedTable[V], number int) (value V) {
 
 // with returns a table in which one number has the given value.
 func (s *sharedTables[V]) with(t *sharedTable[V], number int, value V) *sharedTable[V] {
+	s.nodes += s.depth + 1
 	return t.with(number, s.depth-1, value)
 }
 
@@ -73,6 +76,7 @@ func (s *sharedTables[V]) merge(a, b *sharedTable[V]) *sharedTable[V] {
 	both := [2]*sharedTable[V]{a, b}
 	merged := s.joined[both]
 	if merged == nil {
+		s.nodes++
 		merged = &sharedTable[V]{value: s.join(a.value, b.value)}
 		for i := range merged.parts {
 			merged.parts[i] = s.merge(a.parts[i], b.parts[i])

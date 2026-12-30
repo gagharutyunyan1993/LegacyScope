@@ -365,11 +365,15 @@ var growingWorkloads = []struct {
 	control   string // the project of the review
 	stage     string // where the work could be repeated
 	small     int    // size for the check of the memory
+	factor    int    // how much larger the larger project is; 16 for pairs, because only then cubic growth is clear
 	workloads []workload
 }{
-	{"constants", "Joined", "BuildEntities", 250, constantTables},
-	{"trees", "AtEnd", "ResolveCalls", 500, includeTrees},
-	{"statements", "OneLine", "ResolveDatabase", 125, tablesOfStatements},
+	{"constants", "Joined", "BuildEntities", 250, 8, constantTables},
+	{"trees", "AtEnd", "ResolveCalls", 500, 8, includeTrees},
+	{"statements", "OneLine", "ResolveDatabase", 125, 8, tablesOfStatements},
+	{"procedures", "NoCalls", "ResolveCalls", 256, 16, unusedProcedures},
+	{"names", "First", "ResolveCalls", 256, 16, sparseNames},
+	{"files", "First", "ResolveDatabase", 256, 16, sparseFileNames},
 }
 
 func (w workload) prepare(t testing.TB, stage string, count int) func() {
@@ -383,42 +387,22 @@ func (w workload) prepare(t testing.TB, stage string, count int) func() {
 }
 
 func TestMemoryOfWorkloads(t *testing.T) {
-	const factor = 8
 	for _, group := range growingWorkloads {
 		for _, w := range group.workloads {
-			measure.MemoryGrowth(t, group.name+"/"+w.name, factor, w.prepare(t, group.stage, group.small), w.prepare(t, group.stage, group.small*factor))
+			measure.MemoryGrowth(t, group.name+"/"+w.name, group.factor, w.prepare(t, group.stage, group.small), w.prepare(t, group.stage, group.small*group.factor))
 		}
 	}
 }
 
-// ISSUE-034: the answers must come from the common tables, and the work for them
-// must grow like the project. Only a name that is declared several times in files
-// that include each other may need a walk.
+// The work for the names in a common tree must grow like the project.
 func TestWorkOfLookups(t *testing.T) {
 	const small, factor = 250, 8
-	work := func(w workload, count int) int {
-		files, entities := builtEntities(t, w.build(count))
-		r := newCallResolver(files, entities, DefaultConfig())
-		for i, reading := range files.Readings {
-			if reading.Unit != nil {
-				r.resolveCalls(i, reading.Unit.References)
-			}
-		}
-		parts := 0
-		for _, n := range []*nearest{r.lookup.nearest, r.modules} {
-			if n.ofFile.at != nil || n.ofProcedure.at != nil {
-				t.Errorf("%s with %d parts: a scope searches the included files itself", w.name, count)
-			}
-			if n.first != nil {
-				parts += len(n.first.joined) + len(n.either.joined)
-			}
-		}
-		return parts
-	}
 	for _, w := range includeTrees {
-		before, after := work(w, small), work(w, small*factor)
+		walks, answers := workOfCalls(t, w.build(small), ways[0].choose)
+		walksOfLarge, answersOfLarge := workOfCalls(t, w.build(small*factor), ways[0].choose)
+		before, after := walks+answers, walksOfLarge+answersOfLarge
 		if after > 2*factor*max(before, small) {
-			t.Errorf("%s: %d joined parts, but %d for %d times the size", w.name, before, after, factor)
+			t.Errorf("%s: %d steps, but %d for %d times the size", w.name, before, after, factor)
 		}
 	}
 }

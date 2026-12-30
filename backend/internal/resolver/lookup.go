@@ -65,7 +65,7 @@ func newLookup(table *symbolTable, names map[string]bool) *lookup {
 		}
 		l.names[name] = used
 	}
-	l.nearest = newNearest(l.scopes, l.isIncluded, lists)
+	l.nearest = newNearest(l.scopes, lists)
 	return l
 }
 

@@ -257,7 +257,7 @@ func TestUnusedProcedures(t *testing.T) { checkWorkloads(t, unusedProcedures) }
 
 // ISSUE-126: only a call of a procedure behind a prototype needs to know which
 // file with such a procedure is the nearest one.
-func TestProceduresAreNotPrepared(t *testing.T) {
+func TestProceduresAreNotSearched(t *testing.T) {
 	needed := map[string]bool{"ProcedureCall": true, "SymbolicName": true, "Circle": true}
 	for _, w := range unusedProcedures {
 		files, entities := builtEntities(t, w.build(25))
@@ -265,8 +265,8 @@ func TestProceduresAreNotPrepared(t *testing.T) {
 		for i, reading := range files.Readings {
 			r.resolveCalls(i, reading.Unit.References)
 		}
-		if r.modules.isPrepared != needed[w.name] {
-			t.Errorf("%s: got %t, want %t", w.name, r.modules.isPrepared, needed[w.name])
+		if walks, answers := r.modules.work(); (walks+answers > 0) != needed[w.name] {
+			t.Errorf("%s: got %d and %d steps, want some: %t", w.name, walks, answers, needed[w.name])
 		}
 	}
 }

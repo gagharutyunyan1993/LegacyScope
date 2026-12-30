@@ -141,38 +141,53 @@ func checkLookup(t *testing.T, program []byte) (found, missing int, isUncertain 
 		}
 		return search(file, name, map[int]bool{})
 	}
-	l := newLookup(e.symbols, map[string]bool{"A": true, "B": true, "C": true, "D": true, "E": true})
-	for range 2 {
-		for place := range 3 * count {
-			file, procedure := place/3, place%3
-			from := e.symbols.scopes[file][procedure]
-			for _, name := range []string{"A", "B", "C", "D", "E", "B"} {
-				got := ""
-				if s, _ := l.find(from, name); s != nil {
-					kind := 0
-					if s.Kind == model.DeclarationPrototype {
-						kind = 1
-					} else if *s.VariableKind == model.VariableKindSubfield {
-						kind = 2
-					} else if s.scope.parent != nil {
-						kind = 3
+	for _, way := range ways {
+		l := newLookup(e.symbols, map[string]bool{"A": true, "B": true, "C": true, "D": true, "E": true})
+		way.choose(l.nearest)
+		for range 2 {
+			for place := range 3 * count {
+				file, procedure := place/3, place%3
+				from := e.symbols.scopes[file][procedure]
+				for _, name := range []string{"A", "B", "C", "D", "E", "B"} {
+					got := ""
+					if s, _ := l.find(from, name); s != nil {
+						kind := 0
+						if s.Kind == model.DeclarationPrototype {
+							kind = 1
+						} else if *s.VariableKind == model.VariableKindSubfield {
+							kind = 2
+						} else if s.scope.parent != nil {
+							kind = 3
+						}
+						got = fmt.Sprintf("%d %d", s.scope.reading, kind)
 					}
-					got = fmt.Sprintf("%d %d", s.scope.reading, kind)
+					want := search(file, name, map[int]bool{})
+					if procedure > 0 {
+						want = searchInProcedure(file, procedure, name)
+					}
+					if got != want {
+						t.Fatalf("%s: %s from file %d, procedure %d: got %q, want %q (includes %v, names %q)", way.name, name, file, procedure, got, want, included, declared)
+					}
+					if want == "" {
+						missing++
+					} else {
+						found++
+					}
 				}
-				want := search(file, name, map[int]bool{})
-				if procedure > 0 {
-					want = searchInProcedure(file, procedure, name)
-				}
-				if got != want {
-					t.Fatalf("%s from file %d, procedure %d: got %q, want %q (includes %v, names %q)", name, file, procedure, got, want, included, declared)
-				}
-				if want == "" {
-					missing++
-				} else {
-					found++
+			}
+		}
+		for _, inFile := range l.scopes {
+			for _, s := range inFile {
+				for list := range l.nearest.lists {
+					if s == nil { // a duplicate
+						continue
+					}
+					if _, isKnown := l.nearest.answers.find(s, list); !isKnown && l.nearest.answers.areComplete(s) {
+						isUncertain = true
+					}
 				}
 			}
 		}
 	}
-	return found, missing, l.nearest.ofFile.at != nil || l.nearest.ofProcedure.at != nil
+	return found, missing, isUncertain
 }

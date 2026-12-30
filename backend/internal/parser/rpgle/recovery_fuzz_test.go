@@ -118,7 +118,8 @@ func FuzzDamagedStructures(f *testing.F) {
 
 // FuzzConstants writes constants whose name and value stand in the same or in
 // different lines. What is between the words must not matter, except that a
-// parenthesis directly after the name is that of a call.
+// parenthesis directly after the name is that of a call. A name that starts a
+// line can also belong to a call: with arguments or a call inside, it does.
 func FuzzConstants(f *testing.F) {
 	for i := range byte(60) {
 		f.Add([]byte{i % 6, i / 6, i, i / 2, i % 5, i % 3, i % 7, i})
@@ -136,7 +137,9 @@ func FuzzConstants(f *testing.F) {
 			return int(b) % count
 		}
 		names := []string{"K", "total", "lo...\n  ng", "const", "Read", "if"}
-		numbers := []string{"1", "-1", "1 + 2", "%size(row)", "a", "*zeros"}
+		numbers := []string{"1", "-1", "1 + 2", "%size(row)", "a", "*zeros", "%size(row : *all)"}
+		const others = 5 // how many of these can stand only in parentheses
+		inside := append(slices.Clone(numbers), "'T'", "'1:2'", "", "1 : 2", "a(1 : 2)")
 		text := "**FREE"
 		var declarations, problems, calls []string
 		for i := 0; len(program) > 0; i++ {
@@ -145,7 +148,7 @@ func FuzzConstants(f *testing.F) {
 			before, name := layouts[take(len(layouts))], names[take(len(names))]
 			between := append(slices.Clone(layouts), "")[take(len(layouts)+1)]
 			// value is what stands after the name.
-			value, isKnown, isEmpty := "", false, false
+			value, isKnown, isEmpty, hasColon, hasCall := "", false, false, false, false
 			switch take(6) {
 			case 0:
 				value = numbers[take(len(numbers))]
@@ -156,8 +159,8 @@ func FuzzConstants(f *testing.F) {
 			case 3:
 				value, isEmpty = "const()", true
 			case 4, 5:
-				value = append(numbers, "'T'", "")[take(len(numbers)+2)]
-				isEmpty = value == ""
+				value = inside[take(len(numbers)+others)]
+				isEmpty, hasColon, hasCall = value == "", value == "1 : 2", value == "a(1 : 2)"
 				for range 1 + take(3) {
 					value = "(" + value + ")"
 				}
@@ -172,9 +175,9 @@ func FuzzConstants(f *testing.F) {
 			isNextLine := strings.Contains(before, "\n")
 			problem := ""
 			switch {
-			case inParentheses && isNextLine && (between == "" || isOperation):
+			case inParentheses && isNextLine && (between == "" || isOperation || hasColon || hasCall):
 				problem = missingName
-			case inParentheses && between == "", isEmpty:
+			case inParentheses && between == "", isEmpty, hasColon:
 				problem = malformedDeclaration
 			}
 			if problem != "" {
@@ -183,6 +186,9 @@ func FuzzConstants(f *testing.F) {
 				declared := strings.ToUpper(strings.ReplaceAll(name, "...\n  ", ""))
 				if isKnown {
 					declared += " = LITERAL(T)"
+				}
+				if inParentheses && isNextLine {
+					declared += " or a call"
 				}
 				declarations = append(declarations, fmt.Sprintf("CONSTANT %s @%d-%d", declared, start, end))
 			}

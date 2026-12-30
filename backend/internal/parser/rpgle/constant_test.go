@@ -9,7 +9,7 @@ import (
 // ISSUE-118 and ISSUE-121: a parenthesis that is separated from the name starts
 // a value, and one directly after the name a call. Only if the name starts a
 // line, the parser doubts: arguments and a call inside show that the statement
-// is a call.
+// is a call, and otherwise the constant is marked.
 func TestValuesInParentheses(t *testing.T) {
 	blanks := []string{" ", "\t", "\n", "\n\n  ", " // (a);\n", "\n// b = 1;\n\n  // c\n"}
 	names := map[string]string{"K": "K", "k": "K", "lo...\n  ng": "LONG", "lo... // (\n\n Ng": "LONG", "const": "CONST", "end": "END"}
@@ -40,7 +40,11 @@ func TestValuesInParentheses(t *testing.T) {
 					"1": "", "-1": "", "'ABC'": " = LITERAL(ABC)", "const(1)": "", "const ('ABC')": " = LITERAL(ABC)", "const(('ABC'))": "", "const(-(1))": "", "%time()": "", "%max(1 : 2)": "",
 				} {
 					code := start + between + value + ";"
-					parse(t, code, fmt.Sprintf("CONSTANT %s%s @2-%d", declared, known, last(code)), "")
+					doubt := ""
+					if strings.Contains(before, "\n") && value[0] == '(' {
+						doubt = " or a call"
+					}
+					parse(t, code, fmt.Sprintf("CONSTANT %s%s%s @2-%d", declared, known, doubt, last(code)), "")
 				}
 				for _, value := range []string{"()", "( )", "(())", "( // a\n)", "const()", "Const()", "const(())", "1 + ()", "(1 + ())"} {
 					code := start + between + value + ";"
@@ -98,9 +102,9 @@ func TestValuesInParentheses(t *testing.T) {
 		{"constant with the name of an operation", "dcl-c read (1);\ndcl-c\nif 1;\ndcl-c\nwrite const(1);", []string{"CONSTANT READ @2-2", "CONSTANT IF @3-4", "CONSTANT WRITE @5-6"}, nil, nil},
 
 		{"missing semicolon", "dcl-c\nK (1)\nrealCall();\ndcl-c K\n(1)\nx = 1;", nil, []string{"SYNTAX_ERROR@2-3 " + missingSemicolon, "SYNTAX_ERROR@5-6 " + missingSemicolon}, []string{": RPG@4-4 realCall ( ) ;", ": RPG@7-7 x = 1 ;"}},
-		{"a name at the end", "dcl-c\nK (1) + a\ndcl-s x ind;\ndcl-c\nK (1) + a;\ndcl-c\nK (1) + a\nrealCall();", []string{"VARIABLE X ind @4-4", "CONSTANT K @5-6"}, []string{"SYNTAX_ERROR@2-3 " + missingSemicolon, "SYNTAX_ERROR@7-8 " + missingSemicolon}, []string{": RPG@9-9 realCall ( ) ;"}},
+		{"a name at the end", "dcl-c\nK (1) + a\ndcl-s x ind;\ndcl-c\nK (1) + a;\ndcl-c\nK (1) + a\nrealCall();", []string{"VARIABLE X ind @4-4", "CONSTANT K or a call @5-6"}, []string{"SYNTAX_ERROR@2-3 " + missingSemicolon, "SYNTAX_ERROR@7-8 " + missingSemicolon}, []string{": RPG@9-9 realCall ( ) ;"}},
 		{"unexpected character", "dcl-c K ? (1);", nil, []string{"SYNTAX_ERROR@2-2 The statement contains characters that are not allowed here."}, nil},
-		{"indirect call", "dcl-c\nK (%paddr(a));", []string{"CONSTANT K @2-3"}, []string{"UNSUPPORTED_SYNTAX@2-3 " + indirectCalls}, nil},
+		{"indirect call", "dcl-c\nK (%paddr(a));", []string{"CONSTANT K or a call @2-3"}, []string{"UNSUPPORTED_SYNTAX@2-3 " + indirectCalls}, nil},
 		// The rule is only for constants.
 		{"other declarations", "dcl-s\nhelper (1);\ndcl-pr\nhelper (1);\nend-pr;\ndcl-f\nhelper (1);", nil,
 			[]string{"SYNTAX_ERROR@2-3 " + missingName, "SYNTAX_ERROR@4-5 " + missingName, "SYNTAX_ERROR@7-8 " + missingName}, nil},

@@ -126,6 +126,7 @@ type Declaration struct {
 	DataType     *string         // variables only
 	Qualified    bool            // data structures only: subfields can only be used together with its name
 	Value        *NameExpression // constants only: the text of a character literal, which can be empty; nil for any other value
+	MayBeCall    bool            // constants only: the name starts a line, and a value in parentheses follows it, so this can also be a call after a damaged "dcl-c"
 	Linkage      *Linkage        // prototypes and exported procedures only
 	LinkageName  *NameExpression // external name
 }

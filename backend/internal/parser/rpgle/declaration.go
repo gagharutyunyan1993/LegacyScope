@@ -15,6 +15,7 @@ type definition struct {
 	location   model.SourceLocation
 	damaged    bool // reported; only the name may be used
 	complete   bool // ends with its own end keyword, as in "dcl-pi *n end-pi;"
+	mayBeCall  bool // constants only: see model.Declaration
 }
 
 // nameRule says what can stand at the start of a declaration.
@@ -43,7 +44,8 @@ func (p *parser) define(s statement, first int, rule nameRule) (d definition, re
 	if first < len(tokens) {
 		isExpression := startsExpression(tokens, first)
 		if isExpression && isConstant && !d.damaged {
-			isExpression = !hasValueInParentheses(tokens, first) || startsAssignment(s.Tokens, first)
+			d.mayBeCall = hasValueInParentheses(tokens, first) && !startsAssignment(s.Tokens, first)
+			isExpression = !d.mayBeCall
 		}
 		switch name := tokens[first]; {
 		case name.Kind == lexer.TokenIdentifier && !isTorn(tokens, first) && !isExpression:

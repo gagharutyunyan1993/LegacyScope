@@ -442,14 +442,14 @@ Relations: refers to a source file and, if possible, to a place in it. A problem
 | `UNREADABLE_FILE` | ERROR | yes | The file cannot be opened or read |
 | `INVALID_ENCODING` | ERROR | yes | The file is not valid UTF-8 text or contains a NUL byte |
 | `PARSER_FAILURE` | ERROR | yes | The parser failed unexpectedly |
-| `SYNTAX_ERROR` | ERROR | yes | A statement is malformed and was skipped, a procedure has no `end-proc`, or a file is included [where its statements cannot stand](symbol-resolver.md#places-of-files) |
+| `SYNTAX_ERROR` | ERROR | yes | A statement is malformed and was skipped, a procedure has no `end-proc`, a file is included [where its statements cannot stand](symbol-resolver.md#places-of-files), or a constant [would hide a procedure or prototype](symbol-resolver.md#constants-that-can-be-calls) |
 | `UNSUPPORTED_LANGUAGE` | INFO | yes | There is no parser for this language |
 | `UNSUPPORTED_FORMAT` | WARNING | yes | The program source is not fully free-form |
 | `UNSUPPORTED_SYNTAX` | WARNING | yes | A statement is not supported and was skipped, the name of a program, procedure or file in it has a form that is not supported, or it [passes a procedure or program on](rpgle-parser.md#indirect-calls), so that something else can call it. In the last case the rest of the statement is still analyzed |
 | `UNSUPPORTED_SQL` | WARNING | yes | An SQL statement is not supported and was skipped |
 | `UNSUPPORTED_NATIVE_IO` | WARNING | yes | A database file is declared with `dcl-f`; its record operations are not analyzed |
 | `CONDITIONAL_COMPILATION` | INFO | no | Conditional directives are ignored and all branches are analyzed |
-| `DUPLICATE_DECLARATION` | WARNING | yes | A name is declared twice in one scope; the first declaration is used |
+| `DUPLICATE_DECLARATION` | WARNING | yes | A name is declared twice in one scope; the first declaration is used. Files in [conditional branches](symbol-resolver.md#files-in-conditional-branches) have a rule of their own |
 | `CIRCULAR_INCLUDE` | WARNING | no | Files include each other |
 | `UNRESOLVED_INCLUDE` | WARNING | yes | No recognized file matches the include directive |
 | `UNKNOWN_PROGRAM` | WARNING | yes | No analyzed file defines the called program |
@@ -766,6 +766,7 @@ Parsers produce these types for the Symbol Resolver. They are internal and can c
 | `variableKind`, `dataType` | enum, string | Variables only |
 | `qualified` | boolean | Data structures only: `true` if the subfields can only be used together with its name. Always `true` for a structure inside another one |
 | `value` | NameExpression or null | Constants only: the text of a character literal, which can be empty. `null` for any other value |
+| `mayBeCall` | boolean | Constants only: `true` if the statement can also be [a call after a damaged `dcl-c`](rpgle-parser.md#constants-with-a-value-in-parentheses). The [resolver](symbol-resolver.md#constants-that-can-be-calls) decides |
 | `linkage` | enum or null | `PROGRAM` or `PROCEDURE` for prototypes; `PROCEDURE` for exported procedures |
 | `linkageName` | NameExpression or null | External name |
 

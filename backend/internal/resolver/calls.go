@@ -193,6 +193,9 @@ func (r *callResolver) resolveCall(from *scope, name string) outcome {
 		return failure(model.DiagnosticUnknownSymbol, "\"%s\" is used like a call, but no declaration of it is visible here.", name)
 	case s.Kind == model.DeclarationProcedure:
 		return outcome{targets: []string{s.id}, resolution: model.ResolutionExact}
+	case s.MayBeCall:
+		// A constant has no arguments, so this call shows that it is none.
+		return failure(model.DiagnosticUnknownSymbol, "\"%s\" is used like a call, but it is only visible as a constant.", name)
 	case s.Kind == model.DeclarationVariable:
 		return outcome{}
 	}

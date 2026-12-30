@@ -39,6 +39,9 @@ func describeDeclaration(d model.Declaration) string {
 	if d.Value != nil {
 		text += " = " + describeName(d.Value)
 	}
+	if d.MayBeCall {
+		text += " or a call"
+	}
 	if d.Linkage != nil {
 		text += " -> " + string(*d.Linkage) + " " + describeName(d.LinkageName)
 	}
@@ -180,7 +183,7 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 		}
 		isVariable := d.Kind == model.DeclarationVariable
 		if isVariable != (d.VariableKind != nil) || !isVariable && d.DataType != nil ||
-			d.Value != nil && *d.VariableKind != model.VariableKindConstant ||
+			(d.Value != nil || d.MayBeCall) && *d.VariableKind != model.VariableKindConstant ||
 			(d.Linkage != nil) != (d.LinkageName != nil) || isVariable && d.Linkage != nil ||
 			d.Kind == model.DeclarationPrototype && d.Linkage == nil ||
 			d.Kind == model.DeclarationProcedure && d.Linkage != nil && *d.Linkage != model.LinkageProcedure {

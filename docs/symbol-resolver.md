@@ -175,7 +175,7 @@ func BuildEntities(files *Result) (*Entities, error)
 | `Programs` | One for each file with the role `PROGRAM_SOURCE`, in the order of the files |
 | `Procedures`, `Variables` | One for each declaration that is used, in the order of the files and of the source |
 | `Includes` | The `INCLUDES` dependencies, not numbered yet. Two directives in one line that include the same file are one dependency |
-| `Diagnostics` | One `DUPLICATE_DECLARATION` for each declaration that is not used, not numbered yet. Diagnostics of `ResolveIncludes` are not repeated |
+| `Diagnostics` | One `DUPLICATE_DECLARATION` for each declaration that is not used, and one `SYNTAX_ERROR` for each [constant that is none](#constants-that-can-be-calls), not numbered yet. Diagnostics of `ResolveIncludes` are not repeated |
 
 ```mermaid
 flowchart LR
@@ -280,6 +280,29 @@ Conditions are [not evaluated](rpgle-parser.md#conditional-branches), but `/if` 
 - If the directives do not fit together, two files are only compared if no conditional directive stands between them.
 - `CONDITIONAL_COMPILATION` says that branches were not chosen. For all files with a table, `UNSUPPORTED_NATIVE_IO` also sets `complete` to `false`.
 - This rule is only for `dcl-f`. [All other declarations](#limitations) are compared without the branches.
+
+### Constants that can be calls
+
+`helper (1);` in the line after `dcl-c` can be a constant with the value `(1)`, or a call after a damaged `dcl-c`. The parser marks such a constant [with `mayBeCall`](rpgle-parser.md#constants-with-a-value-in-parentheses), because only the resolver knows which names are visible.
+
+The constant is left out if its name, without all such constants, stands for a procedure or prototype in one of these places:
+
+- where the constant stands
+- in any file or procedure that includes the file of the constant, directly or through other files
+
+The names are looked up as [for calls](#visible-names). The statement gets one `SYNTAX_ERROR`. It creates no call, because it can still be a constant, but the calls after it are resolved as if it did not exist.
+
+| Text | Result |
+|---|---|
+| `dcl-pr helper extpgm('REAL') end-pr;`<br>`dcl-c`<br>`helper (1);`<br>`helper(3:4);` | `SYNTAX_ERROR` for lines 2–3; line 4 calls `REAL` |
+| The same, with the prototype and the constant in two copybooks of one program | The same |
+| The procedure `HELPER` is only visible in another program | Constant `HELPER` |
+| An array `HELPER` is nearer than the prototype | The array counts, as without the constant. If both stand in one scope, the second one is a [duplicate](#duplicate-declarations) |
+| `dcl-c helper (1);` in one line | Constant `HELPER`. It hides a prototype of a copybook like any other constant |
+
+A constant that is kept has no arguments. A call that finds only one with `mayBeCall` gets `UNKNOWN_SYMBOL`, so it is not lost silently.
+
+If several programs include the copybook of the constant, one of them is enough to leave it out for all.
 
 ### Owners of includes
 

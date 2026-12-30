@@ -17,7 +17,7 @@ func normalize(name string) string {
 func (p *parser) declareVariable(d definition, kind model.VariableKind, dataType *string, value *model.NameExpression) {
 	p.declare(model.Declaration{
 		Kind: model.DeclarationVariable, Name: normalize(d.name), Location: d.location,
-		VariableKind: &kind, DataType: dataType, Value: value,
+		VariableKind: &kind, DataType: dataType, Value: value, MayBeCall: d.mayBeCall,
 	})
 }
 

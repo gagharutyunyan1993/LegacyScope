@@ -195,6 +195,7 @@ var entityProjects = []struct {
 	{"Small", 1, smallEntities}, {"ManyPrograms", 10000, manyPrograms}, {"ManyVariables", 100000, manyVariables}, {"ManyProcedures", 10000, manyProcedures},
 	{"DuplicateNames", 10000, duplicateNames}, {"SharedCopybook", 1000, sharedCopybook}, {"NestedStructures", 10000, nestedStructures},
 	{"RepeatedColumn", 10000, repeatedColumn}, {"RepeatedFiles", 4000, repeatedFiles}, {"OneRepeatedFile", 8000, oneRepeatedFile}, {"RepeatedFilesInProcedures", 4000, repeatedFilesInProcedures},
+	{"AmbiguousConstants", 10000, ambiguousConstants}, {"AmbiguousCopybooks", 4000, ambiguousCopybooks},
 }
 
 func resolvedFiles(t testing.TB, sources []Source) *Result {
@@ -241,7 +242,10 @@ func buildAndLookUp(t testing.TB, files *Result) {
 		t.Fatal(err)
 	}
 	for i, file := range files.Files {
-		for _, d := range file.Unit.Declarations {
+		for n, d := range file.Unit.Declarations {
+			if e.damaged[declarationAt{i, n}] {
+				continue
+			}
 			if s := e.symbols.scopeOf(i, model.Reference{Owner: d.Owner}); s != nil && s.names[d.Name] == (declared{}) && s.files[d.Name] == nil {
 				t.Fatalf("%s was not found", strings.Join(append(d.Scope, d.Name), "."))
 			}

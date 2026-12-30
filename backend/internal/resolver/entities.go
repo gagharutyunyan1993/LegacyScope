@@ -24,7 +24,8 @@ type Entities struct {
 	Diagnostics []model.Diagnostic
 
 	symbols *symbolTable
-	known   map[string]bool // identifiers of the entities in the current file; nil if it has only one reading
+	damaged map[declarationAt]bool // constants that are left out
+	known   map[string]bool        // identifiers of the entities in the current file; nil if it has only one reading
 }
 
 // BuildEntities creates the entities for the result of ResolveIncludes, which
@@ -39,9 +40,15 @@ func BuildEntities(files *Result) (*Entities, error) {
 			}
 		}
 	}
+	return buildEntities(files, damagedConstants(files)), nil
+}
+
+// buildEntities is BuildEntities for valid units. The damaged declarations are
+// reported and left out.
+func buildEntities(files *Result, damaged map[declarationAt]bool) *Entities {
 	e := &Entities{symbols: &symbolTable{
 		scopes: make([][]*scope, len(files.Readings)), programs: map[string][]int{}, exports: map[string][]*symbol{},
-	}}
+	}, damaged: damaged}
 	units := e.addPrograms(files.Files)
 	for i, reading := range files.Readings {
 		if i == 0 || files.Readings[i-1].File != reading.File {
@@ -55,7 +62,7 @@ func BuildEntities(files *Result) (*Entities, error) {
 		}
 	}
 	e.addIncludes(files)
-	return e, nil
+	return e
 }
 
 // addPrograms creates the programs. It returns the owner of the declarations
@@ -123,6 +130,10 @@ func (e *Entities) addDeclarations(number int, reading Reading, hasMembers bool,
 			}
 			s.isHidden = reading.Place == model.PlaceQualified
 		}
+		if e.damaged[declarationAt{number, i}] {
+			e.report(parsed, d, model.DiagnosticSyntaxError, fmt.Sprintf("\"%s\" is a procedure or prototype, so this statement is not taken as a constant.", d.Name))
+			continue
+		}
 		var first *symbol
 		if d.Kind == model.DeclarationFile {
 			first = outer.declareFile(parsed, s)
@@ -130,10 +141,7 @@ func (e *Entities) addDeclarations(number int, reading Reading, hasMembers bool,
 			first = outer.declare(s)
 		}
 		if first != nil {
-			// The only possible error is an unknown code.
-			diagnostic, _ := model.NewDiagnostic(model.DiagnosticDuplicateDeclaration, model.FileID(parsed.Path), new(d.Location),
-				fmt.Sprintf("\"%s\" is already declared in line %d. Only the first declaration is used.", d.Name, first.Location.StartLine))
-			e.Diagnostics = append(e.Diagnostics, diagnostic)
+			e.report(parsed, d, model.DiagnosticDuplicateDeclaration, fmt.Sprintf("\"%s\" is already declared in line %d. Only the first declaration is used.", d.Name, first.Location.StartLine))
 			continue
 		}
 		switch d.Kind {
@@ -160,6 +168,13 @@ func (e *Entities) addDeclarations(number int, reading Reading, hasMembers bool,
 			e.Variables = append(e.Variables, v)
 		}
 	}
+}
+
+// report adds a diagnostic for a declaration that is left out.
+func (e *Entities) report(unit *model.ParsedUnit, d *model.Declaration, code model.DiagnosticCode, message string) {
+	// The only possible error is an unknown code, and all codes here are constants.
+	diagnostic, _ := model.NewDiagnostic(code, model.FileID(unit.Path), new(d.Location), message)
+	e.Diagnostics = append(e.Diagnostics, diagnostic)
 }
 
 // isNew reports whether no other reading of the current file has the entity.
@@ -233,7 +248,7 @@ func checkUnit(unit *model.ParsedUnit) error {
 		if isNested := isValid && d.Owner > 0 && unit.Declarations[d.Owner-1].Kind == model.DeclarationVariable; d.Qualified && !isStructure || isNested && isStructure && !d.Qualified {
 			isValid = false
 		}
-		if d.Branch != 0 && d.Kind != model.DeclarationFile {
+		if d.Branch != 0 && d.Kind != model.DeclarationFile || d.MayBeCall && (d.VariableKind == nil || *d.VariableKind != model.VariableKindConstant) {
 			isValid = false
 		}
 		if isValid && !hasValidDepth(unit, &d) {

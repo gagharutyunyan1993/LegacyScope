@@ -437,7 +437,7 @@ If the name does not stand on the line of `dcl-c`, the text can still be a damag
 - an [operation code](#calls) in place of the name
 - an assignment
 
-With one of them the declaration has no name and gets `SYNTAX_ERROR`. Without them the parser cannot decide, and keeps the constant.
+With one of them the declaration has no name and gets `SYNTAX_ERROR`. Without them the parser cannot decide. It keeps the constant with `mayBeCall`, and the resolver leaves it out if it [would hide a procedure or prototype](symbol-resolver.md#constants-that-can-be-calls).
 
 | Source | Result |
 |---|---|
@@ -454,7 +454,7 @@ With one of them the declaration has no name and gets `SYNTAX_ERROR`. Without th
 
 This rule is a decision of LegacyScope and not one of the language. [The documentation of IBM](https://www.ibm.com/docs/en/i/7.5.0?topic=statement-free-form-named-constant-definition) shows values with and without `const(...)`, but neither shows nor excludes one that begins with a parenthesis. We have not tried whether a compiler accepts it.
 
-The rule cannot exclude every mistake. After a damaged `dcl-c`, a single call such as `helper (1);` becomes a constant.
+The rule cannot exclude every mistake. After a damaged `dcl-c`, a single call such as `helper (1);` becomes a constant if no procedure or prototype `HELPER` is visible. No dependency can be created without a declaration, but this call gets no `UNKNOWN_SYMBOL`. In the other direction, a real constant is left out if it has the name of a visible procedure or prototype.
 
 #### Ends after an open parenthesis
 

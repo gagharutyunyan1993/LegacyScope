@@ -116,8 +116,11 @@ func (r *callResolver) findHolders(readings []Reading) {
 
 // holderName returns the name of the symbol that contains an external name:
 // the first part of names.report.
-func holderName(s *symbol) string {
-	first, _, _ := strings.Cut(s.LinkageName.Text, ".")
+func holderName(s *symbol) string { return firstPart(s.LinkageName.Text) }
+
+// firstPart returns the name of a structure if the text names a field in it.
+func firstPart(name string) string {
+	first, _, _ := strings.Cut(name, ".")
 	return first
 }
 

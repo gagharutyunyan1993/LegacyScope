@@ -65,6 +65,7 @@ type callResolver struct {
 	// can mean in the same module: those that are exported with this name, and
 	// others with this name of their own. They are in the order of the files.
 	procedures map[string]*procedures
+	modules    *nearest // finds the nearest included file with one of them
 
 	// unanalyzed contains the paths of the files that were not analyzed and are
 	// not copybooks, by the name of the program that they could contain.
@@ -84,6 +85,7 @@ type callResolver struct {
 type procedures struct {
 	symbols []*symbol
 	files   []int // of each symbol: index of the reading
+	list    int   // of these files in callResolver.modules, or noList
 }
 
 // use is a prototype with the place where it is used: the calling procedure if
@@ -103,7 +105,7 @@ type outcome struct {
 
 func newCallResolver(files *Result, entities *Entities, config Config) *callResolver {
 	r := &callResolver{
-		lookup:     newLookup(files, entities.symbols),
+		lookup:     newLookup(entities.symbols, namesInCalls(files)),
 		entities:   entities,
 		exports:    entities.symbols.exports,
 		commands:   map[string]bool{},
@@ -139,13 +141,49 @@ func newCallResolver(files *Result, entities *Entities, config Config) *callReso
 			r.addProcedure(name, s)
 		}
 	}
+	var included []*procedures // those in a file that something includes
 	for _, p := range r.procedures {
 		slices.SortStableFunc(p.symbols, byFile)
 		for _, s := range p.symbols {
 			p.files = append(p.files, s.scope.reading)
 		}
+		p.list = noList
+		if slices.ContainsFunc(p.files, func(file int) bool { return r.isIncluded[file] }) {
+			included = append(included, p)
+		}
 	}
+	slices.SortFunc(included, func(a, b *procedures) int {
+		return cmp.Or(byFile(a.symbols[0], b.symbols[0]), cmp.Compare(a.symbols[0].id, b.symbols[0].id))
+	})
+	var lists [][]int
+	for i, p := range included {
+		p.list = i
+		lists = append(lists, p.files)
+	}
+	r.modules = newNearest(r.scopes, r.isIncluded, lists)
 	return r
+}
+
+// namesInCalls returns the names that are used like a call, and those that
+// contain an external name.
+func namesInCalls(files *Result) map[string]bool {
+	names := map[string]bool{}
+	for _, reading := range files.Readings {
+		if reading.Unit == nil {
+			continue
+		}
+		for i := range reading.Unit.References {
+			if r := &reading.Unit.References[i]; r.Type == model.DependencyCalls {
+				names[r.Name.Text] = true
+			}
+		}
+		for i := range reading.Unit.Declarations {
+			if name := reading.Unit.Declarations[i].LinkageName; name != nil && name.Kind == model.NameSymbol {
+				names[firstPart(name.Text)] = true
+			}
+		}
+	}
+	return names
 }
 
 func (r *callResolver) addProcedure(name string, s *symbol) {
@@ -215,6 +253,12 @@ func (r *callResolver) resolveCall(from *scope, name string) outcome {
 	return found
 }
 
+func (p *procedures) inFile(file int) []*symbol {
+	first, _ := slices.BinarySearch(p.files, file)
+	end, _ := slices.BinarySearch(p.files, file+1)
+	return p.symbols[first:end]
+}
+
 // proceduresFor returns the procedures that a prototype with the given
 // external name can mean in a scope. A procedure in the file itself or in a
 // file whose names are visible is part of the same module, so it need not be
@@ -225,15 +269,16 @@ func (r *callResolver) proceduresFor(from *scope, name string) []*symbol {
 		return nil
 	}
 	for at := from; at != nil; at = at.parent {
-		first := r.nearest(at, p.files)
-		if first < 0 {
-			continue
+		if at.parent == nil {
+			if own := p.inFile(at.reading); len(own) > 0 {
+				return own
+			}
 		}
-		end := first + 1
-		for end < len(p.files) && p.files[end] == p.files[first] {
-			end++
+		if p.list != noList {
+			if file := r.modules.file(at, p.list); file >= 0 {
+				return p.inFile(file)
+			}
 		}
-		return p.symbols[first:end]
 	}
 	return r.exports[name]
 }

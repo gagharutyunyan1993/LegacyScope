@@ -350,12 +350,14 @@ func TestTablesOfStatements(t *testing.T) { checkWorkloads(t, tablesOfStatements
 
 // growingWorkloads says what each group of projects is made for.
 var growingWorkloads = []struct {
+	name      string
 	control   string // the project of the review
 	stage     string // where the work could be repeated
 	small     int    // size for the check of the memory
 	workloads []workload
 }{
-	{"Joined", "BuildEntities", 250, constantTables},
+	{"constants", "Joined", "BuildEntities", 250, constantTables},
+	{"trees", "AtEnd", "ResolveCalls", 500, includeTrees},
 }
 
 func (w workload) prepare(t testing.TB, stage string, count int) func() {
@@ -372,26 +374,19 @@ func TestMemoryOfWorkloads(t *testing.T) {
 	const factor = 8
 	for _, group := range growingWorkloads {
 		for _, w := range group.workloads {
-			measure.MemoryGrowth(t, w.name, factor, w.prepare(t, group.stage, group.small), w.prepare(t, group.stage, group.small*factor))
+			measure.MemoryGrowth(t, group.name+"/"+w.name, factor, w.prepare(t, group.stage, group.small), w.prepare(t, group.stage, group.small*factor))
 		}
 	}
 }
 
 // BenchmarkWorkloads measures every step of the resolver.
 func BenchmarkWorkloads(b *testing.B) {
-	for _, group := range []struct {
-		workloads []workload
-		counts    []int
-	}{
-		{constantTables, []int{250, 500, 1000, 2000, 4000, 8000}},
-		{includeTrees, []int{500, 1000, 2000, 4000, 8000, 16000}},
-		{tablesOfStatements, []int{125, 250, 500, 1000, 2000, 4000}},
-	} {
+	for _, group := range growingWorkloads {
 		for _, w := range group.workloads {
-			for _, count := range group.counts {
+			for count := group.small; count <= 32*group.small; count *= 2 {
 				sources := w.build(count)
 				for _, stage := range stages {
-					b.Run(fmt.Sprintf("%s/%s/%d", w.name, stage.name, count), func(b *testing.B) {
+					b.Run(fmt.Sprintf("%s/%s/%s/%d", group.name, w.name, stage.name, count), func(b *testing.B) {
 						run := stage.prepare(b, sources)
 						b.ReportAllocs()
 						for b.Loop() {

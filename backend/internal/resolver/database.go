@@ -17,7 +17,7 @@ type Database struct {
 // files mean. The arguments are the results of ResolveIncludes and of
 // BuildEntities for the same project. They are not changed.
 func ResolveDatabase(files *Result, entities *Entities) *Database {
-	r := &databaseResolver{lookup: newLookup(files, entities.symbols), tables: newTableIndex(), columns: newColumnIndex(), found: &findings{}, repeated: map[repetition]bool{}}
+	r := &databaseResolver{lookup: newLookup(entities.symbols, namesOfFiles(files)), tables: newTableIndex(), columns: newColumnIndex(), found: &findings{}, repeated: map[repetition]bool{}}
 	// A name without a schema can mean a table in a later file, so all tables
 	// must be known before the first reference is resolved.
 	var uses []databaseUse
@@ -43,6 +43,22 @@ func ResolveDatabase(files *Result, entities *Entities) *Database {
 		r.resolve(use)
 	}
 	return &Database{Tables: r.tables.entities(), Columns: r.columns.entities(), Dependencies: r.found.dependencies, Diagnostics: r.found.diagnostics}
+}
+
+// namesOfFiles returns the names that contain the name of a file.
+func namesOfFiles(files *Result) map[string]bool {
+	names := map[string]bool{}
+	for _, reading := range files.Readings {
+		if reading.Unit == nil {
+			continue
+		}
+		for i := range reading.Unit.References {
+			if r := &reading.Unit.References[i]; r.TargetKind == model.TargetTable && r.Name.Kind == model.NameSymbol {
+				names[firstPart(r.Name.Text)] = true
+			}
+		}
+	}
+	return names
 }
 
 type databaseResolver struct {

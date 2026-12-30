@@ -167,7 +167,7 @@ func checkSharedConstants(t *testing.T, program []byte) (found sharedConstants) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	l := newLookup(result, e.symbols)
+	l := newLookup(e.symbols, map[string]bool{"K": true, "L": true})
 	var got, want []string // the reported constants
 	isDuplicate := map[string]bool{}
 	for _, d := range e.Diagnostics {

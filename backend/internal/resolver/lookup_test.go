@@ -1,7 +1,9 @@
 package resolver
 
 import (
+	"maps"
 	"path"
+	"slices"
 	"strings"
 	"testing"
 
@@ -24,7 +26,7 @@ func lookupIn(t testing.TB, sources ...Source) func(procedure, name string) stri
 	for files.Files[first].Path != sources[0].File.Path {
 		first++
 	}
-	l := newLookup(files, e.symbols)
+	l := newLookup(e.symbols, declaredNames(e.symbols))
 	return func(procedure, name string) string {
 		s := e.symbols.scopes[first][0]
 		if procedure != "" {
@@ -37,6 +39,21 @@ func lookupIn(t testing.TB, sources ...Source) func(procedure, name string) stri
 		text := path.Base(found.Location.File) + " " + describeSymbol(found)
 		return strings.TrimSpace(text)
 	}
+}
+
+// declaredNames returns all names that something in the project declares.
+func declaredNames(table *symbolTable) map[string]bool {
+	names := map[string]bool{}
+	for _, scopes := range table.scopes {
+		for _, s := range scopes {
+			if s != nil {
+				for name := range s.names {
+					names[name] = true
+				}
+			}
+		}
+	}
+	return names
 }
 
 func TestVisibleNames(t *testing.T) {
@@ -161,6 +178,45 @@ func TestFileThatItsCopybookIncludes(t *testing.T) {
 	// The directive of the procedure leads to the file only through the copybook.
 	if got, want := find("P", "X"), "b.rpgleinc VARIABLE @2 variable:@b.rpgleinc:X"; got != want {
 		t.Errorf("in the procedure: got %s, want %s", got, want)
+	}
+}
+
+// Three files include each other. X is declared twice, so its meaning depends on
+// the file where the search starts, but that of Y does not.
+func TestNamesInCircle(t *testing.T) {
+	texts := map[string]string{
+		"a": "/copy b.rpgleinc\n/copy c.rpgleinc\n/copy d.rpgleinc\n/copy e.rpgleinc", // c is reached earlier, through b
+		"b": "/copy c.rpgleinc",
+		"c": "/copy a.rpgleinc",
+		"d": "dcl-s x ind;",
+		"e": "dcl-s x ind; dcl-s y ind; dcl-s z ind;\n/copy a.rpgleinc",
+		"f": "dcl-s z ind;",
+
+		"file":       "/copy f.rpgleinc\n/copy c.rpgleinc", // z does not come from the circle
+		"procedure":  "dcl-proc p;\n/copy e.rpgleinc\nend-proc;\n/copy a.rpgleinc",
+		"procedures": "dcl-proc p;\n/copy f.rpgleinc\n/copy b.rpgleinc\nend-proc;\ndcl-proc q;\nend-proc;\n/copy e.rpgleinc",
+	}
+	for _, tt := range []struct{ file, procedure, want string }{
+		{"a", "", "d e e"}, {"b", "", "d e e"}, {"c", "", "d e e"}, {"d", "", "d - -"}, {"e", "", "e e e"},
+		{"file", "", "d e f"}, {"procedure", "", "d e e"}, {"procedure", "P", "e e e"}, {"procedures", "", "e e e"}, {"procedures", "P", "d e f"}, {"procedures", "Q", "e e e"},
+	} {
+		sources := []Source{source(tt.file+".rpgleinc", texts[tt.file])}
+		for _, name := range slices.Sorted(maps.Keys(texts)) {
+			if name != tt.file {
+				sources = append(sources, source(name+".rpgleinc", texts[name]))
+			}
+		}
+		find := lookupIn(t, sources...)
+		for range 2 {
+			var got []string
+			for _, name := range []string{"X", "Y", "Z"} {
+				file, _, _ := strings.Cut(find(tt.procedure, name), ".")
+				got = append(got, file)
+			}
+			if got := strings.Join(got, " "); got != tt.want {
+				t.Errorf("%s in %s: got %s, want %s", tt.procedure, tt.file, got, tt.want)
+			}
+		}
 	}
 }
 

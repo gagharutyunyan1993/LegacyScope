@@ -32,9 +32,8 @@ type places struct {
 	declared   []map[*doubtful]meaning // in the place itself, without the constants
 	constants  [][]doubtfulConstant
 
-	// groups contains a number for each file. It is the same for files that
-	// include each other. All others have a larger one than what they include.
-	groups []int
+	group  []int   // of each file; the same for files that include each other
+	groups [][]int // the files in each group, from the included to the including ones
 
 	files    []*nameTable         // what the names mean in a file and in all that it includes
 	first    *sharedTables[entry] // the first table comes before the second one
@@ -67,16 +66,14 @@ type constantSet = sharedTable[*declarationAt]
 
 func newPlaces(scopes [][]*scope) *places {
 	p := &places{procedures: map[*scope]int{}, verdicts: map[declarationAt]verdict{}, isReported: map[*constantSet]bool{}, isAsked: map[[2]*nameTable]bool{}}
-	edges := make([][]int, len(scopes))
-	for i, inFile := range scopes {
+	for _, inFile := range scopes {
 		var file *scope
 		if inFile != nil {
 			file = inFile[0]
-			edges[i] = file.included
 		}
 		p.scopes = append(p.scopes, file)
 	}
-	p.groups = components(edges)
+	p.group, p.groups = groupsOf(scopes)
 	for _, inFile := range scopes {
 		for _, s := range inFile {
 			if s != nil && len(s.included) > 0 {
@@ -154,15 +151,8 @@ func (p *places) declare(place int, d *doubtful) {
 
 // judge returns the verdicts on all constants.
 func (p *places) judge() map[declarationAt]verdict {
-	var groups [][]int
-	for file, group := range p.groups {
-		for len(groups) <= group {
-			groups = append(groups, nil)
-		}
-		groups[group] = append(groups[group], file)
-	}
-	p.files = make([]*nameTable, len(p.groups))
-	for _, files := range groups {
+	p.files = make([]*nameTable, len(p.group))
+	for _, files := range p.groups {
 		p.judgeFiles(files)
 	}
 	for place := len(p.files); place < len(p.scopes); place++ {
@@ -246,7 +236,7 @@ func (p *places) read(place int) *nameTable {
 	}
 	t := p.declareAll(nil, place)
 	for _, file := range s.included {
-		if s.parent != nil || p.groups[file] != p.groups[place] {
+		if s.parent != nil || p.group[file] != p.group[place] {
 			t = p.first.merge(t, p.files[file])
 		}
 	}

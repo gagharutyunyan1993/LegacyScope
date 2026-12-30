@@ -106,7 +106,7 @@ func FuzzLookup(f *testing.F) {
 			}
 			return search(file, name, map[int]bool{})
 		}
-		l := newLookup(files, e.symbols)
+		l := newLookup(e.symbols, map[string]bool{"A": true, "B": true, "C": true, "D": true, "E": true})
 		for range 2 {
 			for place := range 2 * count {
 				file, inProcedure := place/2, place%2 == 1

@@ -110,7 +110,7 @@ func TestPerformanceWorkloads(t *testing.T) {
 			}
 			for _, stage := range measured {
 				size := 4 * group.small
-				measure.TimeGrowth(t, w.name+"/"+stage, factor, w.prepare(t, stage, size), w.prepare(t, stage, size*factor))
+				measure.TimeGrowth(t, group.name+"/"+w.name+"/"+stage, factor, w.prepare(t, stage, size), w.prepare(t, stage, size*factor))
 			}
 		}
 	}

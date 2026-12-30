@@ -125,7 +125,9 @@ Packages are given as `./internal/lexer` or `./internal/...`. See [Continuous in
 
 When Go finds a failing input, it saves it in `testdata/fuzz/`. Fix the error and add a regression test. Many fuzz targets compare the result with a simpler reference implementation. After changing the resolver or graph, run `FuzzResolvedProject` in `internal/graph` to verify that the graph accepts everything returned by the resolver. `FuzzIncludeContexts` in `internal/pipeline` compares a copybook inside a data structure with the same text written directly into the structure. `FuzzInlineAndIncluded` writes whole programs twice, in one file and with parts of them in copybooks, and compares dependencies, diagnostics, variables and impact. `TestInlineAndIncluded` does this for 2,000 random programs in every run.
 
-Three more targets write a program and know, without the analyzer, what must be found in it: `FuzzDamagedStructures` (nested data structures with open parentheses) and `FuzzConstants` (names and values of `dcl-c` in the same or in different lines) in `internal/parser/rpgle`, and `FuzzNativeFiles` (repeated and damaged `dcl-f` of all devices, in procedures and copybooks, next to SQL) in `internal/resolver`.
+Three more targets write a program and know, without the analyzer, what must be found in it: `FuzzDamagedStructures` (nested data structures, prototypes, interfaces and enumerations with open parentheses) and `FuzzConstants` (names and values of `dcl-c` in the same or in different lines) in `internal/parser/rpgle`, and `FuzzNativeFiles` (repeated and damaged `dcl-f` of all devices, in procedures, copybooks and conditional branches, next to SQL) in `internal/resolver`.
+
+`FuzzAmbiguousConstants` in `internal/resolver` adds a damaged `dcl-c` with a line that can be a constant or a call to a program with copybooks. No dependency may appear or disappear.
 
 ## Race detector
 

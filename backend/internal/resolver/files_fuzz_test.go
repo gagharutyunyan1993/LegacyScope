@@ -12,10 +12,13 @@ import (
 // FuzzNativeFiles writes programs with files of all devices, in many layouts
 // and with damaged and repeated declarations, and compares the tables with
 // those of a simple version. It knows only which declaration of a name comes
-// first in a scope, and looks through all uses of tables for each of them.
+// first in a scope, and looks through all uses of tables for each of them. For
+// files in conditional branches it compares the whole paths of the branches.
 func FuzzNativeFiles(f *testing.F) {
 	f.Add([]byte{0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 0})
 	f.Add([]byte{1, 0, 0, 0, 1, 0, 2, 1, 1, 0, 0, 3, 0, 3, 2, 0, 0, 0, 4, 0, 1, 5, 1, 2, 0, 0, 2, 2, 1, 1})
+	f.Add([]byte{0, 11, 1, 9, 1, 3, 0, 0, 0, 0, 0, 1, 10, 0, 1, 3, 0, 0, 0, 1, 1, 11, 0, 0, 3, 0, 0, 0, 2, 2})
+	f.Add([]byte("/if /else /endif: conditions and files, 9:;<=>?@ABCDEFGH"))
 	f.Add([]byte("some files, procedures, statements and copybooks"))
 	f.Add([]byte("0123456789 9876543210 0246813579 1928374650 0101020305081321"))
 	f.Fuzz(func(t *testing.T, program []byte) {
@@ -48,13 +51,41 @@ func FuzzNativeFiles(f *testing.F) {
 			text := &texts[i]
 			file := []string{"program:A", "file:b.rpgleinc"}[i]
 			owner, isUsed := file, true
-			procedures, taken, names := map[string]bool{}, map[string]bool{}, map[string]bool{}
+			procedures, taken, names := map[string]bool{}, map[string][]string{}, map[string]bool{}
+
+			// A path contains the numbers of all branches around a place. If
+			// the directives do not fit together, only the last one counts.
+			isBroken := take(4) == 0
+			var path, last []string // last says what the open blocks contain
+			if isBroken {
+				path = []string{"0/"} // also in front of the first directive
+			}
+			directives, firstDirective := 0, ""
+			direct := func(word string) {
+				if firstDirective == "" {
+					firstDirective = fmt.Sprintf("%s:%d", name, strings.Count(*text, "\n")+3)
+				}
+				directives++
+				*text += "\n/" + word + "\n"
+				branch := fmt.Sprintf("%d/", directives)
+				switch {
+				case isBroken:
+					path = []string{branch}
+				case word == "endif":
+					path, last = path[:len(path)-1], last[:len(last)-1]
+				case word[0] == 'i':
+					path, last = append(slices.Clone(path), branch), append(last, word)
+				default:
+					path = append(slices.Clone(path[:len(path)-1]), branch)
+					last[len(last)-1] = word
+				}
+			}
 			for range 1 + take(12) {
 				if take(5) != 0 { // otherwise in the same line
 					*text += "\n"
 				}
 				place := func() string { return fmt.Sprintf("%s:%d", name, strings.Count(*text, "\n")+2) }
-				switch kind := take(9); kind {
+				switch kind := take(12); kind {
 				case 0: // a procedure, which can be a duplicate
 					if owner != file {
 						*text += "end-proc; "
@@ -67,7 +98,7 @@ func FuzzNativeFiles(f *testing.F) {
 						report(place(), model.DiagnosticDuplicateDeclaration)
 					}
 					procedures[procedure] = true
-					taken, names = map[string]bool{}, map[string]bool{}
+					taken, names = map[string][]string{}, map[string]bool{}
 					*text += "dcl-proc " + procedure + ";"
 				case 1: // SQL
 					table := []string{"T", "L.T", "A"}[take(3)]
@@ -79,6 +110,18 @@ func FuzzNativeFiles(f *testing.F) {
 					if name := []string{"A", "B"}[take(2)]; !names[name] {
 						names[name] = true
 						*text += "dcl-ds " + name + " qualified; x ind; end-ds;"
+					}
+				case 9:
+					direct("if defined(X)")
+				case 10: // another branch or a new block
+					word := []string{"elseif defined(Y)", "else"}[take(2)]
+					if !isBroken && (len(last) == 0 || last[len(last)-1] == "else") {
+						word = "if defined(Z)"
+					}
+					direct(word)
+				case 11:
+					if isBroken || len(last) > 0 {
+						direct("endif")
 					}
 				default:
 					at := place()
@@ -127,11 +170,13 @@ func FuzzNativeFiles(f *testing.F) {
 						codes = append(codes, model.DiagnosticUnsupportedNativeIO)
 					}
 					report(at, codes...)
-					if isUsed && taken[declared] {
+					here := strings.Join(path, "")
+					isDuplicate := slices.ContainsFunc(taken[declared], func(around string) bool { return strings.HasPrefix(here, around) })
+					if isUsed && isDuplicate {
 						report(at, model.DiagnosticDuplicateDeclaration)
 					}
-					counts := isUsed && !taken[declared] && hasTable
-					taken[declared] = true
+					counts := isUsed && !isDuplicate && hasTable
+					taken[declared] = append(taken[declared], here)
 					for n := range tables {
 						if !counts || n == 0 && isProgramDescribed {
 							continue
@@ -156,6 +201,17 @@ func FuzzNativeFiles(f *testing.F) {
 			}
 			if owner != file {
 				*text += "\nend-proc;"
+			}
+			for len(last) > 0 {
+				direct("endif")
+			}
+			if isBroken { // one more than there can be
+				for range directives + 1 {
+					direct("endif")
+				}
+			}
+			if firstDirective != "" {
+				report(firstDirective, model.DiagnosticConditionalCompilation)
 			}
 		}
 

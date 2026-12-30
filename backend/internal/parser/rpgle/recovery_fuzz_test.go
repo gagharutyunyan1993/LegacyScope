@@ -14,7 +14,8 @@ var layouts = []string{" ", "\n", "\n\n  ", " // end-ds;\n", "\n// ) end-proc;\n
 // in the file and in procedures. Some subfields have an open parenthesis, and
 // the end of the structure may follow. A simple version knows which
 // declarations and problems must be found: a damaged subfield is left out, and
-// nothing else changes.
+// nothing else changes. Prototypes, interfaces and enumerations with a damaged
+// member stand between them.
 func FuzzDamagedStructures(f *testing.F) {
 	f.Add([]byte{0, 0, 0, 1, 2, 1, 0, 0, 3, 0, 0, 1})
 	f.Add([]byte{4, 0, 0, 0, 0, 0, 1, 2, 1, 0, 0, 3, 1, 0, 1, 2, 3, 0, 0, 5, 0, 1, 4, 0})
@@ -76,6 +77,34 @@ func FuzzDamagedStructures(f *testing.F) {
 				text.WriteString(name + " char(\n  end-ds);")
 				declare("SUBFIELD", name, " char(end-ds)", start)
 				text.WriteString("\n")
+			case kind == 5 && structures() == 0: // another block with a damaged member
+				block := []string{"pr", "pi", "enum"}[take(3)]
+				switch header := "dcl-" + block + " "; block {
+				case "pr":
+					text.WriteString(header + name + " extpgm('T');")
+					declare("PROTOTYPE", name, " -> PROGRAM LITERAL(T)", start)
+				case "pi":
+					text.WriteString(header + "*n;")
+				case "enum":
+					text.WriteString(header + name + ";")
+					problems = append(problems, fmt.Sprintf("UNSUPPORTED_SYNTAX@%d-%[1]d %s", start, unsupportedEnumeration))
+				}
+				if take(2) == 0 { // an undamaged member
+					text.WriteString("\n")
+					member := line()
+					text.WriteString(map[string]string{"pr": "m ind;", "pi": "m" + name + " ind;", "enum": "m 1;"}[block])
+					if block == "pi" {
+						declare("PARAMETER", "M"+name, " ind", member)
+					}
+				}
+				text.WriteString("\n")
+				problems = append(problems, fmt.Sprintf("SYNTAX_ERROR@%d-%[1]d %s", line(), missingParenthesis))
+				text.WriteString(name + []string{" char(", " packed(11:", " const((1 +", " (", " int(10) dim(%size("}[take(5)])
+				between := layouts[take(len(layouts))]
+				if !strings.Contains(between, "\n") {
+					between += "\n"
+				}
+				text.WriteString(between + []string{"end-", "END-", "End-"}[take(3)] + block + []string{"", " " + name, "\n" + name}[take(3)] + ";\n")
 			case kind == 4 && structures() == 0:
 				if procedures > 0 {
 					declarations[procedureIndex] += fmt.Sprint(line())

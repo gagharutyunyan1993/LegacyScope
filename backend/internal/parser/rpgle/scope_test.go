@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"legacyscope/internal/model"
 )
 
 const (
@@ -326,7 +328,7 @@ func TestNestingLimit(t *testing.T) {
 			want = append(want, fmt.Sprintf("VARIABLE OUTSIDE ind @%d-%d", lines, lines))
 			var diagnostics []string
 			if count > 30 {
-				diagnostics = append(diagnostics, fmt.Sprintf("UNSUPPORTED_SYNTAX@%d-%d %s", line+30, line+30, unsupportedNesting))
+				diagnostics = append(diagnostics, fmt.Sprintf("UNSUPPORTED_SYNTAX@%d-%d %s", line+30, line+30, model.NestedTooDeep))
 			}
 
 			unit := Parse(sourceFile("a.rpgle"), text)
@@ -348,7 +350,7 @@ func TestNestingLimit(t *testing.T) {
 var open30 = strings.Repeat("dcl-ds s qualified;\n", 30)
 
 func TestSkippedStructures(t *testing.T) {
-	const unsupported = "UNSUPPORTED_SYNTAX@32-32 " + unsupportedNesting
+	const unsupported = "UNSUPPORTED_SYNTAX@32-32 " + model.NestedTooDeep
 	close30 := strings.Repeat("end-ds;\n", 30)
 	scope := strings.TrimSuffix(strings.Repeat("S/", 30), "/")
 	tests := []struct {
@@ -361,7 +363,7 @@ func TestSkippedStructures(t *testing.T) {
 			[]string{"SUBFIELD " + scope + "/GOOD ind @42-42", "VARIABLE LAST ind @73-73"}, []string{unsupported}, false},
 		{"structures without a block", "dcl-ds x likeds(t);\ngood ind;\ndcl-ds y len(5) end-ds;\ndcl-ds *n;\n a ind;\nend-ds;\nbetter ind;\n" + close30,
 			[]string{"SUBFIELD " + scope + "/GOOD ind @33-33", "SUBFIELD " + scope + "/BETTER ind @38-38"},
-			[]string{unsupported, "UNSUPPORTED_SYNTAX@34-34 " + unsupportedNesting, "UNSUPPORTED_SYNTAX@35-35 " + unsupportedNesting}, false},
+			[]string{unsupported, "UNSUPPORTED_SYNTAX@34-34 " + model.NestedTooDeep, "UNSUPPORTED_SYNTAX@35-35 " + model.NestedTooDeep}, false},
 		{"damaged content", "dcl-ds x;\n ?a ind;\n b ind\n dcl-ds y;\n c ind d;\n end-ds;\nend-ds;\ngood ind;\n" + close30,
 			[]string{"SUBFIELD " + scope + "/GOOD ind @39-39"},
 			[]string{unsupported, "SYNTAX_ERROR@33-33 The statement contains characters that are not allowed here.", "SYNTAX_ERROR@34-34 " + missingSemicolon, "SYNTAX_ERROR@36-36 " + malformedDeclaration}, false},

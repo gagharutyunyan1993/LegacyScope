@@ -3,6 +3,7 @@ package resolver
 import (
 	"fmt"
 	"iter"
+	"math/bits"
 	"slices"
 	"strings"
 
@@ -24,7 +25,7 @@ type includeResolver struct {
 	targets    [][][]int // files that each directive leads to
 	included   [][]int
 	groups     []int                // files with the same number include each other
-	places     [][]model.Place      // where the text of each file stands, in the order of allPlaces
+	places     [][]textPlace        // where the text of each file stands, in the order of allPlaces
 	problems   [][]model.Diagnostic // found here
 	misplaced  map[problemAt]bool   // problems of checkPlace. A file with several places repeats them
 }
@@ -53,7 +54,7 @@ func ResolveIncludes(sources []Source) (*Result, error) {
 		isIncluded: make([]bool, len(sources)),
 		targets:    make([][][]int, len(sources)),
 		included:   make([][]int, len(sources)),
-		places:     make([][]model.Place, len(sources)),
+		places:     make([][]textPlace, len(sources)),
 		problems:   make([][]model.Diagnostic, len(sources)),
 		misplaced:  map[problemAt]bool{},
 	}
@@ -87,7 +88,7 @@ func checkSources(sources []Source) error {
 				if err := checkDiagnostics(source.File, unit.Diagnostics); err != nil {
 					return err
 				}
-				if unit.Path != path || !haveSameIncludes(source.Unit, unit) || !isOptionalPlaceIn(path, unit.Outside) || !isOptionalPlaceIn(path, unit.Nested) {
+				if unit.Path != path || !haveSameIncludes(source.Unit, unit) || !isOptionalPlaceIn(path, unit.Outside) || !isOptionalPlaceIn(path, unit.Nested) || !haveValidDepths(unit) {
 					return fmt.Errorf("file %q has results of the parser that contradict each other", path)
 				}
 			}
@@ -163,6 +164,18 @@ func isPlaceIn(path string, l model.SourceLocation) bool {
 
 func isOptionalPlaceIn(path string, l *model.SourceLocation) bool {
 	return l == nil || isPlaceIn(path, *l)
+}
+
+// haveValidDepths checks the depths that findPlaces and result need.
+func haveValidDepths(unit *model.ParsedUnit) bool {
+	for r := range directives(unit) {
+		if r.Depth < 0 || r.Depth > skippedDepth {
+			return false
+		}
+	}
+	return !slices.ContainsFunc(unit.Structures, func(s model.Structure) bool {
+		return s.Depth < 1 || s.Depth > skippedDepth || !isPlaceIn(unit.Path, s.Location)
+	})
 }
 
 // followIncludes starts with all files that count in any case and follows
@@ -259,10 +272,44 @@ var allPlaces = []model.Place{
 	model.PlaceCode, model.PlaceStructure, model.PlaceQualified, model.PlaceInterface, model.PlacePrototype, model.PlaceEnumeration,
 }
 
+// textPlace is a place of the text of a file.
+type textPlace struct {
+	model.Place
+	depths    depthSet
+	isWaiting bool // to be visited, because something was added
+}
+
+// depthSet contains how many data structures are around a text, one bit for each
+// number. The last one is skippedDepth: the text is inside of a structure that is
+// nested too deep, and what is deeper than that makes no difference. A set
+// replaces the list of all paths that lead to a file, which can be endless.
+type depthSet uint32
+
+const (
+	skippedDepth          = model.MaxNesting + 1
+	noStructure  depthSet = 1 // only the number 0
+)
+
+// inside returns the set for a text with count more data structures around it.
+func (s depthSet) inside(count int) depthSet {
+	moved := uint64(s) << count
+	last := uint64(1) << skippedDepth
+	if moved >= last {
+		moved = moved&(last-1) | last
+	}
+	return depthSet(moved)
+}
+
+func (s depthSet) contains(depth int) bool { return s>>depth&1 == 1 }
+
+func (s depthSet) smallest() int { return bits.TrailingZeros32(uint32(s)) }
+
 // findPlaces finds out where the text of each file stands. A directive outside
 // of all declarations leads to the place of its own file, so a copybook can
-// pass the place on to what it includes. Each file is visited at most once for
-// each place, however many files include it.
+// pass the place on to what it includes. Each file is visited once for each
+// place, however many files include it, and again only if the text has another
+// number of data structures around it. There are at most MaxNesting+1 of these
+// numbers, so this ends for cycles, too.
 //
 // The search starts with the files that no other one includes. In a group of
 // files that include each other and are not included from outside, nothing says
@@ -276,9 +323,22 @@ func (r *includeResolver) findPlaces() {
 		place model.Place
 	}
 	var next []visit
-	reach := func(file int, place model.Place) {
-		if !slices.Contains(r.places[file], place) {
-			r.places[file] = append(r.places[file], place)
+	find := func(file int, place model.Place) int {
+		return slices.IndexFunc(r.places[file], func(p textPlace) bool { return p.Place == place })
+	}
+	reach := func(file int, place model.Place, depths depthSet) {
+		i := find(file, place)
+		if i < 0 {
+			i = len(r.places[file])
+			r.places[file] = append(r.places[file], textPlace{Place: place})
+		}
+		p := &r.places[file][i]
+		if depths&^p.depths == 0 {
+			return
+		}
+		p.depths |= depths
+		if !p.isWaiting {
+			p.isWaiting = true
 			next = append(next, visit{file, place})
 		}
 	}
@@ -292,12 +352,15 @@ func (r *includeResolver) findPlaces() {
 	}
 	for file, group := range r.groups {
 		if !isEntered[group] {
-			reach(file, model.PlaceCode)
+			reach(file, model.PlaceCode, noStructure)
 		}
 	}
 	for len(next) > 0 {
 		v := next[len(next)-1]
 		next = next[:len(next)-1]
+		current := &r.places[v.file][find(v.file, v.place)]
+		current.isWaiting = false
+		depths := current.depths // a file can include itself
 		unit := r.sources[v.file].Unit
 		if unit == nil || !r.isActive[v.file] {
 			continue
@@ -305,13 +368,13 @@ func (r *includeResolver) findPlaces() {
 		for reference, targets := range r.links(v.file, unit.At(v.place)) {
 			for _, target := range targets {
 				place := placeOf(reference, v.place)
-				reach(target, place)
+				reach(target, place, depthsOf(reference, place, depths))
 				r.checkPlace(v.file, reference, target, place)
 			}
 		}
 	}
 	for _, places := range r.places {
-		slices.SortFunc(places, func(a, b model.Place) int { return slices.Index(allPlaces, a) - slices.Index(allPlaces, b) })
+		slices.SortFunc(places, func(a, b textPlace) int { return slices.Index(allPlaces, a.Place) - slices.Index(allPlaces, b.Place) })
 	}
 }
 
@@ -339,10 +402,28 @@ func (r *includeResolver) checkPlace(file int, directive *model.Reference, targe
 // placeOf returns the place of the included text if the directive is in a file
 // that is read at the given place.
 func placeOf(directive *model.Reference, outer model.Place) model.Place {
-	if directive.Place == model.PlaceCode && directive.Owner == 0 && !directive.UnknownOwner {
+	if directive.Place == model.PlaceCode && !isInProcedure(directive) {
 		return outer
 	}
 	return directive.Place
+}
+
+// depthsOf returns how many data structures are around the text that is
+// included at the given place. Those around the file of the directive have the
+// numbers outer. Only the structures at the place QUALIFIED can contain others,
+// so everywhere else counting begins again, as in a procedure.
+func depthsOf(directive *model.Reference, place model.Place, outer depthSet) depthSet {
+	switch {
+	case place != model.PlaceQualified:
+		return noStructure
+	case isInProcedure(directive):
+		outer = noStructure
+	}
+	return outer.inside(directive.Depth)
+}
+
+func isInProcedure(directive *model.Reference) bool {
+	return directive.Owner > 0 || directive.UnknownOwner
 }
 
 // report adds a diagnostic. The location is nil for the whole file.
@@ -362,7 +443,7 @@ func (r *includeResolver) result() *Result {
 	for i, places := range r.places {
 		first[i] = len(result.Readings)
 		for _, place := range places {
-			result.Readings = append(result.Readings, Reading{File: i, Place: place})
+			result.Readings = append(result.Readings, Reading{File: i, Place: place.Place, Depth: place.depths.smallest()})
 		}
 	}
 	for i, source := range r.sources {
@@ -377,6 +458,11 @@ func (r *includeResolver) result() *Result {
 				readings[n].Unit = file.Unit.At(readings[n].Place)
 			}
 			diagnostics := diagnosticsOf(readings)
+			for n, place := range r.places[i] {
+				if place.Place == model.PlaceQualified {
+					diagnostics = append(diagnostics, tooDeep(readings[n].Unit, place.depths)...)
+				}
+			}
 			file.Status = statusOf(diagnostics)
 			file.Role = new(model.SourceRoleProgramSource)
 			result.Diagnostics = append(append(result.Diagnostics, source.Diagnostics...), diagnostics...)
@@ -400,7 +486,7 @@ func (r *includeResolver) result() *Result {
 				resolution = model.ResolutionAmbiguous
 			}
 			for _, target := range targets {
-				included := first[target] + slices.Index(r.places[target], placeOf(reference, reading.Place))
+				included := first[target] + slices.IndexFunc(r.places[target], func(p textPlace) bool { return p.Place == placeOf(reference, reading.Place) })
 				result.Includes = append(result.Includes, Include{
 					File: reading.File, Reading: n, Target: target, Included: included, Resolution: resolution,
 					Scope: reference.Scope, Owner: reference.Owner, UnknownOwner: reference.UnknownOwner, Structure: reference.Declaration, Location: reference.Location,
@@ -411,16 +497,31 @@ func (r *includeResolver) result() *Result {
 	return result
 }
 
+// tooDeep reports the data structures of a file that are the first ones beyond
+// the limit, for each number of structures around the text.
+func tooDeep(unit *model.ParsedUnit, depths depthSet) []model.Diagnostic {
+	var found []model.Diagnostic
+	for i, s := range unit.Structures {
+		if !depths.contains(skippedDepth-s.Depth) || i > 0 && unit.Structures[i-1].Location == s.Location {
+			continue
+		}
+		// The only possible error is an unknown code.
+		diagnostic, _ := model.NewDiagnostic(model.DiagnosticUnsupportedSyntax, model.FileID(unit.Path), new(s.Location), model.NestedTooDeep)
+		found = append(found, diagnostic)
+	}
+	return found
+}
+
 // diagnosticsOf returns the problems that the parser found in a file at the
 // places of its readings. What several of them have in common is returned once.
 func diagnosticsOf(readings []Reading) []model.Diagnostic {
 	if len(readings) == 1 {
-		return readings[0].Unit.Diagnostics
+		return readings[0].diagnostics()
 	}
 	var all []model.Diagnostic
 	isKnown := map[problemAt]bool{}
 	for _, reading := range readings {
-		for _, d := range reading.Unit.Diagnostics {
+		for _, d := range reading.diagnostics() {
 			key := problemAt{problem: problem{d.Code, d.Message}}
 			if d.Location != nil {
 				key.place = *d.Location

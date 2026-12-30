@@ -30,7 +30,26 @@ type ParsedUnit struct {
 	// file includes this one in a data structure, that one must be qualified or
 	// nested itself. It is nil in the same cases as Outside.
 	Nested *SourceLocation
+
+	// Structures are the readable data structures outside of procedures, also the
+	// first ones that are nested too deep. The declarations around the text count
+	// for MaxNesting, too, and the parser does not know them.
+	Structures []Structure
 }
+
+// Structure is the place of a data structure.
+type Structure struct {
+	Location SourceLocation // its first statement
+	Depth    int            // 1 for the outermost of the file, 2 for one inside it, and so on
+}
+
+// MaxNesting is the number of data structures that can be nested in each other,
+// wherever they are declared. Real code does not come close to it. If many
+// end-ds are missing, it keeps the scopes short.
+const MaxNesting = 30
+
+// NestedTooDeep is the message for a data structure that exceeds MaxNesting.
+const NestedTooDeep = "Data structures nested deeper than 30 levels are not supported."
 
 // Place says inside which declaration a directive or the text of an included
 // file stands. The place decides what the text means and where its names can be
@@ -86,6 +105,7 @@ type Declaration struct {
 	Name         string   // normalized
 	Scope        []string // names of the enclosing declarations; empty at file level
 	Owner        int      // number of the innermost enclosing declaration, from 1; 0 at file level
+	Depth        int      // data structures and subfields only: number of data structures around it in this file, including itself
 	Location     SourceLocation
 	VariableKind *VariableKind   // variables only
 	DataType     *string         // variables only
@@ -113,6 +133,7 @@ type Reference struct {
 	UnknownOwner     bool           // includes only: the enclosing procedure has no readable name
 	UnknownStructure bool           // includes only: the innermost data structure around the directive has no readable name, which has a diagnostic
 	Place            Place          // includes only, otherwise empty: the innermost declaration around the directive, other than a procedure
+	Depth            int            // extname and includes only: number of data structures around it in this file, including that of an extname; MaxNesting+1 in one that is skipped
 	Declaration      int            // extname and includes only: number of the data structure that the reference belongs to, from 1; 0 if there is none or if it has no name
 	IsDeclaration    bool           // calls only: the statement has the form of a subfield or parameter, so it does not prove a call
 	Location         SourceLocation // the whole statement; becomes the evidence

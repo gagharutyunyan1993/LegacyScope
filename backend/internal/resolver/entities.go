@@ -106,11 +106,15 @@ func (e *Entities) addDeclarations(number int, reading Reading, hasMembers bool,
 	scopes := make([]*scope, len(parsed.Declarations)+1)
 	scopes[0] = &scope{reading: number, owner: unit.Owner}
 	e.symbols.scopes[number] = scopes
+	skipped := reading.skipped()
 	for i := range parsed.Declarations {
 		d := &parsed.Declarations[i]
 		outer := scopes[d.Owner]
 		if outer == nil {
 			continue // inside a declaration that was left out
+		}
+		if skipped != nil && skipped[i] {
+			continue // nested too deep, which is reported already
 		}
 		s := &symbol{Declaration: d, scope: outer}
 		if hasMembers && d.Owner == 0 && isMember(d) {
@@ -166,6 +170,12 @@ func isMember(d *model.Declaration) bool {
 	return d.VariableKind != nil && slices.Contains([]model.VariableKind{model.VariableKindSubfield, model.VariableKindParameter, model.VariableKindDataStructure}, *d.VariableKind)
 }
 
+// isField reports whether a declaration belongs to data structures: a subfield
+// or another data structure.
+func isField(d *model.Declaration) bool {
+	return d.VariableKind != nil && (*d.VariableKind == model.VariableKindSubfield || *d.VariableKind == model.VariableKindDataStructure)
+}
+
 // addIncludes creates the dependencies on included files and makes the names in
 // these files visible where the directive is.
 func (e *Entities) addIncludes(files *Result) {
@@ -207,6 +217,9 @@ func checkUnit(unit *model.ParsedUnit) error {
 		if isNested := isValid && d.Owner > 0 && unit.Declarations[d.Owner-1].Kind == model.DeclarationVariable; d.Qualified && !isStructure || isNested && isStructure && !d.Qualified {
 			isValid = false
 		}
+		if isValid && !hasValidDepth(unit, &d) {
+			isValid = false
+		}
 		switch d.Kind {
 		case model.DeclarationProcedure:
 			isValid = isValid && d.Owner == 0 && (d.Linkage == nil) == (d.LinkageName == nil)
@@ -225,12 +238,28 @@ func checkUnit(unit *model.ParsedUnit) error {
 		if !isPlaceIn(unit.Path, r.Location) || r.Owner < 0 || r.Owner > len(unit.Declarations) || !hasScope(unit, r.Owner, r.Scope) ||
 			r.Owner > 0 && unit.Declarations[r.Owner-1].Kind != model.DeclarationProcedure ||
 			slices.Contains(allPlaces, r.Place) != (r.Type == model.DependencyIncludes) || r.IsDeclaration && r.Type != model.DependencyCalls ||
-			r.UnknownOwner && (r.Owner > 0 || r.Type != model.DependencyIncludes) || r.UnknownStructure && (r.Place != model.PlaceQualified || r.Declaration > 0) ||
+			r.UnknownOwner && (r.Owner > 0 || r.Type != model.DependencyIncludes) || r.Depth < 0 || r.Depth > skippedDepth || r.UnknownStructure && (r.Place != model.PlaceQualified || r.Declaration > 0) ||
 			!belongsToStructure(unit, r) || !tables.areValid(r) {
 			return fmt.Errorf("file %q: reference %d (%s %q) is not valid", unit.Path, i+1, r.Type, r.Name.Text)
 		}
 	}
 	return nil
+}
+
+// hasValidDepth reports whether the depth of a declaration fits its owner. It
+// can be larger, because a data structure without a name owns nothing.
+func hasValidDepth(unit *model.ParsedUnit, d *model.Declaration) bool {
+	if !isField(d) {
+		return d.Depth == 0
+	}
+	smallest := 0
+	if d.Owner > 0 {
+		smallest = unit.Declarations[d.Owner-1].Depth
+	}
+	if *d.VariableKind == model.VariableKindDataStructure {
+		smallest++
+	}
+	return smallest <= d.Depth && d.Depth <= model.MaxNesting
 }
 
 // belongsToStructure reports whether the declaration of a reference is a data

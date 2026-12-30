@@ -742,6 +742,14 @@ Parsers produce these types for the Symbol Resolver. They are internal and can c
 | `asSubfields`, `asParameters`, `asConstants` | ParsedUnit or null | What the text means if another file includes it inside a data structure, inside a procedure interface or prototype, or inside an enumeration. `null` if it means the same there. All of them contain the same includes in the same order. See [files inside declarations](rpgle-parser.md#files-inside-declarations) |
 | `outside` | SourceLocation or null | First statement that cannot stand inside another declaration. `null` if there is none, or if conditional directives decide which statements count |
 | `nested` | SourceLocation or null | First data structure outside of all declarations. If another file includes this one in a data structure, that one [must be able to contain others](rpgle-parser.md#scopes). `null` if there is none, or in the same case as `outside` |
+| `structures` | Structure[] | The readable data structures outside of procedures, in the order of the source. With them, the resolver finds those that are [nested too deep](symbol-resolver.md#nesting-across-files) together with the declarations around the text |
+
+**Structure** is the place of a data structure:
+
+| Field | Type | Description |
+|---|---|---|
+| `location` | SourceLocation | Its first statement |
+| `depth` | integer | 1 for the outermost of the file, 2 for one inside it, and so on. 31 for the first one that is [too deep](rpgle-parser.md#scopes); what it contains is not listed |
 
 **Declaration:**
 
@@ -751,6 +759,7 @@ Parsers produce these types for the Symbol Resolver. They are internal and can c
 | `name` | string | Normalized name |
 | `scope` | string[] | Names of the enclosing declarations; empty at file level |
 | `owner` | integer | Number of the innermost enclosing declaration in `declarations`, counted from 1; 0 at file level. It tells declarations with the same name apart |
+| `depth` | integer | Data structures and subfields only, otherwise 0: number of data structures around it in this file. A data structure counts itself |
 | `location` | SourceLocation | Declaration |
 | `variableKind`, `dataType` | enum, string | Variables only |
 | `qualified` | boolean | Data structures only: `true` if the subfields can only be used together with its name. Always `true` for a structure inside another one |
@@ -768,6 +777,7 @@ Parsers produce these types for the Symbol Resolver. They are internal and can c
 | `unknownOwner` | boolean | Includes only: `true` if the directive is in a procedure whose name cannot be read. This tells it apart from a directive at file level |
 | `unknownStructure` | boolean | Includes only: `true` if the innermost data structure around the directive has no readable name. It already has a diagnostic |
 | `place` | enum | Includes only, otherwise empty: the innermost declaration around the directive, other than a procedure. See below |
+| `depth` | integer | `extname`, `ext` and includes only, otherwise 0: number of data structures around it in this file, including the one with the `extname`. 31 for an include in a structure that is [too deep](rpgle-parser.md#scopes) |
 | `declaration` | integer | `extname`, `ext` and includes only: number of the data structure that the reference belongs to, counted from 1. A structure without a name belongs to the one around it. 0 if there is none. If the structure is a [duplicate](symbol-resolver.md#duplicate-declarations), a reference to a table does not count, and the names of an included file cannot be used |
 | `isDeclaration` | boolean | Calls only: `true` if the statement has the form of a subfield or parameter, such as `total packed(11:2);`. It [does not prove a call](symbol-resolver.md#calls) |
 | `location` | SourceLocation | Whole statement; becomes the evidence |

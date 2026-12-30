@@ -133,7 +133,7 @@ var reportModels = []any{
 	DatabaseColumn{}, Dependency{}, Diagnostic{}, AnalysisResult{}, ImpactResult{}, ImpactItem{},
 }
 
-var intermediateModels = []any{ParsedUnit{}, Declaration{}, Reference{}, NameExpression{}}
+var intermediateModels = []any{ParsedUnit{}, Structure{}, Declaration{}, Reference{}, NameExpression{}}
 
 // docTable returns the cells of the first table after marker in the data model
 // document, without the header.

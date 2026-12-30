@@ -12,7 +12,7 @@ import (
 // a structure with ext has the name of its table: dcl-ds CUSTOMERS ext; The
 // token after dcl-ds is name. The declaration is the number of the structure,
 // or 0 if it has none.
-func (p *parser) addExternalStructure(d definition, name lexer.Token, declaration int) {
+func (p *parser) addExternalStructure(d definition, name lexer.Token, declaration, depth int) {
 	parameters, hasName := findKeyword(d.attributes, "extname")
 	_, isExternal := findKeyword(d.attributes, "ext")
 	var at lexer.Token
@@ -38,5 +38,5 @@ func (p *parser) addExternalStructure(d definition, name lexer.Token, declaratio
 	if _, owner, _ := p.scope(); declaration == 0 && owner > 0 && p.declarations[owner-1].Kind == model.DeclarationVariable {
 		declaration = owner // without a name, it is a part of the structure around it
 	}
-	p.referToTables(at, d.location, declaration, table)
+	p.referToTables(at, d.location, declaration, depth, table)
 }

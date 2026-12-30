@@ -1,6 +1,7 @@
 package rpgle
 
 import (
+	"slices"
 	"strings"
 
 	"legacyscope/internal/lexer"
@@ -88,20 +89,23 @@ func (p *parser) addDataStructure(s statement) (rest []lexer.Token) {
 		p.nested = new(d.location)
 	}
 	declaration := 0
-	if b.depth > maxNesting {
+	if !d.damaged && !slices.ContainsFunc(p.blocks, func(b block) bool { return b.kind == blockProcedure }) {
+		p.structures = append(p.structures, model.Structure{Location: d.location, Depth: b.depth})
+	}
+	if b.depth > model.MaxNesting {
 		b.skipping, b.unknown = true, true
 		if !d.damaged {
-			p.report(model.DiagnosticUnsupportedSyntax, d.location, unsupportedNesting)
+			p.report(model.DiagnosticUnsupportedSyntax, d.location, model.NestedTooDeep)
 		}
 	} else if d.name != "" && (!d.damaged || hasSubfields) {
 		// A damaged structure is still declared if it owns subfields.
 		declaration = 1 + p.declare(model.Declaration{
-			Kind: model.DeclarationVariable, Name: normalize(d.name), Location: d.location,
+			Kind: model.DeclarationVariable, Name: normalize(d.name), Location: d.location, Depth: b.depth,
 			VariableKind: new(model.VariableKindDataStructure), Qualified: isQualified,
 		})
 	}
 	if !d.damaged && !b.skipping {
-		p.addExternalStructure(d, s.Tokens[1], declaration)
+		p.addExternalStructure(d, s.Tokens[1], declaration, b.depth)
 	}
 	if hasSubfields {
 		p.open(b, normalize(d.name))

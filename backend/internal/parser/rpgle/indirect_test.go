@@ -100,9 +100,9 @@ func TestIndirectCallsInDeclarations(t *testing.T) {
 	}
 
 	// A structure that is nested too deep has one diagnostic for everything inside.
-	text := freeLine + "dcl-ds a0 qualified;\n" + strings.Repeat("dcl-ds a;\n", maxNesting) + "ptr pointer(*proc) inz(%paddr(foo));\n" + strings.Repeat("end-ds;\n", maxNesting) + "ptr pointer(*proc) inz(%paddr(foo));\nend-ds;"
-	line := 2*maxNesting + 4
-	want := fmt.Sprintf("UNSUPPORTED_SYNTAX@%d-%[1]d %s\n%s", maxNesting+2, unsupportedNesting, indirectAt(fmt.Sprintf("%d-%[1]d", line))[0])
+	text := freeLine + "dcl-ds a0 qualified;\n" + strings.Repeat("dcl-ds a;\n", model.MaxNesting) + "ptr pointer(*proc) inz(%paddr(foo));\n" + strings.Repeat("end-ds;\n", model.MaxNesting) + "ptr pointer(*proc) inz(%paddr(foo));\nend-ds;"
+	line := 2*model.MaxNesting + 4
+	want := fmt.Sprintf("UNSUPPORTED_SYNTAX@%d-%[1]d %s\n%s", model.MaxNesting+2, model.NestedTooDeep, indirectAt(fmt.Sprintf("%d-%[1]d", line))[0])
 	if got := describeDiagnostics(Parse(sourceFile("a.rpgle"), text).Diagnostics); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}

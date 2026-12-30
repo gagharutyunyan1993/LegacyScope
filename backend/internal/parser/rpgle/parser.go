@@ -16,7 +16,6 @@ const (
 
 	unsupportedFreeForm     = "Only declarations in free form are supported in column-limited files."
 	unsupportedEnumeration  = "Enumerations are not supported."
-	unsupportedNesting      = "Data structures nested deeper than 30 levels are not supported."
 	unsupportedOverload     = "Overloaded prototypes are not supported."
 	unsupportedFile         = "The file has a device or keyword that is not supported."
 	nativeFile              = "Record operations on this file are not analyzed."
@@ -50,6 +49,7 @@ func (p *parser) unit() model.ParsedUnit {
 		References:   p.sortedReferences(),
 		Diagnostics:  p.diagnostics,
 		CopybookOnly: p.limited,
+		Structures:   p.structures,
 	}
 	if !p.isConditional {
 		unit.Outside, unit.Nested = p.outside, p.nested
@@ -82,6 +82,7 @@ type parser struct {
 	hasStructures bool                  // the same for data structures
 	hasConstants  bool                  // the same for dcl-c, which can also be a constant of an enumeration
 	outside       *model.SourceLocation // first statement that cannot stand inside a declaration
+	structures    []model.Structure     // outside of procedures
 	nested        *model.SourceLocation // first data structure outside of all declarations of the file
 }
 

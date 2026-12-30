@@ -138,6 +138,58 @@ func TestMeanings(t *testing.T) {
 	}
 }
 
+// The resolver continues to count the data structures of another file.
+func TestDepths(t *testing.T) {
+	const text = freeLine + `code char(1);
+dcl-ds a extname('A') qualified;
+  dcl-ds *n extname('B');
+    x char(1);
+    /copy X
+    dcl-ds c likeds(d);
+  end-ds;
+  /copy Y
+end-ds;
+/copy Z
+dcl-proc p;
+  dcl-ds e ext qualified;
+    dcl-ds f;
+      /copy V
+    end-ds;
+  end-ds;
+end-proc;
+dcl-ds ?;
+  y char(1);
+end-ds;`
+	unit := Parse(sourceFile("a.rpgleinc"), text)
+	checkUnit(t, text, unit)
+	var got []string
+	for _, d := range unit.At(model.PlaceStructure).Declarations {
+		got = append(got, fmt.Sprint(d.Name, d.Depth))
+	}
+	for _, r := range unit.At(model.PlaceStructure).References {
+		got = append(got, fmt.Sprint(r.Name.Text, r.Depth))
+	}
+	for _, s := range unit.At(model.PlaceStructure).Structures {
+		got = append(got, fmt.Sprint(s.Location.StartLine, ":", s.Depth))
+	}
+	if got, want := strings.Join(got, " "), "CODE0 A1 X2 C3 P0 E1 F2 A1 B2 X2 Y1 Z0 E1 V2 3:1 4:2 7:3"; got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+
+	// Everything in a structure that is too deep has the same depth.
+	deep := freeLine + strings.Repeat("dcl-ds s qualified;\n", 32) + "dcl-ds t likeds(u);\n/copy X\nend-ds;\n/copy Y\nend-ds;\n/copy Z\nend-ds;\n" + strings.Repeat("end-ds;\n", 29)
+	unit = Parse(sourceFile("a.rpgleinc"), deep)
+	checkUnit(t, deep, unit)
+	if n := len(unit.Structures); n != 31 || unit.Structures[30].Depth != 31 || unit.Structures[30].Location.StartLine != 32 {
+		t.Errorf("got %d structures %+v", n, unit.Structures)
+	}
+	for i, want := range []int{31, 31, 30} {
+		if r := unit.References[i]; r.Depth != want || r.Place != model.PlaceQualified || r.UnknownStructure {
+			t.Errorf("directive %d: got %+v", i+1, r)
+		}
+	}
+}
+
 // Only some data structures can contain another one, so its place matters.
 func TestFirstStructure(t *testing.T) {
 	for _, tt := range []struct {

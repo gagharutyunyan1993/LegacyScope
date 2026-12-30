@@ -30,7 +30,7 @@ func (p *parser) addFile(s statement) (rest []lexer.Token) {
 		}
 	default: // DISK
 		p.report(model.DiagnosticUnsupportedNativeIO, d.location, nativeFile)
-		p.referToTables(s.Tokens[1], d.location, 0, p.fileTables(d)...)
+		p.referToTables(s.Tokens[1], d.location, 0, 0, p.fileTables(d)...)
 	}
 	return rest
 }

@@ -28,7 +28,14 @@ func (f declaring) add(owner int, d model.Declaration) int {
 }
 
 func (f declaring) variable(owner int, name string, kind model.VariableKind) int {
-	return f.add(owner, model.Declaration{Kind: model.DeclarationVariable, Name: name, VariableKind: &kind, DataType: new("char(10)"), Qualified: kind == model.VariableKindDataStructure})
+	d := model.Declaration{Kind: model.DeclarationVariable, Name: name, VariableKind: &kind, DataType: new("char(10)"), Qualified: kind == model.VariableKindDataStructure}
+	if owner > 0 {
+		d.Depth = f.Unit.Declarations[owner-1].Depth
+	}
+	if d.Qualified {
+		d.Depth++
+	}
+	return f.add(owner, d)
 }
 
 func (f declaring) procedure(name string) int {

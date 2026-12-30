@@ -20,6 +20,12 @@ func describeReadings(t *testing.T, sources ...Source) string {
 		} else {
 			lines = append(lines, result.Files[reading.File].Path+": "+string(reading.Place))
 		}
+		if reading.Depth > 0 {
+			lines[len(lines)-1] += fmt.Sprint(" ", reading.Depth)
+		}
+		if (reading.Depth > 0) != (reading.Place == model.PlaceQualified) {
+			t.Errorf("%s has the depth %d at %s", result.Files[reading.File].Path, reading.Depth, reading.Place)
+		}
 		if want := result.Files[reading.File].Unit; want == nil && reading.Unit != nil || want != nil && reading.Unit != want.At(reading.Place) {
 			t.Errorf("%s has the wrong meaning at %s", result.Files[reading.File].Path, reading.Place)
 		}
@@ -49,15 +55,21 @@ func TestReadings(t *testing.T) {
 	}{
 		{"not included", []Source{copybook}, "c.rpgleinc: CODE"},
 		{"everywhere", []Source{source("a.rpgle", strings.Join([]string{inEnumeration, inPrototype, inInterface, qualified, inStructure, "/copy c.rpgleinc"}, "\n")), copybook},
-			"a.rpgle: CODE\nc.rpgleinc: CODE STRUCTURE QUALIFIED INTERFACE PROTOTYPE ENUMERATION\na.rpgle:2 UNSUPPORTED_SYNTAX"},
+			"a.rpgle: CODE\nc.rpgleinc: CODE STRUCTURE QUALIFIED 1 INTERFACE PROTOTYPE ENUMERATION\na.rpgle:2 UNSUPPORTED_SYNTAX"},
 		{"passed on", []Source{source("a.rpgle", qualified), source("c.rpgleinc", "/copy d.rpgleinc"), source("d.rpgleinc", "code char(1);\n/copy e.rpgleinc"), source("e.rpgleinc", "name char(5);")},
-			"a.rpgle: CODE\nc.rpgleinc: QUALIFIED\nd.rpgleinc: QUALIFIED\ne.rpgleinc: QUALIFIED"},
+			"a.rpgle: CODE\nc.rpgleinc: QUALIFIED 1\nd.rpgleinc: QUALIFIED 1\ne.rpgleinc: QUALIFIED 1"},
 		{"not passed on by a procedure", []Source{source("a.rpgle", inStructure), source("c.rpgleinc", "dcl-proc p;\n/copy d.rpgleinc\nend-proc;"), source("d.rpgleinc", "dcl-s x ind;")},
 			"a.rpgle: CODE\nc.rpgleinc: STRUCTURE\nd.rpgleinc: CODE\na.rpgle:3 SYNTAX_ERROR"},
 		{"cycle", []Source{source("a.rpgle", inStructure), source("c.rpgleinc", "code char(10);\n/copy d.rpgleinc"), source("d.rpgleinc", "/copy c.rpgleinc")},
 			"a.rpgle: CODE\nc.rpgleinc: STRUCTURE\nd.rpgleinc: STRUCTURE\nc.rpgleinc:3 CIRCULAR_INCLUDE"},
 		{"cycle without a beginning", []Source{source("c.rpgleinc", "dcl-ds s;\n/copy d.rpgleinc\nend-ds;"), source("d.rpgleinc", "/copy c.rpgleinc")},
-			"c.rpgleinc: CODE STRUCTURE QUALIFIED\nd.rpgleinc: CODE STRUCTURE QUALIFIED\nc.rpgleinc:3 CIRCULAR_INCLUDE\nd.rpgleinc:2 SYNTAX_ERROR"},
+			"c.rpgleinc: CODE STRUCTURE QUALIFIED 1\nd.rpgleinc: CODE STRUCTURE QUALIFIED 1\nc.rpgleinc:2 UNSUPPORTED_SYNTAX\nc.rpgleinc:3 CIRCULAR_INCLUDE\nd.rpgleinc:2 SYNTAX_ERROR"},
+		{"the smallest depth counts", []Source{source("a.rpgle", "dcl-ds a qualified;\ndcl-ds b;\n/copy c.rpgleinc\nend-ds;\n/copy d.rpgleinc\nend-ds;"), source("c.rpgleinc", "dcl-ds c;\n/copy d.rpgleinc\nend-ds;"), source("d.rpgleinc", "id int(10);")},
+			"a.rpgle: CODE\nc.rpgleinc: QUALIFIED 2\nd.rpgleinc: QUALIFIED 1"},
+		{"a procedure begins again", []Source{source("a.rpgle", qualified), source("c.rpgleinc", "dcl-proc p;\ndcl-ds a qualified;\ndcl-ds b;\n/copy d.rpgleinc\nend-ds;\nend-ds;\nend-proc;"), source("d.rpgleinc", "id int(10);")},
+			"a.rpgle: CODE\nc.rpgleinc: QUALIFIED 1\nd.rpgleinc: QUALIFIED 2\na.rpgle:3 SYNTAX_ERROR"},
+		{"a procedure without a name begins again", []Source{source("a.rpgle", qualified), source("c.rpgleinc", "dcl-proc ?;\ndcl-ds a qualified;\ndcl-ds b;\n/copy d.rpgleinc\nend-ds;\nend-ds;\nend-proc;"), source("d.rpgleinc", "id int(10);")},
+			"a.rpgle: CODE\nc.rpgleinc: QUALIFIED 1\nd.rpgleinc: QUALIFIED 2\nc.rpgleinc:2 SYNTAX_ERROR"},
 		{"file without a result", []Source{source("a.rpgle", inStructure), failed("c.rpgleinc")}, "a.rpgle: CODE\nc.rpgleinc: STRUCTURE\nc.rpgleinc INVALID_ENCODING"},
 		{"one problem at two places", []Source{source("a.rpgle", inStructure+"\n"+inInterface), source("c.rpgleinc", "code char(10;\nname *status;")},
 			"a.rpgle: CODE\nc.rpgleinc: STRUCTURE INTERFACE\nc.rpgleinc:2 SYNTAX_ERROR\nc.rpgleinc:3 SYNTAX_ERROR"},
@@ -106,13 +118,22 @@ variable:@c.rpgleinc:INNER.ID ID variable:@c.rpgleinc:INNER SUBFIELD int(10) @4`
 // The parser gives a result for each place, so they can contradict each other.
 func TestInvalidMeanings(t *testing.T) {
 	for name, change := range map[string]func(unit *model.ParsedUnit){
-		"other file":             func(u *model.ParsedUnit) { u.AsSubfields.Path = "b.rpgleinc" },
-		"other diagnostic":       func(u *model.ParsedUnit) { u.AsParameters.Diagnostics[0].FileID = "" },
-		"include is missing":     func(u *model.ParsedUnit) { u.AsConstants.References = u.AsConstants.References[:1] },
-		"additional include":     func(u *model.ParsedUnit) { u.References = slices.Delete(u.References, 1, 3) },
-		"include elsewhere":      func(u *model.ParsedUnit) { u.AsSubfields.References[1].Location.EndLine++ },
-		"include of others":      func(u *model.ParsedUnit) { u.AsSubfields.References[1].PathPatterns = nil },
-		"statement in no line":   func(u *model.ParsedUnit) { u.Outside = &model.SourceLocation{File: "a.rpgleinc"} },
+		"other file":                     func(u *model.ParsedUnit) { u.AsSubfields.Path = "b.rpgleinc" },
+		"other diagnostic":               func(u *model.ParsedUnit) { u.AsParameters.Diagnostics[0].FileID = "" },
+		"include is missing":             func(u *model.ParsedUnit) { u.AsConstants.References = u.AsConstants.References[:1] },
+		"additional include":             func(u *model.ParsedUnit) { u.References = slices.Delete(u.References, 1, 3) },
+		"include elsewhere":              func(u *model.ParsedUnit) { u.AsSubfields.References[1].Location.EndLine++ },
+		"include of others":              func(u *model.ParsedUnit) { u.AsSubfields.References[1].PathPatterns = nil },
+		"statement in no line":           func(u *model.ParsedUnit) { u.Outside = &model.SourceLocation{File: "a.rpgleinc"} },
+		"negative depth of a directive":  func(u *model.ParsedUnit) { u.References[0].Depth = -1 },
+		"too large depth of a directive": func(u *model.ParsedUnit) { u.AsSubfields.References[1].Depth = 32 },
+		"structure without a depth": func(u *model.ParsedUnit) {
+			u.AsSubfields.Structures = []model.Structure{{Location: u.References[0].Location}}
+		},
+		"structure that is too deep": func(u *model.ParsedUnit) {
+			u.Structures = []model.Structure{{Location: u.References[0].Location, Depth: 32}}
+		},
+		"structure in no line":   func(u *model.ParsedUnit) { u.Structures = []model.Structure{{Depth: 1}} },
 		"structure in elsewhere": func(u *model.ParsedUnit) { u.AsSubfields.Nested = &model.SourceLocation{StartLine: 1, EndLine: 1} },
 		"statement in elsewhere": func(u *model.ParsedUnit) { u.AsSubfields.Outside = &model.SourceLocation{StartLine: 1, EndLine: 1} },
 	} {
@@ -144,6 +165,93 @@ func TestInvalidMeanings(t *testing.T) {
 	files, _ := ResolveIncludes([]Source{call})
 	if _, err := BuildEntities(files); err == nil {
 		t.Error("a call with a place is accepted")
+	}
+}
+
+// The limit for nested data structures counts those of all files together. What
+// is behind it leaves nothing but one diagnostic, wherever else it is included.
+func TestStructuresThatAreTooDeep(t *testing.T) {
+	const fields = `dcl-ds a extname(%x(1));
+  x char(1);
+  p pointer(*proc) inz(%paddr(y));
+end-ds;
+dcl-ds *n extname('B');
+  dcl-ds c extname('C') end-ds;
+  y char(1);
+end-ds;
+dcl-ds d likeds(e); dcl-ds f likeds(e);
+dcl-proc q;
+  dcl-ds g extname('G');
+    z char(1);
+  end-ds;
+end-proc;
+p pointer(*proc) inz(%paddr(z));
+last char(1);`
+	around := func(count int) string {
+		return strings.Repeat("dcl-ds s qualified;\n", count) + "/copy c.rpgleinc\n" + strings.Repeat("end-ds;\n", count)
+	}
+	for _, tt := range []struct {
+		name     string
+		programs []string
+		want     string // variables, tables and diagnostics of the copybook
+	}{
+		{"allowed", []string{around(29)}, "A A.X A.P Y D F Q.G Q.G.Z P LAST | B G | 2 UNSUPPORTED_SYNTAX, 4 UNSUPPORTED_SYNTAX, 7 UNSUPPORTED_SYNTAX, 16 UNSUPPORTED_SYNTAX"},
+		{"too deep", []string{around(30)}, "Q.G Q.G.Z P LAST | G | 2 UNSUPPORTED_SYNTAX, 6 UNSUPPORTED_SYNTAX, 10 UNSUPPORTED_SYNTAX, 16 UNSUPPORTED_SYNTAX"},
+		{"in a skipped structure", []string{around(31)}, "Q.G Q.G.Z | G | "},
+		// Line 2 has two problems here: the form of its name and its depth.
+		{"at several places", []string{around(1), around(30), around(31)}, "A A.X A.P C Y D F Q.G Q.G.Z P LAST | B C G | 2 UNSUPPORTED_SYNTAX, 2 UNSUPPORTED_SYNTAX, 4 UNSUPPORTED_SYNTAX, 6 UNSUPPORTED_SYNTAX, 10 UNSUPPORTED_SYNTAX, 16 UNSUPPORTED_SYNTAX"},
+	} {
+		sources := []Source{source("c.rpgleinc", fields)}
+		for i, text := range tt.programs {
+			sources = append(sources, source(fmt.Sprintf("p%d.rpgle", i), text))
+		}
+		p := project(t, sources...)
+		var variables, tables, diagnostics []string
+		for _, v := range p.Variables {
+			if name, ok := strings.CutPrefix(v.ID, "variable:@c.rpgleinc:"); ok {
+				variables = append(variables, fmt.Sprintf("%02d%s", v.Location.StartLine, name))
+			}
+		}
+		for _, table := range p.Tables {
+			tables = append(tables, table.Name)
+		}
+		for _, d := range p.Diagnostics {
+			if d.Location.File == "c.rpgleinc" {
+				diagnostics = append(diagnostics, fmt.Sprint(d.Location.StartLine, " ", d.Code))
+			}
+		}
+		slices.Sort(variables)
+		for i := range variables {
+			variables[i] = variables[i][2:]
+		}
+		if got := strings.Join(variables, " ") + " | " + strings.Join(tables, " ") + " | " + strings.Join(diagnostics, ", "); got != tt.want {
+			t.Errorf("%s: got\n%s\nwant\n%s", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestDepthSet(t *testing.T) {
+	for _, tt := range []struct {
+		depths []int
+		count  int
+		want   []int
+	}{
+		{[]int{0}, 0, []int{0}}, {[]int{0}, 1, []int{1}}, {[]int{0, 5}, 3, []int{3, 8}}, {[]int{0}, 30, []int{30}}, {[]int{0}, 31, []int{31}},
+		{[]int{30}, 1, []int{31}}, {[]int{29, 30}, 1, []int{30, 31}}, {[]int{1, 20, 31}, 12, []int{13, 31}}, {[]int{31}, 31, []int{31}}, {[]int{31}, 0, []int{31}},
+	} {
+		var set depthSet
+		for _, depth := range tt.depths {
+			set |= noStructure.inside(depth)
+		}
+		var got []int
+		for depth := range 32 {
+			if set.inside(tt.count).contains(depth) {
+				got = append(got, depth)
+			}
+		}
+		if !slices.Equal(got, tt.want) || set.inside(tt.count).smallest() != tt.want[0] {
+			t.Errorf("%v inside of %d: got %v, want %v", tt.depths, tt.count, got, tt.want)
+		}
 	}
 }
 

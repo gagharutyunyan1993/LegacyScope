@@ -30,6 +30,7 @@ func ResolveDatabase(files *Result, entities *Entities) *Database {
 			from := entities.symbols.scopeOf(i, *reference)
 			switch {
 			case from == nil: // in a declaration that is not used
+			case reference.Depth > 0 && reference.Owner == 0 && reading.isTooDeep(reference.Depth):
 			case reference.TargetKind == model.TargetTable:
 				uses = append(uses, r.readTable(from, reference))
 			case reference.TargetKind == model.TargetColumn:

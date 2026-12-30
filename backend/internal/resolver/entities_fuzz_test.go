@@ -90,6 +90,10 @@ func FuzzScopes(f *testing.F) {
 			case 4, 5:
 				d.Kind, d.VariableKind = model.DeclarationVariable, new(model.VariableKindDataStructure)
 				// Structures inside others always are.
+				d.Depth = 1
+				if d.Owner > 0 {
+					d.Depth += unit.Declarations[d.Owner-1].Depth
+				}
 				d.Qualified = kind == 4 || d.Owner > 0 && unit.Declarations[d.Owner-1].Kind == model.DeclarationVariable
 			default:
 				d.Kind, d.VariableKind = model.DeclarationVariable, new(model.VariableKindVariable)

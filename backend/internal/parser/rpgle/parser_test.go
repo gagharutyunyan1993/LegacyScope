@@ -196,6 +196,7 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 		}
 	}
 
+	checkDepths(t, text, unit)
 	for _, r := range unit.References {
 		checkLocation(describeReference(r), r.Location)
 	}
@@ -211,6 +212,49 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 			t.Fatalf("%q: diagnostics are not sorted", text)
 		}
 		line = d.Location.StartLine
+	}
+}
+
+// checkDepths compares the depths with the data structures that own each other.
+// Those without a name own nothing, so a depth can be larger.
+func checkDepths(t testing.TB, text string, unit model.ParsedUnit) {
+	t.Helper()
+	isStructure := func(d model.Declaration) bool {
+		return d.VariableKind != nil && *d.VariableKind == model.VariableKindDataStructure
+	}
+	around := func(number int) (count int, inProcedure bool) {
+		for ; number > 0; number = unit.Declarations[number-1].Owner {
+			if isStructure(unit.Declarations[number-1]) {
+				count++
+			}
+			inProcedure = inProcedure || unit.Declarations[number-1].Kind == model.DeclarationProcedure
+		}
+		return count, inProcedure
+	}
+	hasUnnamed := strings.Contains(strings.ToLower(text), "*n") || len(unit.Diagnostics) > 0
+	listed := map[model.Structure]bool{}
+	for i, s := range unit.Structures {
+		if s.Depth < 1 || s.Depth > model.MaxNesting+1 || i > 0 && s.Location.StartLine < unit.Structures[i-1].Location.StartLine {
+			t.Fatalf("%q: wrong structure %+v", text, s)
+		}
+		listed[s] = true
+	}
+	for i, d := range unit.Declarations {
+		count, inProcedure := around(i + 1)
+		isField := isStructure(d) || d.VariableKind != nil && *d.VariableKind == model.VariableKindSubfield
+		if !isField && d.Depth != 0 || isField && (d.Depth < count || d.Depth > model.MaxNesting || !hasUnnamed && d.Depth != count) {
+			t.Fatalf("%q: %s has the depth %d", text, describeDeclaration(d), d.Depth)
+		}
+		if isStructure(d) && len(unit.Diagnostics) == 0 && listed[model.Structure{Location: d.Location, Depth: d.Depth}] == inProcedure {
+			t.Fatalf("%q: %s in the list of structures: %t", text, describeDeclaration(d), !inProcedure)
+		}
+	}
+	for _, r := range unit.References {
+		count, _ := around(r.Declaration)
+		isTable := r.Type == model.DependencyReferences && r.TargetKind == model.TargetTable
+		if r.Depth < count || r.Depth > model.MaxNesting+1 || r.Depth > 0 && !isTable && r.Type != model.DependencyIncludes || !hasUnnamed && r.Depth != count {
+			t.Fatalf("%q: %s has the depth %d", text, describeReference(r), r.Depth)
+		}
 	}
 }
 

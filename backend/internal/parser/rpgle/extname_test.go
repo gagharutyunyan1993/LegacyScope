@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"legacyscope/internal/model"
 )
 
 func TestExternalDataStructures(t *testing.T) {
@@ -26,7 +28,7 @@ func TestExternalDataStructures(t *testing.T) {
 		{"empty", "dcl-ds a extname('') end-ds;", nil, unreadable},
 		{"special value", "dcl-ds a extname(*all) end-ds;", nil, unreadable},
 		{"path", "dcl-ds a extname('A/B/C') end-ds;", nil, unreadable},
-		{"too deep", strings.TrimSuffix(open30, "\n") + "\ndcl-ds x extname('A');\nend-ds;\n" + strings.Repeat("end-ds;", 30), nil, []string{"UNSUPPORTED_SYNTAX@32-32 " + unsupportedNesting}},
+		{"too deep", strings.TrimSuffix(open30, "\n") + "\ndcl-ds x extname('A');\nend-ds;\n" + strings.Repeat("end-ds;", 30), nil, []string{"UNSUPPORTED_SYNTAX@32-32 " + model.NestedTooDeep}},
 	})
 
 	// Copybooks can contain such structures, too.
@@ -72,7 +74,7 @@ func TestExtWithoutExtname(t *testing.T) {
 		{"in a procedure without a name", "dcl-proc;\ndcl-ds a ext end-ds;\nend-proc;", nil, []string{"SYNTAX_ERROR@2-2 " + missingName}},
 		{"without a name", "dcl-ds ext;\nend-ds;", nil, nil}, // the name is EXT
 		{"damaged", "dcl-ds CUSTOMER ext 5;\nend-ds;", nil, []string{"SYNTAX_ERROR@2-2 " + malformedDeclaration}},
-		{"too deep", strings.TrimSuffix(open30, "\n") + "\ndcl-ds x ext;\nend-ds;\n" + strings.Repeat("end-ds;", 30), nil, []string{"UNSUPPORTED_SYNTAX@32-32 " + unsupportedNesting}},
+		{"too deep", strings.TrimSuffix(open30, "\n") + "\ndcl-ds x ext;\nend-ds;\n" + strings.Repeat("end-ds;", 30), nil, []string{"UNSUPPORTED_SYNTAX@32-32 " + model.NestedTooDeep}},
 	})
 
 	unit := Parse(sourceFile("a.rpgleinc"), "       dcl-ds CUSTOMER ext;\n       end-ds;")

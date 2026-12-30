@@ -51,11 +51,6 @@ type block struct {
 	confirmed int                  // number of references before the last member; includes after it can stand behind a missing end keyword
 }
 
-// maxNesting is the number of data structures that can be nested in each
-// other. Real code does not come close to it. If many end-ds are missing, it
-// keeps the scopes short.
-const maxNesting = 30
-
 // open starts a block. If name is not empty, it is added to the scope of the
 // declarations inside, and the block belongs to the declaration that was added
 // last.
@@ -93,8 +88,19 @@ func (p *parser) declare(d model.Declaration) int {
 		return -1
 	}
 	d.Scope, d.Owner = scope, owner
+	if d.Depth == 0 {
+		d.Depth = p.depth()
+	}
 	p.declarations = append(p.declarations, d)
 	return len(p.declarations) - 1
+}
+
+// depth returns the number of open data structures of this file.
+func (p *parser) depth() int {
+	if len(p.blocks) == 0 {
+		return 0
+	}
+	return p.blocks[len(p.blocks)-1].depth // 0 for all other blocks, which contain none of them
 }
 
 // closeBefore closes the blocks that cannot contain the statement s, which
@@ -145,7 +151,7 @@ func (p *parser) noteOutside(word string, s statement) {
 // setPlace enters the declaration, other than a procedure, that an include
 // directive at the current place is in.
 func (p *parser) setPlace(r *model.Reference) {
-	r.Place, r.Declaration, r.UnknownStructure = model.PlaceCode, 0, false
+	r.Place, r.Declaration, r.UnknownStructure, r.Depth = model.PlaceCode, 0, false, p.depth()
 	if len(p.blocks) == 0 || p.blocks[len(p.blocks)-1].isAround {
 		return
 	}

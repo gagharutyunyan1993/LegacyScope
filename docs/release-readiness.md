@@ -1,6 +1,6 @@
 # Release Readiness of 0.1.0
 
-**[Verdict](#verdict) — not ready for release candidate verification.** Three known defects are open. This document records the audit of 28 December 2026, the later corrections, the first [checks on GitHub](#checks-on-github), the [preparation of 0.1.0](#preparation-of-010), the [corrections before 0.1.0](#corrections-before-010), those [after their review](#corrections-after-the-review), and the [corrections of declarations](#corrections-of-declarations) with [their](#boundaries-of-declarations) [reviews](#names-in-shared-copybooks).
+**[Verdict](#verdict) — not ready for release candidate verification.** No defect of the analyzer is known to be open, but the final check and the archives must be repeated. This document records the audit of 28 December 2026, the later corrections, the first [checks on GitHub](#checks-on-github), the [preparation of 0.1.0](#preparation-of-010), the [corrections before 0.1.0](#corrections-before-010), those [after their review](#corrections-after-the-review), the [corrections of declarations](#corrections-of-declarations) with [their](#boundaries-of-declarations) [reviews](#names-in-shared-copybooks), and the [last corrections of performance](#performance-of-large-projects).
 
 The audit used fresh clones of commit `2110514` (`0.1.0-dev`). [Changes after the audit](#changes-after-the-audit) records later fixes and the checks repeated for each one.
 
@@ -419,7 +419,7 @@ Before the last correction, the resolver searched for each name separately. That
 
 From 8,000 to 16,000 copybooks, `Resolve` allocates 74 and 155 MiB in 0.62 and 1.25 million objects (*one*), or 101 and 209 MiB in 0.83 and 1.65 million objects (*own*).
 
-One case is [still open](#open-limitations) as ISSUE-125: thousands of different names in one copybook that thousands of others include.
+One case stayed open as ISSUE-125: thousands of different names in one copybook that thousands of others include. It is [corrected](#performance-of-large-projects) now.
 
 We checked a fresh clone of `039f322`. The version, the samples, the format of the reports and all dependencies stayed the same.
 
@@ -437,6 +437,97 @@ We checked a fresh clone of `039f322`. The version, the samples, the format of t
 | Explorer, Windows | Type check, 780 unit tests passed and 1 skipped, 27 stored files up to date. The explorer did not change |
 | 116 deliberate defects in the corrected code | All found by the tests. The first rounds missed 19 of them, so tests were added |
 | The new search and the one before, 678,550 random projects | The same verdict on every constant |
+
+The archives in [Corrections before 0.1.0](#corrections-before-010) still belong to an older analyzer and must not be published.
+
+## Performance of large projects
+
+Three known defects made the resolver slow for unusual projects. The results were always correct.
+
+| Issue | Priority | Problem | Correction |
+|---|---|---|---|
+| **ISSUE-125** | Medium | Thousands of [constants that can be calls](symbol-resolver.md#constants-that-can-be-calls) with different names in one copybook that thousands of others include. Each of them got a copy of the table with all names | [Shared tables](symbol-resolver.md#shared-tables): a file adds only what is new |
+| **ISSUE-034** | Low | Thousands of copybooks that lead to the same large tree. Every procedure or program searched the whole tree | The [nearest file](symbol-resolver.md#performance-of-calls) with a name is found once for all files, also that there is none |
+| **ISSUE-044** | Low | Hundreds of statements in one line with the same table without a schema. Every statement created the columns of all its tables again | A statement [adds only the tables](symbol-resolver.md#performance-of-tables-and-columns) that earlier ones in this line did not name |
+
+### Measurements
+
+All numbers come from one run on one computer with Windows amd64. The new times are means of five calls; the old ones for the largest sizes are single calls. All times are in milliseconds, all sizes are allocated memory in MiB. "Before" is commit `fa75ba3`.
+
+ISSUE-125, constants and copybooks each:
+
+| Number | 250 | 500 | 1,000 | 2,000 | 4,000 | 8,000 |
+|---|---:|---:|---:|---:|---:|---:|
+| `BuildEntities` before, time | 15 | 52 | 198 | 733 | 3,832 | |
+| `BuildEntities` before, memory | 12 | 42 | 158 | 607 | 2,363 | |
+| `BuildEntities`, time | 2.9 | 9.9 | 13 | 30 | 59 | 129 |
+| `BuildEntities`, memory | 2.8 | 5.9 | 12 | 25 | 54 | 118 |
+| `BuildEntities`, thousand objects | 23 | 48 | 100 | 207 | 429 | 891 |
+| `ResolveIncludes`, time | 0.6 | 1.2 | 2.8 | 6.2 | 13 | 24 |
+| `ResolveCalls`, time | 0.03 | 0.04 | 0.09 | 0.2 | 0.5 | 0.9 |
+| `Resolve`, time | 10 | 9.5 | 19 | 42 | 80 | 179 |
+| `Resolve`, memory | 4.0 | 8.4 | 18 | 38 | 80 | 172 |
+
+The largest amount of memory in use at one time during `BuildEntities`, in MB, sampled every millisecond with `GOGC=20`:
+
+| Number | 1,000 | 2,000 | 4,000 | 8,000 |
+|---|---:|---:|---:|---:|
+| Before | 82 | 324 | 1,290 | |
+| Now | 3.5 | 7.5 | 17 | 36 |
+
+ISSUE-034, procedures and copybooks in the tree each; the declaration is in the last one:
+
+| Number | 500 | 1,000 | 2,000 | 4,000 | 8,000 | 16,000 |
+|---|---:|---:|---:|---:|---:|---:|
+| `ResolveCalls` before, time | 4.5 | 15 | 56 | 219 | 820 | 3,307 |
+| `ResolveCalls`, time | 1.1 | 2.1 | 4.7 | 9.0 | 19 | 36 |
+| `ResolveCalls`, memory | 0.9 | 2.0 | 4.1 | 8.2 | 17 | 36 |
+| `ResolveCalls`, thousand objects | 5.6 | 11 | 22 | 44 | 88 | 177 |
+| `ResolveIncludes`, time | 2.9 | 7.3 | 11 | 23 | 45 | 95 |
+| `BuildEntities`, time | 2.4 | 4.2 | 7.4 | 14 | 32 | 65 |
+| `Resolve`, time | 8.3 | 15 | 30 | 61 | 123 | 282 |
+| `Resolve`, memory | 6.5 | 14 | 29 | 59 | 123 | 256 |
+
+ISSUE-044, statements in one line and schemas each:
+
+| Number | 125 | 250 | 500 | 1,000 | 2,000 | 4,000 |
+|---|---:|---:|---:|---:|---:|---:|
+| `ResolveDatabase` before, time | 7.7 | 34 | 122 | 486 | 2,161 | 10,220 |
+| `ResolveDatabase` before, memory | 3.5 | 12 | 46 | 175 | 767 | 3,216 |
+| `ResolveDatabase`, time | 0.8 | 2.5 | 4.8 | 10 | 19 | 37 |
+| `ResolveDatabase`, memory | 0.9 | 1.7 | 3.7 | 8.2 | 18 | 38 |
+| `ResolveDatabase`, thousand objects | 5.7 | 11 | 23 | 46 | 92 | 185 |
+| `Resolve`, time | 1.3 | 2.6 | 6.2 | 13 | 24 | 54 |
+| `Resolve`, memory | 1.0 | 2.0 | 4.1 | 9.1 | 20 | 41 |
+
+In each table, the steps that are missing take less than 3 ms for every size. Small projects take as long as before: 46 shapes with 5 parts each need 5.2 to 5.6 ms together, and 5.0 to 5.4 ms at `fa75ba3`.
+
+### Limits of the new algorithms
+
+- **Some projects take longer than before.** With 4,000 copybooks that include random other ones, `ResolveCalls` takes about 175 ms instead of 27, and the constants take 326 ms instead of 195. With random groups of 60 copybooks that all declare the same 60 names, it is 87 instead of 11 ms, and 477 instead of 110 ms. Nearly every file sees another set of names there, so there is little to share. We know no algorithm that takes linear time for every graph of includes.
+- **Long chains cost more.** `BuildEntities` takes 10 to 45 % longer than before for the chains of `TestPerformanceConstantChains`, and up to 30 % more memory.
+- **Circles.** If files that include each other declare a name several times, the answer depends on where the search starts, and the files are searched one after the other as before. With 4,000 files in one circle, this takes about 0.1 seconds.
+
+### Checks
+
+We checked a fresh clone of `341b3f3`. The version, the samples, the format of the reports and all results stayed the same.
+
+| Check | Result |
+|---|---|
+| Default suite, Windows amd64 and 386 | 21 packages, 8,683 tests passed, 31 skipped, on each |
+| Default suite, Linux amd64 | 21 packages, 8,675 tests passed, 9 skipped |
+| `model`, `lexer`, `parser/rpgle`, `resolver` and `pipeline`, Linux 386 and Linux amd64 with the race detector | Passed, no data race |
+| Integration tests of large projects, Windows | Passed |
+| Performance, Windows amd64 | 19 of 19 passed, with unchanged limits |
+| Fuzzing of the five packages and the graph, at least 60 s for each target, Windows | 44 of 44 targets passed, 26,676,541 inputs |
+| Coverage of `internal/resolver` | 100 % of the statements |
+| 138 reference reports | The same bytes and the same hash as before |
+| Demo project and its 54 possible targets, compared with the program built from `fa75ba3` | The same output for each |
+| Correctness audit | 182 of 182 scenarios without a difference |
+| The new resolver and the one of `fa75ba3` on the same input | No difference in any entity, dependency, diagnostic or order: 10,000 random projects for each of the three corrections, all tests, and 12 fuzz targets with more than 900,000 runs |
+| The new time and memory checks with the old code | They find all three defects |
+| 55 deliberate defects in the new code | 53 found by the tests. The other two change no result and hardly any time. The first round missed six more, so tests were added or the code was simplified |
+| Explorer, Windows | Type check, 780 unit tests passed and 1 skipped, 27 stored files up to date. The explorer did not change |
 
 The archives in [Corrections before 0.1.0](#corrections-before-010) still belong to an older analyzer and must not be published.
 
@@ -628,9 +719,7 @@ Each example is now one block that stops at the first error and leaves the termi
 |---|---|---|---|---|
 | **Notices of ELK.js:** a few facts are [not certain](third-party-notices.md#uncertainties) | A notice could name a wrong version or miss a small fragment | [Third-party notices](third-party-notices.md) | Low | No |
 | Whether two release runs, or two attempts of one run, can mix their files was not tried. Release CI has run once | A summary could describe files of another attempt. A proof for another archive is refused | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Low | No |
-| **ISSUE-034:** thousands of different copybooks that lead to the same large tree | Calls are resolved in quadratic time; the result is correct | MVP scope | Low | Yes |
-| **ISSUE-044:** hundreds of statements in one line with the same table and many schemas | Quadratic time; the result is correct | MVP scope | Low | Yes |
-| **ISSUE-125:** thousands of [constants that can be calls](symbol-resolver.md#performance) with different names in one copybook that thousands of others include | Quadratic time; the result is correct | MVP scope | Low | Yes |
+| Copybooks that include random selections of each other, or the same names in dozens of copybooks in changing order | The result is correct. The analysis can take [several times as long](#limits-of-the-new-algorithms) as for ordinary projects of this size | [Symbol resolver](symbol-resolver.md#shared-tables) | Low | No |
 | `helper (1);` in the line after a damaged `dcl-c`, without a visible procedure or prototype `HELPER` | The line is [taken for a constant](rpgle-parser.md#constants-with-a-value-in-parentheses). This one call gets no `UNKNOWN_SYMBOL`; later calls do | [RPGLE parser](rpgle-parser.md#constants-with-a-value-in-parentheses) | Low | No |
 | Values that pass through variables, logical files and views, tables with several names | Missing dependencies **without a diagnostic**, also with `complete: true` | README, changelog, MVP scope | High | No, but it must stay visible |
 | No check with a compiler of IBM i | Valid code can be reported as damaged, and the other way round | README, changelog, audit | High | No |
@@ -651,7 +740,7 @@ The [workflow definitions](continuous-integration.md) cover three groups of chec
 
 ### Long
 
-[Extended checks](continuous-integration.md#extended-checks) cover the race detector, large projects on Linux and Windows, the explorer, all 55 fuzz targets and performance regressions. Browser automation currently covers Chromium.
+[Extended checks](continuous-integration.md#extended-checks) cover the race detector, large projects on Linux and Windows, the explorer, all 56 fuzz targets and performance regressions. Browser automation currently covers Chromium.
 
 ### Release
 
@@ -669,9 +758,9 @@ The rehearsal started the four programs that we could only inspect locally.
 
 **NOT READY FOR RELEASE CANDIDATE VERIFICATION**
 
-The defects that the review of the [corrections](#corrections-after-the-review) found, three of the older ones, and those of the [two](#boundaries-of-declarations) [reviews](#names-in-shared-copybooks) after it are corrected now. ISSUE-034, 044 and 125 are [still open](#open-limitations) and will be corrected before 0.1.0. After that, all local checks and the archives must be repeated. The hosted rehearsal covered `0.1.0-dev`, so it does not replace the check of the stable version. These steps remain:
+The defects that the review of the [corrections](#corrections-after-the-review) found, three of the older ones, and those of the [two](#boundaries-of-declarations) [reviews](#names-in-shared-copybooks) after it are corrected now, and so are the last three open ones, [ISSUE-034, 044 and 125](#performance-of-large-projects). The archives still contain an older analyzer. All local checks must be repeated for the final commit, together with new archives. The hosted rehearsal covered `0.1.0-dev`, so it does not replace the check of the stable version. These steps remain:
 
-1. Correct the open defects, repeat the local checks and build new archives.
+1. Repeat the local checks for the final commit and build new archives.
 2. Run Release CI in `Release candidate` mode for the release commit.
 3. Compare the checksums with those of the new local builds. They must be the same, as long as Go 1.27.5 builds the archives and the sources, `LICENSE` and the guide in the archives stay the same.
 4. Create the tag, check its run and [publish the release](release.md#publishing).

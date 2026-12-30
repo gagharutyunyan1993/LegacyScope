@@ -333,9 +333,19 @@ The place of the directive also decides [where the names are visible](#visible-n
 
 Time and memory grow in proportion to the number of declarations and references. Finding a name does not depend on how many there are. All fields of the intermediate representation are checked, but a list of candidate tables that many columns share is read only once. This is checked by [`TestPerformanceEntities`](testing.md#performance), `BenchmarkEntities` and `BenchmarkLookup`.
 
-[Constants that can be calls](#constants-that-can-be-calls) are not searched from every file, because each copybook of a long chain would then go through the rest of it again. The resolver goes through the files once, from the included to the including ones, for all names together. Each file takes over the table of what it includes and enters only its own declarations. `TestPerformanceConstantChains` checks this with chains of 8,000 copybooks, also with another name and prototype in each of them.
+[Constants that can be calls](#constants-that-can-be-calls) are not searched from every file, because each copybook of a long chain would then go through the rest of it again. The resolver goes through the files once, from the included to the including ones, for all names together. `TestPerformanceConstantChains` checks this with chains of 8,000 copybooks, also with another name and prototype in each of them.
 
-One case still takes more time: thousands of such constants with different names in a copybook that thousands of other copybooks include, each with a prototype for one of them. Every including file then goes through all these names. With 4,000 constants and 4,000 copybooks, this takes about 1.6 seconds. The result is correct. This is ISSUE-125 in the [open limitations](release-readiness.md#open-limitations).
+Each file gets a [shared table](#shared-tables) of what the names mean there. It starts with that of the included files, and only the declarations of the file itself are added. An entry also contains the constants that still wait for a verdict. As soon as a file can call the name, all of them get theirs and leave the table.
+
+#### Shared tables
+
+Thousands of copybooks can include one with thousands of names and each add only a few of their own. Copies of the table would need time and memory for each pair of a copybook and a name. `sharedTable` is therefore a binary tree that never changes. With *n* names:
+
+- Finding or adding a name takes O(log *n*) steps. A new table has O(log *n*) nodes of its own and shares all others with the table that it was made from.
+- Joining two tables skips every part that both share, and every part that only one of them has. The result for two parts is remembered, so other files with the same parts do not join them again. If one table adds nothing, the result is the other one and not a copy.
+- All tables belong to one analysis. Nothing is global, and nothing is left after the analysis.
+
+If all files add names to the same shared part, the whole work is O(*m* log *n*) for *m* declarations and directives. This does not hold for every imaginable project. If thousands of copybooks include random selections of each other, nearly every file sees another set of names, and there is little to share. Such projects take more time than their size suggests, see [the measurements](release-readiness.md#limits-of-the-new-algorithms).
 
 ## Calls
 
@@ -486,14 +496,15 @@ Name comparisons are case-sensitive. A procedure without `extproc` has an upperc
 
 ### Performance of calls
 
-- Nothing is searched for a name that no file declares. Other names are searched once for each calling file, and once for each procedure with its own directives.
-- The same applies to the outcome of a prototype. An outcome is never used for a procedure that sees other files.
-- If few files declare a name, their places in the search order are compared. The included files are not looked through one by one. The same applies to procedures with the same external name.
-- The search order is found once for each file, and only as far as necessary. Procedures that include the same files share theirs if they follow one another.
-- A search goes through all visible files if a name is declared in the project, but not in these files. It also goes through all files in front of the declaration. If many programs or procedures each include a different copybook, and all of these lead to the same large tree, the time therefore grows with their number multiplied by the size of the tree, whether the name is missing in the tree or declared at its end. With 8,000 procedures and 8,000 files, this takes about a second. An improvement is [planned](mvp-scope.md#to-be-corrected-before-010).
-- No step uses recursion.
+- Nothing is searched for a name that no included file declares.
+- The names in calls and external names are known before the first search. The resolver goes through all files once, from the included to the including ones, and finds out for each file which included file is the nearest one with each of these names. The answers are in [shared tables](#shared-tables), so files and procedures that include the same tree share them. This also applies to the answer that there is no such file.
+- A procedure with directives joins the answers of the files that it includes. After that, each search takes O(log *n*) steps for *n* names.
+- The outcome of a prototype is kept for the file or the procedure in which it was found. It is never used for a procedure that sees other files.
+- The nearest procedure with an external name is found in the same way.
+- If files include each other, the search order depends on the file where the search starts. If several of them declare the same name, there is no common answer. Only such a name is searched by going through the included files, and only as far as necessary. The result is kept for the same scope.
+- No step uses recursion that depends on the number of files. The depth of a shared table is the number of bits of the number of names.
 
-This is checked by [`TestPerformanceCalls`](testing.md#performance) and `BenchmarkCalls`.
+This is checked by [`TestPerformanceCalls` and `TestPerformanceWorkloads`](testing.md#performance), `BenchmarkCalls` and `BenchmarkWorkloads`. `TestWorkOfLookups` checks without a clock that the answers come from the shared tables.
 
 ## Tables and columns
 
@@ -577,9 +588,9 @@ Within one source, two references of the same type to the same target with the s
 
 ### Performance of tables and columns
 
-Time and memory grow in proportion to the number of references and of dependencies. All tables with a name are found with one map lookup. A list of candidates that many columns share is read once. Lists with the same tables, as for the aliases in `FROM T A, T B`, count as one, and the same column with the same candidates is worked out once. The result itself can be large: 100 columns with 100 candidates each are 10,000 dependencies. This is checked by [`TestPerformanceDatabase`](testing.md#performance) and `BenchmarkDatabase`.
+Time and memory grow in proportion to the number of references and of dependencies. All tables with a name are found with one map lookup. A list of candidates that many columns share is read once. Lists with the same tables, as for the aliases in `FROM T A, T B`, count as one, and the same column with the same candidates is worked out once. The result itself can be large: 100 columns with 100 candidates each are 10,000 dependencies. This is checked by [`TestPerformanceDatabase` and `TestPerformanceWorkloads`](testing.md#performance), `BenchmarkDatabase` and `BenchmarkWorkloads`.
 
-There is one exception. If hundreds of statements stand in the same line, each reads another list of tables, all lists contain the same table without a schema, and hundreds of schemas have a table with this name, the time grows with the square of their number, although the result does not: `... from T, U1; ... from T, U2;` and so on. With 1,000 statements and 1,000 schemas, this takes about half a second. An improvement is [planned](mvp-scope.md#to-be-corrected-before-010).
+Many statements can stand in the same line, and each can name a common table and one of its own: `... from T, U1; ... from T, U2;` and so on. If `T` has no schema and stands for hundreds of tables, their columns are the same dependencies in every statement. The resolver therefore remembers which name of several tables it has already resolved for a source, a line, a type of use and a column, and only adds the tables that are new. The count and the first three tables for the message are found without the complete list. A use in another line has its own evidence and is always added.
 
 ## Resolved project
 

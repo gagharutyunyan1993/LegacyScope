@@ -66,7 +66,7 @@ Conditional directives are [not evaluated](analysis-pipeline.md#4-parse), so a s
 
 The directives `/if`, `/elseif`, `/else` and `/endif` divide a file into branches. The parser does not know which of them a compiler would use, but it knows which ones exclude each other. It enters the branch of every `dcl-f`, and the resolver uses it to find [duplicates](symbol-resolver.md#files-in-conditional-branches). A declaration belongs to the branch in which it starts.
 
-The branches of one block exclude each other, and a block can stand inside a branch of another one. `/define`, `/undefine` and `/eof` start no branch.
+The branches of one block exclude each other, and a block can stand inside a branch of another one. If the block has an `/else`, one of its branches always counts; otherwise it is possible that none does. `/define`, `/undefine` and `/eof` start no branch.
 
 The directives do not fit together if a block has no `/if` or no `/endif`, or if another branch follows its `/else`. Nobody knows then which of them is missing. Every part of the file between two of these four directives counts as a branch of its own, and nothing is known about two of them. This gets no diagnostic of its own; `CONDITIONAL_COMPILATION` points to the first directive.
 
@@ -437,7 +437,7 @@ If the name does not stand on the line of `dcl-c`, the text can still be a damag
 - an [operation code](#calls) in place of the name
 - an assignment
 
-With one of them the declaration has no name and gets `SYNTAX_ERROR`. Without them the parser cannot decide. It keeps the constant with `mayBeCall`, and the resolver leaves it out if it [would hide a procedure or prototype](symbol-resolver.md#constants-that-can-be-calls).
+With one of them the declaration has no name and gets `SYNTAX_ERROR`. Without them the parser cannot decide. It keeps the constant with `mayBeCall`, and the resolver ignores it wherever it [would hide a procedure or prototype](symbol-resolver.md#constants-that-can-be-calls).
 
 | Source | Result |
 |---|---|
@@ -454,7 +454,7 @@ With one of them the declaration has no name and gets `SYNTAX_ERROR`. Without th
 
 This rule is a decision of LegacyScope and not one of the language. [The documentation of IBM](https://www.ibm.com/docs/en/i/7.5.0?topic=statement-free-form-named-constant-definition) shows values with and without `const(...)`, but neither shows nor excludes one that begins with a parenthesis. We have not tried whether a compiler accepts it.
 
-The rule cannot exclude every mistake. After a damaged `dcl-c`, a single call such as `helper (1);` becomes a constant if no procedure or prototype `HELPER` is visible. No dependency can be created without a declaration, but this call gets no `UNKNOWN_SYMBOL`. In the other direction, a real constant is left out if it has the name of a visible procedure or prototype.
+The rule cannot exclude every mistake. After a damaged `dcl-c`, a single call such as `helper (1);` becomes a constant if no procedure or prototype `HELPER` is visible. No dependency can be created without a declaration, but this call gets no `UNKNOWN_SYMBOL`. In the other direction, a real constant is ignored where a procedure or prototype with its name is visible.
 
 #### Ends after an open parenthesis
 

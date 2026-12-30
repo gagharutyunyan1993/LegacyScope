@@ -139,13 +139,13 @@ npm run test:performance
 
 ### Fuzzing
 
-`backend/tools/fuzz` finds all fuzz targets itself, so a new target needs no change of the workflow. There are 53 at the moment. It tests one target after the other and always goes on after a failure. At the end it prints:
+`backend/tools/fuzz` finds all fuzz targets itself, so a new target needs no change of the workflow. There are 55 at the moment. It tests one target after the other and always goes on after a failure. At the end it prints:
 
 ```text
 Discovery:  complete
-Discovered: 53
-Executed:   53
-Passed:     53
+Discovered: 55
+Executed:   55
+Passed:     55
 Failed:     0
 Skipped:    0
 ```

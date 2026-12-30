@@ -80,6 +80,7 @@ These defects are known and still open. None of them is left for a later version
 
 - **Faster search in shared include trees (ISSUE-034, low priority).** [Call resolution](symbol-resolver.md#performance-of-calls) takes quadratic time when thousands of programs or procedures use different copybooks that all lead to the same large tree. This affects performance only.
 - **Many queries in one line (ISSUE-044, low priority).** [Table resolution](symbol-resolver.md#performance-of-tables-and-columns) takes quadratic time when hundreds of statements on one line use an unqualified table with other tables, and hundreds of schemas contain a table with that name. This affects performance only.
+- **Many damaged constants in one copybook (ISSUE-125, low priority).** [Symbol resolution](symbol-resolver.md#performance) takes quadratic time when a copybook with thousands of [constants that can be calls](symbol-resolver.md#constants-that-can-be-calls), all with different names, is included in thousands of other copybooks. This affects performance only.
 
 ## Planned for v0.2.0
 

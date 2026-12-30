@@ -60,6 +60,8 @@ Keep `-p 1` to run packages sequentially and avoid other CPU-intensive tasks dur
 | `TestPerformanceLongNames` | `parser/rpgle` | Repeated reading of a name with many parts |
 | `TestPerformanceRepetitions` | `parser/sql` | Any part of an SQL statement that is repeated many times |
 | `TestPerformanceIncludes`, `...Entities`, `...Calls`, `...Database`, `...Resolve` | `resolver` | Steps of the resolver that grow faster than the project |
+| `TestPerformanceConditionalFiles` | `resolver` | Many `dcl-f` in [conditional branches](symbol-resolver.md#files-in-conditional-branches), also in blocks inside of each other |
+| `TestPerformanceConstantChains` | `resolver` | Every step of the resolver for long chains of copybooks with [constants that can be calls](symbol-resolver.md#constants-that-can-be-calls) |
 | `TestPerformanceFragments` | `resolver` | Copybooks with [parts of declarations](symbol-resolver.md#places-of-files): one with many subfields, shared ones, long chains, common tails, cycles, the same files in 1 to 30 data structures, trees with repeated files, and constants for enumerations |
 | `TestPerformanceBuild` | `graph` | Excessive growth in graph construction |
 | `TestPerformanceOtherMembers` | `graph` | Unnecessary scans of members when the result is empty |
@@ -127,7 +129,9 @@ When Go finds a failing input, it saves it in `testdata/fuzz/`. Fix the error an
 
 Three more targets write a program and know, without the analyzer, what must be found in it: `FuzzDamagedStructures` (nested data structures, prototypes, interfaces and enumerations with open parentheses) and `FuzzConstants` (names and values of `dcl-c` in the same or in different lines) in `internal/parser/rpgle`, and `FuzzNativeFiles` (repeated and damaged `dcl-f` of all devices, in procedures, copybooks and conditional branches, next to SQL) in `internal/resolver`.
 
-`FuzzAmbiguousConstants` in `internal/resolver` adds a damaged `dcl-c` with a line that can be a constant or a call to a program with copybooks. No dependency may appear or disappear.
+`FuzzAmbiguousConstants` in `internal/resolver` adds a damaged `dcl-c` with a line that can be a constant or a call to a program with copybooks. No dependency may appear or disappear. `FuzzSharedConstants` compares what a name means in every file and procedure with a version that copies all included texts into one list. `FuzzNewConsumer` in `internal/pipeline` adds a program that includes the same copybooks and has a prototype with the name of the constant. Nothing may change for the other programs: neither entities, dependencies and their evidence nor the impact.
+
+The last two and `FuzzNativeFiles` also run with thousands of random programs in the default suite. For files in conditional branches, the simple version tries all ways in which one branch of each block can count.
 
 ## Race detector
 

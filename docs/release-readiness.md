@@ -1,6 +1,6 @@
 # Release Readiness of 0.1.0
 
-**[Verdict](#verdict) — not ready for release candidate verification.** Two known defects are open. This document records the audit of 28 December 2026, the later corrections, the first [checks on GitHub](#checks-on-github), the [preparation of 0.1.0](#preparation-of-010), the [corrections before 0.1.0](#corrections-before-010), those [after their review](#corrections-after-the-review), and the [corrections of declarations](#corrections-of-declarations) with [their review](#boundaries-of-declarations).
+**[Verdict](#verdict) — not ready for release candidate verification.** Three known defects are open. This document records the audit of 28 December 2026, the later corrections, the first [checks on GitHub](#checks-on-github), the [preparation of 0.1.0](#preparation-of-010), the [corrections before 0.1.0](#corrections-before-010), those [after their review](#corrections-after-the-review), and the [corrections of declarations](#corrections-of-declarations) with [their](#boundaries-of-declarations) [reviews](#names-in-shared-copybooks).
 
 The audit used fresh clones of commit `2110514` (`0.1.0-dev`). [Changes after the audit](#changes-after-the-audit) records later fixes and the checks repeated for each one.
 
@@ -362,7 +362,7 @@ The archives in [Corrections before 0.1.0](#corrections-before-010) still belong
 | Issue | Priority | Problem | Correction |
 |---|---|---|---|
 | **ISSUE-119** | High | In `x const(` and `end-enum;` on the next line, `end-enum` was read as a subtraction. The next `dcl-c` was lost, so a call could get a wrong target. `end-pr` and `end-pi` caused a second `SYNTAX_ERROR` | All five end keywords follow [one rule](rpgle-parser.md#ends-after-an-open-parenthesis) |
-| **ISSUE-120** | High | The correction of ISSUE-040 took a `dcl-f` after `/else` for a duplicate of the one after `/if`. The table of the second one was missing, although this is valid code | A file is only a duplicate in the same branch or in one [inside it](symbol-resolver.md#files-in-conditional-branches) |
+| **ISSUE-120** | High | The correction of ISSUE-040 took a `dcl-f` after `/else` for a duplicate of the one after `/if`. The table of the second one was missing, although this is valid code | A file is only a duplicate if an earlier one [always exists](symbol-resolver.md#files-in-conditional-branches) when it does |
 | **ISSUE-121** | High | The correction of ISSUE-118 took `helper (1:2);` in the line after a damaged `dcl-c` for a constant. It hid the prototype `HELPER`, and the calls after it were lost with `complete: true` | Arguments are [no value](rpgle-parser.md#constants-with-a-value-in-parentheses). If only the names can decide, [the resolver does](symbol-resolver.md#constants-that-can-be-calls) |
 
 ISSUE-121 had three more effects that the review did not name. All of them lost a call without a diagnostic, and all are corrected:
@@ -372,6 +372,8 @@ ISSUE-121 had three more effects that the review did not name. All of them lost 
 - No declaration of the name was visible at all, so `UNKNOWN_SYMBOL` was missing.
 
 One case stays [undecided](#open-limitations): a single `helper (1);` after a damaged `dcl-c`.
+
+The review of these corrections found three more defects, which are [corrected](#names-in-shared-copybooks) now.
 
 We checked a fresh clone of `b07f6a7`. The version, the samples, the format of the reports and all dependencies stayed the same.
 
@@ -390,6 +392,51 @@ We checked a fresh clone of `b07f6a7`. The version, the samples, the format of t
 | 50 deliberate defects in the corrected code | All found by the tests. The first round missed three of them, so tests were added |
 
 The first rounds also found a panic of the parser in the new code, for a value that ends with a name and has no semicolon. It is corrected in the checked commit, with a test.
+
+The archives in [Corrections before 0.1.0](#corrections-before-010) still belong to an older analyzer and must not be published.
+
+## Names in shared copybooks
+
+| Issue | Priority | Problem | Correction |
+|---|---|---|---|
+| **ISSUE-122** | High | The correction of ISSUE-121 left out a constant for the whole project if one program included its copybook next to a prototype with the same name. Other programs then found another constant and got wrong `EXACT` dependencies | Whether the constant counts depends on [the place where its name is used](symbol-resolver.md#constants-that-can-be-calls) |
+| **ISSUE-123** | Medium | The correction of ISSUE-120 used a `dcl-f` after a block whose branches all declare the file. Its table made SQL statements ambiguous, or the result was called complete | The file is [a duplicate](symbol-resolver.md#files-in-conditional-branches) if every branch of a block with `/else` declares it, also with nested blocks |
+| **ISSUE-124** | High | The search for conflicts with these constants started again in every copybook of a chain. The time grew with the square of the length | The resolver goes through all files [once for all names](symbol-resolver.md#performance) |
+
+One result changed on purpose: a constant in a copybook now stays in the report even if every program that includes it has a prototype with its name. Its statement gets the same `SYNTAX_ERROR`. Otherwise a new program could make an entity of another one appear or disappear.
+
+Before the last correction, the resolver searched for each name separately. That was fast as long as the prototypes were in one file, but a chain of 8,000 copybooks with a name and a prototype of its own in each still took four to five seconds. Now all 20 kinds of chains grow with their length. The table shows chains in which every copybook has such a constant, with one name for all (*one*) or another name and prototype in each (*own*). Times are in milliseconds, for one run each on Windows amd64.
+
+| Copybooks | 500 | 1,000 | 2,000 | 4,000 | 8,000 | 16,000 |
+|---|---:|---:|---:|---:|---:|---:|
+| `BuildEntities` at `4edd29f`, one | 14 | 55 | 215 | 891 | 3,945 | 20,265 |
+| `ResolveIncludes`, one | 1.3 | 2.8 | 6.7 | 13 | 29 | 60 |
+| `BuildEntities`, one | 2.3 | 5.3 | 11 | 22 | 42 | 77 |
+| `ResolveCalls`, one | 0.1 | 0.6 | 0.4 | 0.8 | 1.6 | 4.1 |
+| `Resolve`, one | 4.1 | 8.7 | 18 | 36 | 77 | 150 |
+| `BuildEntities`, own | 3.5 | 15 | 19 | 27 | 62 | 143 |
+| `Resolve`, own | 6.2 | 17 | 27 | 56 | 112 | 242 |
+
+From 8,000 to 16,000 copybooks, `Resolve` allocates 74 and 155 MiB in 0.62 and 1.25 million objects (*one*), or 101 and 209 MiB in 0.83 and 1.65 million objects (*own*).
+
+One case is [still open](#open-limitations) as ISSUE-125: thousands of different names in one copybook that thousands of others include.
+
+We checked a fresh clone of `039f322`. The version, the samples, the format of the reports and all dependencies stayed the same.
+
+| Check | Result |
+|---|---|
+| Default suite, Windows amd64 and 386 | 21 packages, 8,652 tests passed, 31 skipped, on each |
+| Default suite, Linux amd64 | 21 packages, 8,644 tests passed, 9 skipped |
+| `model`, `lexer`, `parser/rpgle`, `resolver` and `pipeline`, Linux 386 and Linux amd64 with the race detector | Passed, no data race |
+| Integration tests of large projects, of the release tool and of the fuzz tool, Windows | Passed |
+| Performance, Windows amd64 | 18 of 18 passed, with unchanged limits |
+| Fuzzing of the five packages and the graph, at least 60 s for each target, Windows | 43 of 43 targets passed, 31,144,552 inputs |
+| Coverage of `internal/model`, `parser/rpgle`, `resolver` and `pipeline` | 100 % of the statements |
+| 138 reference reports | The same bytes and the same hash as before |
+| Correctness audit | 182 of 182 scenarios without a difference |
+| Explorer, Windows | Type check, 780 unit tests passed and 1 skipped, 27 stored files up to date. The explorer did not change |
+| 116 deliberate defects in the corrected code | All found by the tests. The first rounds missed 19 of them, so tests were added |
+| The new search and the one before, 678,550 random projects | The same verdict on every constant |
 
 The archives in [Corrections before 0.1.0](#corrections-before-010) still belong to an older analyzer and must not be published.
 
@@ -583,6 +630,7 @@ Each example is now one block that stops at the first error and leaves the termi
 | Whether two release runs, or two attempts of one run, can mix their files was not tried. Release CI has run once | A summary could describe files of another attempt. A proof for another archive is refused | [Continuous integration](continuous-integration.md#what-was-checked-and-what-was-not) | Low | No |
 | **ISSUE-034:** thousands of different copybooks that lead to the same large tree | Calls are resolved in quadratic time; the result is correct | MVP scope | Low | Yes |
 | **ISSUE-044:** hundreds of statements in one line with the same table and many schemas | Quadratic time; the result is correct | MVP scope | Low | Yes |
+| **ISSUE-125:** thousands of [constants that can be calls](symbol-resolver.md#performance) with different names in one copybook that thousands of others include | Quadratic time; the result is correct | MVP scope | Low | Yes |
 | `helper (1);` in the line after a damaged `dcl-c`, without a visible procedure or prototype `HELPER` | The line is [taken for a constant](rpgle-parser.md#constants-with-a-value-in-parentheses). This one call gets no `UNKNOWN_SYMBOL`; later calls do | [RPGLE parser](rpgle-parser.md#constants-with-a-value-in-parentheses) | Low | No |
 | Values that pass through variables, logical files and views, tables with several names | Missing dependencies **without a diagnostic**, also with `complete: true` | README, changelog, MVP scope | High | No, but it must stay visible |
 | No check with a compiler of IBM i | Valid code can be reported as damaged, and the other way round | README, changelog, audit | High | No |
@@ -603,7 +651,7 @@ The [workflow definitions](continuous-integration.md) cover three groups of chec
 
 ### Long
 
-[Extended checks](continuous-integration.md#extended-checks) cover the race detector, large projects on Linux and Windows, the explorer, all 53 fuzz targets and performance regressions. Browser automation currently covers Chromium.
+[Extended checks](continuous-integration.md#extended-checks) cover the race detector, large projects on Linux and Windows, the explorer, all 55 fuzz targets and performance regressions. Browser automation currently covers Chromium.
 
 ### Release
 
@@ -621,7 +669,7 @@ The rehearsal started the four programs that we could only inspect locally.
 
 **NOT READY FOR RELEASE CANDIDATE VERIFICATION**
 
-The defects that the review of the [corrections](#corrections-after-the-review) found, three of the older ones, and those of [their review](#boundaries-of-declarations) are corrected now. ISSUE-034 and 044 are [still open](#open-limitations) and will be corrected before 0.1.0. After that, all local checks and the archives must be repeated. The hosted rehearsal covered `0.1.0-dev`, so it does not replace the check of the stable version. These steps remain:
+The defects that the review of the [corrections](#corrections-after-the-review) found, three of the older ones, and those of the [two](#boundaries-of-declarations) [reviews](#names-in-shared-copybooks) after it are corrected now. ISSUE-034, 044 and 125 are [still open](#open-limitations) and will be corrected before 0.1.0. After that, all local checks and the archives must be repeated. The hosted rehearsal covered `0.1.0-dev`, so it does not replace the check of the stable version. These steps remain:
 
 1. Correct the open defects, repeat the local checks and build new archives.
 2. Run Release CI in `Release candidate` mode for the release commit.

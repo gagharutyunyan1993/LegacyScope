@@ -265,7 +265,12 @@ The status of the file does not change.
 
 #### Files in conditional branches
 
-Conditions are [not evaluated](rpgle-parser.md#conditional-branches), but `/if` and `/else` often choose between two versions of one file. A `dcl-f` is therefore only a duplicate if an earlier one with its name is used whenever it is used itself. That is true if both stand in the same branch, or if the earlier one stands in a branch around the later one or outside of all branches.
+Conditions are [not evaluated](rpgle-parser.md#conditional-branches), but `/if` and `/else` often choose between two versions of one file. A `dcl-f` is therefore only a duplicate if an earlier one with its name exists whenever it exists itself. That is true in two cases:
+
+- One earlier `dcl-f` stands in the same branch, in a branch around the later one, or outside of all branches.
+- All branches of an earlier block with an `/else` declare the file, and this block stands in the same branch as the later `dcl-f`, or in one around it. One of the branches always counts.
+
+The second rule also applies to blocks inside of others: if all branches of the inner block declare the file, the branch around it does, too. A block without `/else` has one more alternative, in which nothing is declared.
 
 | Earlier `dcl-f X` | Later `dcl-f X` | Result |
 |---|---|---|
@@ -274,10 +279,13 @@ Conditions are [not evaluated](rpgle-parser.md#conditional-branches), but `/if` 
 | In a block inside a branch | Later in the branch around it | Both are used |
 | Outside of all branches | In any branch | Duplicate |
 | In a branch | After `/endif` | Both are used, because the condition can be false |
+| In every branch of a block with `/else` | After `/endif` | Duplicate |
+| In every branch of a block without `/else`, or in all but one | After `/endif` | Both are used |
 | In a branch | In a branch of another block | Both are used, because the conditions are not compared |
 
-- If a file is declared in all branches of a block that has an `/else`, one after `/endif` is always a duplicate. LegacyScope does not check this and uses it, too: an additional table is better than a missing one.
-- If the directives do not fit together, two files are only compared if no conditional directive stands between them.
+- The message names the line of the earlier declaration. If only all branches together make it a duplicate, no single line always counts, so the message says that every branch of the block declares the file.
+- The devices do not matter, only the name. A damaged `dcl-f` declares nothing, so its branch counts as one without the file.
+- If the directives do not fit together, two files are only compared if no conditional directive stands between them: an additional table is better than a missing one.
 - `CONDITIONAL_COMPILATION` says that branches were not chosen. For all files with a table, `UNSUPPORTED_NATIVE_IO` also sets `complete` to `false`.
 - This rule is only for `dcl-f`. [All other declarations](#limitations) are compared without the branches.
 
@@ -285,24 +293,30 @@ Conditions are [not evaluated](rpgle-parser.md#conditional-branches), but `/if` 
 
 `helper (1);` in the line after `dcl-c` can be a constant with the value `(1)`, or a call after a damaged `dcl-c`. The parser marks such a constant [with `mayBeCall`](rpgle-parser.md#constants-with-a-value-in-parentheses), because only the resolver knows which names are visible.
 
-The constant is left out if its name, without all such constants, stands for a procedure or prototype in one of these places:
+The same copybook can be included where a procedure or prototype has the name of the constant, and where none has it. The answer therefore depends on the place from which a name is looked up:
 
-- where the constant stands
-- in any file or procedure that includes the file of the constant, directly or through other files
+1. The [nearest declaration](#visible-names) is searched as for every other name.
+2. If it is such a constant, the name is searched again without all of them.
+3. If the second search finds a procedure or prototype, this one counts. Otherwise the constant counts.
 
-The names are looked up as [for calls](#visible-names). The statement gets one `SYNTAX_ERROR`. It creates no call, because it can still be a constant, but the calls after it are resolved as if it did not exist.
+This applies to calls, to the names in `extpgm`, `extproc`, `extfile`, `extdesc` and `extname`, and to the names of exported procedures. A program or procedure that includes a copybook never changes what a name means in another one.
+
+The constant is left out for the whole project only if the second search finds a procedure or prototype where the constant itself stands. Otherwise it stays in the report, once for its copybook, whoever includes the file.
 
 | Text | Result |
 |---|---|
-| `dcl-pr helper extpgm('REAL') end-pr;`<br>`dcl-c`<br>`helper (1);`<br>`helper(3:4);` | `SYNTAX_ERROR` for lines 2–3; line 4 calls `REAL` |
-| The same, with the prototype and the constant in two copybooks of one program | The same |
+| `dcl-pr helper extpgm('REAL') end-pr;`<br>`dcl-c`<br>`helper (1);`<br>`helper(3:4);` | No constant and a `SYNTAX_ERROR` for lines 2–3; line 4 calls `REAL` |
+| A program includes one copybook with the constant and another one with the prototype | The call in the program leads to `REAL`. The constant stays, with a `SYNTAX_ERROR` |
+| Another program includes only the copybook with the constant | The name is a constant there |
 | The procedure `HELPER` is only visible in another program | Constant `HELPER` |
 | An array `HELPER` is nearer than the prototype | The array counts, as without the constant. If both stand in one scope, the second one is a [duplicate](#duplicate-declarations) |
 | `dcl-c helper (1);` in one line | Constant `HELPER`. It hides a prototype of a copybook like any other constant |
 
-A constant that is kept has no arguments. A call that finds only one with `mayBeCall` gets `UNKNOWN_SYMBOL`, so it is not lost silently.
+The statement gets one `SYNTAX_ERROR` if a procedure or prototype has the name where the constant stands, or in any file or procedure that includes it, directly or through other files. The message says which of the two it is. The statement creates no call, because it can still be a constant.
 
-If several programs include the copybook of the constant, one of them is enough to leave it out for all.
+Files that include each other start their searches at different points of the circle. If they lead to a variable and to a procedure with the name, the constant stays and gets the diagnostic, even if no search needs it.
+
+A constant has no arguments. A call that finds only one with `mayBeCall` gets `UNKNOWN_SYMBOL`, so it is not lost silently.
 
 ### Owners of includes
 
@@ -318,6 +332,10 @@ The place of the directive also decides [where the names are visible](#visible-n
 ### Performance
 
 Time and memory grow in proportion to the number of declarations and references. Finding a name does not depend on how many there are. All fields of the intermediate representation are checked, but a list of candidate tables that many columns share is read only once. This is checked by [`TestPerformanceEntities`](testing.md#performance), `BenchmarkEntities` and `BenchmarkLookup`.
+
+[Constants that can be calls](#constants-that-can-be-calls) are not searched from every file, because each copybook of a long chain would then go through the rest of it again. The resolver goes through the files once, from the included to the including ones, for all names together. Each file takes over the table of what it includes and enters only its own declarations. `TestPerformanceConstantChains` checks this with chains of 8,000 copybooks, also with another name and prototype in each of them.
+
+One case still takes more time: thousands of such constants with different names in a copybook that thousands of other copybooks include, each with a prototype for one of them. Every including file then goes through all these names. With 4,000 constants and 4,000 copybooks, this takes about 1.6 seconds. The result is correct. This is ISSUE-125 in the [open limitations](release-readiness.md#open-limitations).
 
 ## Calls
 

@@ -19,6 +19,9 @@ type nearest struct {
 	scopes [][]*scope
 	lists  [][]int // the questions: which of these files is the nearest one?
 
+	isIncluded []bool // of each file
+	isPrepared bool
+
 	files  []*fileTable          // the answers for each file
 	inside map[*scope]*fileTable // for procedures that include several files
 	first  *sharedTables[int]    // the first table comes before the second one
@@ -48,30 +51,34 @@ func includedFiles(scopes [][]*scope) []bool {
 	return isIncluded
 }
 
-// newNearest prepares the answers for lists of files in ascending order. Only
-// the included files in them matter; each list must have one.
+// newNearest takes lists of files in ascending order. Only the included files in
+// them matter; each list must have one.
 func newNearest(scopes [][]*scope, isIncluded []bool, lists [][]int) *nearest {
-	n := &nearest{scopes: scopes, lists: lists, inside: map[*scope]*fileTable{}}
-	if len(lists) == 0 {
-		return n
-	}
-	declared := make([][]int, len(scopes)) // numbers of the lists that contain the file
-	for number, files := range lists {
+	return &nearest{scopes: scopes, lists: lists, isIncluded: isIncluded, inside: map[*scope]*fileTable{}}
+}
+
+// prepare finds the answers for all files. This happens when the first of them
+// is needed: many projects have procedures in copybooks, but no call that could
+// mean one of them.
+func (n *nearest) prepare() {
+	n.isPrepared = true
+	declared := make([][]int, len(n.scopes)) // numbers of the lists that contain the file
+	for number, files := range n.lists {
 		for _, file := range files {
-			if isIncluded[file] {
+			if n.isIncluded[file] {
 				declared[file] = append(declared[file], number)
 			}
 		}
 	}
-	n.first = newSharedTables(len(lists), func(a, b int) int { return cmp.Or(a, b) })
-	n.either = newSharedTables(len(lists), func(a, b int) int {
+	n.first = newSharedTables(len(n.lists), func(a, b int) int { return cmp.Or(a, b) })
+	n.either = newSharedTables(len(n.lists), func(a, b int) int {
 		if a != b {
 			return uncertain
 		}
 		return a
 	})
-	n.files = make([]*fileTable, len(scopes))
-	for _, files := range groupsOf(scopes) {
+	n.files = make([]*fileTable, len(n.scopes))
+	for _, files := range groupsOf(n.scopes) {
 		var all *fileTable
 		for _, file := range files {
 			all = n.either.merge(all, n.read(file, declared[file]))
@@ -80,7 +87,6 @@ func newNearest(scopes [][]*scope, isIncluded []bool, lists [][]int) *nearest {
 			n.files[file] = all
 		}
 	}
-	return n
 }
 
 // read returns the answers for a file. The file itself comes first. Included
@@ -101,6 +107,9 @@ func (n *nearest) read(file int, declared []int) (t *fileTable) {
 // or a procedure includes, or -1 if there is none. The caller has to look into
 // the file itself before.
 func (n *nearest) file(at *scope, list int) int {
+	if !n.isPrepared {
+		n.prepare()
+	}
 	found := n.first.get(n.tableOf(at), list)
 	switch {
 	case found != uncertain:

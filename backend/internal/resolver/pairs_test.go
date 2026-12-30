@@ -255,6 +255,22 @@ func fileNames(name, inA, inB string) workload {
 
 func TestUnusedProcedures(t *testing.T) { checkWorkloads(t, unusedProcedures) }
 
+// ISSUE-126: only a call of a procedure behind a prototype needs to know which
+// file with such a procedure is the nearest one.
+func TestProceduresAreNotPrepared(t *testing.T) {
+	needed := map[string]bool{"ProcedureCall": true, "SymbolicName": true, "Circle": true}
+	for _, w := range unusedProcedures {
+		files, entities := builtEntities(t, w.build(25))
+		r := newCallResolver(files, entities, DefaultConfig())
+		for i, reading := range files.Readings {
+			r.resolveCalls(i, reading.Unit.References)
+		}
+		if r.modules.isPrepared != needed[w.name] {
+			t.Errorf("%s: got %t, want %t", w.name, r.modules.isPrepared, needed[w.name])
+		}
+	}
+}
+
 func TestSparseFileNames(t *testing.T) {
 	checkWorkloads(t, sparseFileNames)
 	for _, w := range sparseFileNames {

@@ -2,6 +2,8 @@ package resolver
 
 import (
 	"slices"
+
+	"legacyscope/internal/model"
 )
 
 // lookup finds the meaning of names in the files of a project. It works on one
@@ -14,6 +16,10 @@ type lookup struct {
 	// declaring contains the files in which a name can be used at file level,
 	// in ascending order.
 	declaring map[string][]int
+
+	// others contains the same without contextual constants, for the names of
+	// those that were found.
+	others map[string][]int
 
 	numbers   []int // the indexes of all files, so that each file is also a list
 	file      walk  // from the current file
@@ -33,7 +39,7 @@ type walk struct {
 }
 
 func newLookup(files *Result, table *symbolTable) *lookup {
-	l := &lookup{scopes: table.scopes, declaring: map[string][]int{}}
+	l := &lookup{scopes: table.scopes, declaring: map[string][]int{}, others: map[string][]int{}}
 	l.file.position = slices.Repeat([]int{-1}, len(files.Readings))
 	l.procedure.position = slices.Clone(l.file.position)
 	for i, scopes := range table.scopes {
@@ -61,17 +67,46 @@ func newLookup(files *Result, table *symbolTable) *lookup {
 // to its file. In each scope, the files that are included there follow the
 // declarations of the scope itself. The second result is the scope at which
 // the search ended.
+//
+// A contextual constant is not found if the name would stand for a procedure
+// or prototype without it.
 func (l *lookup) find(from *scope, name string) (*symbol, *scope) {
-	files := l.declaring[name]
+	s, at := l.search(from, name, l.declaring[name], (*scope).find)
+	if s != nil && s.isContextual {
+		if other, place := l.search(from, name, l.othersOf(name), (*scope).findOther); other != nil && other.Kind != model.DeclarationVariable {
+			return other, place
+		}
+	}
+	return s, at
+}
+
+// search is find with a function that looks into one scope, and the files in
+// which it finds the name.
+func (l *lookup) search(from *scope, name string, files []int, find func(*scope, string) *symbol) (*symbol, *scope) {
 	for at := from; at != nil; at = at.parent {
-		if s := at.find(name); s != nil {
+		if s := find(at, name); s != nil {
 			return s, at
 		}
 		if i := l.nearest(at, files); i >= 0 {
-			return l.scopes[files[i]][0].find(name), at
+			return find(l.scopes[files[i]][0], name), at
 		}
 	}
 	return nil, nil
+}
+
+// othersOf returns the files in which a name can be used at file level without
+// contextual constants.
+func (l *lookup) othersOf(name string) []int {
+	files, isKnown := l.others[name]
+	if !isKnown {
+		for _, i := range l.declaring[name] {
+			if l.scopes[i][0].findOther(name) != nil {
+				files = append(files, i)
+			}
+		}
+		l.others[name] = files
+	}
+	return files
 }
 
 // nearest returns the index of the file whose names come first in the scope of

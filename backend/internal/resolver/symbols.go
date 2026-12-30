@@ -54,6 +54,10 @@ type symbol struct {
 	scope    *scope // where it is declared
 	inside   *scope // procedures and data structures: what they contain
 	isHidden bool   // the name can only be used together with that of a data structure in another file
+
+	// isContextual is true for a constant that is none wherever a procedure or
+	// prototype with its name is visible.
+	isContextual bool
 }
 
 // isVisible reports whether the name can be used by itself.
@@ -146,6 +150,14 @@ func (s *scope) find(name string) *symbol {
 		return names.prototype
 	}
 	return s.fields[name]
+}
+
+// findOther is find without a contextual constant.
+func (s *scope) findOther(name string) *symbol {
+	if entity := s.names[name].entity; entity != nil && entity.isContextual {
+		return s.fields[name] // nothing else in the scope has the name
+	}
+	return s.find(name)
 }
 
 // describes reports whether a prototype can be that of the entity with the

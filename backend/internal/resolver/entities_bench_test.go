@@ -243,7 +243,7 @@ func buildAndLookUp(t testing.TB, files *Result) {
 	}
 	for i, file := range files.Files {
 		for n, d := range file.Unit.Declarations {
-			if e.damaged[declarationAt{i, n}] {
+			if e.verdicts[declarationAt{i, n}] == damaged {
 				continue
 			}
 			if s := e.symbols.scopeOf(i, model.Reference{Owner: d.Owner}); s != nil && s.names[d.Name] == (declared{}) && s.files[d.Name] == nil {

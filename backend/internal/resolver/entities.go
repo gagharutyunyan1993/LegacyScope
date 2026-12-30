@@ -23,9 +23,9 @@ type Entities struct {
 	// They are not numbered yet.
 	Diagnostics []model.Diagnostic
 
-	symbols *symbolTable
-	damaged map[declarationAt]bool // constants that are left out
-	known   map[string]bool        // identifiers of the entities in the current file; nil if it has only one reading
+	symbols  *symbolTable
+	verdicts map[declarationAt]verdict // on constants that can be calls
+	known    map[string]bool           // identifiers of the entities in the current file; nil if it has only one reading
 }
 
 // BuildEntities creates the entities for the result of ResolveIncludes, which
@@ -40,15 +40,15 @@ func BuildEntities(files *Result) (*Entities, error) {
 			}
 		}
 	}
-	return buildEntities(files, damagedConstants(files)), nil
+	return buildEntities(files, judgeConstants(files)), nil
 }
 
-// buildEntities is BuildEntities for valid units. The damaged declarations are
+// buildEntities is BuildEntities for valid units. Damaged constants are
 // reported and left out.
-func buildEntities(files *Result, damaged map[declarationAt]bool) *Entities {
+func buildEntities(files *Result, verdicts map[declarationAt]verdict) *Entities {
 	e := &Entities{symbols: &symbolTable{
 		scopes: make([][]*scope, len(files.Readings)), programs: map[string][]int{}, exports: map[string][]*symbol{},
-	}, damaged: damaged}
+	}, verdicts: verdicts}
 	units := e.addPrograms(files.Files)
 	for i, reading := range files.Readings {
 		if i == 0 || files.Readings[i-1].File != reading.File {
@@ -123,14 +123,15 @@ func (e *Entities) addDeclarations(number int, reading Reading, hasMembers bool,
 		if skipped != nil && skipped[i] {
 			continue // nested too deep, which is reported already
 		}
-		s := &symbol{Declaration: d, scope: outer}
+		judged := e.verdicts[declarationAt{number, i}]
+		s := &symbol{Declaration: d, scope: outer, isContextual: judged == contextual}
 		if hasMembers && d.Owner == 0 && isMember(d) {
 			if reading.Place == model.PlacePrototype {
 				continue // the parameters of a prototype are not declared
 			}
 			s.isHidden = reading.Place == model.PlaceQualified
 		}
-		if e.damaged[declarationAt{number, i}] {
+		if judged == damaged {
 			e.report(parsed, d, model.DiagnosticSyntaxError, fmt.Sprintf("\"%s\" is a procedure or prototype, so this statement is not taken as a constant.", d.Name))
 			continue
 		}
@@ -143,6 +144,9 @@ func (e *Entities) addDeclarations(number int, reading Reading, hasMembers bool,
 		if first != nil {
 			e.report(parsed, d, model.DiagnosticDuplicateDeclaration, fmt.Sprintf("\"%s\" is already declared in line %d. Only the first declaration is used.", d.Name, first.Location.StartLine))
 			continue
+		}
+		if s.isContextual {
+			e.report(parsed, d, model.DiagnosticSyntaxError, fmt.Sprintf("\"%s\" is a procedure or prototype in code that includes this file, so this statement is not taken as a constant there.", d.Name))
 		}
 		switch d.Kind {
 		case model.DeclarationFile:
@@ -170,7 +174,7 @@ func (e *Entities) addDeclarations(number int, reading Reading, hasMembers bool,
 	}
 }
 
-// report adds a diagnostic for a declaration that is left out.
+// report adds a diagnostic for a declaration.
 func (e *Entities) report(unit *model.ParsedUnit, d *model.Declaration, code model.DiagnosticCode, message string) {
 	// The only possible error is an unknown code, and all codes here are constants.
 	diagnostic, _ := model.NewDiagnostic(code, model.FileID(unit.Path), new(d.Location), message)
@@ -248,7 +252,7 @@ func checkUnit(unit *model.ParsedUnit) error {
 		if isNested := isValid && d.Owner > 0 && unit.Declarations[d.Owner-1].Kind == model.DeclarationVariable; d.Qualified && !isStructure || isNested && isStructure && !d.Qualified {
 			isValid = false
 		}
-		if d.Branch != 0 && d.Kind != model.DeclarationFile || d.MayBeCall && (d.VariableKind == nil || *d.VariableKind != model.VariableKindConstant) {
+		if d.Branch != 0 && d.Kind != model.DeclarationFile || d.MayBeCall && (d.VariableKind == nil || *d.VariableKind != model.VariableKindConstant || d.Owner > 0 && !isInProcedure(d.Owner)) {
 			isValid = false
 		}
 		if isValid && !hasValidDepth(unit, &d) {

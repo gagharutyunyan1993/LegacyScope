@@ -72,6 +72,10 @@ func TestVisibilityOfAmbiguousConstants(t *testing.T) {
 		constant   = "CONSTANT - APP.rpgle:"
 		unknown    = "UNKNOWN_SYMBOL"
 		onlySyntax = "SYNTAX_ERROR"
+
+		// The constant is used wherever the copybook is included without the
+		// procedure, so it stays, even if there is no such place yet.
+		inCopybook = "@C.rpgleinc:HELPER CONSTANT - C.rpgleinc:2"
 	)
 	real := func(files map[string]string) map[string]string {
 		files["REAL.rpgle"] = "*inlr = *on;"
@@ -91,13 +95,13 @@ func TestVisibilityOfAmbiguousConstants(t *testing.T) {
 
 		// The name of a copybook is also visible where the copybook is included.
 		{name: "two copybooks", files: real(map[string]string{"APP.rpgle": "/copy C.rpgleinc\n/copy F.rpgleinc\nhelper(3:4);", "C.rpgleinc": damaged, "F.rpgleinc": helperPrototype}),
-			want: callsHelper + "4\nprogram:APP INCLUDES file:C.rpgleinc APP.rpgle:2\nprogram:APP INCLUDES file:F.rpgleinc APP.rpgle:3\nC.rpgleinc:2 " + onlySyntax, variables: "none"},
+			want: callsHelper + "4\nprogram:APP INCLUDES file:C.rpgleinc APP.rpgle:2\nprogram:APP INCLUDES file:F.rpgleinc APP.rpgle:3\nC.rpgleinc:2 " + onlySyntax, variables: inCopybook},
 		{name: "through another copybook", files: real(map[string]string{"APP.rpgle": "/copy B.rpgleinc\n/copy F.rpgleinc\nhelper(3:4);", "B.rpgleinc": "/copy C.rpgleinc", "C.rpgleinc": damaged, "F.rpgleinc": helperPrototype}),
-			want: "file:B.rpgleinc INCLUDES file:C.rpgleinc B.rpgleinc:2\n" + callsHelper + "4\nprogram:APP INCLUDES file:B.rpgleinc APP.rpgle:2\nprogram:APP INCLUDES file:F.rpgleinc APP.rpgle:3\nC.rpgleinc:2 " + onlySyntax, variables: "none"},
+			want: "file:B.rpgleinc INCLUDES file:C.rpgleinc B.rpgleinc:2\n" + callsHelper + "4\nprogram:APP INCLUDES file:B.rpgleinc APP.rpgle:2\nprogram:APP INCLUDES file:F.rpgleinc APP.rpgle:3\nC.rpgleinc:2 " + onlySyntax, variables: inCopybook},
 		{name: "prototype in the program", files: real(map[string]string{"APP.rpgle": "/copy C.rpgleinc\nhelper(3:4);\n" + helperPrototype, "C.rpgleinc": damaged}),
-			want: callsHelper + "3\nprogram:APP INCLUDES file:C.rpgleinc APP.rpgle:2\nC.rpgleinc:2 " + onlySyntax, variables: "none"},
+			want: callsHelper + "3\nprogram:APP INCLUDES file:C.rpgleinc APP.rpgle:2\nC.rpgleinc:2 " + onlySyntax, variables: inCopybook},
 		{name: "copybook of a procedure", files: real(map[string]string{"APP.rpgle": helperPrototype + "dcl-proc p;\n/copy C.rpgleinc\nhelper(3:4);\nend-proc;", "C.rpgleinc": damaged}),
-			want: "procedure:APP.P CALLS program:REAL APP.rpgle:8\nprocedure:APP.P INCLUDES file:C.rpgleinc APP.rpgle:7\nC.rpgleinc:2 " + onlySyntax, variables: "none"},
+			want: "procedure:APP.P CALLS program:REAL APP.rpgle:8\nprocedure:APP.P INCLUDES file:C.rpgleinc APP.rpgle:7\nC.rpgleinc:2 " + onlySyntax, variables: inCopybook},
 		{name: "copybooks that include each other", files: real(map[string]string{"APP.rpgle": "/copy C.rpgleinc\nhelper(3:4);", "C.rpgleinc": damaged + "/copy F.rpgleinc", "F.rpgleinc": "/copy C.rpgleinc\n" + helperPrototype}),
 			want: "file:C.rpgleinc INCLUDES file:F.rpgleinc C.rpgleinc:4\nfile:F.rpgleinc INCLUDES file:C.rpgleinc F.rpgleinc:2\n" + callsHelper + "3\nprogram:APP INCLUDES file:C.rpgleinc APP.rpgle:2\nC.rpgleinc:2 " + onlySyntax + "\nC.rpgleinc:4 CIRCULAR_INCLUDE", variables: "none"},
 
@@ -129,9 +133,9 @@ func TestVisibilityOfAmbiguousConstants(t *testing.T) {
 		{name: "in an enumeration", files: map[string]string{"APP.rpgle": "dcl-enum e;\n" + damaged + "end-enum;\nhelper(3:4);\n" + procedure}, want: "program:APP CALLS procedure:APP.HELPER APP.rpgle:6\nAPP.rpgle:2 UNSUPPORTED_SYNTAX", variables: "none"},
 		{name: "in an enumeration and outside", files: map[string]string{"APP.rpgle": "dcl-enum e;\n/copy C.rpgleinc\nend-enum;\nhelper(3:4);\n" + procedure, "C.rpgleinc": damaged}, want: "program:APP CALLS procedure:APP.HELPER APP.rpgle:5\nprogram:APP INCLUDES file:C.rpgleinc APP.rpgle:3\nAPP.rpgle:2 UNSUPPORTED_SYNTAX", variables: "none"},
 		{name: "in two places", files: map[string]string{"APP.rpgle": "/copy C.rpgleinc\ndcl-enum e;\n/copy C.rpgleinc\nend-enum;\nhelper(3:4);\n" + procedure, "C.rpgleinc": damaged},
-			want: "program:APP CALLS procedure:APP.HELPER APP.rpgle:6\nprogram:APP INCLUDES file:C.rpgleinc APP.rpgle:2\nprogram:APP INCLUDES file:C.rpgleinc APP.rpgle:4\nAPP.rpgle:3 UNSUPPORTED_SYNTAX\nC.rpgleinc:2 " + onlySyntax, variables: "none"},
+			want: "program:APP CALLS procedure:APP.HELPER APP.rpgle:6\nprogram:APP INCLUDES file:C.rpgleinc APP.rpgle:2\nprogram:APP INCLUDES file:C.rpgleinc APP.rpgle:4\nAPP.rpgle:3 UNSUPPORTED_SYNTAX\nC.rpgleinc:2 " + onlySyntax, variables: inCopybook},
 		{name: "one of two programs", files: map[string]string{"APP.rpgle": "/copy C.rpgleinc\nhelper(3:4);\n" + procedure, "OTHER.rpgle": "/copy C.rpgleinc\n", "C.rpgleinc": damaged},
-			want: "program:APP CALLS procedure:APP.HELPER APP.rpgle:3\nprogram:APP INCLUDES file:C.rpgleinc APP.rpgle:2\nprogram:OTHER INCLUDES file:C.rpgleinc OTHER.rpgle:2\nC.rpgleinc:2 " + onlySyntax, variables: "none"},
+			want: "program:APP CALLS procedure:APP.HELPER APP.rpgle:3\nprogram:APP INCLUDES file:C.rpgleinc APP.rpgle:2\nprogram:OTHER INCLUDES file:C.rpgleinc OTHER.rpgle:2\nC.rpgleinc:2 " + onlySyntax, variables: inCopybook},
 
 		// A constant that is in doubt still has a value that is not known.
 		{name: "name of a program", files: map[string]string{"APP.rpgle": "dcl-c\nK ('REAL');\ndcl-pr run extpgm(K) end-pr;\nrun();"}, want: "APP.rpgle:5 DYNAMIC_CALL", variables: "APP.K " + constant + "2"},

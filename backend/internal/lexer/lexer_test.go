@@ -156,11 +156,11 @@ func TestKeywordsAfterDeclarationKeywords(t *testing.T) {
 // can never be closed, so this is the end of a procedure or data structure and
 // not a subtraction.
 func TestEndOfBlockAfterOpenParenthesis(t *testing.T) {
-	for _, word := range []string{"proc", "ds"} {
+	for _, word := range []string{"proc", "ds", "pr", "pi", "enum"} {
 		checkEndAfterOpenParenthesis(t, word)
 	}
 	// All other words with a hyphen are still operands there.
-	for _, word := range []string{"end-pr", "end-pi", "end-enum", "on-exit", "dcl-ds"} {
+	for _, word := range []string{"on-exit", "on-excp", "snd-msg", "ctl-opt", "dcl-ds", "dcl-pr", "dcl-enum"} {
 		source := freeLine + "y = f(\n" + word + ";"
 		if got := describe(t, Tokenize(source).Tokens); strings.Contains(got, "KEYWORD") {
 			t.Errorf("%q: got %s", source, got)

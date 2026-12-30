@@ -301,17 +301,17 @@ func (l *lexer) startsNamedDeclaration() bool {
 	return true
 }
 
-// startsBlockEnd reports whether "end-proc;", "end-ds;" or one of them with a
-// name starts here. After an open parenthesis this cannot be a subtraction,
-// because the parenthesis would never be closed.
+// startsBlockEnd reports whether the end of a declaration starts here, such as
+// "end-proc;" or "end-ds customer;". After an open parenthesis this cannot be
+// a subtraction, because the parenthesis would never be closed.
 func (l *lexer) startsBlockEnd() bool {
-	word := l.rest()[:keywordLength(l.rest())]
-	if !strings.EqualFold(word, "end-proc") && !strings.EqualFold(word, "end-ds") {
+	length := keywordLength(l.rest())
+	if length == 0 || !hasPrefixFold(l.rest(), "end-") {
 		return false
 	}
 	saved := l.cursor
 	defer func() { l.cursor = saved }()
-	l.advance(len(word))
+	l.advance(length)
 	l.skipToCode()
 	l.advance(identifierLength(l.rest()))
 	for l.continueName() {

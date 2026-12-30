@@ -133,6 +133,8 @@ var damagedBlocks = []struct {
 	{"OneOpenParenthesis", oneOpenParenthesis, 0, 0}, // a valid expression
 	{"OpenSubfields", openSubfields, 1, 1},
 	{"OneOpenParenthesisOfStructures", oneOpenParenthesisOfStructures, 0, 0}, // the same
+	{"OpenParameters", openParameters, 1, 1},
+	{"OpenConstants", openConstants, 2, 0}, // enumerations are not supported
 }
 
 // damagedBlockCounts are the numbers of blocks for which the time and the memory
@@ -357,6 +359,91 @@ func TestEndOfStructureAfterOpenParenthesis(t *testing.T) {
 		{"size", "dcl-ds s;\n  x char(\n    end-ds);\nend-ds;", []string{"DATA_STRUCTURE S @2-2", "SUBFIELD S/X char(end-ds) @3-4"}, nil, nil},
 	})
 	checkParse(t, []parseCase{{"column-limited source", "       dcl-ds s;\n         x char(\n       end-ds;\n       dcl-s y ind;", []string{"DATA_STRUCTURE S @1-1", "VARIABLE Y ind @4-4"}, open("2-2"), nil}})
+}
+
+// ISSUE-119: the same for prototypes, interfaces and enumerations. What follows
+// is a statement of its own, and a dcl-c is no constant of the enumeration.
+func TestEndOfMembersAfterOpenParenthesis(t *testing.T) {
+	const (
+		after      = "\ndcl-c K 'REAL';\ndcl-pr runIt extpgm(K);\nend-pr;\ndoWork();"
+		procedure  = "dcl-proc p;\n"
+		prototype  = "PROTOTYPE Q -> PROGRAM LITERAL(REAL) @2-2\n"
+		enumerated = "UNSUPPORTED_SYNTAX@2-2 " + unsupportedEnumeration + "\n"
+	)
+	for _, tt := range []struct {
+		code, end, declarations, diagnostics string
+		start                                int // line of the damaged statement
+		isHeader                             bool
+	}{
+		{"dcl-pr q extpgm('REAL');\n  x char(", "pr", prototype, "", 3, false},
+		{"dcl-pr q extpgm('REAL');\n  a ind;\n  x packed(11:", "pr", prototype, "", 4, false},
+		{"dcl-pr q extpgm('REAL');\n  x char(%len((", "pr", prototype, "", 3, false},
+		{"dcl-pr q extpgm('REAL');\n  dcl-parm x char(", "pr", prototype, "", 3, false},
+		{"dcl-pr q extpgm('REAL');\n  x char(\n  // end-pr;\n", "pr", prototype, "", 3, false},
+		{"dcl-pr q extpgm(", "pr", "", "", 2, true},
+		{"dcl-pr (", "pr", "", "", 2, true},
+		{"dcl-pi *n;\n  x char(", "pi", "", "", 3, false},
+		{"dcl-pi main extpgm('A');\n  a ind;\n  x char(%len(", "pi", "PARAMETER A ind @3-3\n", "", 4, false},
+		{"dcl-pi *n extpgm(", "pi", "", "", 2, true},
+		{"dcl-enum e qualified;\n  x const(", "enum", "", enumerated, 3, false},
+		{"dcl-enum e;\n  a 1;\n  dcl-c x const((1 +", "enum", "", enumerated, 4, false},
+		{"dcl-enum e;\n  x (", "enum", "", enumerated, 3, false},
+		{"dcl-enum e like(", "enum", "", "", 2, true},
+	} {
+		word := "end-" + tt.end
+		for _, end := range []string{word + ";", "  " + strings.ToUpper(word) + " q;", "End-" + tt.end + "\n;", "\n// a\n" + word + " // a\n\n  q...\n  r // b\n;"} {
+			text := freeLine + tt.code + "\n" + end + after
+			unit := Parse(sourceFile("a.rpgle"), text)
+			checkUnit(t, text, unit)
+			line := strings.Count(text, "\n") + 1
+			if got, want := describeDeclarations(unit.Declarations), tt.declarations+fmt.Sprintf("CONSTANT K = LITERAL(REAL) @%d-%[1]d\nPROTOTYPE RUNIT -> PROGRAM SYMBOL(K) @%[2]d-%[2]d", line-3, line-2); got != want {
+				t.Errorf("%q: got\n%s\nwant\n%s", text, got, want)
+			}
+			if got, want := describeReferences(unit.References), fmt.Sprintf("CALLS DOWORK @%d-%[1]d", line); got != want {
+				t.Errorf("%q: got\n%s\nwant\n%s", text, got, want)
+			}
+			last := tt.start
+			if tt.isHeader {
+				last = line - 4 // the semicolon of the end
+			}
+			if got, want := describeDiagnostics(unit.Diagnostics), tt.diagnostics+fmt.Sprintf("SYNTAX_ERROR@%d-%d %s", tt.start, last, missingParenthesis); got != want {
+				t.Errorf("%q: got\n%s\nwant\n%s", text, got, want)
+			}
+		}
+	}
+
+	open := func(lines string) []string { return []string{"SYNTAX_ERROR@" + lines + " " + missingParenthesis} }
+	checkParseFree(t, []parseCase{
+		{"interface of a procedure", procedure + "  dcl-pi *n;\n    x char(\n  end-pi;\n  dcl-s y ind;\n  a();\nend-proc;\nb();",
+			[]string{"PROCEDURE P @2-8", "VARIABLE P/Y ind @6-6"}, open("4-4"), []string{"P: RPG@7-7 a ( ) ;", ": RPG@9-9 b ( ) ;"}},
+		{"prototype in a procedure", procedure + "  dcl-pr q extpgm('Q');\n    x char(\n  end-pr;\n  dcl-c K 1;\nend-proc;",
+			[]string{"PROCEDURE P @2-7", "PROTOTYPE P/Q -> PROGRAM LITERAL(Q) @3-3", "CONSTANT P/K @6-6"}, open("4-4"), nil},
+		{"enumeration in a procedure", procedure + "  dcl-enum e;\n    x const(\n  end-enum e;\n  dcl-c K 1;\nend-proc;",
+			[]string{"PROCEDURE P @2-7", "CONSTANT P/K @6-6"}, append([]string{"UNSUPPORTED_SYNTAX@3-3 " + unsupportedEnumeration}, open("4-4")...), nil},
+		{"next procedure", "dcl-pr q;\n  x char(\nend-pr;\ndcl-proc p;\n  a();\nend-proc;",
+			[]string{"PROTOTYPE Q -> PROCEDURE LITERAL(Q) @2-2", "PROCEDURE P @5-7"}, open("3-3"), []string{"P: RPG@6-6 a ( ) ;"}},
+		{"end of another block", "dcl-pr q;\n  x char(\nend-pi;\nend-pr;", []string{"PROTOTYPE Q -> PROCEDURE LITERAL(Q) @2-2"},
+			append(open("3-3"), "SYNTAX_ERROR@4-4 The procedure interface has no start."), nil},
+		{"after a statement", "x = f(\nend-pr;\na();", nil, append(open("2-2"), "SYNTAX_ERROR@3-3 The prototype has no start."), []string{": RPG@4-4 a ( ) ;"}},
+
+		// All of this is still a subtraction.
+		{"one line", "x = end-pr;", nil, nil, []string{": RPG@2-2 x = end - pr ;"}},
+		{"after an operator", "x = 1 +\n    end-enum;", nil, nil, []string{": RPG@2-3 x = 1 + end - enum ;"}},
+		{"only parameter", "x = calculate(\n    end-pi);", nil, nil, []string{": RPG@2-3 x = calculate ( end - pi ) ;"}},
+		{"parameter", "x = calculate(\n    end-pr + 1);", nil, nil, []string{": RPG@2-3 x = calculate ( end - pr + 1 ) ;"}},
+		{"literal", "x = calculate(\n    'end-enum;');", nil, nil, []string{": RPG@2-3 x = calculate ( 'end-enum;' ) ;"}},
+		{"comment", "x = calculate(\n    // end-pr;\n    1);", nil, nil, []string{": RPG@2-4 x = calculate ( 1 ) ;"}},
+		{"longer name", "x = calculate(\n    end-pr2);", nil, nil, []string{": RPG@2-3 x = calculate ( end - pr2 ) ;"}},
+	})
+	checkParse(t, []parseCase{{"column-limited source", "       dcl-pr q;\n         x char(\n       end-pr;\n       dcl-s y ind;", []string{"PROTOTYPE Q -> PROCEDURE LITERAL(Q) @1-1", "VARIABLE Y ind @4-4"}, open("2-2"), nil}})
+}
+
+func openParameters(count int) string {
+	return freeLine + strings.Repeat("dcl-pr p;\n  x char(\nend-pr;\n", count)
+}
+
+func openConstants(count int) string {
+	return freeLine + strings.Repeat("dcl-enum e;\n  x const(\nend-enum;\n", count)
 }
 
 func openSubfields(count int) string {

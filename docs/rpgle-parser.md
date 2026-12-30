@@ -434,7 +434,11 @@ This rule is a decision of LegacyScope and not one of the language. [The documen
 
 #### Ends after an open parenthesis
 
-**An open parenthesis does not hide the end of a procedure or data structure.** If `end-proc;` or `end-proc total;` starts a line while a parenthesis is open, the statement ends before it and gets the `SYNTAX_ERROR` for the missing parenthesis. This applies to all statements, for example `dcl-proc total export(`, `dcl-s x char(` and `y = fn(`. If the parenthesis is closed, as in `y = fn(` and `end-proc);`, the code is a valid subtraction. The same is true for `end-ds;` and `end-ds customer;`, for example after `code char(`: the subfield is left out, and the structure ends there. In `dcl-ds customer dim(` and `end-ds;`, the end belongs to the damaged header, so the structure has no subfields and is left out. `end-pr`, `end-pi` and `end-enum` have [no such rule yet](mvp-scope.md#to-be-corrected-before-010).
+**An open parenthesis does not hide the end of a declaration.** If `end-proc;` or `end-proc total;` starts a line while a parenthesis is open, the statement ends before it and gets the `SYNTAX_ERROR` for the missing parenthesis. This applies to all statements, for example `dcl-proc total export(`, `dcl-s x char(` and `y = fn(`. If the parenthesis is closed, as in `y = fn(` and `end-proc);`, the code is a valid subtraction.
+
+`end-ds`, `end-pr`, `end-pi` and `end-enum` follow the same rule, for example `end-ds customer;` after `code char(`. The damaged subfield, parameter or constant is left out, and the declaration around it ends there. What follows belongs to the file or procedure: a `dcl-c` after `end-enum;` is a constant of its own and not one of the enumeration.
+
+If the header itself is damaged, as in `dcl-ds customer dim(` and `end-ds;`, the end belongs to it. The declaration has no members and is left out.
 
 On one line, a declaration or damaged text ends before `end-proc`, and before a keyword that directly follows its own. Any other keyword on the same line, as in `dcl-pr total end-ds;`, makes the declaration malformed.
 

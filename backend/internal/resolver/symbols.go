@@ -11,7 +11,8 @@ import (
 type symbolTable struct {
 	// scopes contains the scope inside each declaration, by the index of the
 	// reading and the number of the declaration. Number 0 is the file itself. The
-	// scope is nil if the declaration contains nothing or is not used.
+	// scope is nil if the declaration can contain nothing or is not used. That of
+	// a native file has no names; it only shows that the file is used.
 	scopes [][]*scope
 
 	programs        map[string][]int     // indexes in Entities.Programs, by name

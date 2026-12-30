@@ -89,6 +89,7 @@ const (
 	DeclarationProcedure DeclarationKind = "PROCEDURE"
 	DeclarationPrototype DeclarationKind = "PROTOTYPE"
 	DeclarationVariable  DeclarationKind = "VARIABLE"
+	DeclarationFile      DeclarationKind = "FILE" // dcl-f; it is no entity, but it can be a duplicate
 )
 
 // Linkage says what an external name refers to.
@@ -99,7 +100,7 @@ const (
 	LinkageProcedure Linkage = "PROCEDURE"
 )
 
-// Declaration is a declared procedure, prototype or variable.
+// Declaration is a declared procedure, prototype, variable or native file.
 type Declaration struct {
 	Kind         DeclarationKind
 	Name         string   // normalized
@@ -134,7 +135,7 @@ type Reference struct {
 	UnknownStructure bool           // includes only: the innermost data structure around the directive has no readable name, which has a diagnostic
 	Place            Place          // includes only, otherwise empty: the innermost declaration around the directive, other than a procedure
 	Depth            int            // extname and includes only: number of data structures around it in this file, including that of an extname; MaxNesting+1 in one that is skipped
-	Declaration      int            // extname and includes only: number of the data structure that the reference belongs to, from 1; 0 if there is none or if it has no name
+	Declaration      int            // dcl-f, extname and includes only: number of the file or data structure that the reference belongs to, from 1; 0 if there is none or if it has no name
 	IsDeclaration    bool           // calls only: the statement has the form of a subfield or parameter, so it does not prove a call
 	Location         SourceLocation // the whole statement; becomes the evidence
 	Name             NameExpression

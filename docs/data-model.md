@@ -755,7 +755,7 @@ Parsers produce these types for the Symbol Resolver. They are internal and can c
 
 | Field | Type | Description |
 |---|---|---|
-| `kind` | enum | `PROCEDURE`, `PROTOTYPE`, `VARIABLE` |
+| `kind` | enum | `PROCEDURE`, `PROTOTYPE`, `VARIABLE`, `FILE`. A `FILE` is a `dcl-f` of any device. It has only a name, a scope, an owner and a location, and it never becomes an entity: the resolver needs it to find [duplicates](symbol-resolver.md#duplicate-declarations) |
 | `name` | string | Normalized name |
 | `scope` | string[] | Names of the enclosing declarations; empty at file level |
 | `owner` | integer | Number of the innermost enclosing declaration in `declarations`, counted from 1; 0 at file level. It tells declarations with the same name apart |
@@ -778,7 +778,7 @@ Parsers produce these types for the Symbol Resolver. They are internal and can c
 | `unknownStructure` | boolean | Includes only: `true` if the innermost data structure around the directive has no readable name. It already has a diagnostic |
 | `place` | enum | Includes only, otherwise empty: the innermost declaration around the directive, other than a procedure. See below |
 | `depth` | integer | `extname`, `ext` and includes only, otherwise 0: number of data structures around it in this file, including the one with the `extname`. 31 for an include in a structure that is [too deep](rpgle-parser.md#scopes) |
-| `declaration` | integer | `extname`, `ext` and includes only: number of the data structure that the reference belongs to, counted from 1. A structure without a name belongs to the one around it. 0 if there is none. If the structure is a [duplicate](symbol-resolver.md#duplicate-declarations), a reference to a table does not count, and the names of an included file cannot be used |
+| `declaration` | integer | `dcl-f`, `extname`, `ext` and includes only: number of the file or data structure that the reference belongs to, counted from 1. A structure without a name belongs to the one around it. 0 if there is none. If the declaration is a [duplicate](symbol-resolver.md#duplicate-declarations), a reference to a table does not count, and the names of an included file cannot be used |
 | `isDeclaration` | boolean | Calls only: `true` if the statement has the form of a subfield or parameter, such as `total packed(11:2);`. It [does not prove a call](symbol-resolver.md#calls) |
 | `location` | SourceLocation | Whole statement; becomes the evidence |
 | `name` | NameExpression | Referenced name |

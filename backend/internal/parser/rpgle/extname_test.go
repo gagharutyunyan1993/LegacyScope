@@ -96,7 +96,7 @@ func TestDeclarationsOfReferences(t *testing.T) {
 		{"without a name in a procedure", "dcl-proc p;\ndcl-ds *n extname('T') end-ds;\nend-proc;", "T 0"},
 		{"without a name in a structure", "dcl-proc p;\ndcl-ds a qualified;\ndcl-ds *n extname('T') end-ds;\nend-ds;\nend-proc;", "T 2 A"},
 		{"in an unreadable structure", "dcl-ds 'A' qualified;\ndcl-ds b extname('T') end-ds;\nend-ds;", "T 0"},
-		{"other references", "dcl-s x ind;\ndcl-f F;\na();\n/copy B\nexec sql delete from T;", "F 0, A 0, B 0, T 0"},
+		{"other references", "dcl-s x ind;\ndcl-f F;\na();\n/copy B\nexec sql delete from T;", "F 2 F, A 0, B 0, T 0"},
 	} {
 		var got []string
 		unit := Parse(sourceFile("a.rpgle"), freeLine+tt.code)

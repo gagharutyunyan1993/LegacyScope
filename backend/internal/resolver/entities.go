@@ -116,6 +116,10 @@ func (e *Entities) addDeclarations(number int, reading Reading, hasMembers bool,
 		if skipped != nil && skipped[i] {
 			continue // nested too deep, which is reported already
 		}
+		if d.Kind == model.DeclarationFile {
+			scopes[i+1] = &scope{reading: number, parent: outer, owner: outer.owner} // its references count
+			continue
+		}
 		s := &symbol{Declaration: d, scope: outer}
 		if hasMembers && d.Owner == 0 && isMember(d) {
 			if reading.Place == model.PlacePrototype {
@@ -211,6 +215,9 @@ func exportedName(d *model.Declaration) *string {
 // else in this package relies on them being absent.
 func checkUnit(unit *model.ParsedUnit) error {
 	tables := checkedTables{}
+	isInProcedure := func(owner int) bool {
+		return owner > 0 && unit.Declarations[owner-1].Kind == model.DeclarationProcedure
+	}
 	for i, d := range unit.Declarations {
 		isValid := isPlaceIn(unit.Path, d.Location) && d.Owner >= 0 && d.Owner <= i && hasScope(unit, d.Owner, d.Scope)
 		isStructure := d.VariableKind != nil && *d.VariableKind == model.VariableKindDataStructure
@@ -227,6 +234,8 @@ func checkUnit(unit *model.ParsedUnit) error {
 			isValid = isValid && d.Linkage != nil && d.LinkageName != nil
 		case model.DeclarationVariable:
 			isValid = isValid && d.VariableKind != nil
+		case model.DeclarationFile:
+			isValid = isValid && (d.Owner == 0 || isInProcedure(d.Owner)) && d.VariableKind == nil && d.LinkageName == nil
 		default:
 			isValid = false
 		}
@@ -236,10 +245,10 @@ func checkUnit(unit *model.ParsedUnit) error {
 	}
 	for i, r := range unit.References {
 		if !isPlaceIn(unit.Path, r.Location) || r.Owner < 0 || r.Owner > len(unit.Declarations) || !hasScope(unit, r.Owner, r.Scope) ||
-			r.Owner > 0 && unit.Declarations[r.Owner-1].Kind != model.DeclarationProcedure ||
+			r.Owner > 0 && !isInProcedure(r.Owner) ||
 			slices.Contains(allPlaces, r.Place) != (r.Type == model.DependencyIncludes) || r.IsDeclaration && r.Type != model.DependencyCalls ||
 			r.UnknownOwner && (r.Owner > 0 || r.Type != model.DependencyIncludes) || r.Depth < 0 || r.Depth > skippedDepth || r.UnknownStructure && (r.Place != model.PlaceQualified || r.Declaration > 0) ||
-			!belongsToStructure(unit, r) || !tables.areValid(r) {
+			!hasValidDeclaration(unit, r) || !tables.areValid(r) {
 			return fmt.Errorf("file %q: reference %d (%s %q) is not valid", unit.Path, i+1, r.Type, r.Name.Text)
 		}
 	}
@@ -262,17 +271,21 @@ func hasValidDepth(unit *model.ParsedUnit, d *model.Declaration) bool {
 	return smallest <= d.Depth && d.Depth <= model.MaxNesting
 }
 
-// belongsToStructure reports whether the declaration of a reference is a data
-// structure. Only references to tables and includes have one.
-func belongsToStructure(unit *model.ParsedUnit, r model.Reference) bool {
+// hasValidDeclaration reports whether the declaration of a reference is a data
+// structure, or a native file next to it. Only references to tables and
+// includes have one.
+func hasValidDeclaration(unit *model.ParsedUnit, r model.Reference) bool {
 	if r.Declaration == 0 {
 		return true
 	}
 	if r.Declaration < 0 || r.Declaration > len(unit.Declarations) || r.TargetKind != model.TargetTable && (r.TargetKind != model.TargetFile || r.Place != model.PlaceStructure && r.Place != model.PlaceQualified) {
 		return false
 	}
-	kind := unit.Declarations[r.Declaration-1].VariableKind
-	return kind != nil && *kind == model.VariableKindDataStructure
+	d := &unit.Declarations[r.Declaration-1]
+	if d.Kind == model.DeclarationFile {
+		return r.TargetKind == model.TargetTable && d.Owner == r.Owner
+	}
+	return d.VariableKind != nil && *d.VariableKind == model.VariableKindDataStructure
 }
 
 // checkedTables contains how many names of a list of candidate tables are known

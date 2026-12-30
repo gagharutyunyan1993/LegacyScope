@@ -80,7 +80,13 @@ func checkReferences(t testing.TB, text string, unit model.ParsedUnit) {
 			for owner > 0 && unit.Declarations[owner-1].Kind == model.DeclarationVariable {
 				owner = unit.Declarations[owner-1].Owner
 			}
-			if d := unit.Declarations[r.Declaration-1]; d.VariableKind == nil || *d.VariableKind != model.VariableKindDataStructure || owner != r.Owner {
+			d := unit.Declarations[r.Declaration-1]
+			if d.Kind == model.DeclarationFile && !isInStructure && d.Location == r.Location {
+				owner = d.Owner
+			} else if d.VariableKind == nil || *d.VariableKind != model.VariableKindDataStructure {
+				owner = -1
+			}
+			if owner != r.Owner {
 				t.Fatalf("%q: %s belongs to %+v", text, what, d)
 			}
 		}

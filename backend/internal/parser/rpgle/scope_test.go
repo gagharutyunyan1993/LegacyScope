@@ -52,7 +52,7 @@ func TestUnclosedDeclarations(t *testing.T) {
 		{"dcl-ds b end-ds;", "DATA_STRUCTURE B @4-4", "", true},
 		{"dcl-pr b end-pr;", "PROTOTYPE B -> PROCEDURE LITERAL(B) @4-4", "", true},
 		{"dcl-pi *n end-pi;", "", "", true},
-		{"dcl-f B printer;", "", "", true},
+		{"dcl-f B printer;", "FILE B @4-4", "", true},
 		{"b = 1;", "", ": RPG@4-4 b = 1 ;", true},
 		{"b += 1;", "", ": RPG@4-4 b += 1 ;", true},
 		{"b.c = 1;", "", ": RPG@4-4 b . c = 1 ;", true},
@@ -173,7 +173,7 @@ third();`
 	for i, d := range unit.Declarations {
 		got = append(got, fmt.Sprintf("%d %s %d", i+1, d.Name, d.Owner))
 	}
-	if want := []string{"1 ROW 0", "2 PART 1", "3 A 2", "4 PART 1", "5 B 4", "6 ROW 0", "7 C 6", "8 D 0", "9 P 0", "10 P 0", "11 E 10", "12 F 10", "13 G 10", "14 H 10", "15 I 0"}; !slices.Equal(got, want) {
+	if want := []string{"1 ROW 0", "2 PART 1", "3 A 2", "4 PART 1", "5 B 4", "6 ROW 0", "7 C 6", "8 D 0", "9 P 0", "10 P 0", "11 E 10", "12 F 10", "13 T 10", "14 G 10", "15 H 10", "16 I 0"}; !slices.Equal(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 	got = nil

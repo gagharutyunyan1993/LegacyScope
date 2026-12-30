@@ -40,8 +40,8 @@ func (p *parser) refer(at lexer.Token, r model.Reference) {
 
 // referToTables adds a reference to each table that a declaration names. A name
 // that occurs twice counts once. Names that cannot be read are nil; together
-// they get one diagnostic. The declaration is the number of a data structure,
-// or 0, and depth is the number of data structures up to this one.
+// they get one diagnostic. The declaration is the number of a file or a data
+// structure, or 0, and depth is the number of data structures up to this one.
 func (p *parser) referToTables(at lexer.Token, location model.SourceLocation, declaration, depth int, names ...*model.NameExpression) {
 	if slices.Contains(names, nil) {
 		p.report(model.DiagnosticUnsupportedSyntax, location, unsupportedExternalName)

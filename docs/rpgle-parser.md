@@ -304,7 +304,7 @@ The parser therefore reads such a file several times and puts all results into t
 
 ### Tables
 
-`dcl-f`, `extname` and `ext` create references of the type `REFERENCES` with the target kind `TABLE`. `allColumns` is always `true`, because the declaration does not show which columns are used. The location is the declaration itself, for a data structure only its first statement.
+`dcl-f`, `extname` and `ext` create references of the type `REFERENCES` with the target kind `TABLE`. `allColumns` is always `true`, because the declaration does not show which columns are used. The location is the declaration itself, for a data structure only its first statement. `declaration` is the number of the data structure or file. Every readable `dcl-f` is a declaration of the kind `FILE`, also one for `WORKSTN` or `PRINTER`, which has no table, and one that is not supported.
 
 **Native files.** A file on the `DISK` device, which is the default, has a [compile-time and a run-time name](analysis-pipeline.md#native-files). The references have this order; if both names are the same, there is only one.
 

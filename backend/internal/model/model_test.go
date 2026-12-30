@@ -282,7 +282,7 @@ func TestEnumValues(t *testing.T) {
 			"UNKNOWN_PROGRAM", "UNKNOWN_PROCEDURE", "UNKNOWN_SYMBOL", "DYNAMIC_CALL", "DYNAMIC_FILE",
 			"DYNAMIC_SQL", "AMBIGUOUS_REFERENCE",
 		},
-		"DeclarationKind":    {"PROCEDURE", "PROTOTYPE", "VARIABLE"},
+		"DeclarationKind":    {"PROCEDURE", "PROTOTYPE", "VARIABLE", "FILE"},
 		"Linkage":            {"PROGRAM", "PROCEDURE"},
 		"TargetKind":         {"CALLABLE", "TABLE", "COLUMN", "FILE"},
 		"Place":              {"CODE", "STRUCTURE", "QUALIFIED", "INTERFACE", "PROTOTYPE", "ENUMERATION"},

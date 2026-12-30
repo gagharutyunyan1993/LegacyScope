@@ -16,8 +16,8 @@ func TestSamples(t *testing.T) {
 	type counts struct{ files, units, declarations, references, diagnostics int }
 	want := map[string]counts{
 		"01-basic": {1, 1, 19, 4, 0}, "02-procedures": {2, 2, 18, 6, 0}, "03-program-calls": {4, 3, 15, 6, 0}, "04-copybooks": {13, 12, 15, 14, 4},
-		"05-embedded-sql": {2, 2, 10, 34, 0}, "06-native-files": {3, 3, 5, 14, 8}, "07-dynamic-references": {3, 3, 10, 6, 3}, "08-circular-dependencies": {5, 5, 15, 8, 2},
-		"09-unsupported-syntax": {6, 3, 5, 6, 7}, "10-ambiguous-references": {8, 8, 16, 13, 0}, "11-order-demo": {2, 2, 5, 6, 0},
+		"05-embedded-sql": {2, 2, 10, 34, 0}, "06-native-files": {3, 3, 15, 14, 8}, "07-dynamic-references": {3, 3, 11, 6, 3}, "08-circular-dependencies": {5, 5, 15, 8, 2},
+		"09-unsupported-syntax": {6, 3, 6, 6, 7}, "10-ambiguous-references": {8, 8, 16, 13, 0}, "11-order-demo": {2, 2, 5, 6, 0},
 	}
 	entries, err := os.ReadDir(samplesDir)
 	noError(t, err)
@@ -64,7 +64,7 @@ func TestSamples(t *testing.T) {
 		total["resolved diagnostics"] += len(p.Diagnostics)
 		total["scenarios"]++
 	}
-	if want := (counts{49, 44, 133, 117, 24}); sum != want {
+	if want := (counts{49, 44, 145, 117, 24}); sum != want {
 		t.Errorf("got %+v, want %+v", sum, want)
 	}
 	for name, want := range map[string]int{

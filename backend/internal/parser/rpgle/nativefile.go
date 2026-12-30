@@ -8,12 +8,14 @@ import (
 	"legacyscope/internal/model"
 )
 
-// addFile adds references to the tables of a dcl-f declaration.
+// addFile adds a dcl-f declaration and references to its tables. Files without
+// a table are declared, too, because they have a name that others cannot use.
 func (p *parser) addFile(s statement) (rest []lexer.Token) {
 	d, rest := p.define(s, 1, nameRequired)
 	if d.damaged {
 		return rest
 	}
+	declaration := 1 + p.declare(model.Declaration{Kind: model.DeclarationFile, Name: normalize(d.name), Location: d.location})
 	hasOneOf := func(keywords ...string) bool {
 		return slices.ContainsFunc(keywords, func(keyword string) bool {
 			_, found := findKeyword(d.attributes, keyword)
@@ -30,7 +32,7 @@ func (p *parser) addFile(s statement) (rest []lexer.Token) {
 		}
 	default: // DISK
 		p.report(model.DiagnosticUnsupportedNativeIO, d.location, nativeFile)
-		p.referToTables(s.Tokens[1], d.location, 0, 0, p.fileTables(d)...)
+		p.referToTables(s.Tokens[1], d.location, declaration, 0, p.fileTables(d)...)
 	}
 	return rest
 }

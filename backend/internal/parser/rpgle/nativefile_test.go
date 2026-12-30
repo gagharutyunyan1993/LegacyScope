@@ -1,6 +1,8 @@
 package rpgle
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"legacyscope/internal/lexer"
@@ -70,6 +72,30 @@ func TestDamagedNativeFiles(t *testing.T) {
 	})
 	if got := Parse(sourceFile("a.rpgle"), "       dcl-f A;"); len(got.References) != 0 || describeDiagnostics(got.Diagnostics) != "UNSUPPORTED_SYNTAX@1-1 "+unsupportedFreeForm {
 		t.Errorf("got %+v", got)
+	}
+}
+
+// Every file is declared, whether it has a table or not, and its references
+// contain its number.
+func TestDeclarationsOfNativeFiles(t *testing.T) {
+	checkParseFree(t, []parseCase{
+		{"devices", "dcl-f A;\ndcl-f b workstn;\ndcl-f C printer(132);\ndcl-f D disk template;\ndcl-f E seq(80);", []string{"FILE A @2-2", "FILE B @3-3", "FILE C @4-4", "FILE D @5-5", "FILE E @6-6"},
+			[]string{nativeIO, "UNSUPPORTED_SYNTAX@5-5 " + unsupportedFile, "UNSUPPORTED_SYNTAX@6-6 " + unsupportedFile}, nil},
+		{"layout", "dcl-f // a\n  long...\n    Name // b\n  disk;", []string{"FILE LONGNAME @2-5"}, []string{"UNSUPPORTED_NATIVE_IO@2-5 " + nativeFile}, nil},
+		{"duplicates", "dcl-f A; dcl-f a;", []string{"FILE A @2-2", "FILE A @2-2"}, []string{nativeIO, nativeIO}, nil},
+		{"unreadable name of the table", "dcl-f A extfile('A/B/C') disk(80);", []string{"FILE A @2-2"}, []string{nativeIO, "UNSUPPORTED_SYNTAX@2-2 " + unsupportedExternalName}, nil},
+		{"damaged", "dcl-f 'A';\ndcl-f B wrong;\ndcl-f C disk(80;\ndcl-f D\ndcl-s x ind;", []string{"VARIABLE X ind @6-6"},
+			[]string{"SYNTAX_ERROR@2-2 " + missingName, "SYNTAX_ERROR@3-3 " + malformedDeclaration, "SYNTAX_ERROR@4-4 " + missingParenthesis, "SYNTAX_ERROR@5-5 " + missingSemicolon}, nil},
+		{"scopes", "dcl-proc p;\n  dcl-f A workstn;\nend-proc;\ndcl-proc;\n  dcl-f B workstn;\nend-proc;\ndcl-ds s;\n  x ind;\ndcl-f C workstn;", []string{"PROCEDURE P @2-4", "FILE P/A @3-3", "DATA_STRUCTURE S @8-8", "SUBFIELD S/X ind @9-9", "FILE C @10-10"},
+			[]string{"SYNTAX_ERROR@5-5 " + missingName, "SYNTAX_ERROR@8-8 The data structure has no end-ds."}, nil},
+	})
+	unit := Parse(sourceFile("a"), freeLine+"dcl-s x ind;\ndcl-f A extfile('B'); dcl-f A extfile('C');\ndcl-ds r extname('D') end-ds;\ndcl-proc p;\n  dcl-f A;\nend-proc;\ndcl-ds *n extname('E') end-ds;")
+	var got []string
+	for _, r := range unit.References {
+		got = append(got, fmt.Sprint(r.Name.Text, r.Declaration, r.Owner))
+	}
+	if want := "A2 0 B2 0 A3 0 C3 0 D4 0 A6 5 E0 0"; strings.Join(got, " ") != want {
+		t.Errorf("got %s, want %s", strings.Join(got, " "), want)
 	}
 }
 

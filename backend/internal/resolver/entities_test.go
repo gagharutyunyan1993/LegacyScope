@@ -262,6 +262,11 @@ func TestSharedListsOfTables(t *testing.T) {
 	}
 }
 
+// fileInside returns a file in the place of another declaration.
+func fileInside(d model.Declaration) model.Declaration {
+	return model.Declaration{Kind: model.DeclarationFile, Name: "G", Scope: d.Scope, Owner: d.Owner, Location: d.Location}
+}
+
 func TestInvalidUnits(t *testing.T) {
 	for name, change := range map[string]func(unit *model.ParsedUnit){
 		"declaration elsewhere":       func(u *model.ParsedUnit) { u.Declarations[1].Location.File = "OTHER.rpgle" },
@@ -294,7 +299,7 @@ func TestInvalidUnits(t *testing.T) {
 		"export without a name":       func(u *model.ParsedUnit) { u.Declarations[0].Linkage = new(model.LinkageProcedure) },
 		"prototype without a name":    func(u *model.ParsedUnit) { u.Declarations[3].LinkageName = nil },
 		"negative owner of a call":    func(u *model.ParsedUnit) { u.References[0].Owner = -1 },
-		"unknown owner of a call":     func(u *model.ParsedUnit) { u.References[0].Owner = 7 },
+		"unknown owner of a call":     func(u *model.ParsedUnit) { u.References[0].Owner = 8 },
 		"call in a structure":         func(u *model.ParsedUnit) { u.References[0].Owner = 5; u.References[0].Scope = []string{"S"} },
 		"other scope of a call":       func(u *model.ParsedUnit) { u.References[0].Scope = []string{"Q"} },
 		"no known owner of a call": func(u *model.ParsedUnit) {
@@ -311,14 +316,25 @@ func TestInvalidUnits(t *testing.T) {
 		},
 		"call of a structure":      func(u *model.ParsedUnit) { u.References[0].Declaration = 5 },
 		"negative declaration":     func(u *model.ParsedUnit) { u.References[1].Declaration = -1 },
-		"unknown declaration":      func(u *model.ParsedUnit) { u.References[1].Declaration = 7 },
+		"unknown declaration":      func(u *model.ParsedUnit) { u.References[1].Declaration = 8 },
 		"reference of a procedure": func(u *model.ParsedUnit) { u.References[1].Declaration = 1 },
 		"reference of a variable":  func(u *model.ParsedUnit) { u.References[1].Declaration = 2 },
+		"file in a structure":      func(u *model.ParsedUnit) { u.Declarations[5] = fileInside(u.Declarations[5]) },
+		"file with a kind":         func(u *model.ParsedUnit) { u.Declarations[6].VariableKind = new(model.VariableKindVariable) },
+		"file with a linkage":      func(u *model.ParsedUnit) { u.Declarations[6].LinkageName = &model.NameExpression{} },
+		"file with a depth":        func(u *model.ParsedUnit) { u.Declarations[6].Depth = 1 },
+		"file of another scope":    func(u *model.ParsedUnit) { u.References[2].Owner = 1; u.References[2].Scope = []string{"P"} },
+		"column of a file": func(u *model.ParsedUnit) {
+			u.References[2].TargetKind, u.References[2].CandidateTables = model.TargetColumn, []model.NameExpression{{Kind: model.NameLiteral, Text: "T"}}
+		},
+		"include in a file": func(u *model.ParsedUnit) {
+			u.References[2].Type, u.References[2].TargetKind, u.References[2].Place = model.DependencyIncludes, model.TargetFile, model.PlaceStructure
+		},
 		"known and unknown owner": func(u *model.ParsedUnit) {
 			u.References[0].Type, u.References[0].UnknownOwner = model.DependencyIncludes, true
 		},
 	} {
-		order := source("ORDER.rpgle", "dcl-proc p; dcl-s x ind; dcl-s y ind; a(); end-proc; dcl-pr q end-pr; dcl-ds s qualified; dcl-ds n extname('T'); end-ds; end-ds;")
+		order := source("ORDER.rpgle", "dcl-proc p; dcl-s x ind; dcl-s y ind; a(); end-proc; dcl-pr q end-pr; dcl-ds s qualified; dcl-ds n extname('T'); end-ds; end-ds; dcl-f f;")
 		change(order.Unit)
 		files, err := ResolveIncludes([]Source{order})
 		if err != nil {

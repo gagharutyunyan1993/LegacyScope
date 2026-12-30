@@ -191,6 +191,9 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 		if name := d.LinkageName; name != nil && (name.Text == "" || name.Qualifier != nil && (name.Kind != model.NameLiteral || *name.Qualifier == "")) {
 			t.Fatalf("%q: %s has a wrong name expression", text, what)
 		}
+		if d.Kind == model.DeclarationFile && (d.LinkageName != nil || len(d.Scope) > 1 || d.Owner > 0 && unit.Declarations[d.Owner-1].Kind != model.DeclarationProcedure) {
+			t.Fatalf("%q: %s has wrong fields", text, what)
+		}
 		if d.Kind == model.DeclarationProcedure || isVariable && *d.VariableKind == model.VariableKindDataStructure {
 			owners[strings.Join(append(append([]string{}, d.Scope...), d.Name), "/")] = true
 		}
@@ -295,7 +298,7 @@ func TestParse(t *testing.T) {
 func TestOtherStatements(t *testing.T) {
 	checkParseFree(t, []parseCase{{
 		"scopes of code", "ctl-opt main(a);\ndcl-f ORDERS workstn;\nx = 1;\ndcl-proc a;\n  dcl-f RATES printer;\n  exec sql commit;\n  y = 1;\n  on-error;\nend-proc;\nz = 1;",
-		[]string{"PROCEDURE A @5-10"}, nil,
+		[]string{"FILE ORDERS @3-3", "PROCEDURE A @5-10", "FILE A/RATES @6-6"}, nil,
 		[]string{": RPG@2-2 ctl-opt main ( a ) ;", ": RPG@4-4 x = 1 ;",
 			"A: RPG@8-8 y = 1 ;", "A: RPG@9-9 on-error ;", ": RPG@11-11 z = 1 ;"},
 	}, {

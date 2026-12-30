@@ -57,7 +57,7 @@ func FuzzDeclarationParser(f *testing.F) {
 		more := added.Declarations
 		line := strings.Count(text, "\n") + 2
 		want := describeDeclarations(unit.Declarations) + fmt.Sprintf("\nPROCEDURE NEWPROC @%d-%d\nVARIABLE NEWPROC/LOCAL ind @%d-%d\nVARIABLE GLOBAL ind @%d-%d", line, line+2, line+1, line+1, line+3, line+3) +
-			fmt.Sprintf("\nDATA_STRUCTURE INFO @%d-%[1]d\nSUBFIELD INFO/WORD @%d-%[2]d\nSUBFIELD INFO/OPEN @%d-%[3]d\nVARIABLE TARGET pointer(*proc) @%d-%[4]d", line+4, line+5, line+6, line+8)
+			fmt.Sprintf("\nDATA_STRUCTURE INFO @%d-%[1]d\nSUBFIELD INFO/WORD @%d-%[2]d\nSUBFIELD INFO/OPEN @%d-%[3]d\nVARIABLE TARGET pointer(*proc) @%d-%[4]d\nFILE DISPLAY @%d-%d", line+4, line+5, line+6, line+8, line+9, line+10)
 		if got := describeDeclarations(more); got != strings.TrimPrefix(want, "\n") {
 			t.Fatalf("%q: after adding declarations got\n%s\nwant\n%s", text, got, want)
 		}

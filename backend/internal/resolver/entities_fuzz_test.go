@@ -203,7 +203,10 @@ func FuzzScopes(f *testing.F) {
 					found = s.names[d.Name].prototype
 				}
 				if d.Kind == model.DeclarationFile {
-					found = s.files[d.Name]
+					found = nil
+					if files := s.files[d.Name]; files != nil {
+						found = files.last
+					}
 					if inside := e.symbols.scopeOf(file, model.Reference{Owner: d.Owner, Declaration: i + 1}); (inside != nil) != isUsed[file][i+1] {
 						t.Fatalf("file %d in file %d: the scope of its references is %v", i+1, file, inside)
 					}

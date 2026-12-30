@@ -38,16 +38,29 @@ type ParsedUnit struct {
 
 	// Branches are the parts of the file between conditional directives, such as
 	// what follows an /if, an /elseif or an /else. They are numbered from 1 in
-	// the order in which they start, and each element is the number of the last
-	// branch inside, or of the branch itself. If the directives do not fit
-	// together, every part between two of them is a branch of its own.
-	Branches []int
+	// the order in which they start.
+	Branches []Branch
+}
+
+// Branch is a part of a file that only counts under some condition. The
+// branches of a block, from its /if to its /endif, exclude each other.
+//
+// If the directives of a file do not fit together, every part between two of
+// them is a branch, and nothing is known about the others.
+type Branch struct {
+	Last   int // number of the last branch inside, or of the branch itself
+	Around int // number of the branch around the block; 0 is the file outside of all branches
+	Block  int // number of the first branch of the block
+
+	// Alternatives is the number of branches in the block if one of them always
+	// counts, because the last one follows an /else. Otherwise it is 0.
+	Alternatives int
 }
 
 // IsInBranch reports whether whatever stands in the inner branch only counts if
 // the outer one does, too. Number 0 is the file outside of all branches.
 func (u *ParsedUnit) IsInBranch(inner, outer int) bool {
-	return outer == 0 || outer <= inner && inner <= u.Branches[outer-1]
+	return outer == 0 || outer <= inner && inner <= u.Branches[outer-1].Last
 }
 
 // Structure is the place of a data structure.

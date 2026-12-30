@@ -743,7 +743,18 @@ Parsers produce these types for the Symbol Resolver. They are internal and can c
 | `outside` | SourceLocation or null | First statement that cannot stand inside another declaration. `null` if there is none, or if conditional directives decide which statements count |
 | `nested` | SourceLocation or null | First data structure outside of all declarations. If another file includes this one in a data structure, that one [must be able to contain others](rpgle-parser.md#scopes). `null` if there is none, or in the same case as `outside` |
 | `structures` | Structure[] | The readable data structures outside of procedures, in the order of the source. With them, the resolver finds those that are [nested too deep](symbol-resolver.md#nesting-across-files) together with the declarations around the text |
-| `branches` | integer[] | The parts of the file between conditional directives, such as what follows an `/if` or `/else`, numbered from 1 in the order in which they start. Each element is the number of the last branch inside, or of the branch itself, so branch `n` contains the branches `n` to `branches[n]`. If the directives do not fit together, every part between two of them is a branch of its own. See [conditional branches](rpgle-parser.md#conditional-branches) |
+| `branches` | Branch[] | The parts of the file between conditional directives, such as what follows an `/if` or `/else`, numbered from 1 in the order in which they start. See [conditional branches](rpgle-parser.md#conditional-branches) |
+
+**Branch** is a part of a file that only counts under some condition. The branches of a block, from its `/if` to its `/endif`, exclude each other:
+
+| Field | Type | Description |
+|---|---|---|
+| `last` | integer | Number of the last branch inside, or of the branch itself. Branch `n` contains the branches `n` to `last` |
+| `around` | integer | Number of the branch around the block. 0 is the file outside of all branches |
+| `block` | integer | Number of the first branch of the block |
+| `alternatives` | integer | Number of branches in the block if it has an `/else`, so that one of them always counts. Otherwise 0 |
+
+If the directives of a file do not fit together, every part between two of them is a branch and a block of its own, with `around` and `alternatives` 0.
 
 **Structure** is the place of a data structure:
 

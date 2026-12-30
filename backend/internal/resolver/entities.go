@@ -135,14 +135,14 @@ func (e *Entities) addDeclarations(number int, reading Reading, hasMembers bool,
 			e.report(parsed, d, model.DiagnosticSyntaxError, fmt.Sprintf("\"%s\" is a procedure or prototype, so this statement is not taken as a constant.", d.Name))
 			continue
 		}
-		var first *symbol
+		problem := ""
 		if d.Kind == model.DeclarationFile {
-			first = outer.declareFile(parsed, s)
-		} else {
-			first = outer.declare(s)
+			problem = outer.declareFile(parsed, s)
+		} else if first := outer.declare(s); first != nil {
+			problem = alreadyDeclared(first)
 		}
-		if first != nil {
-			e.report(parsed, d, model.DiagnosticDuplicateDeclaration, fmt.Sprintf("\"%s\" is already declared in line %d. Only the first declaration is used.", d.Name, first.Location.StartLine))
+		if problem != "" {
+			e.report(parsed, d, model.DiagnosticDuplicateDeclaration, problem)
 			continue
 		}
 		if s.isContextual {
@@ -241,10 +241,8 @@ func checkUnit(unit *model.ParsedUnit) error {
 	isInProcedure := func(owner int) bool {
 		return owner > 0 && unit.Declarations[owner-1].Kind == model.DeclarationProcedure
 	}
-	for i, last := range unit.Branches {
-		if last <= i || last > len(unit.Branches) {
-			return fmt.Errorf("file %q: branch %d with the last branch %d is not valid", unit.Path, i+1, last)
-		}
+	if err := checkBranches(unit); err != nil {
+		return err
 	}
 	for i, d := range unit.Declarations {
 		isValid := isPlaceIn(unit.Path, d.Location) && d.Owner >= 0 && d.Owner <= i && hasScope(unit, d.Owner, d.Scope)
@@ -281,6 +279,30 @@ func checkUnit(unit *model.ParsedUnit) error {
 			r.UnknownOwner && (r.Owner > 0 || r.Type != model.DependencyIncludes) || r.Depth < 0 || r.Depth > skippedDepth || r.UnknownStructure && (r.Place != model.PlaceQualified || r.Declaration > 0) ||
 			!hasValidDeclaration(unit, r) || !tables.areValid(r) {
 			return fmt.Errorf("file %q: reference %d (%s %q) is not valid", unit.Path, i+1, r.Type, r.Name.Text)
+		}
+	}
+	return nil
+}
+
+// checkBranches looks for branches that cannot stand in one file, or whose
+// block has other alternatives than it says.
+func checkBranches(unit *model.ParsedUnit) error {
+	inBlock := make([]int, len(unit.Branches))
+	for i, b := range unit.Branches {
+		isValid := i < b.Last && b.Last <= len(unit.Branches) && 0 <= b.Around && b.Around <= i && 0 < b.Block && b.Block <= i+1
+		if isValid {
+			first := unit.Branches[b.Block-1]
+			isValid = b.Block == first.Block && b.Around == first.Around && b.Alternatives == first.Alternatives &&
+				(b.Around == 0 || b.Last <= unit.Branches[b.Around-1].Last)
+			inBlock[b.Block-1]++
+		}
+		if !isValid {
+			return fmt.Errorf("file %q: branch %d (%+v) is not valid", unit.Path, i+1, b)
+		}
+	}
+	for i, count := range inBlock {
+		if expected := unit.Branches[i].Alternatives; count > 0 && expected != 0 && expected != count {
+			return fmt.Errorf("file %q: the block of branch %d has %d branches and not %d", unit.Path, i+1, count, expected)
 		}
 	}
 	return nil

@@ -153,9 +153,28 @@ func checkUnit(t testing.TB, text string, unit model.ParsedUnit) {
 		t.Fatalf("%q: CopybookOnly is %t", text, unit.CopybookOnly)
 	}
 
-	for i, last := range unit.Branches {
-		if last <= i || last > len(unit.Branches) || slices.ContainsFunc(unit.Branches[i:last], func(inner int) bool { return inner > last }) {
-			t.Fatalf("%q: got the branches %v", text, unit.Branches)
+	blocks := map[int][]model.Branch{}
+	for i, b := range unit.Branches {
+		number := i + 1
+		// The branch around the block is the last one before it that has not ended.
+		around := 0
+		for outer := range b.Block - 1 {
+			if unit.Branches[outer].Last >= number {
+				around = outer + 1
+			}
+		}
+		isFirst, isNext := b.Block == number, false
+		if before := blocks[b.Block]; len(before) > 0 {
+			isNext = before[len(before)-1].Last == i && before[0].Alternatives == b.Alternatives
+		}
+		if b.Last < number || b.Last > len(unit.Branches) || b.Around != around || isFirst == isNext {
+			t.Fatalf("%q: got the branches %+v", text, unit.Branches)
+		}
+		blocks[b.Block] = append(blocks[b.Block], b)
+	}
+	for _, block := range blocks {
+		if count := block[0].Alternatives; count != 0 && (count != len(block) || count < 2) {
+			t.Fatalf("%q: got the branches %+v", text, unit.Branches)
 		}
 	}
 

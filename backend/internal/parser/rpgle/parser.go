@@ -65,7 +65,7 @@ type parser struct {
 	limited bool         // column-limited source, in which only some declarations are supported
 
 	statements    []statement
-	branches      []int              // ParsedUnit.Branches
+	branches      []model.Branch     // ParsedUnit.Branches
 	found         []model.Diagnostic // by the splitter
 	isConditional bool               // directives decide which statements count
 

@@ -28,7 +28,7 @@ type scope struct {
 	owner   model.Owner // the entity that the scope belongs to
 	isOpen  bool        // data structures that are not qualified: the names can also be used outside
 	names   map[string]declared
-	files   map[string]*symbol // the last native file with each name that is used; they only conflict with each other
+	files   map[string]*declaredFiles // the native files; they only conflict with each other
 
 	// fields contains the subfields of the open data structures in this scope.
 	// They belong to their structure, but their names can be used here.
@@ -117,24 +117,6 @@ func (s *scope) declare(added *symbol) (first *symbol) {
 		}
 		s.parent.fields[added.Name] = added
 	}
-	return nil
-}
-
-// declareFile is declare for a native file of the given unit. Conditions are
-// not evaluated, so a file is only a duplicate if an earlier one is there
-// whenever it is there itself.
-//
-// Only the last used file with the name can be such a one. If an even earlier
-// one were around the new file, it would also be around the last one, which
-// would then be a duplicate itself.
-func (s *scope) declareFile(unit *model.ParsedUnit, added *symbol) (first *symbol) {
-	if last := s.files[added.Name]; last != nil && unit.IsInBranch(added.Branch, last.Branch) {
-		return last
-	}
-	if s.files == nil {
-		s.files = map[string]*symbol{}
-	}
-	s.files[added.Name] = added
 	return nil
 }
 

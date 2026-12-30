@@ -2,6 +2,7 @@ package resolver
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -9,11 +10,59 @@ import (
 	"legacyscope/internal/model"
 )
 
+// conditionalBlock has some branches. If it has no /else, it is possible that
+// none of them counts.
+type conditionalBlock struct {
+	branches int
+	hasElse  bool
+}
+
+// branchPath says which branch of each block around a place contains it.
+type branchPath map[int]int
+
+// alwaysCounts reports whether one of the given places counts whenever a
+// branch of each block is chosen as given. It tries everything for the others.
+func alwaysCounts(blocks []conditionalBlock, places []branchPath, chosen branchPath) bool {
+	unknown := -1
+	for _, place := range places {
+		isPossible, missing := true, -1
+		for block, branch := range place {
+			if choice, isChosen := chosen[block]; !isChosen {
+				missing = block
+			} else if choice != branch {
+				isPossible = false
+			}
+		}
+		if isPossible && missing < 0 {
+			return true
+		}
+		if isPossible {
+			unknown = missing
+		}
+	}
+	if unknown < 0 {
+		return false
+	}
+	first := 0
+	if !blocks[unknown].hasElse {
+		first = -1 // none of them
+	}
+	for branch := first; branch < blocks[unknown].branches; branch++ {
+		next := maps.Clone(chosen)
+		next[unknown] = branch
+		if !alwaysCounts(blocks, places, next) {
+			return false
+		}
+	}
+	return true
+}
+
 // FuzzNativeFiles writes programs with files of all devices, in many layouts
 // and with damaged and repeated declarations, and compares the tables with
 // those of a simple version. It knows only which declaration of a name comes
 // first in a scope, and looks through all uses of tables for each of them. For
-// files in conditional branches it compares the whole paths of the branches.
+// files in conditional branches it tries all ways in which one branch of each
+// block can count, or none if there is no /else.
 func FuzzNativeFiles(f *testing.F) {
 	f.Add([]byte{0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 0})
 	f.Add([]byte{1, 0, 0, 0, 1, 0, 2, 1, 1, 0, 0, 3, 0, 3, 2, 0, 0, 0, 4, 0, 1, 5, 1, 2, 0, 0, 2, 2, 1, 1})
@@ -51,14 +100,21 @@ func FuzzNativeFiles(f *testing.F) {
 			text := &texts[i]
 			file := []string{"program:A", "file:b.rpgleinc"}[i]
 			owner, isUsed := file, true
-			procedures, taken, names := map[string]bool{}, map[string][]string{}, map[string]bool{}
+			procedures, taken, names := map[string]bool{}, map[string][]branchPath{}, map[string]bool{}
 
-			// A path contains the numbers of all branches around a place. If
-			// the directives do not fit together, only the last one counts.
+			// If the directives do not fit together, every part between two of
+			// them is a block that nothing is known about.
 			isBroken := take(4) == 0
-			var path, last []string // last says what the open blocks contain
+			var blocks []conditionalBlock
+			path := branchPath{}
+			var open []int // the blocks around the current place
+			enter := func(block, branch int) {
+				path = maps.Clone(path)
+				path[block] = branch
+			}
 			if isBroken {
-				path = []string{"0/"} // also in front of the first directive
+				blocks = append(blocks, conditionalBlock{}) // also in front of the first directive
+				enter(0, 0)
 			}
 			directives, firstDirective := 0, ""
 			direct := func(word string) {
@@ -67,17 +123,23 @@ func FuzzNativeFiles(f *testing.F) {
 				}
 				directives++
 				*text += "\n/" + word + "\n"
-				branch := fmt.Sprintf("%d/", directives)
 				switch {
 				case isBroken:
-					path = []string{branch}
+					path = branchPath{len(blocks): 0}
+					blocks = append(blocks, conditionalBlock{})
 				case word == "endif":
-					path, last = path[:len(path)-1], last[:len(last)-1]
+					path = maps.Clone(path)
+					delete(path, open[len(open)-1])
+					open = open[:len(open)-1]
 				case word[0] == 'i':
-					path, last = append(slices.Clone(path), branch), append(last, word)
+					open = append(open, len(blocks))
+					enter(len(blocks), 0)
+					blocks = append(blocks, conditionalBlock{branches: 1})
 				default:
-					path = append(slices.Clone(path[:len(path)-1]), branch)
-					last[len(last)-1] = word
+					block := open[len(open)-1]
+					enter(block, blocks[block].branches)
+					blocks[block].branches++
+					blocks[block].hasElse = word == "else"
 				}
 			}
 			for range 1 + take(12) {
@@ -98,7 +160,7 @@ func FuzzNativeFiles(f *testing.F) {
 						report(place(), model.DiagnosticDuplicateDeclaration)
 					}
 					procedures[procedure] = true
-					taken, names = map[string][]string{}, map[string]bool{}
+					taken, names = map[string][]branchPath{}, map[string]bool{}
 					*text += "dcl-proc " + procedure + ";"
 				case 1: // SQL
 					table := []string{"T", "L.T", "A"}[take(3)]
@@ -115,12 +177,12 @@ func FuzzNativeFiles(f *testing.F) {
 					direct("if defined(X)")
 				case 10: // another branch or a new block
 					word := []string{"elseif defined(Y)", "else"}[take(2)]
-					if !isBroken && (len(last) == 0 || last[len(last)-1] == "else") {
+					if !isBroken && (len(open) == 0 || blocks[open[len(open)-1]].hasElse) {
 						word = "if defined(Z)"
 					}
 					direct(word)
 				case 11:
-					if isBroken || len(last) > 0 {
+					if isBroken || len(open) > 0 {
 						direct("endif")
 					}
 				default:
@@ -170,13 +232,12 @@ func FuzzNativeFiles(f *testing.F) {
 						codes = append(codes, model.DiagnosticUnsupportedNativeIO)
 					}
 					report(at, codes...)
-					here := strings.Join(path, "")
-					isDuplicate := slices.ContainsFunc(taken[declared], func(around string) bool { return strings.HasPrefix(here, around) })
+					isDuplicate := alwaysCounts(blocks, taken[declared], path)
 					if isUsed && isDuplicate {
 						report(at, model.DiagnosticDuplicateDeclaration)
 					}
 					counts := isUsed && !isDuplicate && hasTable
-					taken[declared] = append(taken[declared], here)
+					taken[declared] = append(taken[declared], path)
 					for n := range tables {
 						if !counts || n == 0 && isProgramDescribed {
 							continue
@@ -202,7 +263,7 @@ func FuzzNativeFiles(f *testing.F) {
 			if owner != file {
 				*text += "\nend-proc;"
 			}
-			for len(last) > 0 {
+			for len(open) > 0 {
 				direct("endif")
 			}
 			if isBroken { // one more than there can be

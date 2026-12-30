@@ -17,8 +17,17 @@ var conditionalFiles = []struct {
 	filesOfBlock, isDuplicated int
 }{
 	{"Blocks", func(count int) string {
-		return strings.Repeat("/if defined(A)\n%s/else\n%s%s/endif\n", count)
+		return strings.Repeat("/if defined(A)\n%s/elseif defined(B)\n%s%s/endif\n", count)
 	}, 3, 1},
+	{"EmptyElse", func(count int) string {
+		return strings.Repeat("/if defined(A)\n%s/elseif defined(B)\n%s/else\n/endif\n", count)
+	}, 2, 0},
+	{"Covered", func(count int) string { // only the first block counts
+		return strings.Repeat("/if defined(A)\n%s/else\n%s/endif\n%s", count)
+	}, 3, 3},
+	{"NestedCovered", func(count int) string { // each block covers a branch of the one around it
+		return strings.Repeat("/if defined(A)\n", count) + strings.Repeat("%s/else\n%s/endif\n%s", count)
+	}, 3, 2},
 	{"Branches", func(count int) string {
 		return "/if defined(A)\n" + strings.Repeat("/elseif defined(B)\n%s%s", count) + "/endif\n"
 	}, 2, 1},
@@ -57,8 +66,11 @@ func TestConditionalFiles(t *testing.T) {
 			}
 		}
 		used := count * (tt.filesOfBlock - tt.isDuplicated)
-		if tt.name == "NestedDuplicates" { // the first one is around all others
+		switch tt.name {
+		case "NestedDuplicates", "NestedCovered": // the first one is around all others
 			used++
+		case "Covered":
+			used += 2
 		}
 		if want := count*tt.filesOfBlock - used; len(p.Tables) != used || len(p.Dependencies) != used || duplicates != want {
 			t.Errorf("%s: got %d tables, %d dependencies and %d duplicates; want %d and %d", tt.name, len(p.Tables), len(p.Dependencies), duplicates, used, want)

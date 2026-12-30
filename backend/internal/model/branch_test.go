@@ -4,7 +4,7 @@ import "testing"
 
 // Branch 1 contains 2 and 3, and 4 stands next to it.
 func TestIsInBranch(t *testing.T) {
-	unit := ParsedUnit{Branches: []int{3, 2, 3, 4}}
+	unit := ParsedUnit{Branches: []Branch{{Last: 3}, {Last: 2}, {Last: 3}, {Last: 4}}}
 	for inner, all := range [][]int{{0}, {0, 1}, {0, 1, 2}, {0, 1, 3}, {0, 4}} {
 		isAround := map[int]bool{}
 		for _, outer := range all {

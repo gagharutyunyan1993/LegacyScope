@@ -328,9 +328,28 @@ func TestInvalidUnits(t *testing.T) {
 		"variable that may be a call": func(u *model.ParsedUnit) { u.Declarations[1].MayBeCall = true },
 		"file that may be a call":     func(u *model.ParsedUnit) { u.Declarations[6].MayBeCall = true },
 		"variable in a branch":        func(u *model.ParsedUnit) { u.Declarations[1].Branch = 1 },
-		"branch that ends early":      func(u *model.ParsedUnit) { u.Branches[1] = 1 },
-		"branch that ends late":       func(u *model.ParsedUnit) { u.Branches[1] = 3 },
-		"file of another scope":       func(u *model.ParsedUnit) { u.References[2].Owner = 1; u.References[2].Scope = []string{"P"} },
+		"constant in a structure": func(u *model.ParsedUnit) {
+			d := &u.Declarations[5]
+			d.VariableKind, d.Qualified, d.Depth, d.MayBeCall = new(model.VariableKindConstant), false, 0, true
+			u.Declarations, u.References = u.Declarations[:6], nil
+		},
+		"branch that ends early":       func(u *model.ParsedUnit) { u.Branches[1].Last = 1 },
+		"branch that ends late":        func(u *model.ParsedUnit) { u.Branches[1].Last = 3 },
+		"branch in a negative one":     func(u *model.ParsedUnit) { u.Branches[0].Around, u.Branches[1].Around = -1, -1 },
+		"branch in itself":             func(u *model.ParsedUnit) { u.Branches[0].Around, u.Branches[1].Around = 1, 1 },
+		"branch without a block":       func(u *model.ParsedUnit) { u.Branches[0].Block = 0 },
+		"branch in a later block":      func(u *model.ParsedUnit) { u.Branches[0].Block = 2 },
+		"block that starts in another": func(u *model.ParsedUnit) { u.Branches = append(u.Branches, model.Branch{Last: 3, Block: 2}) },
+		"block in two places": func(u *model.ParsedUnit) {
+			u.Branches = append(u.Branches, model.Branch{Last: 3, Around: 2, Block: 1, Alternatives: 2})
+		},
+		"branch that ends after the outer one": func(u *model.ParsedUnit) { u.Branches = append(u.Branches, model.Branch{Last: 3, Around: 1, Block: 3}) },
+		"different numbers of alternatives":    func(u *model.ParsedUnit) { u.Branches[1].Alternatives = 0 },
+		"too many alternatives":                func(u *model.ParsedUnit) { u.Branches[0].Alternatives, u.Branches[1].Alternatives = 3, 3 },
+		"too few alternatives": func(u *model.ParsedUnit) {
+			u.Branches = append(u.Branches, model.Branch{Last: 3, Block: 1, Alternatives: 2})
+		},
+		"file of another scope": func(u *model.ParsedUnit) { u.References[2].Owner = 1; u.References[2].Scope = []string{"P"} },
 		"column of a file": func(u *model.ParsedUnit) {
 			u.References[2].TargetKind, u.References[2].CandidateTables = model.TargetColumn, []model.NameExpression{{Kind: model.NameLiteral, Text: "T"}}
 		},

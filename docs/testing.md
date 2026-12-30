@@ -39,7 +39,7 @@ Go skips tests of symbolic links and permissions when the environment does not s
 Allocation counts and bytes are much less sensitive to system load than runtime. The default suite measures them with the test helper package `internal/measure`.
 
 - `Allocated` measures the number of allocations and allocated bytes of a function. It takes the minimum of three runs to reduce noise from background runtime activity.
-- `MemoryGrowth` compares two input sizes. The allocation limit is twice the growth factor to allow for stepped slice and map capacity. For an eightfold increase in input size, the limit is 16 times the memory. Quadratic growth would use 64 times the memory.
+- `MemoryGrowth` compares two input sizes. The allocation limit is twice the growth factor to allow for stepped slice and map capacity. For an eightfold increase in input size, the limit is 16 times the memory. Quadratic growth would use 64 times the memory. The shapes with pairs of copybooks use a factor of 16, because their defects grew with the power of 1.5 of the project: 16 times the size needed 64 times the memory, and the limit is 32.
 
 Allocation counters are process-wide. Each package has its own test process, so packages can run independently. Packages with allocation checks must avoid `t.Parallel`.
 
@@ -49,7 +49,7 @@ Allocation counters are process-wide. Each package has its own test process, so 
 go test -tags=performance -p 1 -count=1 -run '^TestPerformance' ./...
 ```
 
-Keep `-p 1` to run packages sequentially and avoid other CPU-intensive tasks during measurement. The suite takes about 90 seconds. Add `-v` to see the timings.
+Keep `-p 1` to run packages sequentially and avoid other CPU-intensive tasks during measurement. The suite takes about three minutes. Add `-v` to see the timings.
 
 | Test | Package | Finds |
 |---|---|---|
@@ -62,7 +62,7 @@ Keep `-p 1` to run packages sequentially and avoid other CPU-intensive tasks dur
 | `TestPerformanceIncludes`, `...Entities`, `...Calls`, `...Database`, `...Resolve` | `resolver` | Steps of the resolver that grow faster than the project |
 | `TestPerformanceConditionalFiles` | `resolver` | Many `dcl-f` in [conditional branches](symbol-resolver.md#files-in-conditional-branches), also in blocks inside of each other |
 | `TestPerformanceConstantChains` | `resolver` | Every step of the resolver for long chains of copybooks with [constants that can be calls](symbol-resolver.md#constants-that-can-be-calls) |
-| `TestPerformanceWorkloads` | `resolver` | Many files, procedures or statements that share names or tables but each add something of their own: 46 shapes in three groups, for [damaged constants](symbol-resolver.md#performance), [calls](symbol-resolver.md#performance-of-calls) and [columns](symbol-resolver.md#performance-of-tables-and-columns) |
+| `TestPerformanceWorkloads` | `resolver` | Many files, procedures or statements that share names or tables but each add something of their own: 82 shapes in seven groups, for [damaged constants](symbol-resolver.md#performance), [calls](symbol-resolver.md#performance-of-calls) and [columns](symbol-resolver.md#performance-of-tables-and-columns). 36 of them are about copybooks with many names of which only a few are needed |
 | `TestPerformanceFragments` | `resolver` | Copybooks with [parts of declarations](symbol-resolver.md#places-of-files): one with many subfields, shared ones, long chains, common tails, cycles, the same files in 1 to 30 data structures, trees with repeated files, and constants for enumerations |
 | `TestPerformanceBuild` | `graph` | Excessive growth in graph construction |
 | `TestPerformanceOtherMembers` | `graph` | Unnecessary scans of members when the result is empty |

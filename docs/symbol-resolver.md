@@ -335,7 +335,7 @@ Time and memory grow in proportion to the number of declarations and references.
 
 [Constants that can be calls](#constants-that-can-be-calls) are not searched from every file, because each copybook of a long chain would then go through the rest of it again. The resolver goes through the files once, from the included to the including ones, for all names together. `TestPerformanceConstantChains` checks this with chains of 8,000 copybooks, also with another name and prototype in each of them.
 
-Each file gets a [shared table](#shared-tables) of what the names mean there. It starts with that of the included files, and only the declarations of the file itself are added. An entry also contains the constants that still wait for a verdict. As soon as a file can call the name, all of them get theirs and leave the table.
+Each file gets a [shared table](#shared-tables) of what the names mean there. It starts with that of the included files, and only the declarations of the file itself are added. An entry also contains the constants that still wait for a verdict. As soon as a file can call the name, all of them get theirs and leave the table. Names that stand for the same in all places share one entry, so hundreds of constants that one prototype file decides cost as much as one.
 
 #### Shared tables
 
@@ -345,7 +345,7 @@ Thousands of copybooks can include one with thousands of names and each add only
 - Joining two tables skips every part that both share, and every part that only one of them has. The result for two parts is remembered, so other files with the same parts do not join them again. If one table adds nothing, the result is the other one and not a copy.
 - All tables belong to one analysis. Nothing is global, and nothing is left after the analysis.
 
-If all files add names to the same shared part, the whole work is O(*m* log *n*) for *m* declarations and directives. This does not hold for every imaginable project. If thousands of copybooks include random selections of each other, nearly every file sees another set of names, and there is little to share. Such projects take more time than their size suggests, see [the measurements](release-readiness.md#limits-of-the-new-algorithms).
+If all files add names to the same shared part, the whole work is O(*m* log *n*) for *m* declarations and directives. This does not hold for every imaginable project. If thousands of copybooks include random selections of each other, nearly every file sees another set of names, and there is little to share. Such projects take more time than their size suggests, see [the measurements](release-readiness.md#limits-after-the-correction).
 
 ## Calls
 
@@ -497,14 +497,32 @@ Name comparisons are case-sensitive. A procedure without `extproc` has an upperc
 ### Performance of calls
 
 - Nothing is searched for a name that no included file declares.
-- The names in calls and external names are known before the first search. The resolver goes through all files once, from the included to the including ones, and finds out for each file which included file is the nearest one with each of these names. The answers are in [shared tables](#shared-tables), so files and procedures that include the same tree share them. This also applies to the answer that there is no such file.
-- A procedure with directives joins the answers of the files that it includes. After that, each search takes O(log *n*) steps for *n* names.
+- The search for the nearest included file with a name can go [two ways](#two-ways-of-a-search) and takes the shorter one.
 - The outcome of a prototype is kept for the file or the procedure in which it was found. It is never used for a procedure that sees other files.
-- The nearest procedure with an external name is found in the same way.
-- If files include each other, the search order depends on the file where the search starts. If several of them declare the same name, there is no common answer. Only such a name is searched by going through the included files, and only as far as necessary. The result is kept for the same scope.
+- The nearest procedure with an external name is found in the same way. Nothing is searched or prepared for procedures unless a call or an export needs one from an included file.
 - No step uses recursion that depends on the number of files. The depth of a shared table is the number of bits of the number of names.
 
-This is checked by [`TestPerformanceCalls` and `TestPerformanceWorkloads`](testing.md#performance), `BenchmarkCalls` and `BenchmarkWorkloads`. `TestWorkOfLookups` checks without a clock that the answers come from the shared tables.
+This is checked by [`TestPerformanceCalls` and `TestPerformanceWorkloads`](testing.md#performance), `BenchmarkCalls`, `BenchmarkWorkloads` and `BenchmarkPairs`.
+
+#### Two ways of a search
+
+- **A walk** goes through the included files in their order until one of them has the name. This is best for a few names. If thousands of procedures lead to the same tree of thousands of files, each of them walks through it again.
+- **Prepared answers** say for all names of a file which included file is the nearest one. A file takes over the answers of the files that it includes. They are in [shared tables](#shared-tables), so files and procedures that include the same tree share them, also the answer that there is no such file. This is best for many searches in the same files. If a procedure joins two copybooks with hundreds of names each and calls only one of them, nearly all of this work is wasted.
+
+The better way depends on the whole project and is not known in advance. The resolver therefore takes both in turns, one step after the other, and ends with the first answer. Everything that was prepared is kept for the next search.
+
+| What | Costs |
+|---|---|
+| Preparing the answers | Nothing until the walks have taken eight steps for each file, each directive outside of procedures and each declaration of a searched name. After that, never more than the walks so far. Only the files that a search needs are prepared |
+| First search in a file or procedure | The walk up to the declaration, or what is still missing in the prepared answers. With complete answers, O(log *n*) steps for *n* names. All searches of an analysis together take at most about twice the time of the better way |
+| The same search again | One lookup in a map or O(log *n*) steps. A file and its procedures keep their walks apart |
+| Another name in the same file or procedure | The walk goes on where it stopped |
+
+Files that include each other can give different answers, because the order depends on the file where the search starts. If several of them declare a name, there is no common answer, and only the walk finds it.
+
+`TestShorterWay` checks this without a clock: for all shapes of the performance tests and 300 random projects, both ways together take at most 2¼ times the steps of the better one, and 500 steps. `TestWorkOfLookups` checks that the steps for a common tree grow like the project.
+
+This is a promise about the two ways, not about every project. If thousands of files include random selections of each other, both ways are slow, and we know no algorithm that takes linear time for every graph of includes. If the project has *k* × *k* procedures that each include two of *k* copybooks with *k* names, reading them already takes *k* × *k* steps, and the resolver grows like that.
 
 ## Tables and columns
 

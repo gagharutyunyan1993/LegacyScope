@@ -57,7 +57,7 @@ func TestReadings(t *testing.T) {
 		{"cycle", []Source{source("a.rpgle", inStructure), source("c.rpgleinc", "code char(10);\n/copy d.rpgleinc"), source("d.rpgleinc", "/copy c.rpgleinc")},
 			"a.rpgle: CODE\nc.rpgleinc: STRUCTURE\nd.rpgleinc: STRUCTURE\nc.rpgleinc:3 CIRCULAR_INCLUDE"},
 		{"cycle without a beginning", []Source{source("c.rpgleinc", "dcl-ds s;\n/copy d.rpgleinc\nend-ds;"), source("d.rpgleinc", "/copy c.rpgleinc")},
-			"c.rpgleinc: CODE STRUCTURE QUALIFIED\nd.rpgleinc: CODE STRUCTURE QUALIFIED\nc.rpgleinc:3 CIRCULAR_INCLUDE"},
+			"c.rpgleinc: CODE STRUCTURE QUALIFIED\nd.rpgleinc: CODE STRUCTURE QUALIFIED\nc.rpgleinc:3 CIRCULAR_INCLUDE\nd.rpgleinc:2 SYNTAX_ERROR"},
 		{"file without a result", []Source{source("a.rpgle", inStructure), failed("c.rpgleinc")}, "a.rpgle: CODE\nc.rpgleinc: STRUCTURE\nc.rpgleinc INVALID_ENCODING"},
 		{"one problem at two places", []Source{source("a.rpgle", inStructure+"\n"+inInterface), source("c.rpgleinc", "code char(10;\nname *status;")},
 			"a.rpgle: CODE\nc.rpgleinc: STRUCTURE INTERFACE\nc.rpgleinc:2 SYNTAX_ERROR\nc.rpgleinc:3 SYNTAX_ERROR"},
@@ -113,6 +113,7 @@ func TestInvalidMeanings(t *testing.T) {
 		"include elsewhere":      func(u *model.ParsedUnit) { u.AsSubfields.References[1].Location.EndLine++ },
 		"include of others":      func(u *model.ParsedUnit) { u.AsSubfields.References[1].PathPatterns = nil },
 		"statement in no line":   func(u *model.ParsedUnit) { u.Outside = &model.SourceLocation{File: "a.rpgleinc"} },
+		"structure in elsewhere": func(u *model.ParsedUnit) { u.AsSubfields.Nested = &model.SourceLocation{StartLine: 1, EndLine: 1} },
 		"statement in elsewhere": func(u *model.ParsedUnit) { u.AsSubfields.Outside = &model.SourceLocation{StartLine: 1, EndLine: 1} },
 	} {
 		unit := source("a.rpgleinc", "/copy x\ncode char(10);\n/copy y\nname char(5;")
@@ -122,11 +123,12 @@ func TestInvalidMeanings(t *testing.T) {
 		}
 	}
 	for name, change := range map[string]func(unit *model.ParsedUnit){
-		"declaration":            func(u *model.ParsedUnit) { u.Declarations[0].Owner = 5 },
-		"no place":               func(u *model.ParsedUnit) { u.References[0].Place = "" },
-		"unknown place":          func(u *model.ParsedUnit) { u.References[0].Place = "OTHER" },
-		"structure of a file":    func(u *model.ParsedUnit) { u.References[0].Declaration = 1 },
-		"include as declaration": func(u *model.ParsedUnit) { u.References[0].IsDeclaration = true },
+		"declaration":                 func(u *model.ParsedUnit) { u.Declarations[0].Owner = 5 },
+		"no place":                    func(u *model.ParsedUnit) { u.References[0].Place = "" },
+		"unknown place":               func(u *model.ParsedUnit) { u.References[0].Place = "OTHER" },
+		"structure of a file":         func(u *model.ParsedUnit) { u.References[0].Declaration = 1 },
+		"unknown and in no structure": func(u *model.ParsedUnit) { u.References[0].UnknownStructure = true },
+		"include as declaration":      func(u *model.ParsedUnit) { u.References[0].IsDeclaration = true },
 	} {
 		files, err := ResolveIncludes([]Source{source("a.rpgle", "dcl-ds s;\n/copy c.rpgleinc\nend-ds;"), source("c.rpgleinc", "dcl-ds inner end-ds;\n/copy d.rpgleinc\ncode char(5);")})
 		if err != nil {

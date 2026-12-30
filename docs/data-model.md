@@ -741,6 +741,7 @@ Parsers produce these types for the Symbol Resolver. They are internal and can c
 | `copybookOnly` | boolean | `true` if the source format is supported only for copybooks |
 | `asSubfields`, `asParameters`, `asConstants` | ParsedUnit or null | What the text means if another file includes it inside a data structure, inside a procedure interface or prototype, or inside an enumeration. `null` if it means the same there. All of them contain the same includes in the same order. See [files inside declarations](rpgle-parser.md#files-inside-declarations) |
 | `outside` | SourceLocation or null | First statement that cannot stand inside another declaration. `null` if there is none, or if conditional directives decide which statements count |
+| `nested` | SourceLocation or null | First data structure outside of all declarations. If another file includes this one in a data structure, that one [must be able to contain others](rpgle-parser.md#scopes). `null` if there is none, or in the same case as `outside` |
 
 **Declaration:**
 
@@ -765,6 +766,7 @@ Parsers produce these types for the Symbol Resolver. They are internal and can c
 | `scope` | string[] | Names of the enclosing declarations |
 | `owner` | integer | Number of the enclosing procedure in `declarations`, counted from 1; 0 at file level or if `unknownOwner` is `true` |
 | `unknownOwner` | boolean | Includes only: `true` if the directive is in a procedure whose name cannot be read. This tells it apart from a directive at file level |
+| `unknownStructure` | boolean | Includes only: `true` if the innermost data structure around the directive has no readable name. It already has a diagnostic |
 | `place` | enum | Includes only, otherwise empty: the innermost declaration around the directive, other than a procedure. See below |
 | `declaration` | integer | `extname`, `ext` and includes only: number of the data structure that the reference belongs to, counted from 1. A structure without a name belongs to the one around it. 0 if there is none. If the structure is a [duplicate](symbol-resolver.md#duplicate-declarations), a reference to a table does not count, and the names of an included file cannot be used |
 | `isDeclaration` | boolean | Calls only: `true` if the statement has the form of a subfield or parameter, such as `total packed(11:2);`. It [does not prove a call](symbol-resolver.md#calls) |

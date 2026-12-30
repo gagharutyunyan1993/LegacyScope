@@ -21,6 +21,9 @@ func describePlaces(unit model.ParsedUnit) string {
 		if r.Declaration > 0 {
 			line += " " + unit.Declarations[r.Declaration-1].Name
 		}
+		if r.UnknownStructure {
+			line += " ?"
+		}
 		lines = append(lines, line)
 	}
 	return strings.Join(lines, "\n")
@@ -37,7 +40,10 @@ func TestPlacesOfIncludes(t *testing.T) {
 		{"SQL ends a structure", "dcl-ds a;\nexec sql include A;\nend-ds;\nexec sql include B;", "A CODE\nB CODE"},
 		{"parameters and constants", "dcl-pr a;\n/copy A\nend-pr;\ndcl-proc b;\ndcl-pi *n;\n/copy B\nend-pi;\nend-proc;\ndcl-enum c;\n/copy C\nend-enum;", "A PROTOTYPE\nB INTERFACE\nC ENUMERATION"},
 		{"structures without a body", "dcl-ds a likeds(b);\n/copy A\ndcl-ds c end-ds;\n/copy C", "A CODE\nC CODE"},
-		{"unreadable name", "dcl-ds ?;\n/copy A\nend-ds;\n/copy B", "A QUALIFIED\nB CODE"},
+		{"unreadable name", "dcl-ds ?;\n/copy A\nend-ds;\n/copy B", "A QUALIFIED ?\nB CODE"},
+		{"inside one with an unreadable name", "dcl-ds ?;\ndcl-ds b qualified;\n/copy A\nend-ds;\ndcl-ds ? qualified;\ndcl-ds c;\n/copy B\nend-ds;\n/copy C\nend-ds;", "A QUALIFIED B\nB QUALIFIED\nC QUALIFIED ?"},
+		{"unreadable name without an end", "dcl-ds ?;\n/copy A\nid int(10);\n/copy B\ndcl-s x ind;", "A QUALIFIED ?\nB CODE"},
+		{"unreadable name after another end", "dcl-ds ? qualified;\ndcl-ds b;\n/copy A\ndcl-s x ind;", "A CODE"},
 		{"in the statement that starts the structure", "dcl-ds a\n/copy A\nqualified;\n/copy B\nend-ds;", "A QUALIFIED A\nB QUALIFIED A"},
 
 		// Only what is in front of a member is surely in the structure.
@@ -128,6 +134,35 @@ func TestMeanings(t *testing.T) {
 		}
 		if calls := describeReferences(got.References); (calls == "") == (tt.place == model.PlaceCode) {
 			t.Errorf("%s: got the references %q", tt.place, calls)
+		}
+	}
+}
+
+// Only some data structures can contain another one, so its place matters.
+func TestFirstStructure(t *testing.T) {
+	for _, tt := range []struct {
+		name, source string
+		line         int
+	}{
+		{"none", "id int(10);", 0},
+		{"first of two", "id int(10);\ndcl-ds a;\nend-ds;\ndcl-ds b;\nend-ds;", 3},
+		{"of one line", "dcl-ds a likeds(b);", 2},
+		{"without a name", "dcl-ds *n;\nid int(10);\nend-ds;", 2},
+		{"damaged", "dcl-ds ?;\nend-ds;\ndcl-ds b;\nend-ds;", 4},
+		{"in a procedure", "dcl-proc p;\ndcl-ds a;\nend-ds;\nend-proc;", 0},
+		{"with conditions", "/if defined(A)\ndcl-ds a;\nend-ds;\n/endif", 0},
+	} {
+		text := freeLine + tt.source
+		unit := Parse(sourceFile("a.rpgleinc"), text)
+		checkUnit(t, text, unit)
+		for _, place := range []model.Place{model.PlaceCode, model.PlaceStructure} {
+			line := 0
+			if nested := unit.At(place).Nested; nested != nil {
+				line = nested.StartLine
+			}
+			if line != tt.line {
+				t.Errorf("%s, %s: got line %d, want %d", tt.name, place, line, tt.line)
+			}
 		}
 	}
 }

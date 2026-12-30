@@ -87,7 +87,7 @@ func checkSources(sources []Source) error {
 				if err := checkDiagnostics(source.File, unit.Diagnostics); err != nil {
 					return err
 				}
-				if unit.Path != path || !haveSameIncludes(source.Unit, unit) || unit.Outside != nil && !isPlaceIn(path, *unit.Outside) {
+				if unit.Path != path || !haveSameIncludes(source.Unit, unit) || !isOptionalPlaceIn(path, unit.Outside) || !isOptionalPlaceIn(path, unit.Nested) {
 					return fmt.Errorf("file %q has results of the parser that contradict each other", path)
 				}
 			}
@@ -159,6 +159,10 @@ func checkDiagnostics(file model.SourceFile, diagnostics []model.Diagnostic) err
 // this, a dependency could have evidence that does not exist.
 func isPlaceIn(path string, l model.SourceLocation) bool {
 	return l.File == path && 1 <= l.StartLine && l.StartLine <= l.EndLine
+}
+
+func isOptionalPlaceIn(path string, l *model.SourceLocation) bool {
+	return l == nil || isPlaceIn(path, *l)
 }
 
 // followIncludes starts with all files that count in any case and follows
@@ -312,14 +316,17 @@ func (r *includeResolver) findPlaces() {
 }
 
 // checkPlace reports a directive that includes a file at a place where one of
-// its statements cannot stand. If the name of the data structure around the
-// directive cannot be read, that is reported already.
+// its statements cannot stand.
 func (r *includeResolver) checkPlace(file int, directive *model.Reference, target int, place model.Place) {
 	unit := r.sources[target].Unit
-	if unit == nil || place == model.PlaceCode || directive.Place == model.PlaceQualified && directive.Declaration == 0 {
+	if unit == nil || place == model.PlaceCode || directive.UnknownStructure {
 		return
 	}
-	if at := unit.At(place).Outside; at != nil {
+	at := unit.At(place).Outside
+	if nested := unit.At(place).Nested; place == model.PlaceStructure && nested != nil && (at == nil || nested.StartLine < at.StartLine) {
+		at = nested // only a structure that is qualified or nested itself can contain another one
+	}
+	if at != nil {
 		message := fmt.Sprintf("\"%s\" is included inside another declaration, but the statement in its line %d cannot stand there.", r.sources[target].File.Path, at.StartLine)
 		key := problemAt{problem{model.DiagnosticSyntaxError, message}, directive.Location}
 		if !r.misplaced[key] {

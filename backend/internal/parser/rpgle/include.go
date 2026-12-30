@@ -33,11 +33,12 @@ func (p *parser) addInclude(s statement) {
 		return
 	}
 	scope, owner, known := p.owner()
-	place, declaration := p.place()
-	p.refer(s.Tokens[0], model.Reference{
-		Type: model.DependencyIncludes, TargetKind: model.TargetFile, Scope: scope, Owner: owner, UnknownOwner: !known, Place: place, Declaration: declaration, Location: s.Location,
+	r := model.Reference{
+		Type: model.DependencyIncludes, TargetKind: model.TargetFile, Scope: scope, Owner: owner, UnknownOwner: !known, Location: s.Location,
 		Name: model.NameExpression{Kind: model.NameLiteral, Text: strings.Clone(name)}, PathPatterns: patterns,
-	})
+	}
+	p.setPlace(&r)
+	p.refer(s.Tokens[0], r)
 }
 
 // includeName reads the name of a file from the text after a directive, and

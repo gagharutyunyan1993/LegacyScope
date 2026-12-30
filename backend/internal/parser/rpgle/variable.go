@@ -84,6 +84,9 @@ func (p *parser) addDataStructure(s statement) (rest []lexer.Token) {
 		}
 	}
 	b.qualified = isQualified
+	if isOutermost := len(p.blocks) == 0 || p.blocks[len(p.blocks)-1].isAround; isOutermost && p.nested == nil && !d.damaged {
+		p.nested = new(d.location)
+	}
 	declaration := 0
 	if b.depth > maxNesting {
 		b.skipping, b.unknown = true, true

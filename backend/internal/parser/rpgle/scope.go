@@ -142,32 +142,32 @@ func (p *parser) noteOutside(word string, s statement) {
 	}
 }
 
-// place returns the declaration, other than a procedure, that the current
-// place is in. The number is that of a data structure with a name, otherwise 0.
-func (p *parser) place() (place model.Place, declaration int) {
+// setPlace enters the declaration, other than a procedure, that an include
+// directive at the current place is in.
+func (p *parser) setPlace(r *model.Reference) {
+	r.Place, r.Declaration, r.UnknownStructure = model.PlaceCode, 0, false
 	if len(p.blocks) == 0 || p.blocks[len(p.blocks)-1].isAround {
-		return model.PlaceCode, 0
+		return
 	}
 	switch b := p.blocks[len(p.blocks)-1]; b.kind {
 	case blockInterface:
-		return model.PlaceInterface, 0
+		r.Place = model.PlaceInterface
 	case blockPrototype:
-		return model.PlacePrototype, 0
+		r.Place = model.PlacePrototype
 	case blockEnumeration:
-		return model.PlaceEnumeration, 0
+		r.Place = model.PlaceEnumeration
 	case blockDataStructure:
-		if b.unknown {
-			return model.PlaceQualified, 0
+		r.Place = model.PlaceStructure
+		if b.unknown || b.qualified {
+			r.Place = model.PlaceQualified
 		}
-		if b.owner > 0 && p.declarations[b.owner-1].Kind == model.DeclarationVariable {
-			declaration = b.owner
+		switch {
+		case b.unknown:
+			r.UnknownStructure = b.reported
+		case b.owner > 0 && p.declarations[b.owner-1].Kind == model.DeclarationVariable:
+			r.Declaration = b.owner
 		}
-		if b.qualified {
-			return model.PlaceQualified, declaration
-		}
-		return model.PlaceStructure, declaration
 	}
-	return model.PlaceCode, 0
 }
 
 func (b block) canContain(word string, s statement) bool {
@@ -286,7 +286,7 @@ func (p *parser) closeUnfinished() {
 	// Nothing shows that the last includes still belong to the declaration.
 	for i := b.confirmed; i < len(p.references); i++ {
 		if r := &p.references[i]; r.Type == model.DependencyIncludes {
-			r.Place, r.Declaration = p.place()
+			p.setPlace(&r.Reference)
 		}
 	}
 }

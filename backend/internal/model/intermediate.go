@@ -25,6 +25,11 @@ type ParsedUnit struct {
 	// declaration. It is nil if there is none, or if directives decide which
 	// statements count.
 	Outside *SourceLocation
+
+	// Nested is the first data structure outside of all declarations. If another
+	// file includes this one in a data structure, that one must be qualified or
+	// nested itself. It is nil in the same cases as Outside.
+	Nested *SourceLocation
 }
 
 // Place says inside which declaration a directive or the text of an included
@@ -102,19 +107,20 @@ const (
 
 // Reference is a place in the code that may become a dependency.
 type Reference struct {
-	Type            DependencyType
-	Scope           []string       // names of the enclosing declarations; empty at file level
-	Owner           int            // number of the enclosing procedure in the declarations, from 1; 0 if there is none or if it is unknown
-	UnknownOwner    bool           // includes only: the enclosing procedure has no readable name
-	Place           Place          // includes only, otherwise empty: the innermost declaration around the directive, other than a procedure
-	Declaration     int            // extname and includes only: number of the data structure that the reference belongs to, from 1; 0 if there is none or if it has no name
-	IsDeclaration   bool           // calls only: the statement has the form of a subfield or parameter, so it does not prove a call
-	Location        SourceLocation // the whole statement; becomes the evidence
-	Name            NameExpression
-	TargetKind      TargetKind
-	CandidateTables []NameExpression // columns only: tables that can own the column
-	PathPatterns    []string         // includes only: file patterns in order of preference
-	AllColumns      bool             // tables only
+	Type             DependencyType
+	Scope            []string       // names of the enclosing declarations; empty at file level
+	Owner            int            // number of the enclosing procedure in the declarations, from 1; 0 if there is none or if it is unknown
+	UnknownOwner     bool           // includes only: the enclosing procedure has no readable name
+	UnknownStructure bool           // includes only: the innermost data structure around the directive has no readable name, which has a diagnostic
+	Place            Place          // includes only, otherwise empty: the innermost declaration around the directive, other than a procedure
+	Declaration      int            // extname and includes only: number of the data structure that the reference belongs to, from 1; 0 if there is none or if it has no name
+	IsDeclaration    bool           // calls only: the statement has the form of a subfield or parameter, so it does not prove a call
+	Location         SourceLocation // the whole statement; becomes the evidence
+	Name             NameExpression
+	TargetKind       TargetKind
+	CandidateTables  []NameExpression // columns only: tables that can own the column
+	PathPatterns     []string         // includes only: file patterns in order of preference
+	AllColumns       bool             // tables only
 }
 
 // NameExpressionKind says how a name is given.

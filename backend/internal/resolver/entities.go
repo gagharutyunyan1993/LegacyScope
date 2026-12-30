@@ -225,7 +225,8 @@ func checkUnit(unit *model.ParsedUnit) error {
 		if !isPlaceIn(unit.Path, r.Location) || r.Owner < 0 || r.Owner > len(unit.Declarations) || !hasScope(unit, r.Owner, r.Scope) ||
 			r.Owner > 0 && unit.Declarations[r.Owner-1].Kind != model.DeclarationProcedure ||
 			slices.Contains(allPlaces, r.Place) != (r.Type == model.DependencyIncludes) || r.IsDeclaration && r.Type != model.DependencyCalls ||
-			r.UnknownOwner && (r.Owner > 0 || r.Type != model.DependencyIncludes) || !belongsToStructure(unit, r) || !tables.areValid(r) {
+			r.UnknownOwner && (r.Owner > 0 || r.Type != model.DependencyIncludes) || r.UnknownStructure && (r.Place != model.PlaceQualified || r.Declaration > 0) ||
+			!belongsToStructure(unit, r) || !tables.areValid(r) {
 			return fmt.Errorf("file %q: reference %d (%s %q) is not valid", unit.Path, i+1, r.Type, r.Name.Text)
 		}
 	}

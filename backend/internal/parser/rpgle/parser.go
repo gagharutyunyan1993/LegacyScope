@@ -52,7 +52,7 @@ func (p *parser) unit() model.ParsedUnit {
 		CopybookOnly: p.limited,
 	}
 	if !p.isConditional {
-		unit.Outside = p.outside
+		unit.Outside, unit.Nested = p.outside, p.nested
 	}
 	return unit
 }
@@ -82,6 +82,7 @@ type parser struct {
 	hasStructures bool                  // the same for data structures
 	hasConstants  bool                  // the same for dcl-c, which can also be a constant of an enumeration
 	outside       *model.SourceLocation // first statement that cannot stand inside a declaration
+	nested        *model.SourceLocation // first data structure outside of all declarations of the file
 }
 
 // scopedStatement is an undamaged RPGLE statement that is not a declaration.

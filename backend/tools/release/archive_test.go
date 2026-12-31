@@ -176,6 +176,10 @@ func goLicense(t *testing.T) string {
 // contain. They come from the repository and not from the tool.
 func wantDocuments(t *testing.T, version string) []entry {
 	t.Helper()
+	notice, err := os.ReadFile(filepath.Join("..", "..", "..", "NOTICE"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	license, err := os.ReadFile(filepath.Join("..", "..", "..", "LICENSE"))
 	if err != nil {
 		t.Fatal(err)
@@ -190,7 +194,7 @@ func wantDocuments(t *testing.T, version string) []entry {
 			"The project repository is <https://github.com/gagharutyunyan1993/LegacyScope>."
 	}
 	return []entry{
-		{"LICENSE", 0o644, string(license)},
+		{"LICENSE", 0o644, string(notice) + "\n" + string(license)},
 		{"LICENSE-Go", 0o644, goLicense(t)},
 		{"README.md", 0o644, strings.NewReplacer("{{version}}", version, "{{source}}", source).Replace(string(guide))},
 	}

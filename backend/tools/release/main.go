@@ -82,6 +82,7 @@ func newDefaultRelease(root, version string, out io.Writer) release {
 
 const (
 	licenseFile   = "LICENSE"
+	noticeFile    = "NOTICE" // becomes the beginning of LICENSE in the archives
 	goLicenseFile = "LICENSE-Go"
 	guideFile     = "README.md"
 	checksumsFile = "checksums.txt"
@@ -148,6 +149,10 @@ func (r release) run(ctx context.Context) (err error) {
 // documents returns the files that all archives contain, apart from the
 // program.
 func (r release) documents(ctx context.Context) ([]file, error) {
+	notice, err := readText(filepath.Join(r.root, noticeFile))
+	if err != nil {
+		return nil, err
+	}
 	license, err := readText(filepath.Join(r.root, licenseFile))
 	if err != nil {
 		return nil, err
@@ -172,7 +177,7 @@ func (r release) documents(ctx context.Context) ([]file, error) {
 	}
 	guide = strings.ReplaceAll(guide, "{{source}}", source)
 	return []file{
-		{name: licenseFile, data: []byte(license)}, {name: goLicenseFile, data: []byte(goLicense)}, {name: guideFile, data: []byte(guide)},
+		{name: licenseFile, data: []byte(notice + "\n" + license)}, {name: goLicenseFile, data: []byte(goLicense)}, {name: guideFile, data: []byte(guide)},
 	}, nil
 }
 

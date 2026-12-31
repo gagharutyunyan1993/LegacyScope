@@ -56,7 +56,7 @@ func finished(t *testing.T) string {
 func copySources(t *testing.T, root string) {
 	t.Helper()
 	repository := filepath.Join("..", "..", "..")
-	for _, path := range []string{"LICENSE", "backend/go.mod", "backend/cmd", "backend/internal", "backend/tools/release/archive"} {
+	for _, path := range []string{"NOTICE", "LICENSE", "backend/go.mod", "backend/cmd", "backend/internal", "backend/tools/release/archive"} {
 		err := filepath.WalkDir(filepath.Join(repository, path), func(from string, entry fs.DirEntry, err error) error {
 			if err != nil || entry.IsDir() || strings.HasSuffix(from, "_test.go") {
 				return err

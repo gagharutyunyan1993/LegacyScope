@@ -165,7 +165,7 @@ func TestExistingFiles(t *testing.T) {
 					tt.before(expected)
 				}
 				tt.during(expected)
-				before = map[string]string{"dist/": "", "LICENSE": before["LICENSE"]}
+				before = map[string]string{"dist/": "", "LICENSE": before["LICENSE"], "NOTICE": before["NOTICE"]}
 				for name, text := range readTree(t, r.root) {
 					if strings.HasPrefix(name, "backend/") {
 						before[name] = text

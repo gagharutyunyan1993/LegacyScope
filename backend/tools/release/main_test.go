@@ -36,6 +36,7 @@ func write(t *testing.T, path, text string) {
 // writes the name of the platform.
 func newRelease(t *testing.T) (r release, output *bytes.Buffer) {
 	root := filepath.Join(tempdir.New(t), "каталог with space")
+	write(t, filepath.Join(root, "NOTICE"), "the notice\n")
 	write(t, filepath.Join(root, "LICENSE"), "the license\n")
 	write(t, filepath.Join(root, "backend/tools/release/archive/README.md"), "# LegacyScope {{version}}\n")
 	goRoot := filepath.Join(filepath.Dir(root), "go")
@@ -111,7 +112,7 @@ func TestRelease(t *testing.T) {
 		}
 		want := []entry{
 			{program, 0o755, "program for " + system + " " + architecture},
-			{"LICENSE", 0o644, "the license\n"}, {"LICENSE-Go", 0o644, "the license of Go\n"}, {"README.md", 0o644, "# LegacyScope 0.1.0\n"},
+			{"LICENSE", 0o644, "the notice\n\nthe license\n"}, {"LICENSE-Go", 0o644, "the license of Go\n"}, {"README.md", 0o644, "# LegacyScope 0.1.0\n"},
 		}
 		if got, err := readArchive(name, dist[name]); err != nil || !slices.Equal(got, want) {
 			t.Errorf("%s: got %+v, %v", name, got, err)
@@ -224,6 +225,9 @@ func TestFailures(t *testing.T) {
 		"checksums cannot be closed":  {breakFile("checksums.txt", brokenFile{close: errBroken}), "checksums.txt: broken", 6},
 		"no LICENSE":                  {remove("LICENSE"), "LICENSE", 0},
 		"empty LICENSE":               {add("LICENSE", " \n"), "LICENSE is empty", 0},
+		"no NOTICE":                   {remove("NOTICE"), "NOTICE", 0},
+		"empty NOTICE":                {add("NOTICE", ""), "NOTICE is empty", 0},
+		"blank NOTICE":                {add("NOTICE", " \n\n"), "NOTICE is empty", 0},
 		"no license of Go":            {remove("../go/LICENSE"), "license of Go", 0},
 		"empty license of Go":         {add("../go/LICENSE", "\n"), "LICENSE is empty", 0},
 		"no Go": {func(r *release) {
@@ -429,6 +433,10 @@ func TestDocuments(t *testing.T) {
 		if text := string(file.data); strings.Contains(text, "\r") || strings.Contains(text, "{{") || strings.Contains(text, "](") {
 			t.Errorf("%s contains a carriage return, a placeholder or a link", file.name)
 		}
+	}
+	if license := string(files[0].data); !strings.HasPrefix(license, "LegacyScope\nCopyright (c) 2026 Gagik Harutyunyan\n\n") ||
+		strings.Count(license, "https://mozilla.org/MPL/2.0/.\n\nMozilla Public License Version 2.0\n====") != 1 {
+		t.Errorf("LICENSE does not consist of the notice, an empty line and the MPL: %.600q", license)
 	}
 	if string(files[1].data) != goLicense(t) {
 		t.Error("this Go has another license than testdata/go-license.txt; compare them, and copy the new one")

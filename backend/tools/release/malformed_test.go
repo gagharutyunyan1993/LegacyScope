@@ -60,7 +60,7 @@ func pack(t *testing.T, name string, entries []entry) string {
 // although only one of the six archives is damaged.
 func TestMalformedArchives(t *testing.T) {
 	const program, license, goLicense, guide = 0, 1, 2, 3 // places of the entries
-	documents := []entry{{"LICENSE", 0o644, "the license\n"}, {"LICENSE-Go", 0o644, "the license of Go\n"}, {"README.md", 0o644, "# LegacyScope 0.1.0\n"}}
+	documents := []entry{{"LICENSE", 0o644, "the notice\n\nthe license\n"}, {"LICENSE-Go", 0o644, "the license of Go\n"}, {"README.md", 0o644, "# LegacyScope 0.1.0\n"}}
 	r, _ := newRelease(t)
 	if err := r.run(t.Context()); err != nil {
 		t.Fatal(err)

@@ -235,7 +235,7 @@ These commands check a complete set. For a single archive, use the examples in t
 
 The maintainer creates the tag and publishes the release manually. Version 0.1.0 shipped under MIT. Build it only from the [original tag](https://github.com/gagharutyunyan1993/LegacyScope/tree/v0.1.0). Assign a new version before distributing any MPL-licensed build.
 
-1. Run [Release CI](continuous-integration.md#release-checks) in `Rehearsal` mode early, while the version still ends in `-dev`. **Never publish rehearsal artifacts**, even from a stable version.
+1. Run [Release CI](continuous-integration.md#release-checks) in `Rehearsal` mode early, while the version still ends in `-dev`. **Never publish rehearsal artifacts**, even from a stable version. The README of a development build refers its recipients to whoever provided it. If you give such a build to somebody, keep its exact source code and provide it on request, as section 3.2 of the MPL requires.
 2. [Prepare the version](#preparing-a-version) and push the commit.
 3. Run Release CI manually in `Release candidate` mode for that commit. This catches failures before anyone sees a public tag.
 4. Check that the date in `CHANGELOG.md` is still right. A correction is a new commit, so return to step 3. Once the candidate passes, tag the exact commit and push only that tag. This triggers a second Release CI run.

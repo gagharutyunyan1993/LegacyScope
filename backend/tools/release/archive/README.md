@@ -61,7 +61,7 @@ Diagnostics flag problems and unsupported constructs the analyzer detected. If `
 
 ## License
 
-- `LICENSE` covers LegacyScope (MIT).
+- `LICENSE` covers LegacyScope under the Mozilla Public License 2.0. The source for the official release is available at <https://github.com/gagharutyunyan1993/LegacyScope/tree/v{{version}}>.
 - `LICENSE-Go` covers the parts of the Go standard library included in the executable (BSD-3-Clause).
 
-Include both license files when redistributing the program.
+Include both license files when redistributing the program. Tell recipients where to obtain the corresponding source code, including any changes you made to files covered by the MPL.

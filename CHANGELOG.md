@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- LegacyScope now uses the Mozilla Public License 2.0. Version 0.1.0 remains available under MIT.
+
 ## [0.1.0] - 2026-12-31
 
 The first version includes a command-line RPGLE analyzer and a browser-based report explorer.

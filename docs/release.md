@@ -22,7 +22,7 @@ Each archive contains exactly four files in this order, without a directory arou
 | File | Permissions | Contents |
 |---|---|---|
 | `legacyscope`, on Windows `legacyscope.exe` | 755 | The program. It needs no other files |
-| `LICENSE` | 644 | The license of the repository |
+| `LICENSE` | 644 | The Mozilla Public License 2.0 and the project notice |
 | `LICENSE-Go` | 644 | The [license of the Go library](#license-of-go), which is a part of the program |
 | `README.md` | 644 | A short guide with commands that work as they are. Its source is `backend/tools/release/archive/README.md` |
 
@@ -233,7 +233,7 @@ These commands check a complete set. For a single archive, use the examples in t
 
 ## Publishing
 
-The maintainer creates the tag and publishes the release manually.
+The maintainer creates the tag and publishes the release manually. Version 0.1.0 shipped under MIT. Build it only from the [original tag](https://github.com/gagharutyunyan1993/LegacyScope/tree/v0.1.0). Assign a new version before distributing any MPL-licensed build.
 
 1. Run [Release CI](continuous-integration.md#release-checks) in `Rehearsal` mode early, while the version still ends in `-dev`. **Never publish rehearsal artifacts**, even from a stable version.
 2. [Prepare the version](#preparing-a-version) and push the commit.
@@ -247,8 +247,9 @@ The maintainer creates the tag and publishes the release manually.
 
 5. Compare the summaries of both runs: the commit and all checksums must be the same.
 6. Download `legacyscope-release-0.1.0` from the tag run. Extract the ZIP and confirm it contains exactly the [seven expected files](#files-of-a-release). Verify the archives against [`checksums.txt`](#sha-256), then compare the hash of `checksums.txt` with the last checksum in the run summary.
-7. List any platforms marked `Inspected only` in the release notes.
-8. Create a GitHub release for the tag. Attach the seven files and include the changelog entry.
+7. Check that the source link in the bundled README points to the exact tag being published. Keep that source available with the release.
+8. List any platforms marked `Inspected only` in the release notes.
+9. Create a GitHub release for the tag. Attach the seven files and include the changelog entry.
 
 GitHub retains the run artifacts for 30 days. If the tag run fails before publication, delete the unpublished tag, fix the cause in a new commit and resume at step 3. Once published, keep the tag and files intact and issue a new version for any correction.
 

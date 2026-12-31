@@ -72,9 +72,9 @@ func (r runner) arguments(t target) []string {
 	return []string{"test", t.pkg, "-run", "^$", "-fuzz", "^" + t.name + "$", "-fuzztime", r.budget.String(), "-fuzzminimizetime", minimize, "-parallel", strconv.Itoa(r.parallel)}
 }
 
-// run tests the selected targets. The error is nil only if the list of
-// targets is complete, the selection is nonempty, and all selected targets passed. If the list
-// is not complete, the targets on it are tested nevertheless.
+// run tests the selected targets. The error is nil only if the list of targets is
+// complete, the selection is not empty, and all selected targets passed. If the
+// list is not complete, the targets on it are tested nevertheless.
 func (r runner) run(ctx context.Context, patterns []string) error {
 	if err := os.MkdirAll(r.results, 0o777); err != nil {
 		return err
@@ -100,13 +100,16 @@ func (r runner) run(ctx context.Context, patterns []string) error {
 			}
 			return strings.Compare(a.name, b.name)
 		})
-		selected := targets[:0]
+	}
+	places := places(targets) // of all shards, so that their results can be put together
+	if r.shards > 1 {
+		selected, placesOfSelected := targets[:0], places[:0]
 		for i, t := range targets {
 			if i%r.shards == r.shard {
-				selected = append(selected, t)
+				selected, placesOfSelected = append(selected, t), append(placesOfSelected, places[i])
 			}
 		}
-		targets = selected
+		targets, places = selected, placesOfSelected
 		group = fmt.Sprintf("Shard:      %d of %d (zero-based)\nSelected:   %d\n", r.shard, r.shards, len(targets))
 		if len(targets) == 0 {
 			problem = errors.Join(problem, errors.New("no targets assigned to this shard"))
@@ -118,7 +121,6 @@ func (r runner) run(ctx context.Context, patterns []string) error {
 
 	var lines strings.Builder
 	passed, failed, skipped := 0, 0, 0
-	places := places(targets)
 	for i, t := range targets {
 		status, text := "", ""
 		if ctx.Err() != nil || time.Since(begin) >= r.limit {

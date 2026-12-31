@@ -437,6 +437,12 @@ func TestNamesThatDifferOnlyInCase(t *testing.T) {
 			t.Errorf("%s:\n%s", place, text)
 		}
 	}
+	// The results of two shards can be unpacked into one directory, too.
+	for shard, place := range []string{"a@FuzzID", "a@FuzzId-2"} {
+		results := fmt.Sprintf("results-%d", shard)
+		runner{shard: shard, shards: 2, limit: time.Hour, results: results, out: io.Discard, command: f.command}.run(t.Context(), []string{"./..."})
+		read(t, results, "failures", place, "failure.txt")
+	}
 }
 
 // syntax contains fuzz targets in every notation, and code that is none.

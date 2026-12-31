@@ -1,4 +1,4 @@
-{"report":{"file":"08-circular-dependencies.json","crc32":"28897aba"},"results":[
+{"report":{"file":"08-circular-dependencies.json","crc32":"e9773f0d"},"results":[
 {"target":"program:ORDALLOC","complete":true,"items":[{"entityId":"program:REORDER","distance":1,"path":["dep:7"]},{"entityId":"program:STOCKCHK","distance":2,"path":["dep:7","dep:8"]}]},
 {"target":"program:REORDER","complete":true,"items":[{"entityId":"program:STOCKCHK","distance":1,"path":["dep:8"]},{"entityId":"program:ORDALLOC","distance":2,"path":["dep:8","dep:4"]}]},
 {"target":"program:STOCKCHK","complete":true,"items":[{"entityId":"program:ORDALLOC","distance":1,"path":["dep:4"]},{"entityId":"program:REORDER","distance":2,"path":["dep:4","dep:7"]}]},

@@ -506,7 +506,7 @@ Complete report for the example project, named `order-demo`, with `column:CUSTOM
 ```json
 {
   "schemaVersion": "1.0",
-  "analyzerVersion": "0.1.0",
+  "analyzerVersion": "0.2.0-dev",
   "project": {
     "name": "order-demo"
   },

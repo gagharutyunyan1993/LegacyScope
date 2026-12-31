@@ -42,7 +42,7 @@ The build copies `LICENSE` from the active Go installation (`go env GOROOT`) wit
 | Linux | Started | Started | TAR.GZ |
 | macOS | Started | Started | TAR.GZ |
 
-The table shows the [Release CI rehearsal](release-readiness.md#checks-on-github) of `0.1.0-dev` on 29 December 2026. It unpacked each archive on its own platform and [ran the program](continuous-integration.md#starting-the-programs). Every release candidate repeats this. The default test suite also runs with `GOARCH=386`. We ship no 32-bit archives.
+The table shows the [Release CI run for the v0.1.0 tag](release-readiness.md#verdict) on 31 December 2026. It unpacked each archive on its own platform and [ran the program](continuous-integration.md#starting-the-programs). Every release candidate repeats this. The default test suite also runs with `GOARCH=386`. We ship no 32-bit archives.
 
 The executables have no publisher signature. The Go linker adds the ad hoc signature required on Apple silicon, which does not identify a registered developer. Windows and macOS may warn users or block execution, as the bundled README explains.
 
@@ -50,13 +50,13 @@ The executables have no publisher signature. The Go linker adds the ad hoc signa
 
 `Application` in `backend/internal/version/version.go` is the only place with the version of the program. The program, its reports and the archives take it from there. [Stored reports](#reports-of-the-explorer) and [screenshots](#screenshots) contain it as well, but do not change by themselves:
 
-| | `0.1.0-dev` | `0.1.0` |
+| | `0.2.0-dev` | `0.2.0` |
 |---|---|---|
 | Meaning | Any state between two versions | Exactly one commit |
-| `legacyscope --version` | `LegacyScope 0.1.0-dev` | `LegacyScope 0.1.0` |
-| `analyzerVersion` in reports | `0.1.0-dev` | `0.1.0` |
-| Bottom line of the explorer, from the report | `LegacyScope 0.1.0-dev` | `LegacyScope 0.1.0` |
-| Names of the archives, title of the guide | `0.1.0-dev` | `0.1.0` |
+| `legacyscope --version` | `LegacyScope 0.2.0-dev` | `LegacyScope 0.2.0` |
+| `analyzerVersion` in reports | `0.2.0-dev` | `0.2.0` |
+| Bottom line of the explorer, from the report | `LegacyScope 0.2.0-dev` | `LegacyScope 0.2.0` |
+| Names of the archives, title of the guide | `0.2.0-dev` | `0.2.0` |
 | For users | No | Yes |
 
 Both versions follow the same build and test process. For the same input, only `analyzerVersion` differs in the reports.
@@ -66,7 +66,7 @@ Both versions follow the same build and test process. For the same input, only `
 1. Set `Application` to the stable version, without `-dev`.
 2. Create the [reports of the explorer](#reports-of-the-explorer) again.
 3. Take the [screenshots](#screenshots) again.
-4. In `CHANGELOG.md`, rename `[Unreleased]` to the version with the date of the release, in exactly this form: `## [0.1.0] - 2027-01-15`.
+4. In `CHANGELOG.md`, rename `[Unreleased]` to the version with the date of the release, in exactly this form: `## [0.2.0] - 2027-01-15`.
 5. Look for the old version in the documents with `git grep -n -e -dev -- '*.md'`, and change what describes the current state.
 6. Review the [release readiness verdict](release-readiness.md#verdict) and update it with the remaining release checks.
 7. Commit all of this together, and do everything below with exactly that commit.
@@ -241,12 +241,12 @@ The maintainer creates the tag and publishes the release manually. Version 0.1.0
 4. Check that the date in `CHANGELOG.md` is still right. A correction is a new commit, so return to step 3. Once the candidate passes, tag the exact commit and push only that tag. This triggers a second Release CI run.
 
    ```bash
-   git tag -a v0.1.0 -m "LegacyScope 0.1.0" <commit>
-   git push origin v0.1.0
+   git tag -a v0.2.0 -m "LegacyScope 0.2.0" <commit>
+   git push origin v0.2.0
    ```
 
 5. Compare the summaries of both runs: the commit and all checksums must be the same.
-6. Download `legacyscope-release-0.1.0` from the tag run. Extract the ZIP and confirm it contains exactly the [seven expected files](#files-of-a-release). Verify the archives against [`checksums.txt`](#sha-256), then compare the hash of `checksums.txt` with the last checksum in the run summary.
+6. Download `legacyscope-release-0.2.0` from the tag run. Extract the ZIP and confirm it contains exactly the [seven expected files](#files-of-a-release). Verify the archives against [`checksums.txt`](#sha-256), then compare the hash of `checksums.txt` with the last checksum in the run summary.
 7. Check that the source link in the bundled README points to the exact tag being published. Keep that source available with the release.
 8. List any platforms marked `Inspected only` in the release notes.
 9. Create a GitHub release for the tag. Attach the seven files and include the changelog entry.

@@ -3,7 +3,7 @@ package version
 
 const (
 	// Application is the version of LegacyScope itself.
-	Application = "0.1.0"
+	Application = "0.2.0-dev"
 
 	// Schema is the version of the JSON report format.
 	Schema = "1.0"

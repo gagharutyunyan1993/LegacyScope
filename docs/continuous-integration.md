@@ -237,7 +237,7 @@ A performance check fails if the time grows much faster than the input. [Testing
 | Start by a tag that begins with `v` | No | Yes |
 | Version | `X.Y.Z` or `X.Y.Z-dev` | Only `X.Y.Z` |
 | Tag | Not checked | Must be `v` and the version, if the run belongs to a tag |
-| Section of the version in the changelog | Not checked | Exactly one, with a date and a description: `## [0.1.0] - 2027-01-15`. Headings in [examples and comments](#examples-in-the-changelog) do not count, and a comment, an empty line or another heading is no description |
+| Section of the version in the changelog | Not checked | Exactly one, with a date and a description: `## [0.2.0] - 2027-01-15`. Headings in [examples and comments](#examples-in-the-changelog) do not count, and a comment, an empty line or another heading is no description |
 | All checks and builds | Yes | Yes |
 | Name of the result | `legacyscope-rehearsal-<version>` | `legacyscope-release-<version>` |
 | May be published | **No** | Yes |
@@ -322,7 +322,8 @@ In `backend/`, after `go run ./tools/release`:
 
 ```bash
 go run ./tools/release check -mode Rehearsal
-go run ./tools/release check -mode "Release candidate" -tag v0.1.0
+# Only after preparing the stable version and its changelog entry
+go run ./tools/release check -mode "Release candidate" -tag v0.2.0
 go run ./tools/release compare ../dist /path/to/another/dist      # two builds, not one directory twice
 LEGACYSCOPE_NATIVE=linux/amd64 LEGACYSCOPE_DIST=/absolute/path/to/dist \
   go test -tags=integration -count=1 -v -run '^TestNativeArtifact$' ./tools/release

@@ -1,4 +1,4 @@
-{"report":{"file":"09-unsupported-syntax.json","crc32":"8bded111"},"results":[
+{"report":{"file":"09-unsupported-syntax.json","crc32":"6c986bac"},"results":[
 {"target":"program:INVCHECK","complete":false,"items":[]},
 {"target":"program:INVPRINT","complete":false,"items":[{"entityId":"program:INVCHECK","distance":1,"path":["dep:2"]}]},
 {"target":"program:NOENDPRC","complete":false,"items":[]},

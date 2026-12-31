@@ -12,7 +12,7 @@ The command-line analyzer runs locally without connecting to IBM i. Its companio
 
 ![LegacyScope shows the impact of a change of CUSTOMERS.CREDIT_LIMIT: nine affected entities in four levels. The path to the program EDIIMPORT is highlighted, and a panel lists its four dependencies with files and line numbers.](docs/images/impact-ediimport-path.png)
 
-> Version `0.1.0`. Supports a [documented subset of RPGLE and embedded SQL](#supported-source-code). The analyzer has yet to be validated on a production project, and its sample sources have yet to be compiled on IBM i.
+> Development version `0.2.0-dev`. The [latest stable release](https://github.com/gagharutyunyan1993/LegacyScope/releases/tag/v0.1.0) is `0.1.0`. LegacyScope supports a [documented subset of RPGLE and embedded SQL](#supported-source-code). The analyzer has yet to be validated on a production project, and its sample sources have yet to be compiled on IBM i.
 
 ## Why LegacyScope?
 
@@ -55,7 +55,7 @@ Use the affected entities as candidates for code review and regression testing. 
 
 ### Download the CLI
 
-Download the CLI for your platform from [GitHub Releases](https://github.com/gagharutyunyan1993/LegacyScope/releases). If the version you need is unavailable, [build it from source](#analyze-your-own-project).
+These instructions use the [0.1.0 release](https://github.com/gagharutyunyan1993/LegacyScope/releases/tag/v0.1.0) under MIT. Download the CLI for your platform. If the version you need is unavailable, [build it from source](#analyze-your-own-project).
 
 | System | amd64 (x64) | arm64 |
 |---|---|---|

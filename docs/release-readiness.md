@@ -1,8 +1,6 @@
 # Release Readiness of 0.1.0
 
-**READY FOR RELEASE CANDIDATE VERIFICATION**, 31 December 2026.
-
-All known defects of the analyzer and the explorer are corrected, and the [final local check](#final-local-check) passed. New archives are built. Version 0.1.0 is **not published**: there is no tag and no release, and GitHub has not checked these sources yet. The [verdict](#verdict) lists what remains to be done.
+[**Published on 31 December 2026**](https://github.com/gagharutyunyan1993/LegacyScope/releases/tag/v0.1.0) under MIT at commit [`d253dc3`](https://github.com/gagharutyunyan1993/LegacyScope/commit/d253dc370359d679a3d50eb3a763bf51e0f0cd3b). The [verdict](#verdict) records the checks on GitHub. This report covers 0.1.0 only.
 
 Users must know three things. The analyzer has not been tried on a production project, the samples were never compiled on IBM i, and some dependencies can be missing without a warning, for example values that pass through variables. See [Open limitations](#open-limitations).
 
@@ -12,7 +10,7 @@ Users must know three things. The analyzer has not been tried on a production pr
 | [Audit of 28 December 2026](#audit-of-28-december-2026) to [Limit of the common answers](#limit-of-the-common-answers) | History: the first audit, the runs on GitHub, and each round of corrections with its checks |
 | [Libraries and licenses](#libraries-and-licenses) | What the program and the explorer contain |
 | [New defects](#new-defects) | ISSUE-093 to ISSUE-114 |
-| [Open limitations](#open-limitations), [Verdict](#verdict) | What users are told, and the next steps |
+| [Open limitations](#open-limitations), [Verdict](#verdict) | Limitations and published artifacts |
 
 ## Final local check
 
@@ -89,7 +87,7 @@ These are the only valid checksums of 0.1.0. All others in this document belong 
 | Platform | Check |
 |---|---|
 | Windows amd64, Linux amd64 | **Started** from the archive |
-| Windows arm64, Linux arm64, macOS amd64 and arm64 | **Inspected only**: entries, permissions, time, licenses, architecture and build settings. Release CI starts them |
+| Windows arm64, Linux arm64, macOS amd64 and arm64 | **Inspected only**: entries, permissions, time, licenses, architecture and build settings. Both Release CI runs later started them |
 
 ### Deliberate mistakes
 
@@ -108,7 +106,7 @@ These are the only valid checksums of 0.1.0. All others in this document belong 
 
 - The programs for macOS and arm64 were not started, and nothing ran on macOS.
 - Browser tests ran only on Windows and only with Chromium.
-- GitHub has only run version `0.1.0-dev`, at `73322fe`.
+- At the time of the local check, GitHub had only run `0.1.0-dev` at `73322fe`. See the [final results](#verdict) for the subsequent runs.
 
 ## Audit of 28 December 2026
 
@@ -1082,15 +1080,8 @@ The rehearsal started the four programs that we could only inspect locally.
 
 ## Verdict
 
-**READY FOR RELEASE CANDIDATE VERIFICATION**
+[LegacyScope 0.1.0](https://github.com/gagharutyunyan1993/LegacyScope/releases/tag/v0.1.0) was released under MIT with the [known limitations](#open-limitations).
 
-The [final local check](#final-local-check) passed, and no defect is known to be open. This says nothing about defects that nobody has found yet. These steps remain, and each of them needs a decision of the maintainer:
+The [initial CI run](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52910430536) passed after one retry of the Windows job. The Go runtime had stopped during a nil pointer test with a stack error consistent with [Go issue 81238](https://github.com/golang/go/issues/81238).
 
-1. Push `main` and wait for CI.
-2. Run Release CI in `Release candidate` mode for this commit. It also starts the four programs that were only inspected here.
-3. Compare its checksums with [those above](#archives). They must be the same.
-4. Check the date in the changelog, create the tag, check its run and [publish the release](release.md#publishing).
-
-If a file changes after the check of the candidate, the new commit has to be checked again.
-
-If the candidate passes, the verdict can change to **READY WITH KNOWN LIMITATIONS**. The release notes must still say that the samples have not been compiled on IBM i and that the analyzer has not been validated on a production project.
+Both the [candidate](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52912238946) and [tag](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52921194972) passed all 22 jobs on their first attempts. Each run started the six binaries on their target platforms and tested all 56 fuzz targets. The six archives and `checksums.txt` matched the [local build](#archives) byte for byte. The published files have the same SHA-256 checksums.

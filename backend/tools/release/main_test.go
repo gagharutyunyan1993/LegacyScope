@@ -433,6 +433,9 @@ func TestDocuments(t *testing.T) {
 	if string(files[1].data) != goLicense(t) {
 		t.Error("this Go has another license than testdata/go-license.txt; compare them, and copy the new one")
 	}
+	if !strings.Contains(string(files[2].data), "https://github.com/gagharutyunyan1993/LegacyScope/tree/v0.1.0>") {
+		t.Error("archive README lacks the source location for this version")
+	}
 	if !strings.HasPrefix(string(files[2].data), "# LegacyScope 0.1.0\n") {
 		t.Errorf("got %.40q", files[2].data)
 	}

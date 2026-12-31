@@ -1,7 +1,7 @@
 # LegacyScope
 
 [![CI](https://github.com/gagharutyunyan1993/LegacyScope/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagharutyunyan1993/LegacyScope/actions/workflows/ci.yml?query=branch%3Amain)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: MPL 2.0](https://img.shields.io/badge/license-MPL_2.0-blue)](LICENSE)
 [![Go version](https://img.shields.io/github/go-mod/go-version/gagharutyunyan1993/LegacyScope?filename=backend%2Fgo.mod)](backend/go.mod)
 
 **Trace dependencies and the impact of changes in RPGLE applications.**
@@ -328,4 +328,6 @@ The [CI workflows](docs/continuous-integration.md) cover routine checks, extende
 
 ## License
 
-[MIT](LICENSE)
+The [Mozilla Public License 2.0](LICENSE) covers LegacyScope. You can use it in a proprietary product. If you distribute a modified build, make the source of the covered files, including your changes, available to recipients under the MPL. Separate files containing only your own code can keep their own license.
+
+[Version 0.1.0](https://github.com/gagharutyunyan1993/LegacyScope/tree/v0.1.0) remains available under [MIT](https://github.com/gagharutyunyan1993/LegacyScope/blob/v0.1.0/LICENSE).

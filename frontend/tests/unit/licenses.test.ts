@@ -98,6 +98,11 @@ const inOneLine = (text: string) => text.replace(/\s+/g, ' ');
 const installed = (name: string): Package => readPackage(join(frontend, 'node_modules', name));
 
 describe('licenses.md of the built explorer', () => {
+  test('identifies the explorer license and where to get the source', () => {
+    expect(bytes.toString()).toContain('[Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/)');
+    expect(bytes.toString()).toContain('https://github.com/gagharutyunyan1993/LegacyScope/tags');
+  });
+
   test('has one section for each of the 22 libraries, and no other one', () => {
     expect(LIBRARIES).toHaveLength(22);
     const headings = [...bytes.toString().matchAll(/^## (\S+ - \d\S*) \((.*)\)$/gm)].map((match) => `${match[1]} ${match[2]}`);

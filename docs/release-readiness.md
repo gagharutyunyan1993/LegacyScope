@@ -264,7 +264,7 @@ This list shows the state on 28 December 2026. [GitHub](#checks-on-github) has s
 
 The changes in this section resolved ISSUE-094 through ISSUE-101 and ISSUE-103 through ISSUE-111. They left the analyzer, explorer application code, samples, dependencies and version unchanged. The tables above retain the original results for `2110514`.
 
-**Copyright and Git history.** On 29 December 2026, Gagik Harutyunyan chose to publish under his name. The [MIT license](../LICENSE) names him as the copyright holder. Before publication, the Git history was rewritten to replace the personal email address and clean up commit messages. Every commit on `main` uses his GitHub noreply address for author and committer. Commit references in this document point to the rewritten history.
+**Copyright and Git history.** On 29 December 2026, Gagik Harutyunyan chose to publish under his name. The [MIT license for 0.1.0](https://github.com/gagharutyunyan1993/LegacyScope/blob/v0.1.0/LICENSE) names him as the copyright holder. Before publication, the Git history was rewritten to replace the personal email address and clean up commit messages. Every commit on `main` uses his GitHub noreply address for author and committer. Commit references in this document point to the rewritten history.
 
 **Release archives.** We repeated the checks affected by the change on `bf899dd`.
 

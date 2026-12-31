@@ -288,7 +288,11 @@ export function licenseNotices(fileName: string, textDirectory?: string): Plugin
         if (problems.length > 0) throw new Error(`${fileName} is not complete:\n${problems.join('\n')}`);
         const problem = packages.some(({ name }) => name === ELK.name) && workerProblem(bundle, root);
         if (problem) throw new Error(`elkjs: ${problem}; the components inside of elk-worker.min.js were listed for another file, see "Updating ELK.js" in the README`);
-        file.source = markdown;
+        // Keep the application notice separate from the third-party sections.
+        if (!markdown.startsWith('# Licenses\n')) throw new Error(`${fileName} has no heading for the project notice`);
+        const notice = 'LegacyScope Explorer © 2026 Gagik Harutyunyan. Licensed under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). ' +
+          '[Source code for official releases](https://github.com/gagharutyunyan1993/LegacyScope/tags).';
+        file.source = markdown.replace('# Licenses\n', () => `# Licenses\n\n${notice}\n`);
       },
     },
   };

@@ -56,20 +56,66 @@ func TestJobsOfWorkflows(t *testing.T) {
 	}
 }
 
-// TestShardsOfWorkflow makes sure that the jobs for fuzzing test all targets
-// together. With a wrong number, every job could pass and targets be left out.
-func TestShardsOfWorkflow(t *testing.T) {
-	_, jobs := readWorkflow(t, "extended.yml")
+// wantFuzz are the steps of the job for fuzzing, as fileSteps describes them,
+// with sorted flags. Without a package, the tool tests all of them.
+var wantFuzz = []string{
+	"run go test -tags=integration -count=1 ./tools/fuzz",
+	`run go build -o "$RUNNER_TEMP/fuzz-tool" ./tools/fuzz` + "\n" +
+		`exec "$RUNNER_TEMP/fuzz-tool" -limit 85m -out "$RUNNER_TEMP/fuzz" -parallel 4 -shard "$SHARD" -shards "$SHARDS" -time 60s` +
+		"; SHARD=${{ matrix.shard }}; SHARDS=${{ strategy.job-total }}; timeout-minutes=95",
+	"actions/upload-artifact; if-no-files-found=warn; if=always(); name=fuzz-results-${{ matrix.shard }}; path=${{ runner.temp }}/fuzz/",
+}
+
+// checkFuzz returns what is wrong with the jobs for fuzzing in extended.yml.
+func checkFuzz(jobs string) (problems []string) {
 	body := jobBody(jobs, "fuzz")
 	shards := strings.Split(strings.Join(matches(`^        shard: *\[(.*)\]`, body), ""), ",")
 	for i, shard := range shards {
 		if strings.TrimSpace(shard) != strconv.Itoa(i) {
-			t.Fatalf("the shards are %q", shards)
+			problems = append(problems, fmt.Sprintf("the shards are %q", shards))
+			break
 		}
 	}
-	for _, want := range []string{"fail-fast: false\n", "SHARD: ${{ matrix.shard }}\n", "SHARDS: ${{ strategy.job-total }}\n", `-shard "$SHARD" -shards "$SHARDS" `, "name: fuzz-results-${{ matrix.shard }}\n"} {
-		if !strings.Contains(body, want) {
-			t.Errorf("the job has no %q", want)
+	if got := matches(`^      fail-fast: *(\w+)`, body); !slices.Equal(got, []string{"false"}) {
+		problems = append(problems, fmt.Sprintf("fail-fast is %q", got))
+	}
+	steps := fileSteps(jobs, "fuzz")
+	for i, step := range steps {
+		// Every flag is written with its value behind a space. Anything else, for
+		// example a package, moves the pairs and does not fit.
+		before, rest, _ := strings.Cut(step, `/fuzz-tool" -`)
+		if flags, settings, found := strings.Cut("-"+rest, "; "); found {
+			pairs := slices.Collect(slices.Chunk(strings.Split(flags, " "), 2))
+			slices.SortFunc(pairs, slices.Compare)
+			steps[i] = before + `/fuzz-tool" ` + strings.Join(slices.Concat(pairs...), " ") + "; " + settings
+		}
+	}
+	if !slices.Equal(steps, wantFuzz) {
+		problems = append(problems, fmt.Sprintf("the steps are\n  %s\ninstead of\n  %s", strings.Join(steps, "\n  "), strings.Join(wantFuzz, "\n  ")))
+	}
+	return problems
+}
+
+// TestShardsOfWorkflow makes sure that the jobs for fuzzing test all targets
+// together. With a wrong command, every job could pass and targets be left out.
+func TestShardsOfWorkflow(t *testing.T) {
+	_, jobs := readWorkflow(t, "extended.yml")
+	for _, problem := range checkFuzz(jobs) {
+		t.Error(problem)
+	}
+	jobs = regexp.MustCompile(`(\S) +`).ReplaceAllString(jobs, "$1 ") // so that the changes below fit
+	reordered := strings.NewReplacer("-time 60s", "-parallel 4", "-parallel 4", "-time 60s").Replace(jobs)
+	if problems := checkFuzz(reordered); reordered == jobs || len(problems) > 0 {
+		t.Errorf("flags in another order: got %q", problems)
+	}
+	for old, replacement := range map[string]string{
+		`-shards "$SHARDS"`:          `-shards "$SHARDS" ./internal/resolver`,
+		`-shard "$SHARD"`:            `-shard "$SHARD" -shard 0`,
+		"          exec ":            "          # exec ",
+		"- name: Fuzz all targets\n": "- name: Fuzz all targets\n        if: matrix.shard == 0\n",
+	} {
+		if changed := strings.Replace(jobs, old, replacement, 1); changed == jobs || len(checkFuzz(changed)) == 0 {
+			t.Errorf("not found: %q instead of %q", replacement, old)
 		}
 	}
 }
@@ -78,8 +124,8 @@ func TestShardsOfWorkflow(t *testing.T) {
 // order, as fileSteps describes them.
 var wantFiles = map[string][]string{
 	"build-linux": { // Build Windows has the same steps
-		`run if [[ "$RUNNER_OS" == "Linux" ]]; then go test -tags=integration -count=1 ./tools/release` +
-			` else go test -tags=integration -count=1 -skip '^TestArtifacts$' ./tools/release fi`,
+		`run if [[ "$RUNNER_OS" == "Linux" ]]; then` + "\ngo test -tags=integration -count=1 ./tools/release" +
+			"\nelse\ngo test -tags=integration -count=1 -skip '^TestArtifacts$' ./tools/release\nfi",
 		"run go run ./tools/release",
 		"run go test -tags=integration -count=1 -v -run '^TestArtifacts$' ./tools/release; LEGACYSCOPE_DIST=${{ github.workspace }}/dist",
 		"actions/upload-artifact; if-no-files-found=error; name=build-${{ runner.os }}; path=dist/",
@@ -125,9 +171,10 @@ func jobBody(jobs, job string) string {
 	return text
 }
 
-// fileSteps describes the steps of a job that have to do with the files of a
-// release. It knows only the YAML that release.yml uses: a step that is written
-// in another way is described differently, and the test fails.
+// fileSteps describes the steps of a job that have to do with artifacts or with
+// the tools for releases and fuzzing. It knows only the YAML that the workflows
+// use: a step that is written in another way is described differently, and the
+// test fails.
 func fileSteps(jobs, job string) (steps []string) {
 	aliases := map[string]string{} // the values and steps with a name
 	parts := regexp.MustCompile(`(?m)^      - `).Split(jobs, -1)
@@ -162,16 +209,26 @@ func fileSteps(jobs, job string) (steps []string) {
 	return steps
 }
 
-// describeStep returns the action or the command of a step, and its settings
-// sorted by name. The result is empty if the step has nothing to do with files.
+// describeStep returns the action or the commands of a step, one in each line and
+// without comments, and its settings sorted by name. The result is empty if
+// fileSteps leaves the step out.
 func describeStep(step string, aliases map[string]string) string {
 	var action string
-	var settings, command []string
-	isCommand := false
+	var settings, commands []string
+	isCommand, continues := false, false
 	for line := range strings.Lines(step) {
 		line = strings.TrimRight(line, "\n")
-		if isCommand && strings.HasPrefix(line, "          ") {
-			command = append(command, strings.Fields(strings.TrimSuffix(line, "\\"))...)
+		if isCommand && (line == "" || strings.HasPrefix(line, "          ")) {
+			text, hasNext := strings.CutSuffix(line, "\\")
+			text = strings.Join(strings.Fields(text), " ")
+			if continues {
+				commands[len(commands)-1] += " " + text
+			} else if text == "" || text[0] == '#' {
+				continue
+			} else {
+				commands = append(commands, text)
+			}
+			continues = hasNext
 			continue
 		}
 		isCommand = false
@@ -194,16 +251,16 @@ func describeStep(step string, aliases map[string]string) string {
 			action, _, _ = strings.Cut(value, "@")
 		case k[2] == "run":
 			if isCommand = value == "|"; !isCommand {
-				command = strings.Fields(value)
+				commands = []string{strings.Join(strings.Fields(value), " ")}
 			}
 		case k[2] != "name" && k[2] != "id" && k[2] != "env" && k[2] != "with":
 			settings = append(settings, k[2]+"="+value) // for example a condition
 		}
 	}
-	run := strings.Join(command, " ")
+	run := strings.Join(commands, "\n")
 	switch {
 	case strings.HasSuffix(action, "-artifact"):
-	case strings.Contains(run, "tools/release"):
+	case strings.Contains(run, "tools/release"), strings.Contains(run, "tools/fuzz"):
 		action = "run " + run
 	default:
 		return ""

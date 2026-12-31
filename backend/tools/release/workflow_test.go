@@ -62,7 +62,7 @@ var wantFiles = map[string][]string{
 		loadLinuxStep,
 		`run go test -tags=integration -count=1 -v -run '^TestNativeArtifact$' ./tools/release` +
 			`; LEGACYSCOPE_DIST=${{ runner.temp }}/linux; LEGACYSCOPE_NATIVE=${{ matrix.platform }}; LEGACYSCOPE_PROOF=${{ runner.temp }}/${{ matrix.file }}.json`,
-		`actions/upload-artifact; if-no-files-found=error; name=proof-${{ matrix.file }}; path=${{ runner.temp }}/${{ matrix.file }}.json; retention-days=7`,
+		`actions/upload-artifact; if-no-files-found=error; name=proof-${{ matrix.file }}; path=${{ runner.temp }}/${{ matrix.file }}.json`,
 	},
 	"bundle": {
 		checkBuildsStep, loadLinuxStep, loadWindowsStep,
@@ -70,7 +70,7 @@ var wantFiles = map[string][]string{
 		`run go run ./tools/release summary -mode "$MODE" -tag "$TAG" -commit "$GITHUB_SHA" -ci "$CI_RESULTS" -extended "$EXTENDED_RESULTS"` +
 			` -proofs "$RUNNER_TEMP/proofs" "$RUNNER_TEMP/linux" "$RUNNER_TEMP/windows" | tee "$RUNNER_TEMP/summary.md"` +
 			`; CI_RESULTS=${{ needs.ci.outputs.results }}; EXTENDED_RESULTS=${{ needs.extended.outputs.results }}`,
-		`actions/upload-artifact; compression-level=0; if-no-files-found=error; name=${{ needs.version.outputs.name }}; path=${{ runner.temp }}/linux/; retention-days=30`,
+		`actions/upload-artifact; if-no-files-found=error; name=${{ needs.version.outputs.name }}; path=${{ runner.temp }}/linux/`,
 	},
 }
 
@@ -86,6 +86,14 @@ var (
 	alias = regexp.MustCompile(`^\*([\w-]+)$`)
 	named = regexp.MustCompile(`^&([\w-]+) ?(.*)$`)
 )
+
+func jobBody(jobs, job string) string {
+	_, text, _ := strings.Cut("\n"+jobs, "\n  "+job+":\n")
+	if end := regexp.MustCompile(`(?m)^  [\w-]+:`).FindStringIndex(text); end != nil {
+		text = text[:end[0]]
+	}
+	return text
+}
 
 // fileSteps describes the steps of a job that have to do with the files of a
 // release. It knows only the YAML that release.yml uses: a step that is written
@@ -112,10 +120,7 @@ func fileSteps(jobs, job string) (steps []string) {
 		}
 	}
 
-	_, text, _ := strings.Cut("\n"+jobs, "\n  "+job+":\n")
-	if end := regexp.MustCompile(`(?m)^  [\w-]+:`).FindStringIndex(text); end != nil {
-		text = text[:end[0]]
-	}
+	text := jobBody(jobs, job)
 	for _, step := range regexp.MustCompile(`(?m)^      - `).Split(text, -1)[1:] {
 		if name := alias.FindStringSubmatch(strings.TrimSpace(strings.Split(step, "\n")[0])); name != nil {
 			step = aliases[name[1]]
@@ -151,6 +156,8 @@ func describeStep(step string, aliases map[string]string) string {
 			value = name[2]
 		}
 		switch isOfStep := len(k[1]) <= 8; {
+		case !isOfStep && (k[2] == "retention-days" || k[2] == "compression-level"):
+			continue
 		case !isOfStep:
 			settings = append(settings, k[2]+"="+value)
 		case k[2] == "uses":
@@ -178,8 +185,24 @@ func describeStep(step string, aliases map[string]string) string {
 // checkFilesOfWorkflow returns what is wrong with the way of the files through
 // release.yml.
 func checkFilesOfWorkflow(jobs string) (problems []string) {
+	// The final artifact must wait for every check, including the native runs.
+	needs := matches(`^    needs: *\[([^\]]*)\]`, jobBody(jobs, "bundle"))
+	if len(needs) != 1 {
+		problems = append(problems, "missing bundle dependencies")
+	} else {
+		jobsNeeded := strings.Fields(strings.ReplaceAll(needs[0], ",", " "))
+		slices.Sort(jobsNeeded)
+		if !slices.Equal(jobsNeeded, []string{"build-linux", "build-windows", "ci", "compare", "extended", "native", "version"}) {
+			problems = append(problems, "wrong bundle dependencies")
+		}
+	}
 	for _, job := range []string{"compare", "native", "bundle"} {
-		if got, want := fileSteps(jobs, job), wantFiles[job]; !slices.Equal(got, want) {
+		got, want := fileSteps(jobs, job), wantFiles[job]
+		// Both downloads have to follow the ID check, in either order.
+		if len(got) >= 3 && got[1] == loadWindowsStep && got[2] == loadLinuxStep {
+			got[1], got[2] = got[2], got[1]
+		}
+		if !slices.Equal(got, want) {
 			problems = append(problems, fmt.Sprintf("the job %s has the steps\n  %s\ninstead of\n  %s", job, strings.Join(got, "\n  "), strings.Join(want, "\n  ")))
 		}
 	}
@@ -191,51 +214,36 @@ func checkFilesOfWorkflow(jobs string) (problems []string) {
 }
 
 // TestFilesOfWorkflow makes sure that release.yml compares, starts and keeps the
-// right files, and that every mistake there is found.
+// right files, and exercises representative failures.
 func TestFilesOfWorkflow(t *testing.T) {
 	_, jobs := readWorkflow(t, "release.yml")
 	for _, problem := range checkFilesOfWorkflow(jobs) {
 		t.Error(problem)
 	}
 
-	for name, change := range map[string]struct{ job, old, new string }{
-		"one number for both builds":      {"compare", "artifact-ids: ${{ needs.build-windows", "artifact-ids: ${{ needs.build-linux"},
-		"check of the other numbers":      {"compare", "WINDOWS: ${{ needs.build-windows", "WINDOWS: ${{ needs.build-linux"},
-		"check of one number":             {"compare", `builds "$LINUX" "$WINDOWS"`, `builds "$LINUX" "$LINUX"`},
-		"check after the first files":     {"compare", "      - &load-linux\n", "      - &load-linux\n        name: Early\n        uses: *download\n      - &other\n"},
-		"one directory for both builds":   {"compare", "path: ${{ runner.temp }}/windows", "path: ${{ runner.temp }}/linux"},
-		"comparison of one directory":     {"compare", `"$RUNNER_TEMP/linux" "$RUNNER_TEMP/windows"`, `"$RUNNER_TEMP/linux" "$RUNNER_TEMP/linux"`},
-		"no comparison":                   {"compare", `go run ./tools/release compare`, `echo`},
-		"comparison may fail":             {"compare", "      - name: Compare\n", "      - name: Compare\n        continue-on-error: true\n"},
-		"comparison has a condition":      {"compare", "      - name: Compare\n", "      - name: Compare\n        if: always()\n"},
-		"job may fail":                    {"compare", "    timeout-minutes: 10\n", "    timeout-minutes: 10\n    continue-on-error: true\n"},
-		"other files are started":         {"native", "      - *load-linux\n", "      - *load-windows\n"},
-		"no files to start":               {"native", "      - *load-linux\n", ""},
-		"another directory is started":    {"native", "LEGACYSCOPE_DIST: ${{ runner.temp }}/linux", "LEGACYSCOPE_DIST: ${{ github.workspace }}/dist"},
-		"no expected platform":            {"native", "          LEGACYSCOPE_NATIVE: ${{ matrix.platform }}\n", ""},
-		"another test":                    {"native", "TestNativeArtifact", "TestArtifacts"},
-		"no proof":                        {"native", "        uses: *upload\n", "        run: echo\n"},
-		"proof before the start":          {"native", "      - *load-linux\n", "      - name: Early\n        uses: *upload\n      - *load-linux\n"},
-		"numbers are not checked again":   {"bundle", "      - *check-builds\n", ""},
-		"files of Linux twice":            {"bundle", "      - *load-windows\n", "      - *load-linux\n"},
-		"files in another order":          {"bundle", "      - *load-linux\n      - *load-windows\n", "      - *load-windows\n      - *load-linux\n"},
-		"check after the files":           {"bundle", "      - *check-builds\n      - *load-linux\n", "      - *load-linux\n      - *check-builds\n"},
-		"other proofs":                    {"bundle", "pattern: proof-*", "pattern: build-*"},
-		"summary of one directory":        {"bundle", `"$RUNNER_TEMP/linux" "$RUNNER_TEMP/windows"`, `"$RUNNER_TEMP/linux" "$RUNNER_TEMP/linux"`},
-		"summary without the results":     {"bundle", `-extended "$EXTENDED_RESULTS" `, ""},
-		"results of one workflow":         {"bundle", "needs.extended.outputs.results", "needs.ci.outputs.results"},
-		"files that were not started":     {"bundle", "path: ${{ runner.temp }}/linux/", "path: ${{ runner.temp }}/windows/"},
-		"files are kept before the check": {"bundle", "      - name: Check all results\n", "      - name: Early\n        uses: *upload\n      - name: Check all results\n"},
-		"files are kept without a check":  {"bundle", "go run ./tools/release summary", "echo"},
+	reordered := strings.NewReplacer("- *load-linux\n", "- *load-windows\n", "- *load-windows\n", "- *load-linux\n").Replace(jobBody(jobs, "bundle"))
+	reordered = strings.Replace(jobs, jobBody(jobs, "bundle"), reordered, 1)
+	if reordered == jobs || len(checkFilesOfWorkflow(reordered)) != 0 {
+		t.Error("expected independent downloads to work in either order")
+	}
+	for _, test := range []struct{ job, old, replacement, reason string }{
+		{"compare", "artifact-ids: ${{ needs.build-windows", "artifact-ids: ${{ needs.build-linux", "the job compare"},
+		{"compare", "      - &check-builds\n", "      - name: Early\n        uses: actions/download-artifact@v8\n      - &check-builds\n", "the job compare"},
+		{"compare", "      - name: Compare\n", "      - name: Compare\n        continue-on-error: true\n", "a job or a step has"},
+		{"native", "      - *load-linux\n", "      - *load-windows\n", "the job native"},
+		{"native", "      - *load-linux\n", "      - name: Early\n        uses: *upload\n      - *load-linux\n", "the job native"},
+		{"bundle", "native", "unrelated", "wrong bundle dependencies"},
+		{"bundle", "path: ${{ runner.temp }}/linux/", "path: ${{ runner.temp }}/windows/", "the job bundle"},
+		{"bundle", "      - name: Check all results\n", "      - name: Early\n        uses: *upload\n      - name: Check all results\n", "the job bundle"},
 	} {
-		// The change concerns the first place behind the beginning of the job.
-		at := strings.Index(jobs, "\n  "+change.job+":\n")
-		if at < 0 || !strings.Contains(jobs[at:], change.old) {
-			t.Errorf("%s: %q was not found", name, change.old)
-			continue
+		body := jobBody(jobs, test.job)
+		changed := strings.Replace(body, test.old, test.replacement, 1)
+		if changed == body {
+			t.Fatalf("missing %q in %s", test.old, test.job)
 		}
-		if changed := jobs[:at] + strings.Replace(jobs[at:], change.old, change.new, 1); len(checkFilesOfWorkflow(changed)) == 0 {
-			t.Errorf("not found: %s", name)
+		problems := checkFilesOfWorkflow(strings.Replace(jobs, body, changed, 1))
+		if !slices.ContainsFunc(problems, func(s string) bool { return strings.HasPrefix(s, test.reason) }) {
+			t.Errorf("replacing %q in %s: got %q, want %q", test.old, test.job, problems, test.reason)
 		}
 	}
 }

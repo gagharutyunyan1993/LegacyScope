@@ -115,7 +115,7 @@ Benchmarks require no build tag. Compare results on the same machine, for exampl
 go test ./internal/lexer -run '^$' -fuzz '^FuzzLexer$' -fuzztime 60s
 ```
 
-Go runs one fuzz target at a time. Use the same runner as the [weekly workflow](continuous-integration.md#fuzzing) to run all targets sequentially.
+The [weekly workflow](continuous-integration.md#fuzzing) divides the targets between four machines. The following command runs all targets sequentially. To run one quarter locally, add `-shards 4 -shard 0` and replace 0 with the desired index (0–3).
 
 ```bash
 go run ./tools/fuzz -out ../build/fuzz            # 60 seconds for each target, almost an hour

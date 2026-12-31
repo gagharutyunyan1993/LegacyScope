@@ -156,7 +156,11 @@ jobs:
           retention-days: 7
 
   fuzz:
-    name: Fuzzing
+    name: Fuzzing (shard ${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     if: github.event_name == 'schedule' || inputs.checks == 'all' || inputs.checks == 'fuzz'
     runs-on: ubuntu-24.04
     timeout-minutes: 110
@@ -174,14 +178,18 @@ jobs:
       # the signal if the run is cancelled, and still writes its summary.
       - name: Fuzz all targets
         timeout-minutes: 95
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
         run: |
           go build -o "$RUNNER_TEMP/fuzz-tool" ./tools/fuzz
-          exec "$RUNNER_TEMP/fuzz-tool" -time 60s -parallel 4 -limit 85m -out "$RUNNER_TEMP/fuzz"
+          exec "$RUNNER_TEMP/fuzz-tool" -shard "$SHARD" -shards "$SHARDS" \
+            -time 60s -parallel 4 -limit 85m -out "$RUNNER_TEMP/fuzz"
       - name: Keep the summary, the logs and the inputs that failed
         if: always()
         uses: *upload
         with:
-          name: fuzz-results
+          name: fuzz-results-${{ matrix.shard }}
           path: ${{ runner.temp }}/fuzz/
           if-no-files-found: warn
           retention-days: 7

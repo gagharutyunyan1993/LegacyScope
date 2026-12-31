@@ -46,10 +46,8 @@ func finished(t *testing.T) string {
 	t.Setenv("GOFLAGS", "-ldflags=-s")
 	second := build("второй build")
 	a, b := readTree(t, first), readTree(t, second)
-	for name := range a {
-		if a[name] != b[name] {
-			t.Errorf("%s is different in the second build", name)
-		}
+	if !equal(a, b) {
+		t.Errorf("release builds differ (first %q, second %q)", names(a), names(b))
 	}
 	return second
 }

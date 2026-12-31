@@ -105,7 +105,7 @@ GitHub starts scheduled workflows only for the default branch, sometimes later t
 
 ### Extended jobs
 
-The six jobs run independently.
+The six checks run independently. Fuzzing uses a matrix of four jobs.
 
 | Job | Group | System | What it runs | Limit | Local time |
 |---|---|---|---|---:|---:|
@@ -113,7 +113,7 @@ The six jobs run independently.
 | Backend integration Linux | `integration` | Ubuntu 24.04 | [Large generated projects](integration-testing.md) with the compiled program | 20 min | 10 s |
 | Backend integration Windows | `integration` | Windows Server 2025 | The same | 30 min | 1 min |
 | Explorer integration | `integration` | Ubuntu 24.04 | The page with reports of 1,002 files, and all stored reports for another version | 30 min | 1 min |
-| Fuzzing | `fuzz` | Ubuntu 24.04 | Every fuzz target for 60 seconds, one after the other | 110 min | 57 min |
+| Fuzzing | `fuzz` | Ubuntu 24.04 | Four shards, 60 seconds per target | 110 min per shard | 57 min sequentially |
 | Performance | `performance` | Ubuntu 24.04 | 19 checks of Go, then 18 of the explorer, one after the other | 60 min | 4 min |
 
 These jobs use the same [tool versions](#jobs) as `ci.yml` and restore no caches.
@@ -139,18 +139,24 @@ npm run test:performance
 
 ### Fuzzing
 
-`backend/tools/fuzz` finds all fuzz targets itself, so a new target needs no change of the workflow. There are 56 at the moment. It tests one target after the other and always goes on after a failure. At the end it prints:
+`backend/tools/fuzz` finds all fuzz targets itself, so a new target needs no change of the workflow. There are 56 at the moment. Each of the four jobs discovers the full list, sorts by package and target name, and takes every fourth target starting at its zero-based shard index. With 56 targets each job runs 14. The `-parallel 4` flag controls workers within a single target. The matrix keeps running after a failure.
+
+To reproduce the first shard locally from `backend/`, run `go run ./tools/fuzz -shard 0 -shards 4 -time 60s -parallel 4 -out ../build/fuzz-0`. The other indexes are 1, 2 and 3. Use a separate output directory for each. Without these flags, the tool runs the complete list sequentially.
+
+Each shard reports the full discovery count and its own results. A successful first shard currently prints
 
 ```text
 Discovery:  complete
 Discovered: 56
-Executed:   56
-Passed:     56
+Shard:      0 of 4 (zero-based)
+Selected:   14
+Executed:   14
+Passed:     14
 Failed:     0
 Skipped:    0
 ```
 
-The job passes only if discovery is complete and every target passes.
+All shards must pass. Each requires complete discovery, at least one assigned target and a pass for every assigned target.
 
 **Discovery.** The tool checks three conditions for each fuzz target.
 
@@ -160,7 +166,7 @@ The job passes only if discovery is complete and every target passes.
 
 A function that meets only the first condition counts as missing. The tool reads target names from source code because the text printed by `go test -list` can also include output from `init` and `TestMain`.
 
-If discovery misses a target or a package fails to compile, the tool still runs every available target. It then fails with `Discovery:  INCOMPLETE` and lists the reasons in the summary. An empty target list also fails the job.
+If discovery misses a target or a package fails to compile, the tool still runs every available target in its shard. It then fails with `Discovery:  INCOMPLETE` and lists the reasons in the summary. An empty target list also fails the job.
 
 The preliminary `Test the tool` step uses small, self-contained projects. Its only dependency on other project packages is `internal/tempdir`, so a build failure there can still stop fuzzing.
 
@@ -180,13 +186,13 @@ GitHub keeps these artifacts on the run page for seven days. They contain no oth
 
 | Name | When | Content |
 |---|---|---|
-| `fuzz-results` | Always | `summary.txt`, the output of Go for every target, for example `logs/internal/lexer@FuzzLexer.log`, and a directory for every failure, for example `failures/internal/lexer@FuzzLexer/`. Go does not allow `@` in the path of a package, so the results of two targets never get into the same place |
+| `fuzz-results-0` through `fuzz-results-3` | Once per shard | `summary.txt`, the output of Go for every target, for example `logs/internal/lexer@FuzzLexer.log`, and a directory for every failure, for example `failures/internal/lexer@FuzzLexer/`. Go does not allow `@` in the path of a package, so the results of two targets never get into the same place |
 | `performance` | Always | The measurements (`go.txt`, `explorer.txt`, `explorer.json`), and the computer and versions they belong to (`system.txt`) |
 | `playwright-traces-large` | After a failure in Explorer integration | As in the job [Browser](#after-a-failure) |
 
 ### An input that fails
 
-1. Load `fuzz-results` and open `failures/<package>@<target>/failure.txt`. It names the package, the target, the reason and the commands.
+1. Download the failed shard’s `fuzz-results-<index>` and open `failures/<package>@<target>/failure.txt`. It names the package, the target, the reason and the commands.
 2. If there is a directory `input`, copy its content over `backend/`. It contains `testdata/fuzz/<target>/<name>`, where Go looks for it. Run the last command in `failure.txt`: it tries only this input.
 3. Correct the error. Add the case to an ordinary test with a name that explains it.
 4. Commit the input only if it says more than this test. All files in `testdata/fuzz/` are tried by every `go test`.
@@ -253,9 +259,9 @@ The check handles a subset of Markdown. Close every fence explicitly. If a secon
 |---|---|---|---:|
 | Version | | The checks of the table above, and the stored reports of the explorer | 10 min |
 | CI | Version | All five jobs of `ci.yml` | |
-| Extended CI | Version | All six jobs of `extended.yml` | |
-| Build Linux | Version | Tests the release tool, builds all files, checks them with `TestArtifacts` | 30 min |
-| Build Windows | Version | The same on another computer, with its own cache | 45 min |
+| Extended CI | Version | All six checks of `extended.yml`, including the four fuzz shards | |
+| Build Linux | Version | Tests reproducibility with separate caches, then builds and checks the upload with `TestArtifacts` | 30 min |
+| Build Windows | Version | Tests the tool, builds and checks the upload with `TestArtifacts`. Skips the extra pair of builds | 45 min |
 | Compare the builds | Both builds | Exactly seven files in each, the right checksums, the same bytes | 10 min |
 | Start on ... | Build Linux, Compare | Six computers. Each starts the program for its platform from the files of Build Linux | 20 min |
 | Keep the release | All others | Checks all results together, keeps the files, writes the summary | 10 min |
@@ -263,7 +269,7 @@ The check handles a subset of Markdown. Close every fence explicitly. If a secon
 Only a successful run of all required jobs produces a final release bundle. Jobs in `release.yml` have no custom conditions.
 
 - **One commit.** Each job checks out the run's commit. Checkout fails if the tag has moved. Jobs defined in `release.yml` also compare the checkout with `GITHUB_SHA`. GitHub loads `ci.yml` and `extended.yml` from the same commit. Their jobs omit this extra comparison.
-- **Two builds.** GitHub assigns an artifact ID to each build. The `builds` command checks that the two IDs are numeric and distinct before download. `compare` rejects paths to the same directory. `TestFilesOfWorkflow` verifies the order, inputs and conditions of the steps that download, use or save artifacts in Compare, Start and Keep the release. Update the test when changing these steps.
+- **Two builds.** GitHub assigns an artifact ID to each build. The `builds` command checks that the two IDs are numeric and distinct before download. `compare` rejects paths to the same directory. `TestFilesOfWorkflow` checks that ID validation precedes both downloads, the expected files reach each step, and the final job requires every check. Either download can run first. Compression level and retention period do not affect this test.
 - **Platform checks.** `download-artifact` collects `proof-*` files from the current run. Each proof must match the SHA-256 of its archive.
 - **Separate runs.** Each new run gets a distinct `run_id`. Runs never cancel one another. A rerun keeps the same `run_id` and increments `run_attempt`, so earlier artifacts can remain available. This has [yet to be tried on GitHub](#what-was-checked-and-what-was-not).
 - **All jobs required.** GitHub can mark a workflow successful even if a job was skipped. The release tool therefore checks the results of both workflows. Each of the eleven expected jobs must appear exactly once with `success`. Unknown jobs fail the check. When adding a job, update `results` in the workflow and the list in `backend/tools/release/verify.go`. `TestJobsOfWorkflows` checks that the lists agree.

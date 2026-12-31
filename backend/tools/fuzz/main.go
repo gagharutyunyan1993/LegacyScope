@@ -39,12 +39,17 @@ func start(ctx context.Context, args []string, out, messages io.Writer) error {
 	flags.DurationVar(&r.budget, "time", time.Minute, "time for each target, in whole seconds")
 	flags.DurationVar(&r.limit, "limit", 85*time.Minute, "time after which no other target begins")
 	flags.IntVar(&r.parallel, "parallel", min(4, runtime.NumCPU()), "processes that test one target")
+	flags.IntVar(&r.shards, "shards", 1, "number of independent groups of targets")
+	flags.IntVar(&r.shard, "shard", 0, "zero-based group to run after full discovery")
 	flags.StringVar(&r.results, "out", "", "new or empty directory for the summary, the logs and the inputs that failed")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if r.budget < time.Second || r.budget%time.Second != 0 || r.parallel < 1 || r.results == "" {
 		return errors.New("-out is required, -time needs whole seconds, and -parallel at least 1")
+	}
+	if r.shards < 1 || r.shard < 0 || r.shard >= r.shards {
+		return errors.New("-shards must be positive and -shard must be between 0 and -shards minus one")
 	}
 	patterns := flags.Args()
 	if len(patterns) == 0 {

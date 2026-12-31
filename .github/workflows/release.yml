@@ -102,7 +102,14 @@ jobs:
       - *install-go
       - *check-go
       - name: Test the tool
-        run: go test -tags=integration -count=1 ./tools/release
+        # Only Linux needs the extra builds with separate caches. Both hosts
+        # run TestArtifacts on the actual upload in "Check the files".
+        run: |
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            go test -tags=integration -count=1 ./tools/release
+          else
+            go test -tags=integration -count=1 -skip '^TestArtifacts$' ./tools/release
+          fi
       - name: Build
         run: go run ./tools/release
       - name: Check the files

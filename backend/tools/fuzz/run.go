@@ -22,12 +22,13 @@ import (
 const grace = 5 * time.Minute
 
 type runner struct {
-	budget   time.Duration // for each target
-	limit    time.Duration // for all targets
-	parallel int
-	results  string // the directory
-	out      io.Writer
-	command  func(ctx context.Context, out io.Writer, args ...string) error // runs Go
+	budget        time.Duration // for each target
+	limit         time.Duration // for all targets
+	parallel      int
+	shard, shards int
+	results       string // the directory
+	out           io.Writer
+	command       func(ctx context.Context, out io.Writer, args ...string) error // runs Go
 }
 
 type target struct {
@@ -71,8 +72,8 @@ func (r runner) arguments(t target) []string {
 	return []string{"test", t.pkg, "-run", "^$", "-fuzz", "^" + t.name + "$", "-fuzztime", r.budget.String(), "-fuzzminimizetime", minimize, "-parallel", strconv.Itoa(r.parallel)}
 }
 
-// run tests all targets of the packages. The error is nil only if the list of
-// targets is complete, contains at least one, and all of them passed. If the list
+// run tests the selected targets. The error is nil only if the list of
+// targets is complete, the selection is nonempty, and all selected targets passed. If the list
 // is not complete, the targets on it are tested nevertheless.
 func (r runner) run(ctx context.Context, patterns []string) error {
 	if err := os.MkdirAll(r.results, 0o777); err != nil {
@@ -86,8 +87,30 @@ func (r runner) run(ctx context.Context, patterns []string) error {
 	}
 	begin := time.Now()
 	targets, problem := r.discover(ctx, patterns)
+	discovered := len(targets)
 	if len(targets) == 0 {
 		problem = errors.Join(problem, errors.New("no fuzz targets were found"))
+	}
+	var group string
+	if r.shards > 1 {
+		// Every machine starts from the same order, independent of file order.
+		slices.SortFunc(targets, func(a, b target) int {
+			if a.pkg != b.pkg {
+				return strings.Compare(a.pkg, b.pkg)
+			}
+			return strings.Compare(a.name, b.name)
+		})
+		selected := targets[:0]
+		for i, t := range targets {
+			if i%r.shards == r.shard {
+				selected = append(selected, t)
+			}
+		}
+		targets = selected
+		group = fmt.Sprintf("Shard:      %d of %d (zero-based)\nSelected:   %d\n", r.shard, r.shards, len(targets))
+		if len(targets) == 0 {
+			problem = errors.Join(problem, errors.New("no targets assigned to this shard"))
+		}
 	}
 	if problem != nil {
 		fmt.Fprintf(r.out, "%v\n\n", problem)
@@ -120,8 +143,8 @@ func (r runner) run(ctx context.Context, patterns []string) error {
 		discovery, reasons = "INCOMPLETE, the reasons are below", fmt.Sprintf("\n%v\n", problem)
 		problem = errors.New("the list of targets is not complete")
 	}
-	summary := fmt.Sprintf("\nDiscovery:  %s\nDiscovered: %d\nExecuted:   %d\nPassed:     %d\nFailed:     %d\nSkipped:    %d\n%s",
-		discovery, len(targets), passed+failed, passed, failed, skipped, reasons)
+	summary := fmt.Sprintf("\nDiscovery:  %s\nDiscovered: %d\n%sExecuted:   %d\nPassed:     %d\nFailed:     %d\nSkipped:    %d\n%s",
+		discovery, discovered, group, passed+failed, passed, failed, skipped, reasons)
 	fmt.Fprint(r.out, summary)
 	if err := os.WriteFile(filepath.Join(r.results, "summary.txt"), []byte(lines.String()+summary), 0o666); err != nil {
 		return err

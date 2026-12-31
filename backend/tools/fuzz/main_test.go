@@ -544,9 +544,48 @@ func TestResultsAreNeverMixed(t *testing.T) {
 	}
 }
 
+func TestShards(t *testing.T) {
+	t.Chdir(tempdir.New(t))
+	t.Cleanup(func() { os.Chdir(os.TempDir()) })
+	// Deliberately put names out of order and repeat a name across packages.
+	add(t, "a/main_test.go", "package a\nfunc FuzzZ(f *testing.F) {}\nfunc FuzzB(f *testing.F) {}\nfunc FuzzA(f *testing.F) {}")
+	add(t, "b/main_test.go", "package b\nfunc FuzzA(f *testing.F) {}\nfunc FuzzX(f *testing.F) {}")
+	for i, want := range [][]string{{"./a FuzzA", "./b FuzzX"}, {"./a FuzzB"}, {"./a FuzzZ"}, {"./b FuzzA"}} {
+		f := &fake{}
+		dir := fmt.Sprintf("results-%d", i)
+		r := runner{shard: i, shards: 4, budget: 4 * time.Second, limit: time.Hour, parallel: 2, results: dir, out: io.Discard, command: f.command}
+		if err := r.run(t.Context(), []string{"./..."}); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, line := range strings.Split(read(t, dir, "summary.txt"), "\n") {
+			if s, ok := strings.CutPrefix(line, "passed  "); ok {
+				name, _, _ := strings.Cut(s, ":")
+				got = append(got, name)
+			}
+		}
+		if !slices.Equal(got, want) || len(f.calls) != 3+len(want) {
+			t.Fatalf("shard %d: got %v, want %v, commands %q", i, got, want, f.calls)
+		}
+	}
+	// A missing target fails discovery even if this shard ran its own target.
+	add(t, "b/hidden_test.go", "//go:build never\n\npackage b\nfunc FuzzHidden(f *testing.F) {}")
+	r := runner{shard: 1, shards: 4, budget: 4 * time.Second, limit: time.Hour, results: "partial", out: io.Discard, command: new(fake).command}
+	err := r.run(t.Context(), []string{"./..."})
+	summary := read(t, "partial", "summary.txt")
+	if err == nil || !strings.Contains(summary, "passed  ./a FuzzB") || !strings.Contains(summary, "FuzzHidden") {
+		t.Fatalf("incomplete discovery: %v", err)
+	}
+}
+
 func TestArguments(t *testing.T) {
 	t.Chdir(tempdir.New(t))
 	t.Cleanup(func() { os.Chdir(os.TempDir()) })
+	for _, flags := range [][]string{{"-shard", "-1"}, {"-shards", "0"}, {"-shards", "4", "-shard", "4"}} {
+		if err := start(t.Context(), append([]string{"-out", "x"}, flags...), io.Discard, io.Discard); err == nil {
+			t.Errorf("%q is accepted", flags)
+		}
+	}
 	for _, args := range [][]string{{}, {"-out", "x", "-time", "0s"}, {"-out", "x", "-time", "1500ms"}, {"-out", "x", "-parallel", "0"}, {"-unknown"}, {"-out", "x", "internal/lexer"}, {"-out", "x", "all"}, {"-out", "x", "../x"}, {"-out", "x", "./a/../b"}, {"-out", "x", "./a..."}, {"-out", "x", "./.a"}, {"-out", "x", "..."}} {
 		if err := start(t.Context(), args, io.Discard, io.Discard); err == nil {
 			t.Errorf("%q is accepted", args)

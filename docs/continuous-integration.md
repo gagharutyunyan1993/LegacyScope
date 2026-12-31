@@ -141,7 +141,7 @@ npm run test:performance
 
 `backend/tools/fuzz` finds all fuzz targets itself, so a new target needs no change of the workflow. There are 56 at the moment. Each of the four jobs discovers the full list, sorts by package and target name, and takes every fourth target starting at its zero-based shard index. With 56 targets each job runs 14. The `-parallel 4` flag controls workers within a single target. The matrix keeps running after a failure.
 
-To reproduce the first shard locally from `backend/`, run `go run ./tools/fuzz -shard 0 -shards 4 -time 60s -parallel 4 -out ../build/fuzz-0`. The other indexes are 1, 2 and 3. Use a separate output directory for each. Without these flags, the tool runs the complete list sequentially.
+To reproduce the first shard locally from `backend/`, run `go run ./tools/fuzz -shard 0 -shards 4 -time 60s -parallel 4 -out ../build/fuzz-0`. The other indexes are 1, 2 and 3. Use a separate output directory for each. Without these flags, the tool runs the complete list sequentially. The numbers that keep [names like `FuzzID` and `FuzzId`](#results-of-a-run) apart come from the full list, so `logs/` and `failures/` of all shards can be put into one directory. Only `summary.txt` has the same name in each.
 
 Each shard reports the full discovery count and its own results. A successful first shard currently prints
 
@@ -269,10 +269,10 @@ The check handles a subset of Markdown. Close every fence explicitly. If a secon
 Only a successful run of all required jobs produces a final release bundle. Jobs in `release.yml` have no custom conditions.
 
 - **One commit.** Each job checks out the run's commit. Checkout fails if the tag has moved. Jobs defined in `release.yml` also compare the checkout with `GITHUB_SHA`. GitHub loads `ci.yml` and `extended.yml` from the same commit. Their jobs omit this extra comparison.
-- **Two builds.** GitHub assigns an artifact ID to each build. The `builds` command checks that the two IDs are numeric and distinct before download. `compare` rejects paths to the same directory. `TestFilesOfWorkflow` checks that ID validation precedes both downloads, the expected files reach each step, and the final job requires every check. Either download can run first. Compression level and retention period do not affect this test.
+- **Two builds.** GitHub assigns an artifact ID to each build. The `builds` command checks that the two IDs are numeric and distinct before download. `compare` rejects paths to the same directory. `TestFilesOfWorkflow` checks that both hosts run `TestArtifacts` on the files they upload, ID validation precedes both downloads, the expected files reach each step, and the final job requires every check. Either download can run first. Compression level and retention period do not affect this test.
 - **Platform checks.** `download-artifact` collects `proof-*` files from the current run. Each proof must match the SHA-256 of its archive.
 - **Separate runs.** Each new run gets a distinct `run_id`. Runs never cancel one another. A rerun keeps the same `run_id` and increments `run_attempt`, so earlier artifacts can remain available. This has [yet to be tried on GitHub](#what-was-checked-and-what-was-not).
-- **All jobs required.** GitHub can mark a workflow successful even if a job was skipped. The release tool therefore checks the results of both workflows. Each of the eleven expected jobs must appear exactly once with `success`. Unknown jobs fail the check. When adding a job, update `results` in the workflow and the list in `backend/tools/release/verify.go`. `TestJobsOfWorkflows` checks that the lists agree.
+- **All jobs required.** GitHub can mark a workflow successful even if a job was skipped. The release tool therefore checks the results of both workflows. Each of the eleven expected jobs must appear exactly once with `success`. Unknown jobs fail the check. When adding a job, update `results` in the workflow and the list in `backend/tools/release/verify.go`. `TestJobsOfWorkflows` checks that the lists agree and that no job or step in the two workflows has `continue-on-error`. `TestShardsOfWorkflow` checks that the fuzz shards cover all targets together.
 
 ### Starting the programs
 
@@ -375,6 +375,9 @@ GitHub first ran the workflows on 29 December 2026, with version `0.1.0-dev`.
 | [CI](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52473852530) | `9daa38c` | Failed on Windows, because a step [used the wrong shell](#jobs) |
 | [CI](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52474381367) | `73322fe` | All 5 jobs passed in 4 min |
 | [Rehearsal](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52475505264) of Release CI | `73322fe` | All 22 jobs passed in 50 min, including Extended CI |
+| [CI](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52910430536) of 0.1.0 | `d253dc3` | All 5 jobs passed, the Windows job at the [second attempt](release-readiness.md#verdict) |
+| [Release candidate](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52912238946) of 0.1.0 | `d253dc3` | All 22 jobs passed in 59 min |
+| [Release candidate](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52921194972), started by the tag `v0.1.0` | `d253dc3` | All 22 jobs passed in 59 min |
 
 These runs confirmed what local checks could not:
 
@@ -382,12 +385,13 @@ These runs confirmed what local checks could not:
 - All checks pass on Ubuntu 24.04 and Windows Server 2025.
 - All six programs start on their own platforms, including macOS and arm64.
 - Files and proofs reach the jobs that need them, and the results of both reusable workflows reach the last job.
-- Every job stayed far below its limit. Fuzzing took longest, with 49 of 110 minutes.
+- Every job stayed far below its limit. Fuzzing took longest, with 49 to 58 of 110 minutes in a single job.
 
 Still open:
 
-- **The tag trigger.** No tag has been pushed.
-- **Isolation between runs.** Release CI has run once. Compare summaries and file lists for consecutive and concurrent manual runs. Repeat with "Re-run failed jobs" and "Re-run all jobs".
+- **The four fuzz shards.** GitHub has not run them yet.
+- **One failed shard.** GitHub does not describe how it combines the results of a matrix in `jobs.fuzz.result`. If a shard fails, two things should stop a release: `extended` fails, so Keep the release is skipped, and `summary` accepts only `fuzz=success`. To try it, start a rehearsal on a separate branch with a fuzz target that fails.
+- **Isolation between runs.** Release CI has run three times, never twice at once. Compare summaries and file lists for consecutive and concurrent manual runs. Repeat with "Re-run failed jobs" and "Re-run all jobs".
 - **Stable measurements.** The [timing checks](#an-unstable-measurement) passed once. It takes several weekly runs to see whether the runners are even enough.
 - **Windows symlinks.** The default suite passed on Windows. Its output does not show whether the tests with symbolic links, about 20, ran or were skipped.
 

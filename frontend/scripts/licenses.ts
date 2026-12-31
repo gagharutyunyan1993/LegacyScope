@@ -261,6 +261,14 @@ function workerProblem(bundle: Rolldown.OutputBundle, root: string): string | nu
   return found === ELK.worker ? null : `${worker.fileName} is not the approved worker: its SHA-256 is ${found} instead of ${ELK.worker}`;
 }
 
+/** Says where the source code of the explorer is. Only stable versions have a tag. */
+export function sourceNotice(version: string): string {
+  const repository = 'https://github.com/gagharutyunyan1993/LegacyScope';
+  return version.endsWith('-dev')
+    ? `This is the development version ${version} and not a release. Its source code is in the history of ${repository}`
+    : `Source code of this version: ${repository}/tree/v${version}`;
+}
+
 /** Completes and checks the file that Vite writes with build.license. A build without all notices fails. */
 export function licenseNotices(fileName: string, textDirectory?: string): Plugin {
   let root = '';
@@ -290,8 +298,9 @@ export function licenseNotices(fileName: string, textDirectory?: string): Plugin
         if (problem) throw new Error(`elkjs: ${problem}; the components inside of elk-worker.min.js were listed for another file, see "Updating ELK.js" in the README`);
         // Keep the application notice separate from the third-party sections.
         if (!markdown.startsWith('# Licenses\n')) throw new Error(`${fileName} has no heading for the project notice`);
-        const notice = 'LegacyScope Explorer © 2026 Gagik Harutyunyan. Licensed under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). ' +
-          '[Source code for official releases](https://github.com/gagharutyunyan1993/LegacyScope/tags).';
+        const version = /\bApplication = "([^"]+)"/.exec(readFileSync(new URL('../../backend/internal/version/version.go', import.meta.url), 'utf8'))?.[1];
+        if (!version) throw new Error('version.go contains no version');
+        const notice = `LegacyScope Explorer © 2026 Gagik Harutyunyan. Licensed under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/).\n\n${sourceNotice(version)}`;
         file.source = markdown.replace('# Licenses\n', () => `# Licenses\n\n${notice}\n`);
       },
     },

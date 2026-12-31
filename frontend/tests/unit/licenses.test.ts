@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, type Plugin } from 'vite';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
-import { APPROVED, checkNotices, checkRuntimeNotice, licenseNotices, readPackage, storedTexts, type Package } from '../../scripts/licenses';
+import { APPROVED, checkNotices, checkRuntimeNotice, licenseNotices, readPackage, sourceNotice, storedTexts, type Package } from '../../scripts/licenses';
 import { run, TEST_LIMIT } from './processes';
 
 const frontend = fileURLToPath(new URL('../..', import.meta.url));
@@ -100,7 +100,13 @@ const installed = (name: string): Package => readPackage(join(frontend, 'node_mo
 describe('licenses.md of the built explorer', () => {
   test('identifies the explorer license and where to get the source', () => {
     expect(bytes.toString()).toContain('[Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/)');
-    expect(bytes.toString()).toContain('https://github.com/gagharutyunyan1993/LegacyScope/tags');
+    const version = /\bApplication = "([^"]+)"/.exec(readFileSync(join(frontend, '../backend/internal/version/version.go'), 'utf8'))![1]!;
+    expect(bytes.toString()).toContain(`\n${sourceNotice(version)}\n`);
+  });
+
+  test('names a tag only for a stable version, because no other one has a tag', () => {
+    expect(sourceNotice('0.2.0')).toBe('Source code of this version: https://github.com/gagharutyunyan1993/LegacyScope/tree/v0.2.0');
+    expect(sourceNotice('0.2.0-dev')).toBe('This is the development version 0.2.0-dev and not a release. Its source code is in the history of https://github.com/gagharutyunyan1993/LegacyScope');
   });
 
   test('has one section for each of the 22 libraries, and no other one', () => {

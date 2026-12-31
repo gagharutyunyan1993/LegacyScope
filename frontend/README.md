@@ -68,7 +68,7 @@ Regenerate and review the stored reports whenever the analyzer, its [version](..
 
 ## Publishing the files
 
-`npm run build` creates everything in `dist/`, including the fonts and the [licenses of the libraries](#licenses-of-the-libraries). Publish the entire directory, including `licenses.md`. Keep the [MPL 2.0 notice](../LICENSE) and make the corresponding source available to users. If you modify the explorer, update the source link to point to your exact build. Use a static web server at any path. Browsers block module loading through `file://`.
+`npm run build` creates everything in `dist/`, including the fonts and the [licenses of the libraries](#licenses-of-the-libraries). Publish the entire directory, including `licenses.md`. Keep the [MPL 2.0 notice](../LICENSE) and make the corresponding source available to users. `licenses.md` names the tag of a stable version. A development version has no tag, and a modified explorer has other sources. Before you publish one of these, change `sourceNotice` in `scripts/licenses.ts` so that it names the exact commit of your build. Use a static web server at any path. Browsers block module loading through `file://`.
 
 ## Licenses of the libraries
 

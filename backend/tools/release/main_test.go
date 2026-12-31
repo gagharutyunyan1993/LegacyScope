@@ -436,6 +436,11 @@ func TestDocuments(t *testing.T) {
 	if !strings.Contains(string(files[2].data), "https://github.com/gagharutyunyan1993/LegacyScope/tree/v0.1.0>") {
 		t.Error("archive README lacks the source location for this version")
 	}
+	// A development version has no tag, so the README must not name one.
+	r.version = "0.2.0-dev"
+	if files, err := r.documents(t.Context()); err != nil || strings.Contains(string(files[2].data), "/tree/") || !strings.Contains(string(files[2].data), "https://github.com/gagharutyunyan1993/LegacyScope>") {
+		t.Errorf("archive README of a development version has a wrong source location, %v", err)
+	}
 	if !strings.HasPrefix(string(files[2].data), "# LegacyScope 0.1.0\n") {
 		t.Errorf("got %.40q", files[2].data)
 	}

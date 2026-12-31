@@ -328,6 +328,6 @@ The [CI workflows](docs/continuous-integration.md) cover routine checks, extende
 
 ## License
 
-The [Mozilla Public License 2.0](LICENSE) covers LegacyScope. You can use it in a proprietary product. If you distribute a modified build, make the source of the covered files, including your changes, available to recipients under the MPL. Separate files containing only your own code can keep their own license.
+The [Mozilla Public License 2.0](LICENSE) covers LegacyScope. You can use it in a proprietary product. If you distribute it, tell recipients where to get the source of the covered files under the MPL. If you changed these files, that includes your changes. Separate files containing only your own code can keep their own license.
 
 [Version 0.1.0](https://github.com/gagharutyunyan1993/LegacyScope/tree/v0.1.0) remains available under [MIT](https://github.com/gagharutyunyan1993/LegacyScope/blob/v0.1.0/LICENSE).

@@ -7,7 +7,7 @@
 //
 // The workflow release.yml also uses these commands, which only read:
 //
-//	go run ./tools/release check -mode "Release candidate" -tag v0.1.0
+//	go run ./tools/release check -mode "Release candidate" -tag v0.2.0
 //	go run ./tools/release builds <number> <number>
 //	go run ./tools/release compare <directory> <directory>
 //	go run ./tools/release summary ...
@@ -86,6 +86,7 @@ const (
 	guideFile     = "README.md"
 	checksumsFile = "checksums.txt"
 	placeholder   = "{{version}}" // in the guide
+	repository    = "https://github.com/gagharutyunyan1993/LegacyScope"
 )
 
 // run creates all files in a temporary directory and publishes them together.
@@ -164,6 +165,11 @@ func (r release) documents(ctx context.Context) ([]file, error) {
 		return nil, fmt.Errorf("%s does not contain %s", path, placeholder)
 	}
 	guide = strings.ReplaceAll(guide, placeholder, r.version)
+	source := "The source code of this version is available at <" + repository + "/tree/v" + r.version + ">."
+	if strings.HasSuffix(r.version, "-dev") { // there is no tag
+		source = "This is a development version and not a release. Its source code is in the history of <" + repository + ">."
+	}
+	guide = strings.ReplaceAll(guide, "{{source}}", source)
 	return []file{
 		{name: licenseFile, data: []byte(license)}, {name: goLicenseFile, data: []byte(goLicense)}, {name: guideFile, data: []byte(guide)},
 	}, nil

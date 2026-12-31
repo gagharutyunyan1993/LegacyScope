@@ -184,9 +184,13 @@ func wantDocuments(t *testing.T, version string) []entry {
 	if err != nil {
 		t.Fatal(err)
 	}
+	source := "The source code of this version is available at <https://github.com/gagharutyunyan1993/LegacyScope/tree/v" + version + ">."
+	if strings.HasSuffix(version, "-dev") {
+		source = "This is a development version and not a release. Its source code is in the history of <https://github.com/gagharutyunyan1993/LegacyScope>."
+	}
 	return []entry{
 		{"LICENSE", 0o644, string(license)},
 		{"LICENSE-Go", 0o644, goLicense(t)},
-		{"README.md", 0o644, strings.ReplaceAll(string(guide), "{{version}}", version)},
+		{"README.md", 0o644, strings.NewReplacer("{{version}}", version, "{{source}}", source).Replace(string(guide))},
 	}
 }

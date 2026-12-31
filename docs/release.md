@@ -22,9 +22,20 @@ Each archive contains exactly four files in this order, without a directory arou
 | File | Permissions | Contents |
 |---|---|---|
 | `legacyscope`, on Windows `legacyscope.exe` | 755 | The program. It needs no other files |
-| `LICENSE` | 644 | The Mozilla Public License 2.0 and the project notice |
+| `LICENSE` | 644 | The project notice and the Mozilla Public License 2.0, see [License of the project](#license-of-the-project) |
 | `LICENSE-Go` | 644 | The [license of the Go library](#license-of-go), which is a part of the program |
 | `README.md` | 644 | A short guide with commands that work as they are. Its source is `backend/tools/release/archive/README.md` |
+
+### License of the project
+
+| File in the repository | Contents |
+|---|---|
+| `LICENSE` | Only the standard text of the MPL 2.0. GitHub and other tools compare the whole file with this text, so any addition can prevent them from recognizing the license |
+| `NOTICE` | The copyright notice, what it applies to, and the notice from Exhibit A of the MPL |
+
+The build joins `NOTICE`, an empty line and `LICENSE` into the `LICENSE` of the archives, so an archive needs no fifth file. A missing or empty file stops the build before compilation. `LICENSE-Go` has [another source](#license-of-go).
+
+Tools also read the License section of `README.md`. The license of version 0.1.0 therefore has its own heading there.
 
 ### License of Go
 

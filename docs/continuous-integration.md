@@ -35,7 +35,7 @@ Keep `shell: bash` and `working-directory` together in job-level `defaults.run`.
 | Node.js | 22.22.1 | `NODE_VERSION` in the workflow |
 | Playwright, which brings its own Chromium | 1.66.1 | `frontend/package-lock.json` |
 
-The explorer has 781 unit tests and 153 browser tests.
+The explorer has 786 unit tests and 153 browser tests.
 
 The Explorer job also checks two conditions.
 
@@ -80,6 +80,7 @@ npm run test:browser
 | Vet | The output names the file and the line |
 | Check the format | Run `gofmt -w` for the files in the output |
 | Test, in a backend job | The output of a package that fails contains the seed, for example `-test.shuffle 1766870000000000000`. Repeat the order with `go test -count=1 -shuffle=1766870000000000000 ./internal/cli` |
+| Test, in Backend Windows: `exception dispatched below goroutine stack bottom` | This is a [defect of Go](#on-github), not of the project. Compare the message and the packages before you run the failed job again |
 | Test, only in Backend 32-bit | Look for a number that does not fit into 32 bits, see [Testing](testing.md#32-bit-systems) |
 | Build | Errors about a notice or a text: see [Licenses of the libraries](../frontend/README.md#licenses-of-the-libraries) |
 | Check that no test was skipped | The step before names the skipped test. If it needs something that the runner does not have, install it in the workflow |
@@ -113,7 +114,7 @@ The six checks run independently. Fuzzing uses a matrix of four jobs.
 | Backend integration Linux | `integration` | Ubuntu 24.04 | [Large generated projects](integration-testing.md) with the compiled program | 20 min | 10 s |
 | Backend integration Windows | `integration` | Windows Server 2025 | The same | 30 min | 1 min |
 | Explorer integration | `integration` | Ubuntu 24.04 | The page with reports of 1,002 files, and all stored reports for another version | 30 min | 1 min |
-| Fuzzing | `fuzz` | Ubuntu 24.04 | Four shards, 60 seconds per target | 110 min per shard | 57 min sequentially |
+| Fuzzing | `fuzz` | Ubuntu 24.04 | Four shards, 60 seconds per target | 110 min per shard | 57 min sequentially, [16 min on GitHub](#on-github) |
 | Performance | `performance` | Ubuntu 24.04 | 19 checks of Go, then 18 of the explorer, one after the other | 60 min | 4 min |
 
 These jobs use the same [tool versions](#jobs) as `ci.yml` and restore no caches.
@@ -378,6 +379,8 @@ GitHub first ran the workflows on 29 December 2026, with version `0.1.0-dev`.
 | [CI](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52910430536) of 0.1.0 | `d253dc3` | All 5 jobs passed, the Windows job at the [second attempt](release-readiness.md#verdict) |
 | [Release candidate](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52912238946) of 0.1.0 | `d253dc3` | All 22 jobs passed in 59 min |
 | [Release candidate](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52921194972), started by the tag `v0.1.0` | `d253dc3` | All 22 jobs passed in 59 min |
+| [CI](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52985828132) of 0.2.0-dev | `6055bfa` | All 5 jobs passed, the Windows job at the second attempt |
+| [Extended CI](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52986876206) with four fuzz shards | `6055bfa` | All 9 jobs passed in 16 min |
 
 These runs confirmed what local checks could not:
 
@@ -386,10 +389,17 @@ These runs confirmed what local checks could not:
 - All six programs start on their own platforms, including macOS and arm64.
 - Files and proofs reach the jobs that need them, and the results of both reusable workflows reach the last job.
 - Every job stayed far below its limit. Fuzzing took longest, with 49 to 58 of 110 minutes in a single job.
+- Four shards test all 56 targets, 14 each. The combined logs match the list from the source code: no target is missing or repeated.
+
+| Fuzzing | One job, two runs of 0.1.0 | Four shards |
+|---|---:|---:|
+| Time until the end | 58:16 and 57:48 | 15:46 |
+| Time of all runners together | 58:16 and 57:48 | 62:34 |
+
+**A defect of Go on Windows.** Backend Windows failed at the first attempt for both `d253dc3` and `6055bfa` with `fatal error: exception dispatched below goroutine stack bottom`. Go 1.27.5 can stop the whole program when it handles a nil pointer on Windows amd64, see [golang/go#81238](https://github.com/golang/go/issues/81238). Reports there connect it with Intel processors that have AMX; our logs do not name the processor. The three packages that failed for `6055bfa`, `cmd/legacyscope`, `internal/failure` and `internal/pipeline`, use a nil pointer on purpose. The fix is [planned for Go 1.27.6](https://github.com/golang/go/issues/82978). Update Go before releasing 0.2.0, and keep these tests.
 
 Still open:
 
-- **The four fuzz shards.** GitHub has not run them yet.
 - **One failed shard.** GitHub does not describe how it combines the results of a matrix in `jobs.fuzz.result`. If a shard fails, two things should stop a release: `extended` fails, so Keep the release is skipped, and `summary` accepts only `fuzz=success`. To try it, start a rehearsal on a separate branch with a fuzz target that fails.
 - **Isolation between runs.** Release CI has run three times, never twice at once. Compare summaries and file lists for consecutive and concurrent manual runs. Repeat with "Re-run failed jobs" and "Re-run all jobs".
 - **Stable measurements.** The [timing checks](#an-unstable-measurement) passed once. It takes several weekly runs to see whether the runners are even enough.

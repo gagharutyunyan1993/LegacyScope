@@ -109,12 +109,12 @@ The six jobs run independently.
 
 | Job | Group | System | What it runs | Limit | Local time |
 |---|---|---|---|---:|---:|
-| Race detector | `race` | Ubuntu 24.04 | The default suite of all packages with `-race`, in a random order | 40 min | 1.5 min |
+| Race detector | `race` | Ubuntu 24.04 | The default suite of all packages with `-race`, in a random order | 40 min | 6 min |
 | Backend integration Linux | `integration` | Ubuntu 24.04 | [Large generated projects](integration-testing.md) with the compiled program | 20 min | 10 s |
 | Backend integration Windows | `integration` | Windows Server 2025 | The same | 30 min | 1 min |
 | Explorer integration | `integration` | Ubuntu 24.04 | The page with reports of 1,002 files, and all stored reports for another version | 30 min | 1 min |
-| Fuzzing | `fuzz` | Ubuntu 24.04 | Every fuzz target for 60 seconds, one after the other | 110 min | 48 min |
-| Performance | `performance` | Ubuntu 24.04 | 19 checks of Go, then 18 of the explorer, one after the other | 60 min | 2 min |
+| Fuzzing | `fuzz` | Ubuntu 24.04 | Every fuzz target for 60 seconds, one after the other | 110 min | 57 min |
+| Performance | `performance` | Ubuntu 24.04 | 19 checks of Go, then 18 of the explorer, one after the other | 60 min | 4 min |
 
 These jobs use the same [tool versions](#jobs) as `ci.yml` and restore no caches.
 

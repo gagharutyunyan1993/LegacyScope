@@ -154,7 +154,7 @@ CGO_ENABLED=1 GOOS=linux GOARCH=amd64 CC="zig cc -target x86_64-linux-gnu" go te
 go test -count=1 -cover ./...
 ```
 
-Every package under `internal/` has 100% coverage in the default suite. `cmd/legacyscope` has 80% because coverage excludes the program started in a separate process. `tools/release` has 93% without the `integration` tag because its entry point runs in the real tool. For important invariants, introduce an intentional defect in a copy of the repository and verify that a test detects it.
+Every package under `internal/` has 100% coverage in the default suite. `cmd/legacyscope` has 80% because coverage excludes the program started in a separate process. `tools/release` has 93% and `tools/fuzz` 88% without the `integration` tag, because their entry points run in the real tools. For important invariants, introduce an intentional defect in a copy of the repository and verify that a test detects it.
 
 ## Tests of the program
 

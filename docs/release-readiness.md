@@ -1,6 +1,120 @@
 # Release Readiness of 0.1.0
 
-**[Verdict](#verdict) — not ready for release candidate verification.** No defect of the analyzer is known to be open, but the final check and the archives must be repeated. This document records the audit of 28 December 2026, the later corrections, the first [checks on GitHub](#checks-on-github), the [preparation of 0.1.0](#preparation-of-010), the [corrections before 0.1.0](#corrections-before-010), those [after their review](#corrections-after-the-review), the [corrections of declarations](#corrections-of-declarations) with [their](#boundaries-of-declarations) [reviews](#names-in-shared-copybooks), and the corrections of [performance](#performance-of-large-projects) with those [after](#names-that-few-calls-need) their [reviews](#limit-of-the-common-answers).
+**READY FOR RELEASE CANDIDATE VERIFICATION**, 31 December 2026.
+
+All known defects of the analyzer and the explorer are corrected, and the [final local check](#final-local-check) passed. New archives are built. Version 0.1.0 is **not published**: there is no tag and no release, and GitHub has not checked these sources yet. The [verdict](#verdict) lists what remains to be done.
+
+Users must know three things. The analyzer has not been tried on a production project, the samples were never compiled on IBM i, and some dependencies can be missing without a warning, for example values that pass through variables. See [Open limitations](#open-limitations).
+
+| Part | Contents |
+|---|---|
+| [Final local check](#final-local-check) | The state of the candidate: checks, checksums and platforms |
+| [Audit of 28 December 2026](#audit-of-28-december-2026) to [Limit of the common answers](#limit-of-the-common-answers) | History: the first audit, the runs on GitHub, and each round of corrections with its checks |
+| [Libraries and licenses](#libraries-and-licenses) | What the program and the explorer contain |
+| [New defects](#new-defects) | ISSUE-093 to ISSUE-114 |
+| [Open limitations](#open-limitations), [Verdict](#verdict) | What users are told, and the next steps |
+
+## Final local check
+
+We checked commit `4b0a1a8` in fresh clones. Later commits change only documents, and the archives built from them are the same.
+
+| | Windows | Linux |
+|---|---|---|
+| System | Windows 11, amd64 | Ubuntu 22.04 in WSL 2, amd64 |
+| Go | 1.27.5 | 1.27.5 |
+| Node.js | 22.22.1 | 22.22.1 |
+| Browser | Chromium of Playwright 1.66.1 | None |
+
+### Checks of the command line
+
+| Check | Result |
+|---|---|
+| `gofmt`, `go build`, `go vet`, also with the tags `integration`, `performance` and `repository` | Passed |
+| Default suite, Windows amd64, in the usual and in a random order | 21 packages, 8,697 tests passed, 31 skipped, in each run |
+| Default suite, Windows 386 | 21 packages, 8,697 tests passed, 31 skipped |
+| Default suite, Linux amd64 and 386 | 21 packages, 8,689 tests passed, 9 skipped, on each |
+| Race detector, Linux amd64 | All 21 packages passed, no data race |
+| Large projects, Windows and Linux | Passed |
+| Tests of the release tool and of the fuzz tool with real programs, Windows | Passed |
+| Performance, Windows, nothing else at the same time | 19 of 19 passed |
+| Fuzzing of all targets for 60 s each, Linux | 56 of 56 targets discovered, executed and passed in 57 min, 37,515,486 inputs |
+| Coverage | 100 % of every package in `internal/`, 93 % of `tools/release`, 88 % of `tools/fuzz`, 80 % of `cmd/legacyscope` |
+
+All runs in a random order used the seed `20261231`. On Windows, 22 of the skipped tests need the right to create links or to take away permissions, or a second path to the same directory; they ran on Linux. On both systems, eight seeds of a fuzz target do not apply, and `TestExportReport` only creates files for the explorer.
+
+### Results of the analyzer
+
+The programs from the archives for Windows amd64 and Linux amd64 gave the same reports.
+
+| Number | Result |
+|---|---|
+| Reference projects, reports | 11, 138 with 1,704,428 bytes |
+| SHA-256 of all reference reports together | `bc81f4dd69fdd961a3ec113664eef9a628b27071323d2e1ba368975d881a1072` |
+| Reference dependencies, diagnostics, impact targets | 110, 50, 114, and 13 columns that the code does not name |
+| [Correctness audit](correctness-audit.md) | 182 of 182 scenarios without a difference; 947 dependencies and 380 affected entities, none wrong or missing; `complete` right in 256 of 256 results |
+| Northstar Parts | 78 dependencies, no diagnostics, 44 impact targets with 195 affected entities |
+
+### Checks of the explorer
+
+| Check | Result |
+|---|---|
+| `npm ci`, `npm run typecheck`, `npm run build`, Windows and Linux | Passed |
+| Built files, two clones on Windows and one on Linux | The same bytes in all 23 files |
+| `npm test` | Windows: 780 passed, 1 skipped, because links need special rights. Linux: 781 passed |
+| `npm run check:reports`, Windows and Linux | 27 files are up to date, with 171 impact results |
+| `npm run test:versions` | Passed |
+| `npm run test:browser` | 153 passed |
+| `npm run test:large` | 2 passed. 203 ms from the file to the graph, 221 ms to the impact |
+| `npm run test:performance` | 18 passed |
+| README and [walkthrough](demo-walkthrough.md), with reports of the program from the archive | All steps lead to the described results, without a request to another server |
+
+All six screenshots were taken again for comparison. Four have the same pixels as those in `docs/images/`. In the other two, only the shades of the control that was clicked last are slightly different, so the images stay.
+
+### Archives
+
+Three independent builds gave the same bytes in all seven files: two on Windows, in different directories and with an empty cache each, and one on Linux.
+
+| File | SHA-256 |
+|---|---|
+| `legacyscope_0.1.0_darwin_amd64.tar.gz` | `8b79c1406d1d2d0c09090a9d3df7c888424710abedbc79f6943934dcc20e9746` |
+| `legacyscope_0.1.0_darwin_arm64.tar.gz` | `ff517780c490aac400ea39e67a5edfb094eaf69c296a0c8e92e699a930ec2d56` |
+| `legacyscope_0.1.0_linux_amd64.tar.gz` | `38fcf5a6d88c273d13908e8fb4b2cb7d9d3e79d18f4aee016fe6680e91657ebe` |
+| `legacyscope_0.1.0_linux_arm64.tar.gz` | `c818dbf03b479630acf3f3d49d48d3d142d501ee542671d3b6edb3208fbb2e06` |
+| `legacyscope_0.1.0_windows_amd64.zip` | `b54c113439ead255c19e9eef8a8e2247ae8530ce188ffc4c9e3939e6dd138f38` |
+| `legacyscope_0.1.0_windows_arm64.zip` | `ad36e270777db458a1c9e116c643f117412a92b2c04e6b2f888d4b8a97065d52` |
+| `checksums.txt` | `af2ed95fd0bfbe19d593e5694e1e5de1b69950303fa937e1a79ba053c495a800` |
+
+These are the only valid checksums of 0.1.0. All others in this document belong to older sources.
+
+| Platform | Check |
+|---|---|
+| Windows amd64, Linux amd64 | **Started** from the archive |
+| Windows arm64, Linux arm64, macOS amd64 and arm64 | **Inspected only**: entries, permissions, time, licenses, architecture and build settings. Release CI starts them |
+
+### Deliberate mistakes
+
+| Mistake | Result |
+|---|---|
+| 15 changes of the limits of the [preparation](symbol-resolver.md#limit-of-the-preparation), such as a start that is too early, or a whole file or merge in one step | All found by the tests |
+| Version `0.1.0-dev`; no section in the changelog, or one without a date | Not accepted as a candidate |
+| A stored report of another version, or an impact file with a wrong checksum | Found by `npm test` and `npm run check:reports` |
+| An archive of an older build; a damaged `checksums.txt` | Rejected by `compare` |
+| `LICENSE-Go` missing, `LICENSE` changed, an entry repeated, a program for another platform, each with right checksums | Rejected by `TestArtifacts` |
+| `TestNativeArtifact` for another platform | Fails |
+| A file of somebody else in `dist/`; an existing report without `--overwrite` | Both stay as they were |
+| Six kinds of wrong downloads with the commands of the README, in Bash, PowerShell 5.1 and PowerShell 7 | All stop before anything is unpacked |
+
+### Not checked here
+
+- The programs for macOS and arm64 were not started, and nothing ran on macOS.
+- Browser tests ran only on Windows and only with Chromium.
+- GitHub has only run version `0.1.0-dev`, at `73322fe`.
+
+## Audit of 28 December 2026
+
+This part and all parts up to [Limit of the common answers](#limit-of-the-common-answers) are the history of the checks. Their numbers belong to the commit that each part names.
+
+> **The checksums in these parts must not be used.** They belong to archives with an older analyzer, which must not be published.
 
 The audit used fresh clones of commit `2110514` (`0.1.0-dev`). [Changes after the audit](#changes-after-the-audit) records later fixes and the checks repeated for each one.
 
@@ -234,7 +348,7 @@ The repository was published on 29 December 2026. The first complete runs used c
 | Builds on Linux and Windows | The same bytes in all seven files |
 | Programs started on their own platforms | 6 of 6: Windows, Linux and macOS, each on amd64 and arm64 |
 
-The SHA-256 of `checksums.txt` in the rehearsal was `6b09096ff230704646251668c689801b8fc73833d0d6e1eafb2c9569908f42ac`. We downloaded the final artifact and the six proofs. All checksums matched.
+The SHA-256 of `checksums.txt` in the rehearsal (`0.1.0-dev`, not for publication) was `6b09096ff230704646251668c689801b8fc73833d0d6e1eafb2c9569908f42ac`. We downloaded the final artifact and the six proofs. All checksums matched.
 
 The [first CI run](https://github.com/gagharutyunyan1993/LegacyScope/actions/runs/52473852530) failed because a step for Windows used the wrong shell. Commit `73322fe` corrected it. [Continuous integration](continuous-integration.md#on-github) lists what GitHub has yet to show.
 
@@ -256,7 +370,7 @@ On 29 December 2026 we followed the [release procedure](release.md#preparing-a-v
 | Archives built on Windows and on Linux | The same bytes in all seven files |
 | Programs for Windows amd64 and Linux amd64 | Started from the archives |
 
-The SHA-256 of `checksums.txt` was `0094c53c76885808d27b914c9f638a47d3e1d66e570447a9a8ab34b12076424b`. [Later corrections](#corrections-before-010) changed the analyzer and therefore this checksum.
+The SHA-256 of `checksums.txt` (outdated, not for publication) was `0094c53c76885808d27b914c9f638a47d3e1d66e570447a9a8ab34b12076424b`. [Later corrections](#corrections-before-010) changed the analyzer and therefore this checksum.
 
 Fuzzing, the race detector and the programs for macOS and arm64 were not repeated locally. The release candidate covers them.
 
@@ -279,10 +393,10 @@ On 30 December 2026 we corrected the last three defects that were postponed unti
 | Built files of the explorer before and after the corrections | The same bytes in all 23 files |
 | Unit tests of the explorer next to other work, Windows | 8 of 8 runs passed next to one Go suite, 10 of 10 next to two |
 | 60 deliberate defects in the corrected code | All found by the tests |
-| Archives, two clones in different directories with separate caches, and Linux | The same bytes in all seven files. Only the programs differ from the earlier archives |
+| Archives, two clones in different directories with separate caches, and Linux | The same bytes in all seven files. Only the programs differed from the earlier archives |
 | Programs for Windows amd64 and Linux amd64 | Started from the archives |
 
-The SHA-256 of `checksums.txt` is now `4a6e8fa997375643de2a0e974812c683d01e9b6f71c26be168f505de83e48599`. It replaces the one in [Preparation of 0.1.0](#preparation-of-010), which belongs to the analyzer before the correction of ISSUE-066.
+The SHA-256 of `checksums.txt` (outdated, not for publication) was then `4a6e8fa997375643de2a0e974812c683d01e9b6f71c26be168f505de83e48599`. It replaced the one in [Preparation of 0.1.0](#preparation-of-010), which belongs to the analyzer before the correction of ISSUE-066.
 
 The first round of fuzzing found a mistake in the correction of ISSUE-066 itself. In a copybook with subfields, an interface outside of procedures could change the external name of a procedure, or stop the parser. Commit `c06e2a4` corrects it, and all checks in the table followed after that, apart from the runs next to other work and those of the explorer on Linux. The commit changes nothing in the explorer.
 
@@ -321,7 +435,7 @@ The first rounds found these mistakes, which are corrected in the checked commit
 - A structure beyond the limit got no diagnostic if an allowed one stood before it in the same line. A deliberate defect that no test noticed led to it.
 - Three checks of fuzz targets were wrong, not the analyzer. Two of them already failed before these corrections.
 
-The archives in [Corrections before 0.1.0](#corrections-before-010) belong to the analyzer before these corrections and must not be published. New ones follow after the [open defects](#open-limitations) are corrected.
+The archives in [Corrections before 0.1.0](#corrections-before-010) belong to the analyzer before these corrections and must not be published. The [final check](#archives) has built new ones.
 
 ## Corrections of declarations
 
@@ -737,7 +851,11 @@ We checked a fresh clone of `af26c1f`. The version, the samples, the format of t
 | 32 deliberate defects in the limit, the interruptions and the merges | All found by the tests. The first round missed four: two showed conditions that were not needed, and for the others a check was added |
 | Explorer, Windows | Type check, 780 unit tests passed and 1 skipped, 27 stored files up to date. The explorer did not change |
 
-The archives in [Corrections before 0.1.0](#corrections-before-010) still belong to an older analyzer and must not be published.
+### ISSUE-130: A test does not notice an early preparation
+
+**Corrected.** Priority: low. This was a defect of a test, not of the analyzer. `TestLimitOfPreparation` went on to the next project if the preparation had begun too early, so a wrong start passed. It also allowed one level more than the tables have if the number of lists is a power of two.
+
+Now an early start is an error, and the [exact bound](symbol-resolver.md#limit-of-the-preparation) is checked. `TestStartOfPreparation` checks 13 sizes from 0 to 4,097 lists. All 15 deliberate mistakes in these limits are found.
 
 ## Libraries and licenses
 
@@ -964,13 +1082,15 @@ The rehearsal started the four programs that we could only inspect locally.
 
 ## Verdict
 
-**NOT READY FOR RELEASE CANDIDATE VERIFICATION**
+**READY FOR RELEASE CANDIDATE VERIFICATION**
 
-The defects that the review of the [corrections](#corrections-after-the-review) found, three of the older ones, and those of the [two](#boundaries-of-declarations) [reviews](#names-in-shared-copybooks) after it are corrected now, and so are the last three open ones, [ISSUE-034, 044 and 125](#performance-of-large-projects), the [three defects](#names-that-few-calls-need) that their correction caused, and [ISSUE-129](#limit-of-the-common-answers). The archives still contain an older analyzer. All local checks must be repeated for the final commit, together with new archives. The hosted rehearsal covered `0.1.0-dev`, so it does not replace the check of the stable version. These steps remain:
+The [final local check](#final-local-check) passed, and no defect is known to be open. This says nothing about defects that nobody has found yet. These steps remain, and each of them needs a decision of the maintainer:
 
-1. Repeat the local checks for the final commit and build new archives.
-2. Run Release CI in `Release candidate` mode for the release commit.
-3. Compare the checksums with those of the new local builds. They must be the same, as long as Go 1.27.5 builds the archives and the sources, `LICENSE` and the guide in the archives stay the same.
-4. Create the tag, check its run and [publish the release](release.md#publishing).
+1. Push `main` and wait for CI.
+2. Run Release CI in `Release candidate` mode for this commit. It also starts the four programs that were only inspected here.
+3. Compare its checksums with [those above](#archives). They must be the same.
+4. Check the date in the changelog, create the tag, check its run and [publish the release](release.md#publishing).
 
-If the candidate passes, the verdict can change to **READY WITH KNOWN LIMITATIONS**. The release notes must still disclose that the samples have not been compiled on IBM i and that the analyzer has not been validated on a production project.
+If a file changes after the check of the candidate, the new commit has to be checked again.
+
+If the candidate passes, the verdict can change to **READY WITH KNOWN LIMITATIONS**. The release notes must still say that the samples have not been compiled on IBM i and that the analyzer has not been validated on a production project.

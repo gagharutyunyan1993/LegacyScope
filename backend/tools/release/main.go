@@ -166,8 +166,9 @@ func (r release) documents(ctx context.Context) ([]file, error) {
 	}
 	guide = strings.ReplaceAll(guide, placeholder, r.version)
 	source := "The source code of this version is available at <" + repository + "/tree/v" + r.version + ">."
-	if strings.HasSuffix(r.version, "-dev") { // there is no tag
-		source = "This is a development version and not a release. Its source code is in the history of <" + repository + ">."
+	if strings.HasSuffix(r.version, "-dev") { // there is no tag, and the sources may never have been published
+		source = "This is a development build and not a release. To obtain the corresponding source code, contact the person or organization that provided this build. " +
+			"The project repository is <" + repository + ">."
 	}
 	guide = strings.ReplaceAll(guide, "{{source}}", source)
 	return []file{

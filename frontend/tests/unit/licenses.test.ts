@@ -104,9 +104,13 @@ describe('licenses.md of the built explorer', () => {
     expect(bytes.toString()).toContain(`\n${sourceNotice(version)}\n`);
   });
 
-  test('names a tag only for a stable version, because no other one has a tag', () => {
-    expect(sourceNotice('0.2.0')).toBe('Source code of this version: https://github.com/gagharutyunyan1993/LegacyScope/tree/v0.2.0');
-    expect(sourceNotice('0.2.0-dev')).toBe('This is the development version 0.2.0-dev and not a release. Its source code is in the history of https://github.com/gagharutyunyan1993/LegacyScope');
+  // The sources of a development build may never have been published.
+  test.each(['0.2.0-dev', '0.3.0-dev'])('sends the users of the development build %s to its provider', (version) => {
+    expect(sourceNotice(version)).toBe(`This is a development build (${version}) and not a release. To obtain the corresponding source code, contact the person or organization that provided this build. The project repository is https://github.com/gagharutyunyan1993/LegacyScope`);
+  });
+
+  test.each(['0.2.0', '1.0.0'])('names the tag of the stable version %s', (version) => {
+    expect(sourceNotice(version)).toBe(`Source code of this version: https://github.com/gagharutyunyan1993/LegacyScope/tree/v${version}`);
   });
 
   test('has one section for each of the 22 libraries, and no other one', () => {

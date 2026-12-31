@@ -261,11 +261,11 @@ function workerProblem(bundle: Rolldown.OutputBundle, root: string): string | nu
   return found === ELK.worker ? null : `${worker.fileName} is not the approved worker: its SHA-256 is ${found} instead of ${ELK.worker}`;
 }
 
-/** Says where the source code of the explorer is. Only stable versions have a tag. */
+/** Says where to get the source code of the explorer. Only stable versions have a tag, and the sources of a development build may never have been published. */
 export function sourceNotice(version: string): string {
   const repository = 'https://github.com/gagharutyunyan1993/LegacyScope';
   return version.endsWith('-dev')
-    ? `This is the development version ${version} and not a release. Its source code is in the history of ${repository}`
+    ? `This is a development build (${version}) and not a release. To obtain the corresponding source code, contact the person or organization that provided this build. The project repository is ${repository}`
     : `Source code of this version: ${repository}/tree/v${version}`;
 }
 

@@ -433,13 +433,19 @@ func TestDocuments(t *testing.T) {
 	if string(files[1].data) != goLicense(t) {
 		t.Error("this Go has another license than testdata/go-license.txt; compare them, and copy the new one")
 	}
-	if !strings.Contains(string(files[2].data), "https://github.com/gagharutyunyan1993/LegacyScope/tree/v0.1.0>") {
-		t.Error("archive README lacks the source location for this version")
-	}
-	// A development version has no tag, so the README must not name one.
-	r.version = "0.2.0-dev"
-	if files, err := r.documents(t.Context()); err != nil || strings.Contains(string(files[2].data), "/tree/") || !strings.Contains(string(files[2].data), "https://github.com/gagharutyunyan1993/LegacyScope>") {
-		t.Errorf("archive README of a development version has a wrong source location, %v", err)
+	// The sources of a development build may never have been published.
+	const development = "This is a development build and not a release. To obtain the corresponding source code, contact the person or organization that provided this build. " +
+		"The project repository is <https://github.com/gagharutyunyan1993/LegacyScope>."
+	const stable = "The source code of this version is available at <https://github.com/gagharutyunyan1993/LegacyScope/tree/v"
+	for version, want := range map[string]string{"0.2.0-dev": development, "0.3.0-dev": development, "0.2.0": stable + "0.2.0>.", "1.0.0": stable + "1.0.0>."} {
+		r.version = version
+		files, err := r.documents(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if guide := string(files[2].data); !strings.Contains(guide, "Mozilla Public License 2.0. "+want+"\n") || strings.Contains(guide, "/tree/") != (want != development) {
+			t.Errorf("%s: the README names another place of the source code:\n%s", version, guide)
+		}
 	}
 	if !strings.HasPrefix(string(files[2].data), "# LegacyScope 0.1.0\n") {
 		t.Errorf("got %.40q", files[2].data)

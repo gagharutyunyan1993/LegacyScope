@@ -186,7 +186,8 @@ func wantDocuments(t *testing.T, version string) []entry {
 	}
 	source := "The source code of this version is available at <https://github.com/gagharutyunyan1993/LegacyScope/tree/v" + version + ">."
 	if strings.HasSuffix(version, "-dev") {
-		source = "This is a development version and not a release. Its source code is in the history of <https://github.com/gagharutyunyan1993/LegacyScope>."
+		source = "This is a development build and not a release. To obtain the corresponding source code, contact the person or organization that provided this build. " +
+			"The project repository is <https://github.com/gagharutyunyan1993/LegacyScope>."
 	}
 	return []entry{
 		{"LICENSE", 0o644, string(license)},

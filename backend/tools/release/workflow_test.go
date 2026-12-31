@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -48,12 +49,41 @@ func TestJobsOfWorkflows(t *testing.T) {
 		if got := matches(`^ +([^\s=]*=\$\{\{ *jobs\..*)$`, head); !slices.Equal(got, results) {
 			t.Errorf("%s returns the results %q instead of %q", name, got, results)
 		}
+		// It would turn a failure into a success.
+		if got := matches(`^ *(?:- )?(continue-on-error:.*)$`, jobs); len(got) > 0 {
+			t.Errorf("%s has %q", name, got)
+		}
+	}
+}
+
+// TestShardsOfWorkflow makes sure that the jobs for fuzzing test all targets
+// together. With a wrong number, every job could pass and targets be left out.
+func TestShardsOfWorkflow(t *testing.T) {
+	_, jobs := readWorkflow(t, "extended.yml")
+	body := jobBody(jobs, "fuzz")
+	shards := strings.Split(strings.Join(matches(`^        shard: *\[(.*)\]`, body), ""), ",")
+	for i, shard := range shards {
+		if strings.TrimSpace(shard) != strconv.Itoa(i) {
+			t.Fatalf("the shards are %q", shards)
+		}
+	}
+	for _, want := range []string{"fail-fast: false\n", "SHARD: ${{ matrix.shard }}\n", "SHARDS: ${{ strategy.job-total }}\n", `-shard "$SHARD" -shards "$SHARDS" `, "name: fuzz-results-${{ matrix.shard }}\n"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the job has no %q", want)
+		}
 	}
 }
 
 // wantFiles are the steps of release.yml that load, use or keep files, in their
 // order, as fileSteps describes them.
 var wantFiles = map[string][]string{
+	"build-linux": { // Build Windows has the same steps
+		`run if [[ "$RUNNER_OS" == "Linux" ]]; then go test -tags=integration -count=1 ./tools/release` +
+			` else go test -tags=integration -count=1 -skip '^TestArtifacts$' ./tools/release fi`,
+		"run go run ./tools/release",
+		"run go test -tags=integration -count=1 -v -run '^TestArtifacts$' ./tools/release; LEGACYSCOPE_DIST=${{ github.workspace }}/dist",
+		"actions/upload-artifact; if-no-files-found=error; name=build-${{ runner.os }}; path=dist/",
+	},
 	"compare": {
 		checkBuildsStep, loadLinuxStep, loadWindowsStep,
 		`run go run ./tools/release compare "$RUNNER_TEMP/linux" "$RUNNER_TEMP/windows"`,
@@ -196,7 +226,10 @@ func checkFilesOfWorkflow(jobs string) (problems []string) {
 			problems = append(problems, "wrong bundle dependencies")
 		}
 	}
-	for _, job := range []string{"compare", "native", "bundle"} {
+	if body := jobBody(jobs, "build-windows"); !strings.Contains(body, "\n    steps: *build\n") || !strings.Contains(body, "\n    outputs: *build-outputs\n") {
+		problems = append(problems, "the job build-windows differs from build-linux")
+	}
+	for _, job := range []string{"build-linux", "compare", "native", "bundle"} {
 		got, want := fileSteps(jobs, job), wantFiles[job]
 		// Both downloads have to follow the ID check, in either order.
 		if len(got) >= 3 && got[1] == loadWindowsStep && got[2] == loadLinuxStep {
@@ -213,8 +246,8 @@ func checkFilesOfWorkflow(jobs string) (problems []string) {
 	return problems
 }
 
-// TestFilesOfWorkflow makes sure that release.yml compares, starts and keeps the
-// right files, and exercises representative failures.
+// TestFilesOfWorkflow makes sure that release.yml checks, compares, starts and
+// keeps the right files, and exercises representative failures.
 func TestFilesOfWorkflow(t *testing.T) {
 	_, jobs := readWorkflow(t, "release.yml")
 	for _, problem := range checkFilesOfWorkflow(jobs) {
@@ -227,6 +260,8 @@ func TestFilesOfWorkflow(t *testing.T) {
 		t.Error("expected independent downloads to work in either order")
 	}
 	for _, test := range []struct{ job, old, replacement, reason string }{
+		{"build-linux", "LEGACYSCOPE_DIST:", "OTHER:", "the job build-linux"}, // TestArtifacts would build files of its own
+		{"build-windows", "steps: *build\n", "steps:\n      - *checkout\n", "the job build-windows"},
 		{"compare", "artifact-ids: ${{ needs.build-windows", "artifact-ids: ${{ needs.build-linux", "the job compare"},
 		{"compare", "      - &check-builds\n", "      - name: Early\n        uses: actions/download-artifact@v8\n      - &check-builds\n", "the job compare"},
 		{"compare", "      - name: Compare\n", "      - name: Compare\n        continue-on-error: true\n", "a job or a step has"},
